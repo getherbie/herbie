@@ -1,0 +1,533 @@
+/* Admin-specific layer on top of the vendored Tabler CSS. */
+
+:root {
+    --admin-indent: 1.15rem;
+    --admin-icon-gap: 0.5rem;
+    --admin-content-width: 1140px;
+}
+
+/* Tabler expects a full-page shell; some host layouts indent <html> itself.
+   Both scrollbars stay visible so module changes do not shift the layout. */
+html.admin-html {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    overflow-x: scroll;
+    overflow-y: scroll;
+}
+
+/* Reserve the height of a header button so the title stays put on every module. */
+.page-header {
+    min-height: 2.5rem;
+}
+
+/* Herbie dark theme: slate backgrounds and borders; Tabler keeps its accents. */
+html.admin-html[data-bs-theme='dark'] {
+    --tblr-body-bg: #0f172a;
+    --tblr-bg-surface: #1e293b;
+    --tblr-bg-surface-secondary: #334155;
+    --tblr-bg-forms: #0f172a;
+    --tblr-body-color: #e2e8f0;
+    --tblr-muted: #94a3b8;
+    --tblr-tertiary: #94a3b8;
+    --tblr-border-color: #475569;
+    --tblr-border-color-translucent: rgb(71 85 105 / 60%);
+    --tblr-code-color: #e2e8f0;
+    --tblr-code-bg: rgb(51 65 85 / 60%);
+}
+
+html.admin-html[data-bs-theme='dark'] .text-secondary {
+    color: #94a3b8 !important;
+}
+
+.admin-icon {
+    width: 1em;
+    height: 1em;
+    flex: none;
+    vertical-align: -0.15em;
+    pointer-events: none;
+}
+
+/* Tabler sizes .nav-link-icon svg by height only; keep our width in sync. */
+.navbar-vertical .navbar-nav .nav-link-icon .admin-icon {
+    width: var(--tblr-icon-size, 1.25rem);
+    height: var(--tblr-icon-size, 1.25rem);
+}
+
+/* Single spacing rule for every control that combines an icon with a label. */
+.admin-icon-label,
+.admin-button,
+.admin-brand,
+.admin-page-label,
+.admin-bar a,
+.admin-bar button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--admin-icon-gap);
+}
+
+.btn-sm.admin-icon-label,
+.btn-sm.admin-button {
+    flex: 0 0 auto;
+    gap: 0.25rem;
+    padding-left: 0.375rem;
+    padding-right: 0.375rem;
+    white-space: nowrap;
+}
+
+/* Tabler renders 16px icons in small buttons; match it for our inline SVGs. */
+.btn-sm .admin-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* The shell itself comes from Tabler; only these small controls are ours. */
+.admin-brand,
+.admin-brand:hover,
+.admin-brand:focus {
+    color: var(--tblr-body-color, inherit);
+    text-decoration: none;
+}
+
+.admin-brand-text {
+    text-transform: none;
+}
+
+[data-bs-theme='dark'] .admin-brand,
+[data-bs-theme='dark'] .admin-brand:hover,
+[data-bs-theme='dark'] .admin-brand:focus {
+    color: #fff;
+}
+
+.admin-language {
+    width: 100%;
+    max-width: 14rem;
+}
+
+.admin-language .form-select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.navbar-vertical .navbar-nav .admin-theme-switch .nav-link {
+    width: 2rem;
+    height: 2rem;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: 0;
+    justify-content: center;
+    margin-inline-end: 0;
+}
+
+.navbar-vertical .navbar-nav .admin-theme-switch .nav-link:hover,
+.navbar-vertical .navbar-nav .admin-theme-switch .nav-link:focus {
+    background-color: color-mix(in srgb, var(--tblr-muted, currentColor) 12%, transparent);
+    color: inherit;
+}
+
+.admin-link {
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* Alerts are fixed toasts so messages never shift the page content. */
+.admin-toasts {
+    position: fixed;
+    left: var(--admin-toast-left, 50%);
+    bottom: 0.75rem;
+    z-index: 1060;
+    width: min(28rem, calc(100vw - 2rem));
+    display: grid;
+    gap: 0.5rem;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.admin-main .admin-toasts {
+    width: var(--admin-toast-width, min(var(--admin-content-width), 100vw));
+}
+
+.admin-toasts .alert {
+    --tblr-alert-bg: color-mix(
+        in srgb,
+        var(--tblr-alert-color) 10%,
+        var(--tblr-bg-surface, var(--tblr-body-bg, #fff))
+    );
+    margin: 0;
+    box-shadow: var(--tblr-box-shadow-lg, 0 0.5rem 1rem rgb(0 0 0 / 15%));
+    pointer-events: auto;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.admin-toasts .alert.is-closing {
+    opacity: 0;
+    transform: translateY(0.5rem);
+}
+
+/* Tables */
+.card > .table-responsive {
+    border-radius: var(--tblr-card-border-radius, var(--tblr-border-radius, 4px));
+}
+
+.card table thead th:first-child {
+    border-top-left-radius: var(--tblr-card-border-radius, var(--tblr-border-radius, 4px));
+}
+
+.card table thead th:last-child {
+    border-top-right-radius: var(--tblr-card-border-radius, var(--tblr-border-radius, 4px));
+}
+
+.admin-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.admin-table {
+    width: 100%;
+    margin: 0;
+    table-layout: fixed;
+}
+
+.admin-table th,
+.admin-table td {
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.admin-pages-table th:nth-child(1),
+.admin-pages-table td:nth-child(1) { width: 28%; }
+.admin-pages-table th:nth-child(2),
+.admin-pages-table td:nth-child(2) { width: 18%; }
+.admin-pages-table th:nth-child(3),
+.admin-pages-table td:nth-child(3) { width: 26%; }
+.admin-pages-table th:nth-child(4),
+.admin-pages-table td:nth-child(4) { width: 28%; }
+
+.admin-files-table th:nth-child(2),
+.admin-files-table td:nth-child(2) { width: 40%; }
+.admin-files-table th:nth-child(3),
+.admin-files-table td:nth-child(3) { width: 12%; }
+.admin-files-table th:nth-child(4),
+.admin-files-table td:nth-child(4) { width: 20%; }
+.admin-files-table th:nth-child(5),
+.admin-files-table td:nth-child(5) { width: 28%; }
+
+.admin-table td:nth-child(2),
+.admin-table td:nth-child(3) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-table .admin-icon-cell {
+    width: 2.5rem;
+    color: var(--tblr-muted);
+    white-space: nowrap;
+}
+
+.admin-table .admin-icon-cell .admin-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.admin-table .admin-page-title {
+    padding-left: calc(0.75rem + var(--admin-depth, 0) * var(--admin-indent));
+}
+
+.admin-page-label {
+    white-space: nowrap;
+}
+
+.admin-page-label .admin-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+    color: var(--tblr-muted);
+}
+
+.admin-table code {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    white-space: nowrap;
+}
+
+.admin-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+}
+
+.admin-table .admin-actions,
+.admin-orphan-table .admin-actions {
+    justify-content: flex-end;
+}
+
+.admin-orphan-table td:first-child {
+    width: 100%;
+}
+
+/* Forms */
+.admin-field-label {
+    padding-top: 0.4rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.admin-field-control {
+    min-width: 0;
+}
+
+.admin-field-error {
+    margin-top: 0.25rem;
+}
+
+.admin-inline-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 1rem 0 0;
+    font-weight: 400;
+}
+
+.admin-inline-checkbox .form-check-input {
+    float: none;
+    margin: 0;
+}
+
+.admin-folder,
+.admin-upload {
+    display: block;
+}
+
+.admin-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+}
+
+.admin-inline,
+.admin-matrix-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.admin-inline > input,
+.admin-matrix-row input {
+    max-width: 24rem;
+}
+
+.admin-record-wrap {
+    padding: 0.75rem;
+    border: 1px solid var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius);
+    background: var(--tblr-bg-surface-secondary, var(--tblr-light));
+}
+
+.admin-fieldset-legend {
+    width: auto;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.admin-small {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+}
+
+.admin-hint,
+.admin-readonly {
+    color: var(--tblr-muted);
+    font-size: 0.85rem;
+}
+
+input.admin-readonly {
+    background-color: var(--tblr-bg-surface-secondary, var(--tblr-light));
+    font-size: 1rem;
+    cursor: not-allowed;
+}
+
+.admin-preview {
+    display: block;
+    max-height: 100px;
+    margin-top: 0.5rem;
+}
+
+.admin-code {
+    font-family: var(--tblr-font-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.875rem;
+}
+
+.admin-raw {
+    max-width: 48rem;
+    overflow: auto;
+    margin: 0;
+    padding: 0.6rem;
+    border-radius: 4px;
+    background: var(--tblr-bg-surface-secondary, var(--tblr-light));
+    font-size: 0.8rem;
+}
+
+/* Dashboard and tools */
+.admin-stats .stat-value {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.admin-stats .stat-label {
+    color: var(--tblr-muted);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.admin-tools .card-title {
+    font-size: 1rem;
+}
+
+.admin-system-info th,
+.admin-system-info td {
+    padding: 0.5rem 0.75rem;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.admin-system-info th {
+    width: 38%;
+    font-weight: 600;
+}
+
+.admin-system-card .admin-system-info th,
+.admin-system-card .admin-system-info td {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    line-height: 1.25;
+}
+
+.admin-system-card .card-body,
+.admin-system-card .card-footer {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.admin-modal {
+    --tblr-modal-width: 720px;
+    position: fixed;
+    inset: 0;
+    z-index: 1055;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgb(0 0 0 / 40%);
+}
+
+.admin-modal[hidden] {
+    display: none;
+}
+
+.admin-modal .modal-dialog {
+    max-height: 100%;
+    margin: 0;
+    overflow-y: auto;
+}
+
+.admin-modal .modal-content {
+    background-color: var(--tblr-bg-surface, var(--tblr-body-bg, #fff));
+    color: var(--tblr-body-color, inherit);
+}
+
+.admin-modal .modal-header {
+    padding: 1rem 3.5rem 1rem 1.25rem;
+    border-bottom: 1px solid var(--tblr-border-color, transparent);
+}
+
+.admin-modal .modal-header .btn-close {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 2rem;
+    height: 2rem;
+    margin: 0;
+    padding: 0;
+}
+
+.admin-modal .modal-body {
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.admin-modal .admin-system-info th {
+    white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+    .admin-modal .admin-system-info th {
+        white-space: normal;
+    }
+}
+
+/* Login */
+.admin-login-card {
+    max-width: 26rem;
+}
+
+.admin-login-card .avatar .admin-icon {
+    width: 1.6rem;
+    height: 1.6rem;
+}
+
+/* Frontend bar */
+.admin-bar {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: #1f2d3d;
+    color: #fff;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+    font: 13px/1.45 system-ui, sans-serif;
+    z-index: 9999;
+}
+
+.admin-bar a {
+    color: #fff;
+}
+
+.admin-bar form {
+    margin: 0;
+}
+
+.admin-bar button {
+    border: 0;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+}
+
+@media (max-width: 48rem) {
+    .admin-field-label {
+        padding-top: 0;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .btn-sm .admin-action-label {
+        display: none;
+    }
+
+    .admin-table .admin-actions {
+        gap: 0.25rem;
+    }
+}

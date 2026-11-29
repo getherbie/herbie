@@ -1,0 +1,1948 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\plugins\admin;
+
+use herbie\AbstractPlugin;
+use herbie\Alias;
+use herbie\Cache;
+use herbie\Config;
+use herbie\events\LayoutRenderedEvent;
+use herbie\PageRepositoryInterface;
+use herbie\PageWriterInterface;
+use herbie\Plugin;
+use herbie\Translator;
+use herbie\TwigRenderer;
+use herbie\UrlManager;
+use InvalidArgumentException;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
+use Symfony\Component\Yaml\Yaml;
+use Throwable;
+use Twig\TwigFunction;
+
+#[Plugin('admin')]
+final class AdminPlugin extends AbstractPlugin
+{
+    public const string VERSION = '0.1.0';
+
+    private const array FIELD_GROUPS = ['General', 'Layout', 'Tags', 'Media', 'Info'];
+
+    private const array LABEL_KEYS = [
+        'Title' => 'title',
+        'Menu title' => 'menuTitle',
+        'Date' => 'date',
+        'Redirect' => 'redirect',
+        'Excerpt' => 'excerpt',
+        'Hide in menus' => 'hideInMenus',
+        'Layout' => 'layout',
+        'Type' => 'type',
+        'Format' => 'format',
+        'Keep extension' => 'keepExtension',
+        'Content type' => 'contentType',
+        'Tags' => 'tags',
+        'Categories' => 'categories',
+        'Authors' => 'authors',
+        'Path' => 'path',
+        'General' => 'groupGeneral',
+        'Media' => 'navMedia',
+        'Info' => 'groupInfo',
+        'Content' => 'content',
+        'YYYY-MM-DD' => 'datePlaceholder',
+        '[Default]' => 'defaultOption',
+        'Markdown' => 'optionMarkdown',
+        'reStructuredText' => 'optionRst',
+        'Textile' => 'optionTextile',
+        'Raw' => 'optionRaw',
+        'Text' => 'typeText',
+        'Textarea' => 'typeTextarea',
+        'Checkbox' => 'typeCheckbox',
+        'Multi text' => 'typeMultitext',
+        'YAML' => 'typeYaml',
+        'Dropdown' => 'typeDropdown',
+        'Radio list' => 'typeRadiolist',
+        'Checkbox list' => 'typeCheckboxlist',
+        'Matrix' => 'typeMatrix',
+        'Label' => 'typeLabel',
+        'Page layout' => 'typePageLayout',
+        'Page format' => 'typePageFormat',
+        'Media image' => 'typeMediaImage',
+    ];
+
+    private const array MESSAGE_KEYS = [
+        'Unauthorized.' => 'unauthorized',
+        'Not found.' => 'notFound',
+        'Invalid CSRF token.' => 'invalidCsrf',
+        'Page not found.' => 'pageNotFound',
+        'Data file not found.' => 'dataNotFound',
+        'Data file is not valid YAML.' => 'invalidYaml',
+        'Data file is not a list of records.' => 'notRecordList',
+        'No file uploaded.' => 'noUpload',
+        'Unsupported language.' => 'unsupportedLanguage',
+        'A data file with this name already exists.' => 'dataNameExists',
+        'A data file must contain a YAML mapping or list.' => 'dataNotMapping',
+        'Data file could not be deleted.' => 'dataDeleteFailed',
+        'Data file could not be written.' => 'dataWriteFailed',
+        'Data file could not be saved.' => 'dataSaveFailed',
+        'Invalid data file name.' => 'invalidDataName',
+        'Data file points outside of the data directory.' => 'dataOutsideRoot',
+        'Data schema is empty.' => 'schemaEmpty',
+        'Invalid field key.' => 'invalidFieldKey',
+        'Duplicate field key.' => 'duplicateFieldKey',
+        'Invalid field type.' => 'invalidFieldType',
+        'Invalid field group.' => 'invalidFieldGroup',
+        'Invalid field options.' => 'invalidFieldOptions',
+        'Invalid matrix fields.' => 'invalidMatrixFields',
+        'Data schema already exists.' => 'schemaExists',
+        'Invalid layout file name.' => 'invalidLayoutFile',
+        'Layout file not found.' => 'layoutFileMissing',
+        'Layout already exists.' => 'layoutExists',
+        'Invalid layout segment.' => 'invalidSegment',
+        'Site config not found.' => 'siteConfigNotFound',
+        'Site config section not found.' => 'siteConfigSectionMissing',
+        'Site config section not closed.' => 'siteConfigSectionMissing',
+        'Site config could not be written.' => 'siteConfigWriteFailed',
+        'Invalid cache target.' => 'invalidCacheTarget',
+        'Invalid image cache path.' => 'invalidImageCachePath',
+        'Image cache could not be cleared.' => 'imageCacheClearFailed',
+        'Web assets could not be cleared.' => 'assetsClearFailed',
+        'Twig cache could not be cleared.' => 'twigCacheClearFailed',
+        'Invalid folder name.' => 'invalidFolderName',
+        'This name is already in use.' => 'nameInUse',
+        'Folder could not be created.' => 'folderCreateFailed',
+        'Only empty folders can be deleted.' => 'folderNotEmpty',
+        'Folder could not be deleted.' => 'folderDeleteFailed',
+        'Media file could not be deleted.' => 'mediaDeleteFailed',
+        'The upload failed.' => 'uploadFailed',
+        'The file is too large.' => 'fileTooLarge',
+        'This file extension is not allowed.' => 'extensionNotAllowed',
+        'A file with this name already exists.' => 'fileExists',
+        'Invalid directory path.' => 'invalidDirectory',
+        'Directory does not exist or is outside of the media root.' => 'directoryOutsideRoot',
+        'Invalid file name.' => 'invalidFileName',
+        'A page with this name already exists.' => 'pageExists',
+        'Page directory could not be created.' => 'pageDirFailed',
+        'Page could not be moved.' => 'pageMoveFailed',
+        'Page could not be deleted.' => 'pageDeleteFailed',
+        'Invalid parent path.' => 'invalidParentPath',
+        'Invalid page file name.' => 'invalidPageFileName',
+        'Invalid page extension.' => 'invalidPageExtension',
+        'Page id must start with @page/.' => 'pageIdPrefix',
+        'Invalid page id.' => 'invalidPageId',
+        'Page id points outside of the page root.' => 'pageIdOutsideRoot',
+        'Invalid segment name or content.' => 'invalidSegment',
+        'Invalid user name.' => 'invalidUserName',
+        'Invalid password hash.' => 'invalidPasswordHash',
+        'User already exists.' => 'userExists',
+        'User not found.' => 'userNotFound',
+        'Temporary page file could not be created.' => 'tempFileFailed',
+        'Page could not be written.' => 'pageWriteFailed',
+        'Page could not be saved.' => 'pageSaveFailed',
+    ];
+
+    /** Messages that belong to a specific form control. */
+    private const array ERROR_FIELD_KEYS = [
+        'Invalid data file name.' => 'name',
+        'A data file with this name already exists.' => 'name',
+        'Data schema already exists.' => 'name',
+        'Data file points outside of the data directory.' => 'name',
+        'Invalid field key.' => 'schema',
+        'Duplicate field key.' => 'schema',
+        'Invalid field type.' => 'schema',
+        'Invalid field options.' => 'schema',
+        'Invalid matrix fields.' => 'schema',
+        'Data schema is empty.' => 'schema',
+        'Invalid parent path.' => 'parent',
+        'Invalid page file name.' => 'filename',
+        'Invalid page extension.' => 'filename',
+        'Page id must start with @page/.' => 'filename',
+        'Invalid page id.' => 'filename',
+        'Page id points outside of the page root.' => 'filename',
+        'Invalid segment name or content.' => 'segments',
+        'Current password is incorrect.' => 'currentPassword',
+        'The new password must not be empty.' => 'newPassword',
+        'The new passwords do not match.' => 'confirmPassword',
+    ];
+
+    private Session $session;
+    private readonly PageRepositoryInterface $pageRepository;
+    private PageService $pages;
+    private DataService $data;
+    private DataSchemaService $dataSchema;
+    private MediaService $media;
+    private ToolsService $tools;
+    private FieldService $fields;
+    private LayoutService $layoutService;
+    private bool $frontendBar;
+    private string $activeSection = '';
+    private Translator $translator;
+    private string $messagesPath;
+    private string $currentLanguage;
+
+    public function __construct(
+        private readonly Config $config,
+        Alias $alias,
+        Cache $cache,
+        PageRepositoryInterface $pageRepository,
+        PageWriterInterface $pageWriter,
+        private readonly ResponseFactoryInterface $responseFactory,
+        private readonly TwigRenderer $twigRenderer,
+        private readonly UrlManager $urlManager,
+    ) {
+        $this->pageRepository = $pageRepository;
+        $defaultLanguage = $config->getAsString('plugins.admin.language')
+            ?: $config->getAsString('language', 'de');
+        $this->messagesPath = $alias->get('@plugin/admin/messages');
+        $this->session = new Session(
+            $config->getAsArray('plugins.admin.credentials'),
+            $config->getAsInt('plugins.admin.sessionTimeout', 1800),
+            $defaultLanguage,
+        );
+        $this->translator = $this->createTranslator($defaultLanguage);
+        $this->currentLanguage = $defaultLanguage;
+        $this->pages = new PageService($pageRepository, $pageWriter);
+        $this->data = new DataService($alias);
+        $this->dataSchema = new DataSchemaService($alias);
+        $this->layoutService = new LayoutService($alias, $config);
+        $this->media = new MediaService($alias, $config);
+        $this->tools = new ToolsService($cache, $this->data, $alias, $this->config);
+        // "show_raw_data" is the name used by the 2.x admin config.
+        $showRawData = $config->getAsBool('plugins.admin.showRawData')
+            || $config->get('plugins.admin.show_raw_data') === true;
+        $this->fields = new FieldService(
+            $config->getAsArray('plugins.admin.fields'),
+            $config->getAsArray('plugins.admin.layouts'),
+            $config->getAsArray('plugins.admin.data'),
+            $showRawData,
+        );
+        $this->frontendBar = $config->getAsBool('plugins.admin.frontendBar', true);
+    }
+
+    #[\Override]
+    public function routeMiddlewares(): array
+    {
+        return [['^admin(/|$)', $this->handle(...)]];
+    }
+
+    #[\Override]
+    public function eventListeners(): array
+    {
+        return [[LayoutRenderedEvent::class, $this->onLayoutRendered(...)]];
+    }
+
+    #[\Override]
+    public function twigFunctions(): array
+    {
+        return [
+            new TwigFunction('admin_t', $this->translate(...)),
+            new TwigFunction('admin_icon', $this->icon(...), ['is_safe' => ['html']]),
+            new TwigFunction('admin_file_icon', $this->fileIcon(...), ['is_safe' => ['html']]),
+            new TwigFunction('admin_media_url', $this->mediaUrl(...)),
+        ];
+    }
+
+    public function translate(string $key, array $params = []): string
+    {
+        return $this->translator->t('admin', $key, $params);
+    }
+
+    private function createTranslator(string $language): Translator
+    {
+        $translator = new Translator($language);
+        $translator->addPath('admin', $this->messagesPath);
+        return $translator->init();
+    }
+
+    private function applyLanguage(): void
+    {
+        $language = $this->session->language();
+        if ($language === $this->currentLanguage) {
+            return;
+        }
+        $this->translator = $this->createTranslator($language);
+        $this->currentLanguage = $language;
+    }
+
+    private function translateLabel(string $value): string
+    {
+        $key = self::LABEL_KEYS[$value] ?? '';
+        return $key === '' ? $value : $this->translate($key);
+    }
+
+    /** @param array<string, mixed> $fields */
+    private function localizeFields(array $fields): array
+    {
+        foreach ($fields as &$field) {
+            if (!is_array($field)) {
+                continue;
+            }
+            foreach (['label', 'placeholder', 'hint', 'group'] as $property) {
+                if (isset($field[$property]) && is_string($field[$property])) {
+                    $field[$property] = $this->translateLabel($field[$property]);
+                }
+            }
+            foreach (['items', 'resolvedItems'] as $list) {
+                if (!is_array($field[$list] ?? null)) {
+                    continue;
+                }
+                foreach ($field[$list] as &$label) {
+                    if (is_string($label)) {
+                        $label = $this->translateLabel($label);
+                    }
+                }
+                unset($label);
+            }
+        }
+        unset($field);
+        return $fields;
+    }
+
+    /** @return array<int, string> */
+    private function groupLabels(): array
+    {
+        return array_map(fn(string $group): string => $this->translateLabel($group), self::FIELD_GROUPS);
+    }
+
+    private function translateException(Throwable $e): string
+    {
+        $message = $e->getMessage();
+        if (preg_match('/^Invalid value for field "(.+)"\.$/', $message, $matches) === 1) {
+            return $this->translate('invalidValue', ['field' => $matches[1]]);
+        }
+        if (preg_match('/^Invalid YAML value for field "(.+)"\.$/', $message, $matches) === 1) {
+            return $this->translate('invalidYamlValue', ['field' => $matches[1]]);
+        }
+        $key = self::MESSAGE_KEYS[$message] ?? '';
+        return $key === '' ? $message : $this->translate($key);
+    }
+
+    /** @return array<string, string> */
+    private function fieldErrors(Throwable $e): array
+    {
+        $message = $this->translateException($e);
+        $raw = $e->getMessage();
+        if (preg_match('/^Invalid (?:YAML )?value for field "(.+)"\.$/', $raw, $matches) === 1) {
+            $key = $matches[1];
+        } else {
+            $key = self::ERROR_FIELD_KEYS[$raw] ?? '';
+        }
+        if ($key === '') {
+            return ['common' => $message];
+        }
+        return [$key => $message, 'data[' . $key . ']' => $message];
+    }
+
+    /** @param array<int, array<string, mixed>> $rows */
+    private function schemaErrorKey(array $rows, string $message): string
+    {
+        $seen = [];
+        foreach ($rows as $index => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $key = trim((string)($row['key'] ?? ''));
+            $type = (string)($row['type'] ?? 'text');
+            if ($message === 'Invalid field key.' && $key !== '' && preg_match('/^[a-z][a-z0-9_]*$/', $key) !== 1) {
+                return "schema[$index][key]";
+            }
+            if ($message === 'Duplicate field key.' && isset($seen[$key])) {
+                return "schema[$index][key]";
+            }
+            if ($key !== '') {
+                $seen[$key] = true;
+            }
+            if ($message === 'Invalid field type.' && !array_key_exists($type, $this->dataSchema->types())) {
+                return "schema[$index][type]";
+            }
+            if ($message === 'Invalid field options.' && in_array($type, ['dropdownlist', 'radiolist', 'checkboxlist'], true)) {
+                return "schema[$index][items]";
+            }
+            if ($message === 'Invalid matrix fields.' && $type === 'matrix') {
+                return "schema[$index][config]";
+            }
+        }
+        return '';
+    }
+
+    public function icon(string $name): string
+    {
+        $paths = [
+            'pages' => '<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/>',
+            'fields' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+            'layout' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+            'data' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+            'media' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+            'tools' => '<path d="M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4"/><path d="M14.5 5.5l4 4"/><path d="M12 8l-5 -5l-4 4l5 5"/><path d="M7 8l-1.5 1.5"/><path d="M16 12l5 5l-4 4l-5 -5"/><path d="M16 17l-1.5 1.5"/>',
+            'frontend' => '<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v6H4V5h6"/>',
+            'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+            'password' => '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+            'plus' => '<path d="M12 5v14M5 12h14"/>',
+            'plus-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+            'dash-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+            'save' => '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
+            'cancel' => '<path d="M6 6l12 12M18 6L6 18"/>',
+            'edit' => '<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+            'delete' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+            'back' => '<path d="M15 5l-7 7 7 7"/>',
+            'move' => '<path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/>',
+            'folder' => '<path d="M3 6h6l2 2h10v11H3z"/>',
+            'upload' => '<path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/>',
+            'cache' => '<path d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6"/>',
+            'code' => '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
+            'reformat' => '<path d="M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2"/>',
+            'logout' => '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
+            'login' => '<path d="M14 4h5v16h-5M10 8L6 12l4 4M6 12h10"/>',
+            'file' => '<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/>',
+            'filetype-html' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13 8l-2 8"/>',
+            'filetype-markdown' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 16V8l3 3 2-3 2 3 3-3v8"/>',
+            'filetype-text' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+            'filetype-yaml' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 8L6 12l3 4M15 8l3 4-3 4"/>',
+            'arrow-up' => '<path d="M12 20V4m0 0l-6 6m6-6 6 6"/>',
+            'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+            'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+            'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+            'circle-check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+            'moon' => '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
+            'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+        ];
+        $path = $paths[$name] ?? $paths['pages'];
+        return '<svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' . $path . '</svg>';
+    }
+
+    public function fileIcon(string $path): string
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $icon = match ($extension) {
+            'htm', 'html' => 'filetype-html',
+            'md', 'markdown' => 'filetype-markdown',
+            'yaml', 'yml' => 'filetype-yaml',
+            'txt' => 'filetype-text',
+            default => 'file',
+        };
+        return $this->icon($icon);
+    }
+
+    public function mediaUrl(string $path): string
+    {
+        $path = ltrim(str_replace('\\', '/', $path), '/');
+        if ($path === '' || preg_match('~^([a-z][a-z0-9+.-]*:|//)~i', $path) === 1) {
+            return '';
+        }
+        $segments = [];
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                continue;
+            }
+            $segments[] = rawurlencode($segment);
+        }
+        return $segments === [] ? '' : $this->urlManager->createUrl('media/' . implode('/', $segments));
+    }
+
+    public function handle(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface
+    {
+        $this->session->start();
+        $this->applyLanguage();
+        $segments = explode('/', trim($this->urlManager->parseRequest()[0], '/'));
+        array_shift($segments); // "admin"
+        $action = $segments[0] ?? '';
+
+        if ($action === 'language') {
+            return $this->changeLanguage($request);
+        }
+        if ($action === 'login') {
+            return $this->login($request);
+        }
+        if (!$this->session->isLoggedIn()) {
+            return $request->getMethod() === 'GET'
+                ? $this->redirect('login')
+                : $this->error($this->translate('unauthorized'), 401);
+        }
+        if ($action === 'logout') {
+            return $this->logout($request);
+        }
+
+        $this->activeSection = $action;
+
+        return match ($action) {
+            '', 'index' => $this->dashboard(),
+            'password' => $this->passwordAction($request),
+            'pages' => $this->pagesAction($request, $segments[1] ?? 'index'),
+            'fields' => $this->fieldsAction($request, $segments[1] ?? 'index'),
+            'layouts' => $this->layoutsAction($request, $segments[1] ?? 'index'),
+            'users' => $this->usersAction($request, $segments[1] ?? 'index'),
+            'data' => $this->dataAction($request, $segments[1] ?? 'index'),
+            'media' => $this->mediaAction($request, $segments[1] ?? 'index'),
+            'tools' => $this->toolsAction($request, $segments[1] ?? 'index'),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function changeLanguage(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        if (!$this->session->setLanguage((string)($this->body($request)['language'] ?? ''))) {
+            return $this->error($this->translate('unsupportedLanguage'), 400);
+        }
+        $this->applyLanguage();
+        $this->session->flash('success', $this->translate('languageChanged'));
+        return $this->redirect($this->session->isLoggedIn() ? 'index' : 'login');
+    }
+
+    private function login(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($this->session->isLoggedIn()) {
+            return $this->redirect('index');
+        }
+        if ($request->getMethod() === 'GET') {
+            return $this->render('login.twig', []);
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        if ($this->session->login((string)($body['username'] ?? ''), (string)($body['password'] ?? ''))) {
+            $this->applyLanguage();
+            $this->session->flash('success', $this->translate('loginSuccess'));
+            return $this->redirect('index');
+        }
+        return $this->render('login.twig', [
+            'alerts' => [['type' => 'danger', 'message' => $this->translate('loginFailed')]],
+        ], 401);
+    }
+
+    private function logout(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $this->session->logout();
+        $this->session->flash('success', $this->translate('logoutSuccess'));
+        return $this->redirect('login');
+    }
+
+    private function fieldsAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->pageFieldsIndex(),
+            'new' => $this->pageFieldNew($request),
+            'edit' => $this->pageFieldEdit($request),
+            'delete' => $this->pageFieldDelete($request),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function pageFieldsIndex(): ResponseInterface
+    {
+        return $this->render('fields/index.twig', [
+            'fields' => $this->dataSchema->pageFields(),
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $field
+     * @return array<string, string>
+     */
+    private function pageFieldRow(string $key, array $field): array
+    {
+        return [
+            'key' => $key,
+            'label' => (string)($field['label'] ?? ''),
+            'type' => (string)($field['type'] ?? 'text'),
+            'group' => (string)($field['group'] ?? ''),
+            'placeholder' => (string)($field['placeholder'] ?? ''),
+            'hint' => (string)($field['hint'] ?? ''),
+        ];
+    }
+
+    /**
+     * @param array<string, string> $map
+     * @return array<string, string>
+     */
+    private function translateMap(array $map): array
+    {
+        $translated = [];
+        foreach ($map as $key => $label) {
+            $translated[$key] = $this->translateLabel($label);
+        }
+        return $translated;
+    }
+
+    /**
+     * @param array<string, string> $row
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function pageFieldFormContext(array $row, array $errors, string $action, string $heading, bool $editing): array
+    {
+        return [
+            'row' => $row,
+            'errors' => $errors,
+            'formAction' => $action,
+            'heading' => $heading,
+            'editing' => $editing,
+            'types' => $this->translateMap(FieldService::PAGE_TYPES),
+            'groups' => $this->translateMap(array_combine(FieldService::PAGE_GROUPS, FieldService::PAGE_GROUPS)),
+        ];
+    }
+
+    private function pageFieldNew(ServerRequestInterface $request): ResponseInterface
+    {
+        $action = $this->url('fields/new');
+        $heading = $this->translate('addField');
+        if ($request->getMethod() === 'GET') {
+            return $this->render('fields/form.twig', $this->pageFieldFormContext(
+                $this->pageFieldRow('', []),
+                [],
+                $action,
+                $heading,
+                false,
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        try {
+            [$key, $field] = $this->fields->pageField($body);
+            if (array_key_exists($key, $this->dataSchema->pageFields())) {
+                throw new InvalidArgumentException('Duplicate field key.');
+            }
+            $this->dataSchema->savePageField($key, $field);
+        } catch (Throwable $e) {
+            return $this->render('fields/form.twig', $this->pageFieldFormContext(
+                $this->pageFieldRow((string)($body['key'] ?? ''), $body),
+                $this->pageFieldErrors($e),
+                $action,
+                $heading,
+                false,
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate('fieldSaved'));
+        return $this->redirect('fields/index');
+    }
+
+    private function pageFieldEdit(ServerRequestInterface $request): ResponseInterface
+    {
+        $key = trim((string)($this->query($request)['key'] ?? $this->body($request)['key'] ?? ''));
+        $fields = $this->dataSchema->pageFields();
+        if ($key === '' || !isset($fields[$key]) || !is_array($fields[$key])) {
+            return $this->error($this->translate('fieldNotFound'), 404);
+        }
+        $action = $this->url('fields/edit') . '?key=' . urlencode($key);
+        $heading = $this->translate('editField');
+        if ($request->getMethod() === 'GET') {
+            return $this->render('fields/form.twig', $this->pageFieldFormContext(
+                $this->pageFieldRow($key, $fields[$key]),
+                [],
+                $action,
+                $heading,
+                true,
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        try {
+            [$postedKey, $field] = $this->fields->pageField($body);
+            if ($postedKey !== $key) {
+                throw new InvalidArgumentException('Invalid field key.');
+            }
+            if (!$this->dataSchema->updatePageField($key, $field)) {
+                throw new RuntimeException('Site config section not found.');
+            }
+        } catch (Throwable $e) {
+            return $this->render('fields/form.twig', $this->pageFieldFormContext(
+                $this->pageFieldRow($key, $body),
+                $this->pageFieldErrors($e),
+                $action,
+                $heading,
+                true,
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate('fieldSaved'));
+        return $this->redirect('fields/index');
+    }
+
+    /** @return array<string, string> */
+    private function pageFieldErrors(Throwable $e): array
+    {
+        $key = match ($e->getMessage()) {
+            'Invalid field key.', 'Duplicate field key.' => 'key',
+            'Invalid field type.' => 'type',
+            'Invalid field group.' => 'group',
+            default => 'common',
+        };
+        return [$key => $this->translateException($e)];
+    }
+
+    private function pageFieldDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $key = trim((string)($this->body($request)['key'] ?? ''));
+        if ($key === '' || !$this->dataSchema->removePageField($key)) {
+            return $this->error($this->translate('fieldNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate('fieldDeleted'));
+        return $this->redirect('fields/index');
+    }
+
+    private function layoutsAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->layoutsIndex(),
+            'new' => $this->layoutForm($request, ''),
+            'edit' => $this->layoutForm($request, $this->layoutFile($request)),
+            'delete' => $this->layoutDelete($request),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function layoutsIndex(): ResponseInterface
+    {
+        $layouts = [];
+        foreach ($this->dataSchema->layouts() as $file => $layout) {
+            if (!is_array($layout)) {
+                continue;
+            }
+            $layouts[] = [
+                'file' => (string)$file,
+                'segments' => $this->layoutSegments($layout),
+                'exists' => $this->layoutService->exists((string)$file),
+            ];
+        }
+        return $this->render('layouts/index.twig', ['layouts' => $layouts]);
+    }
+
+    private function layoutFile(ServerRequestInterface $request): string
+    {
+        return trim((string)($this->query($request)['file'] ?? $this->body($request)['file'] ?? ''));
+    }
+
+    /**
+     * @param array<int, array{key: string, label: string}> $segments
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function layoutFormContext(
+        string $file,
+        array $segments,
+        array $errors,
+        string $action,
+        string $heading,
+        bool $editing,
+    ): array {
+        return [
+            'file' => $file,
+            'segments' => $segments,
+            'errors' => $errors,
+            'formAction' => $action,
+            'heading' => $heading,
+            'editing' => $editing,
+        ];
+    }
+
+    private function layoutForm(ServerRequestInterface $request, string $file): ResponseInterface
+    {
+        $editing = $file !== '';
+        $layouts = $this->dataSchema->layouts();
+        if ($editing && (!isset($layouts[$file]) || !is_array($layouts[$file]))) {
+            return $this->error($this->translate('layoutNotFound'), 404);
+        }
+        $action = $this->url($editing ? 'layouts/edit' : 'layouts/new');
+        if ($editing) {
+            $action .= '?file=' . urlencode($file);
+        }
+        $heading = $this->translate($editing ? 'editLayout' : 'addLayout');
+        if ($request->getMethod() === 'GET') {
+            $segments = $editing
+                ? $this->layoutSegments($layouts[$file])
+                : [['key' => '', 'label' => $this->translateLabel('Content')]];
+            return $this->render('layouts/form.twig', $this->layoutFormContext(
+                $file,
+                $segments,
+                [],
+                $action,
+                $heading,
+                $editing,
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        try {
+            [$postedFile, $layout] = $this->layoutService->layout($body);
+            if ($editing && $postedFile !== $file) {
+                throw new InvalidArgumentException('Invalid layout file name.');
+            }
+            if (!$editing && array_key_exists($postedFile, $layouts)) {
+                throw new InvalidArgumentException('Layout already exists.');
+            }
+            if ($editing) {
+                if (!$this->dataSchema->updateLayout($file, $layout)) {
+                    throw new RuntimeException('Site config section not found.');
+                }
+            } else {
+                $this->dataSchema->saveLayout($postedFile, $layout);
+            }
+        } catch (Throwable $e) {
+            return $this->render('layouts/form.twig', $this->layoutFormContext(
+                $editing ? $file : (string)($body['file'] ?? ''),
+                $this->postedSegmentRows($body),
+                $this->layoutErrors($e),
+                $action,
+                $heading,
+                $editing,
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate('layoutSaved'));
+        return $this->redirect('layouts/index');
+    }
+
+    /** @param array<string, mixed> $body */
+    private function postedSegmentRows(array $body): array
+    {
+        $posted = is_array($body['segments'] ?? null) ? array_values($body['segments']) : [];
+        $rows = [];
+        foreach ($posted as $row) {
+            if (is_array($row)) {
+                $rows[] = [
+                    'key' => (string)($row['key'] ?? ''),
+                    'label' => (string)($row['label'] ?? ''),
+                ];
+            }
+        }
+        return $rows === [] ? [['key' => '', 'label' => '']] : $rows;
+    }
+
+    /**
+     * @param array<string, mixed> $layout
+     * @return array<int, array{key: string, label: string}>
+     */
+    private function layoutSegments(array $layout): array
+    {
+        $segments = $layout['segments'] ?? [];
+        $rows = [];
+        foreach (is_array($segments) ? $segments : [] as $key => $label) {
+            $rows[] = [
+                'key' => (string)$key,
+                'label' => $this->translateLabel(is_scalar($label) ? (string)$label : (string)$key),
+            ];
+        }
+        return $rows === [] ? [['key' => '', 'label' => $this->translateLabel('Content')]] : $rows;
+    }
+
+    /** @return array<string, string> */
+    private function layoutErrors(Throwable $e): array
+    {
+        $key = match ($e->getMessage()) {
+            'Invalid layout file name.', 'Layout file not found.', 'Layout already exists.' => 'file',
+            'Invalid layout segment.' => 'segments',
+            default => 'common',
+        };
+        return [$key => $this->translateException($e)];
+    }
+
+    private function layoutDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $file = $this->layoutFile($request);
+        if ($file === '' || !$this->dataSchema->removeLayout($file)) {
+            return $this->error($this->translate('layoutNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate('layoutDeleted'));
+        return $this->redirect('layouts/index');
+    }
+
+    private function usersAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->usersIndex(),
+            'new' => $this->userForm($request, ''),
+            'edit' => $this->userForm($request, $this->userFromRequest($request)),
+            'delete' => $this->userDelete($request),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function usersIndex(): ResponseInterface
+    {
+        $users = [];
+        foreach ($this->dataSchema->users() as $username => $user) {
+            $users[] = [
+                'user' => (string)$username,
+                'language' => $user['language'],
+            ];
+        }
+        return $this->render('users/index.twig', [
+            'users' => $users,
+            'languages' => Languages::all(),
+            'currentUser' => $this->session->user(),
+        ]);
+    }
+
+    private function userFromRequest(ServerRequestInterface $request): string
+    {
+        return trim((string)($this->query($request)['user'] ?? $this->body($request)['user'] ?? ''));
+    }
+
+    /**
+     * @param array<string, string> $row
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function userFormContext(array $row, array $errors, string $action, string $heading, bool $editing): array
+    {
+        return [
+            'row' => $row,
+            'errors' => $errors,
+            'formAction' => $action,
+            'heading' => $heading,
+            'editing' => $editing,
+            'languages' => Languages::all(),
+        ];
+    }
+
+    /** @param array{password: string, language: string} $user */
+    private function userFormRow(string $username, array $user): array
+    {
+        return [
+            'user' => $username,
+            'language' => $user['language'],
+        ];
+    }
+
+    private function userForm(ServerRequestInterface $request, string $username): ResponseInterface
+    {
+        $editing = $username !== '';
+        $users = $this->dataSchema->users();
+        if ($editing && !isset($users[$username])) {
+            return $this->error($this->translate('userNotFound'), 404);
+        }
+        $action = $this->url($editing ? 'users/edit' : 'users/new');
+        if ($editing) {
+            $action .= '?user=' . urlencode($username);
+        }
+        $heading = $this->translate($editing ? 'editUser' : 'addUser');
+        if ($request->getMethod() === 'GET') {
+            return $this->render('users/form.twig', $this->userFormContext(
+                $editing
+                    ? $this->userFormRow($username, $users[$username])
+                    : ['user' => '', 'language' => $this->session->language()],
+                [],
+                $action,
+                $heading,
+                $editing,
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        try {
+            [$postedUser, $user] = UserService::fromForm($body, $editing ? $users[$username]['password'] : '');
+            if ($editing && $postedUser !== $username) {
+                throw new InvalidArgumentException('Invalid user name.');
+            }
+            if (!$editing && array_key_exists($postedUser, $users)) {
+                throw new InvalidArgumentException('User already exists.');
+            }
+            if ($editing && !$this->dataSchema->updateUser($username, $user)) {
+                throw new RuntimeException('Site config section not found.');
+            }
+            if (!$editing) {
+                $this->dataSchema->saveUser($postedUser, $user);
+            }
+        } catch (Throwable $e) {
+            return $this->render('users/form.twig', $this->userFormContext(
+                ['user' => (string)($body['user'] ?? ''), 'language' => (string)($body['language'] ?? '')],
+                $this->userErrors($e),
+                $action,
+                $heading,
+                $editing,
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate('userSaved'));
+        return $this->redirect('users/index');
+    }
+
+    /** @return array<string, string> */
+    private function userErrors(Throwable $e): array
+    {
+        $key = match ($e->getMessage()) {
+            'Invalid user name.', 'User already exists.' => 'user',
+            'Unsupported language.' => 'language',
+            'The new password must not be empty.' => 'password',
+            'The new passwords do not match.' => 'confirmPassword',
+            default => 'common',
+        };
+        return [$key => $this->translateException($e)];
+    }
+
+    private function userDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $username = trim((string)($this->body($request)['user'] ?? ''));
+        $users = $this->dataSchema->users();
+        if ($username === '' || !isset($users[$username])) {
+            return $this->error($this->translate('userNotFound'), 404);
+        }
+        if ($username === $this->session->user()) {
+            return $this->error($this->translate('cannotDeleteOwnUser'), 400);
+        }
+        if (count($users) <= 1) {
+            return $this->error($this->translate('cannotDeleteLastUser'), 400);
+        }
+        if (!$this->dataSchema->removeUser($username)) {
+            return $this->error($this->translate('userNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate('userDeleted'));
+        return $this->redirect('users/index');
+    }
+
+    private function passwordAction(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() === 'GET') {
+            return $this->render('password.twig', ['errors' => []]);
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $current = (string)($body['currentPassword'] ?? '');
+        $new = (string)($body['newPassword'] ?? '');
+        $confirm = (string)($body['confirmPassword'] ?? '');
+        $errors = [];
+        if (!$this->session->verifyPassword($current)) {
+            $errors['currentPassword'] = $this->translate('currentPasswordInvalid');
+        }
+        if ($new === '') {
+            $errors['newPassword'] = $this->translate('passwordEmpty');
+        } elseif ($confirm !== $new) {
+            $errors['confirmPassword'] = $this->translate('passwordMismatch');
+        }
+        if ($errors !== []) {
+            return $this->render('password.twig', ['errors' => $errors], 400);
+        }
+        try {
+            $this->dataSchema->saveCredential(
+                $this->session->user(),
+                password_hash($new, PASSWORD_DEFAULT),
+            );
+        } catch (Throwable $e) {
+            $errors = $this->fieldErrors($e);
+            return $this->render('password.twig', ['errors' => $errors], 400);
+        }
+        $this->session->flash('success', $this->translate('passwordChanged'));
+        return $this->redirect('index');
+    }
+
+    private function dashboard(): ResponseInterface
+    {
+        $media = $this->media->counts();
+        return $this->render('dashboard.twig', [
+            'stats' => [
+                'pages' => count($this->pages->all()),
+                'data' => count($this->data->all()),
+                'media' => $media['files'],
+                'folders' => $media['folders'],
+            ],
+            'version' => self::VERSION,
+        ]);
+    }
+
+    private function pagesAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->render('pages/index.twig', ['pages' => $this->pages->all()]),
+            'new' => $this->pageForm($request, ''),
+            'edit' => $this->pageForm($request, $this->id($request)),
+            'move' => $this->pageMove($request),
+            'delete' => $this->pageDelete($request),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function pageForm(ServerRequestInterface $request, string $id): ResponseInterface
+    {
+        $isNew = $id === '';
+        if ($request->getMethod() === 'GET') {
+            $values = $isNew ? $this->emptyPageValues() : $this->pageValues($id);
+            if ($values === null) {
+                return $this->error($this->translate('pageNotFound'), 404);
+            }
+            return $this->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $values = $this->pageFormValues($this->body($request));
+        if (!$isNew && $this->pages->find($id) === null) {
+            return $this->error($this->translate('pageNotFound'), 404);
+        }
+        $title = $values['data']['title'] ?? '';
+        $errors = [];
+        $required = $this->translate('requiredFields');
+        if (!is_string($title) || trim($title) === '') {
+            $errors['title'] = $required;
+            $errors['data[title]'] = $required;
+        }
+        if ($isNew && $values['filename'] === '') {
+            $errors['filename'] = $required;
+        }
+        if ($errors !== []) {
+            return $this->render('pages/form.twig', $this->pageContext(
+                $values,
+                $id,
+                $errors,
+                $isNew,
+            ), 400);
+        }
+        try {
+            $data = $this->pageData($values);
+            if ($isNew) {
+                $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
+            } else {
+                $this->pages->update($id, $data, $this->pageSegments($values));
+            }
+        } catch (Throwable $e) {
+            return $this->render('pages/form.twig', $this->pageContext(
+                $values,
+                $id,
+                $this->fieldErrors($e),
+                $isNew,
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate($isNew ? 'pageCreated' : 'pageUpdated'));
+        return $this->redirect('pages/index');
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function pageContext(array $values, string $id, array $errors, bool $isNew): array
+    {
+        return [
+            'values' => $values,
+            'id' => $id,
+            'errors' => $errors,
+            'action' => $this->url($isNew ? 'pages/new' : 'pages/edit'),
+            'fields' => $this->fieldDefinitions(),
+            'fieldGroups' => $this->groupLabels(),
+            'showRawData' => $this->fields->showRawData(),
+        ];
+    }
+
+    /** @return array{filename: string, parent: string} */
+    private function pageLocation(string $id): array
+    {
+        if (!str_starts_with($id, '@page/')) {
+            return ['filename' => '', 'parent' => ''];
+        }
+        $relative = substr($id, 6);
+        $parent = dirname($relative);
+        return [
+            'filename' => basename($relative),
+            'parent' => $parent === '.' || $parent === '/' ? '' : $parent,
+        ];
+    }
+
+    private function pageMove(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() === 'GET') {
+            $id = $this->id($request);
+            if ($id === '' || $this->pages->find($id) === null) {
+                return $this->error($this->translate('pageNotFound'), 404);
+            }
+            $location = $this->pageLocation($id);
+            return $this->render('pages/move.twig', [
+                'id' => $id,
+                'filename' => $location['filename'],
+                'parent' => $location['parent'],
+                'action' => $this->url('pages/move'),
+                'hasChildren' => $this->pages->hasChildren($id),
+            ]);
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $id = (string)($body['id'] ?? '');
+        if ($id === '' || $this->pages->find($id) === null) {
+            return $this->error($this->translate('pageNotFound'), 404);
+        }
+        if ($this->pages->hasChildren($id)) {
+            return $this->error($this->translate('pageHasChildrenMove'), 409);
+        }
+        try {
+            $this->pages->move($id, (string)($body['parent'] ?? ''), (string)($body['filename'] ?? ''));
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('pageMoved'));
+        return $this->redirect('pages/index');
+    }
+
+    private function pageDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $id = (string)($this->body($request)['id'] ?? '');
+        if ($id === '' || $this->pages->find($id) === null) {
+            return $this->error($this->translate('pageNotFound'), 404);
+        }
+        if ($this->pages->hasChildren($id)) {
+            return $this->error($this->translate('pageHasChildren'), 409);
+        }
+        try {
+            $this->pages->delete($id);
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('pageDeleted'));
+        return $this->redirect('pages/index');
+    }
+
+    /**
+     * @return array{
+     *     id: string, parent: string, filename: string,
+     *     data: array<string, mixed>, unconfigured: array<string, mixed>,
+     *     content: string, segments: array<int, array{key: string, label: string, content: string}>
+     * }
+     */
+    private function emptyPageValues(): array
+    {
+        return [
+            'id' => '',
+            'parent' => '',
+            'filename' => '',
+            'data' => $this->fields->emptyValues($this->fields->fields()),
+            'unconfigured' => [],
+            'content' => '',
+            'segments' => [],
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function pageValues(string $id): ?array
+    {
+        $page = $this->pages->find($id);
+        if ($page === null) {
+            return null;
+        }
+        $values = $this->emptyPageValues();
+        $data = is_array($page['data'] ?? null) ? $page['data'] : [];
+        $configured = $this->fields->fields();
+        foreach ($configured as $key => $field) {
+            if (array_key_exists($key, $data)) {
+                $values['data'][$key] = $data[$key];
+            }
+        }
+        $known = ['title', 'menu_title', 'layout', 'type', 'date', 'redirect', 'hidden', 'format', 'path', 'modified', 'route', 'parent_route', 'id', 'parent_id', 'created', 'cached', 'twig'];
+        foreach ($data as $key => $value) {
+            if (!array_key_exists($key, $configured) && !in_array($key, $known, true)) {
+                $values['unconfigured'][$key] = $value;
+            }
+        }
+        if (str_starts_with($id, '@page/')) {
+            $relative = substr($id, 6);
+            $values['filename'] = basename($relative);
+            $parent = dirname($relative);
+            $values['parent'] = $parent === '.' || $parent === '/' ? '' : $parent;
+        }
+        $segments = is_array($page['segments'] ?? null) ? $page['segments'] : [];
+        $values['content'] = is_string($segments['default'] ?? null) ? $segments['default'] : '';
+        $layout = is_string($data['layout'] ?? null) ? $data['layout'] : '';
+        $labels = $this->fields->segmentLabels($layout);
+        foreach ($labels as $key => $label) {
+            $values['segments'][] = [
+                'key' => $key,
+                'label' => $this->translateLabel($label),
+                'content' => is_string($segments[$key] ?? null) ? $segments[$key] : '',
+            ];
+        }
+        foreach ($segments as $key => $content) {
+            $key = (string)$key;
+            if ($key === 'default' || array_key_exists($key, $labels) || !is_string($content)) {
+                continue;
+            }
+            $values['segments'][] = ['key' => $key, 'label' => $key, 'content' => $content];
+        }
+        return $values;
+    }
+
+    /** @param array<string, mixed> $body */
+    private function pageFormValues(array $body): array
+    {
+        $values = $this->emptyPageValues();
+        $values['id'] = is_string($body['id'] ?? null) ? $body['id'] : '';
+        $values['parent'] = is_string($body['parent'] ?? null) ? $body['parent'] : '';
+        $values['filename'] = is_string($body['filename'] ?? null) ? $body['filename'] : '';
+        $postedData = is_array($body['data'] ?? null) ? $body['data'] : [];
+        $values['data'] = $this->fields->values($this->fieldDefinitions(), $postedData);
+        $values['unconfigured'] = $this->decodeMap($body['unconfigured'] ?? []);
+        $postedSegments = is_array($body['segments'] ?? null) ? $body['segments'] : [];
+        foreach ($postedSegments as $key => $segment) {
+            $key = (string)$key;
+            if (!is_array($segment)) {
+                continue;
+            }
+            $values['segments'][] = [
+                'key' => $key,
+                'label' => is_string($segment['label'] ?? null) ? $segment['label'] : $key,
+                'content' => is_string($segment['content'] ?? null) ? $segment['content'] : '',
+            ];
+        }
+        return $values;
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    private function pageData(array $values): array
+    {
+        $data = array_filter(
+            $values['data'],
+            static fn(mixed $value): bool => $value !== '' && $value !== [] && $value !== null,
+        );
+        return array_replace($data, $values['unconfigured']);
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    private function pageSegments(array $values): array
+    {
+        $segments = [];
+        foreach ($values['segments'] as $segment) {
+            $key = trim($segment['key']);
+            if ($key === '') {
+                $key = 'default';
+            }
+            if (preg_match('/^[A-Za-z0-9_-]+$/', $key) === 1) {
+                $segments[$key] = $segment['content'];
+            }
+        }
+        if (!isset($segments['default'])) {
+            $segments['default'] = $values['content'];
+        }
+        return $segments;
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private function fieldDefinitions(): array
+    {
+        return $this->localizeFields($this->fields->withItems($this->fields->fields(), $this->imageFiles()));
+    }
+
+    /** @return array<int, string> */
+    private function imageFiles(): array
+    {
+        $files = [];
+        foreach ($this->media->all()['files'] as $file) {
+            $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            if (in_array($extension, ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'], true)) {
+                $files[] = $file['name'];
+            }
+        }
+        return $files;
+    }
+
+    private function dataAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->dataIndex(),
+            'remove_orphan' => $this->dataRemoveOrphan($request),
+            'create_empty' => $this->dataCreateEmpty($request),
+            'edit_orphan' => $this->dataEditOrphan($request),
+            'new' => $this->dataNew($request),
+            'edit' => $this->dataForm($request, (string)($this->query($request)['name'] ?? '')),
+            'delete' => $this->dataDelete($request),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function dataIndex(): ResponseInterface
+    {
+        $files = $this->data->all();
+        return $this->render('data/index.twig', [
+            'files' => $files,
+            'orphans' => $this->dataSchema->orphans(array_column($files, 'name')),
+        ]);
+    }
+
+    private function dataRemoveOrphan(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $name = (string)($this->body($request)['name'] ?? '');
+        $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
+        if (!in_array($name, $orphans, true)) {
+            return $this->error($this->translate('notFound'), 400);
+        }
+        try {
+            $removed = $this->dataSchema->remove($name . '.yml');
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        if (!$removed) {
+            return $this->error($this->translate('notFound'), 400);
+        }
+        $this->session->flash('success', $this->translate('orphanEntryRemoved', ['name' => $name]));
+        return $this->redirect('data/index');
+    }
+
+    private function dataCreateEmpty(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $name = (string)($this->body($request)['name'] ?? '');
+        $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
+        if (!in_array($name, $orphans, true)) {
+            return $this->error($this->translate('notFound'), 400);
+        }
+        try {
+            $this->data->create($name . '.yml');
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('orphanFileCreated', ['name' => $name . '.yml']));
+        return $this->redirect('data/index');
+    }
+
+    private function dataEditOrphan(ServerRequestInterface $request): ResponseInterface
+    {
+        $types = array_map(fn(string $label): string => $this->translateLabel($label), $this->dataSchema->types());
+        $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
+        $name = (string)($this->query($request)['name'] ?? '');
+
+        if ($request->getMethod() === 'GET') {
+            if (!in_array($name, $orphans, true)) {
+                return $this->error($this->translate('notFound'), 404);
+            }
+            $schema = $this->dataSchema->schemaFor($name . '.yml');
+            if ($schema === null) {
+                return $this->error($this->translate('notFound'), 404);
+            }
+            return $this->render('data/new.twig', $this->schemaFormContext($name, $schema, $types, [], true));
+        }
+
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $name = pathinfo(is_string($body['name'] ?? null) ? $body['name'] : '', PATHINFO_FILENAME);
+        if (!in_array($name, $orphans, true)) {
+            return $this->error($this->translate('notFound'), 400);
+        }
+        $posted = is_array($body['schema'] ?? null) ? array_values($body['schema']) : [];
+        $rows = array_map(static fn(mixed $row): array => is_array($row) ? $row : [], $posted);
+        try {
+            $schema = $this->dataSchema->schema($rows);
+            if (!$this->dataSchema->update($name . '.yml', $schema)) {
+                throw new RuntimeException('Schema entry not found.');
+            }
+        } catch (Throwable $e) {
+            $errors = $this->fieldErrors($e);
+            $rowKey = $this->schemaErrorKey($rows, $e->getMessage());
+            if ($rowKey !== '') {
+                $errors = [$rowKey => $errors['schema'] ?? ''];
+            }
+            return $this->render('data/new.twig', $this->schemaFormContext($name, $rows, $types, $errors, true), 400);
+        }
+        $this->session->flash('success', $this->translate('orphanSchemaSaved', ['name' => $name]));
+        return $this->redirect('data/index');
+    }
+
+    /**
+     * @param array<array-key, mixed> $schema
+     * @param array<string, string> $types
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function schemaFormContext(
+        string $name,
+        array $schema,
+        array $types,
+        array $errors,
+        bool $editing,
+        ?array $rows = null,
+    ): array {
+        return [
+            'name' => $name === '' ? '' : $name . '.yml',
+            'types' => $types,
+            'schemaRows' => $rows ?? $this->schemaRows($schema),
+            'errors' => $errors,
+            'formTitle' => $this->translate($editing ? 'editOrphan' : 'newData'),
+            'formAction' => $this->url($editing ? 'data/edit_orphan' : 'data/new'),
+            'nameReadOnly' => $editing,
+        ];
+    }
+
+    /** @param array<array-key, mixed> $schema */
+    private function schemaRows(array $schema): array
+    {
+        $rows = [];
+        foreach ($schema as $key => $field) {
+            if (!is_array($field)) {
+                continue;
+            }
+            $row = ['key' => (string)$key] + $field;
+            if (isset($field['items']) && is_array($field['items'])) {
+                $row['items'] = $this->mapToText($field['items']);
+            }
+            if (isset($field['config']) && is_array($field['config'])) {
+                $columns = [];
+                foreach ($field['config'] as $column => $definition) {
+                    $columns[$column] = is_array($definition) ? ($definition['type'] ?? 'text') : (string)$definition;
+                }
+                $row['config'] = $this->mapToText($columns);
+            }
+            $rows[] = $row;
+        }
+        return $rows === [] ? [[]] : $rows;
+    }
+
+    /** @param array<string, mixed> $map */
+    private function mapToText(array $map): string
+    {
+        $lines = [];
+        foreach ($map as $key => $value) {
+            $lines[] = $key . ': ' . (is_scalar($value) ? (string)$value : '');
+        }
+        return implode("\n", $lines);
+    }
+
+    private function dataNew(ServerRequestInterface $request): ResponseInterface
+    {
+        $types = array_map(fn(string $label): string => $this->translateLabel($label), $this->dataSchema->types());
+        if ($request->getMethod() === 'GET') {
+            return $this->render('data/new.twig', $this->schemaFormContext('', [], $types, [], false));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $name = is_string($body['name'] ?? null) ? $body['name'] : '';
+        $posted = is_array($body['schema'] ?? null) ? array_values($body['schema']) : [];
+        $rows = array_map(static fn(mixed $row): array => is_array($row) ? $row : [], $posted);
+        try {
+            $schema = $this->dataSchema->schema($rows);
+            if ($this->data->read($name) !== null) {
+                throw new InvalidArgumentException('A data file with this name already exists.');
+            }
+            $this->dataSchema->remove($name);
+            $this->dataSchema->save($name, $schema);
+            $this->data->create($name);
+        } catch (Throwable $e) {
+            $errors = $this->fieldErrors($e);
+            $rowKey = $this->schemaErrorKey($rows, $e->getMessage());
+            if ($rowKey !== '') {
+                $errors = [$rowKey => $errors['schema'] ?? ''];
+            }
+            return $this->render('data/new.twig', $this->schemaFormContext($name, [], $types, $errors, false, $rows), 400);
+        }
+        $this->session->flash('success', $this->translate('dataCreated'));
+        return $this->redirect('data/edit', ['name' => $name]);
+    }
+
+    private function dataForm(ServerRequestInterface $request, string $name): ResponseInterface
+    {
+        $configured = $this->fields->dataFields($name);
+        $fields = $this->localizeFields($this->fields->withItems($configured, $this->imageFiles()));
+        if ($request->getMethod() === 'GET') {
+            $yaml = $this->data->read($name);
+            if ($yaml === null) {
+                return $this->error($this->translate('dataNotFound'), 404);
+            }
+            try {
+                $parsed = Yaml::parse($yaml);
+            } catch (Throwable) {
+                return $this->error($this->translate('invalidYaml'), 400);
+            }
+            if ($fields === []) {
+                return $this->render('data/form.twig', $this->dataContext($name, [], $yaml, $fields, $configured));
+            }
+            if (!is_array($parsed) || !array_is_list($parsed)) {
+                return $this->error($this->translate('notRecordList'), 400);
+            }
+            $records = $this->recordsFromYaml($parsed, $configured);
+            if ($records === []) {
+                $records = [$this->fields->emptyValues($configured)];
+            }
+            return $this->render('data/form.twig', $this->dataContext($name, $records, '', $fields, $configured));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $name = is_string($body['name'] ?? null) ? $body['name'] : $name;
+        $configured = $this->fields->dataFields($name);
+        $fields = $this->localizeFields($this->fields->withItems($configured, $this->imageFiles()));
+        try {
+            if ($fields === []) {
+                $this->data->write($name, (string)($body['raw'] ?? ''));
+            } else {
+                $posted = is_array($body['records'] ?? null) ? $body['records'] : [];
+                $this->data->write($name, Yaml::dump($this->postedRecords($posted, $configured, $fields), 100, 2));
+            }
+        } catch (Throwable $e) {
+            $yaml = $this->data->read($name) ?? '';
+            $parsed = Yaml::parse($yaml);
+            $records = is_array($parsed) && array_is_list($parsed) ? $this->recordsFromYaml($parsed, $configured) : [];
+            return $this->render('data/form.twig', $this->dataContext($name, $records, $yaml, $fields, $configured, $this->fieldErrors($e)), 400);
+        }
+        $this->session->flash('success', $this->translate('dataSaved'));
+        return $this->redirect('data/index');
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $records
+     * @param array<string, array<string, mixed>> $fields
+     * @param array<string, mixed> $configured
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function dataContext(
+        string $name,
+        array $records,
+        string $raw,
+        array $fields,
+        array $configured,
+        array $errors = [],
+    ): array {
+        return [
+            'name' => $name,
+            'records' => $records,
+            'raw' => $raw,
+            'fields' => $fields,
+            'configured' => $configured,
+            'emptyRecord' => $this->fields->emptyValues($configured),
+            'fieldGroups' => $this->groupLabels(),
+            'errors' => $errors,
+            'action' => $this->url('data/edit'),
+        ];
+    }
+
+    /**
+     * @param array<int, mixed> $parsed
+     * @param array<string, array<string, mixed>> $configured
+     * @return array<int, array<string, mixed>>
+     */
+    private function recordsFromYaml(array $parsed, array $configured): array
+    {
+        $empty = $this->fields->emptyValues($configured);
+        $records = [];
+        foreach ($parsed as $record) {
+            if (is_array($record)) {
+                $records[] = array_replace($empty, $record);
+            }
+        }
+        return $records;
+    }
+
+    /**
+     * @param array<int, mixed> $posted
+     * @param array<string, array<string, mixed>> $configured
+     * @param array<string, array<string, mixed>> $fields
+     * @return array<int, array<string, mixed>>
+     */
+    private function postedRecords(array $posted, array $configured, array $fields): array
+    {
+        $records = [];
+        foreach ($posted as $record) {
+            if (!is_array($record)) {
+                continue;
+            }
+            $values = $this->fields->values($fields, $record);
+            $extra = $this->decodeMap($record['__extra'] ?? []);
+            $records[] = array_replace($values, $extra);
+        }
+        return $records;
+    }
+
+    /** @return array<string, mixed> */
+    private function decodeMap(mixed $posted): array
+    {
+        $result = [];
+        if (!is_array($posted)) {
+            return $result;
+        }
+        foreach ($posted as $key => $value) {
+            if (!is_string($key) || $key === '') {
+                continue;
+            }
+            $json = is_scalar($value) ? (string)$value : '';
+            try {
+                $result[$key] = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            } catch (Throwable) {
+                $result[$key] = $json;
+            }
+        }
+        return $result;
+    }
+
+    private function dataDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        try {
+            $this->data->delete((string)($this->body($request)['name'] ?? ''));
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('dataDeleted'));
+        return $this->redirect('data/index');
+    }
+
+    private function mediaAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        if ($action !== 'index') {
+            if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+                return $this->error($this->translate('invalidCsrf'), 403);
+            }
+        }
+        $dir = (string)($this->body($request)['dir'] ?? $this->query($request)['dir'] ?? '');
+        try {
+            switch ($action) {
+                case 'index':
+                    return $this->render('media/index.twig', ['dir' => $dir] + $this->media->all($dir));
+                case 'folder':
+                    $this->media->createFolder($dir, (string)($this->body($request)['name'] ?? ''));
+                    $this->session->flash('success', $this->translate('folderCreated'));
+                    return $this->redirect('media/index', ['dir' => $dir]);
+                case 'upload':
+                    $this->upload($dir, $request);
+                    $this->session->flash('success', $this->translate('uploadSuccess'));
+                    return $this->redirect('media/index', ['dir' => $dir]);
+                case 'delete':
+                    $this->media->delete($dir, (string)($this->body($request)['name'] ?? ''));
+                    $this->session->flash('success', $this->translate('mediaDeleted'));
+                    return $this->redirect('media/index', ['dir' => $dir]);
+                default:
+                    return $this->error($this->translate('notFound'), 404);
+            }
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+    }
+
+    private function upload(string $dir, ServerRequestInterface $request): void
+    {
+        $uploaded = $request->getUploadedFiles()['files'] ?? null;
+        if ($uploaded instanceof UploadedFileInterface) {
+            $uploaded = [$uploaded];
+        }
+        if (!is_array($uploaded) || $uploaded === []) {
+            throw new \InvalidArgumentException('No file uploaded.');
+        }
+        foreach ($uploaded as $file) {
+            if ($file instanceof UploadedFileInterface) {
+                $this->media->upload($dir, $file);
+            }
+        }
+    }
+
+    private function toolsAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        if ($action === 'index') {
+            return $this->render('tools/index.twig', [
+                'files' => $this->tools->yamlFiles(),
+                'allValue' => ToolsService::REFORMAT_ALL,
+                'systemInfo' => $this->tools->systemInfo(self::VERSION),
+            ]);
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        try {
+            if ($action === 'reformat') {
+                $name = (string)($body['name'] ?? '');
+                if ($name === ToolsService::REFORMAT_ALL) {
+                    $this->tools->reformatAll();
+                    $messageKey = 'allYamlReformatted';
+                } else {
+                    $this->tools->reformat($name);
+                    $messageKey = 'yamlReformatted';
+                }
+            } elseif ($action === 'clear' || $action === 'cache' || $action === 'twig_cache') {
+                $target = $action === 'clear'
+                    ? (string)($body['target'] ?? 'all')
+                    : ($action === 'cache' ? 'system' : 'twig');
+                if (!in_array($target, ToolsService::CLEAR_TARGETS, true)) {
+                    return $this->error($this->translate('invalidCacheTarget'), 400);
+                }
+                $this->tools->clear($target);
+                $messageKey = [
+                    'system' => 'cacheCleared',
+                    'twig' => 'twigCacheCleared',
+                    'images' => 'imageCacheCleared',
+                    'assets' => 'assetsCleared',
+                    'all' => 'allCachesCleared',
+                ][$target];
+            } else {
+                return $this->error($this->translate('notFound'), 404);
+            }
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate($messageKey));
+        return $this->redirect('tools/index');
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function render(string $template, array $context, int $status = 200): ResponseInterface
+    {
+        $flashes = $this->session->takeFlashes();
+        $context = array_replace([
+            'urls' => $this->urls(),
+            'user' => $this->session->user(),
+            'csrfToken' => $this->session->csrfToken(),
+            'active' => $this->activeSection,
+            'adminLanguage' => $this->currentLanguage,
+            'adminLanguages' => Languages::all(),
+            'version' => self::VERSION,
+        ], $context);
+        $inlineAlerts = $context['alerts'] ?? [];
+        $context['alerts'] = array_merge(array_reverse($flashes), is_array($inlineAlerts) ? $inlineAlerts : []);
+        $commonError = $context['errors']['common'] ?? null;
+        if (is_string($commonError) && $commonError !== '') {
+            $context['alerts'] = array_merge(
+                [['type' => 'danger', 'message' => $commonError]],
+                $context['alerts'],
+            );
+        }
+        $content = $this->twigRenderer->renderTemplate('@plugin/admin/templates/' . $template, $context);
+        $response = $this->responseFactory->createResponse($status);
+        $response->getBody()->write($content);
+        return $response->withHeader('Content-Type', 'text/html; charset=utf-8');
+    }
+
+    /** @param array<string, string> $params */
+    private function redirect(string $route, array $params = []): ResponseInterface
+    {
+        $url = $this->url($route);
+        if ($params !== []) {
+            $url .= '?' . http_build_query($params);
+        }
+        return $this->responseFactory
+            ->createResponse(303)
+            ->withHeader('Location', $url);
+    }
+
+    private function error(string $message, int $status): ResponseInterface
+    {
+        return $this->render('error.twig', [
+            'message' => $message,
+            'alerts' => [['type' => 'danger', 'message' => $message]],
+        ], $status);
+    }
+
+    /** @return array<string, string> */
+    private function urls(): array
+    {
+        $urls = [];
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
+            $urls[str_replace('/', '_', $route)] = $this->url($route);
+        }
+        $urls['frontend'] = $this->urlManager->createUrl('');
+        return $urls;
+    }
+
+    private function url(string $route): string
+    {
+        return $this->urlManager->createUrl('admin/' . $route);
+    }
+
+    private function body(ServerRequestInterface $request): array
+    {
+        $body = $request->getParsedBody();
+        return is_array($body) ? $body : [];
+    }
+
+    private function query(ServerRequestInterface $request): array
+    {
+        $query = $request->getQueryParams();
+        return is_array($query) ? $query : [];
+    }
+
+    private function id(ServerRequestInterface $request): string
+    {
+        return (string)($this->query($request)['id'] ?? $this->body($request)['id'] ?? '');
+    }
+
+    private function isCsrfValid(ServerRequestInterface $request): bool
+    {
+        return $this->session->isCsrfValid($this->body($request)['_csrf'] ?? null);
+    }
+
+    public function onLayoutRendered(LayoutRenderedEvent $event): void
+    {
+        if (!$this->frontendBar) {
+            return;
+        }
+        if (!$this->session->hasSessionCookie()) {
+            return;
+        }
+        $this->session->start();
+        $this->applyLanguage();
+        if (!$this->session->isLoggedIn()) {
+            return;
+        }
+        $content = $event->getContent();
+        if (!str_contains($content, '</body>')) {
+            return;
+        }
+        [$route] = $this->urlManager->parseRequest();
+        $page = $this->pageRepository->findAll()->getItem($route);
+        $edit = '';
+        if ($page !== null && $page->getId() !== '') {
+            $edit = '<a class="admin-icon-label" href="' . htmlspecialchars($this->url('pages/edit') . '?id=' . urlencode($page->getId()), ENT_QUOTES) . '">'
+                . $this->icon('edit') . $this->translate('editPage') . '</a>';
+        }
+        $bar = '<div class="admin-bar"><a class="admin-icon-label" href="' . htmlspecialchars($this->url('index'), ENT_QUOTES) . '">'
+            . $this->icon('pages') . $this->translate('admin') . '</a>'
+            . $edit . '<form method="post" action="' . htmlspecialchars($this->url('logout'), ENT_QUOTES) . '" class="admin-logout">'
+            . '<input type="hidden" name="_csrf" value="' . htmlspecialchars($this->session->csrfToken(), ENT_QUOTES) . '">'
+            . '<button type="submit" class="admin-icon-label">' . $this->icon('logout') . $this->translate('logout') . '</button></form></div>';
+        // Frontend layouts do not load admin.css, so ship the bar styles inline.
+        $style = '<style>'
+            . '.admin-bar{position:fixed;right:1rem;bottom:1rem;display:flex;align-items:center;gap:.75rem;padding:.5rem .75rem;background:#1f2d3d;color:#fff;border-radius:6px;box-shadow:0 4px 12px rgb(0 0 0 / 25%);font:13px/1.45 system-ui,sans-serif;z-index:9999}'
+            . '.admin-bar a,.admin-bar button{display:inline-flex;align-items:center;gap:.5rem;color:#fff;text-decoration:none}'
+            . '.admin-bar a:hover,.admin-bar a:focus{text-decoration:underline}'
+            . '.admin-bar form{margin:0}'
+            . '.admin-bar button{border:0;background:none;cursor:pointer;font:inherit;padding:0}'
+            . '.admin-bar .admin-icon{width:1em;height:1em;flex:none;vertical-align:-.15em;pointer-events:none}'
+            . '</style>';
+        $content = str_ireplace('</head>', $style . '</head>', $content, $headCount);
+        if ($headCount === 0) {
+            $bar = $style . $bar;
+        }
+        $event->setContent(str_ireplace('</body>', $bar . '</body>', $content));
+    }
+}

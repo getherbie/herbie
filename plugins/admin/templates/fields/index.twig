@@ -1,0 +1,63 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navFields') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col"><h1 class="page-title">{{ admin_t('navFields') }}</h1></div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.fields_new }}">{{ admin_icon('plus') }} {{ admin_t('addField') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card mb-3">
+        <div class="card-body">{{ admin_t('pageFieldsHint') }}</div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">{{ admin_t('pageFields') }}</h2></div>
+        {% if fields %}
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-fields-table">
+                    <thead>
+                    <tr>
+                        <th>{{ admin_t('fieldKey') }}</th>
+                        <th>{{ admin_t('fieldLabel') }}</th>
+                        <th>{{ admin_t('fieldType') }}</th>
+                        <th>{{ admin_t('group') }}</th>
+                        <th class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for key, field in fields %}
+                        <tr>
+                            <td><code>{{ key }}</code></td>
+                            <td>{{ field.label|default(key) }}</td>
+                            <td>{{ field.type|default('text') }}</td>
+                            <td>{{ field.group|default('') }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.fields_edit }}?key={{ key|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <form method="post" action="{{ urls.fields_delete }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="key" value="{{ key }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="card-body"><p class="empty-title">{{ admin_t('noPageFields') }}</p></div>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ heading }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col"><h1 class="page-title">{{ heading }}</h1></div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.users_index }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">{{ heading }}</h2></div>
+        <div class="card-body">
+            <form method="post" action="{{ formAction }}" class="admin-form">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user">{{ admin_t('username') }}</label>
+                        <input class="form-control{% if editing %} admin-readonly{% endif %}" id="admin-user" type="text" name="user" value="{{ row.user }}" required{% if editing %} readonly aria-readonly="true"{% endif %}>
+                        {% if editing %}<div class="admin-hint">{{ admin_t('userKeyReadonly') }}</div>{% endif %}
+                        {% if errors.user is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.user }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-password">{{ admin_t('password') }}</label>
+                        <input class="form-control" id="admin-user-password" type="password" name="password" autocomplete="new-password"{% if not editing %} required{% endif %}>
+                        {% if editing %}<div class="admin-hint">{{ admin_t('passwordOptional') }}</div>{% endif %}
+                        {% if errors.password is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.password }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-confirm-password">{{ admin_t('confirmPassword') }}</label>
+                        <input class="form-control" id="admin-user-confirm-password" type="password" name="confirmPassword" autocomplete="new-password"{% if not editing %} required{% endif %}>
+                        {% if errors.confirmPassword is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.confirmPassword }}</div>{% endif %}
+                    </div>
+                </div>
+                <div class="row g-3 mt-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-language">{{ admin_t('language') }}</label>
+                        <select class="form-select" id="admin-user-language" name="language">
+                            {% for code, label in languages %}
+                                <option value="{{ code }}"{% if row.language == code %} selected{% endif %}>{{ label }} ({{ code|upper }})</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.language is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.language }}</div>{% endif %}
+                    </div>
+                </div>
+                {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
+                <div class="admin-actions mt-4">
+                    <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.users_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

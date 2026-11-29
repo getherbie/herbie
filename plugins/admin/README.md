@@ -1,0 +1,207 @@
+# Admin
+
+A small admin area for Herbie 3.x. It covers page, data and media management plus
+two maintenance tools. The UI uses vendored Tabler CSS, but there are no PHP
+dependencies, no bundled JavaScript libraries and no dynamic controller dispatch:
+one PSR-15 route middleware, explicit actions, native sessions and a CSRF token
+on every write request. The vendored Tabler stylesheet and its MIT license are
+in `assets/vendor/`. The top bar includes a light/dark switch; the choice is
+stored in `localStorage` as `herbie-admin-theme` and applied before first paint.
+
+## Enable
+
+Enable the system plugin in `site/config/main.php` and configure at least one
+user with a `password_hash()` value. Plain-text passwords are rejected.
+
+~~~php
+<?php
+
+return [
+    'enabledPlugins' => 'twig,admin',
+    'plugins' => [
+        'admin' => [
+            'credentials' => [
+                'admin' => [
+                    'password' => password_hash('a-long-random-password', PASSWORD_DEFAULT),
+                    'language' => 'de',
+                ],
+            ],
+        ],
+    ],
+];
+~~~
+
+| Option | Default | Meaning |
+|---|---|---|
+| `credentials` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr']`. The legacy scalar hash remains valid. |
+| `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
+| `sessionTimeout` | `1800` | Idle timeout in seconds. |
+| `frontendBar` | `true` | Show a small admin bar on frontend pages while logged in. |
+| `showRawData` | `false` | Show escaped raw values below the configured form fields. The 2.x name `show_raw_data` is accepted as an alias. |
+| `fields` | core page fields | Generic front matter fields; add site-specific ones per site. |
+| `layouts` | `default.twig` | Generic fallback; layout names and segments are site config. |
+| `data` | `[]` | Site-specific record fields per data file name. |
+| `mediaExtensions` | `png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip` | Comma separated upload whitelist. |
+| `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. |
+
+Never commit real credentials; store only hashes and read them from the
+environment in your site config. Deploy with HTTPS: sessions and passwords
+otherwise travel in clear text.
+
+## Field schemas
+
+Generic operational defaults and the core front matter fields live in
+`config.php`. Site-specific fields, concrete layout names/segments and data
+schemas belong in `site/config/main.php`. Plugin field definitions can stay
+generic while the site supplies the options: `pagelayout` reads its options
+from `layouts`, `mediaimage` from `@media`, and any field can override the
+plugin defaults with its own `items`. Page fields are keyed by front matter
+name and can be grouped:
+`text`, `textarea`, `checkbox`, `multitext`, `yaml`, `label`, `pagelayout`,
+`pageformat` and `mediaimage`. Data files are lists of records; their fields are
+configured under `data.<file name without extension>.config` and additionally
+support `checkboxlist`, `radiolist`, `dropdownlist` and `matrix`. Each field
+accepts `label`, `type`, `group`, `hint` and `placeholder`; selection fields use
+`items`, matrix fields use `config`.
+
+Unconfigured front matter keys and record keys are kept as hidden values when a
+form is saved. Data files without a configuration stay editable as raw YAML.
+Selections and YAML values are validated before a file is written. Configured
+schemas without a data file are listed on the data index; there you can edit
+the schema, create an empty YAML file for it or remove the schema entry. Nothing
+happens automatically.
+
+~~~php
+'plugins' => [
+    'admin' => [
+        'credentials' => [
+            'admin' => ['password' => password_hash('secret', PASSWORD_DEFAULT), 'language' => 'de'],
+        ],
+        'fields' => [
+            'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
+            'format' => ['items' => ['markdown' => 'Markdown', 'raw' => 'Raw']],
+        ],
+        'layouts' => [
+            'default.twig' => ['segments' => ['' => 'Content']],
+            'landing.twig' => ['segments' => ['' => 'Content', 'boxes' => 'Boxes']],
+        ],
+        'data' => [
+            'menu' => ['config' => [
+                'route' => ['label' => 'Route', 'type' => 'text'],
+                'label' => ['label' => 'Label', 'type' => 'text'],
+            ]],
+        ],
+    ],
+],
+~~~
+
+`layouts` also controls the segment editors of a page. An empty segment key is
+the default segment; segments found in a page but not in the layout remain
+editable. The `label` field type shows a read-only value, `yaml` accepts any
+YAML value and `mediaimage` offers the images found in `@media` with a preview.
+The **Page fields** page manages the site-specific `fields` entries above. It
+lists only the fields from `site/config/main.php`, not the generic defaults from
+the plugin; saved fields appear in every page form. Keys must start with a
+lowercase letter and may contain lowercase letters, digits and underscores.
+They can be corrected while creating a field and are read-only afterwards.
+
+The **Layouts** page manages the site-specific `layouts` entries above. A layout
+must reference an existing file in the active theme (or its parent theme) and
+needs at least one segment. The empty segment key is the default segment; a
+posted form without it gets `'' => 'Content'` added automatically. The layout
+file name is read-only when editing, and the segment rows can be added and
+removed in the browser.
+
+## Routes
+
+With `niceUrls` disabled, all routes are prefixed with `index.php`.
+
+| Route | Purpose |
+|---|---|
+| `GET /admin/login` | Login form |
+| `POST /admin/login` | Start session |
+| `POST /admin/logout` | End session |
+| `GET /admin/` | Dashboard |
+| `GET/POST /admin/pages/new` | Create page |
+| `GET/POST /admin/pages/edit?id=@page/...` | Edit page |
+| `GET /admin/pages/move?id=@page/...` | Move/rename form |
+| `POST /admin/pages/move` | Move or rename page |
+| `POST /admin/pages/delete` | Delete page |
+| `GET /admin/fields` | List generic page fields |
+| `GET/POST /admin/fields/new` | Create a page field |
+| `GET/POST /admin/fields/edit?key=...` | Edit a page field |
+| `POST /admin/fields/delete` | Delete a page field |
+| `GET /admin/layouts` | List configured layouts |
+| `GET/POST /admin/layouts/new` | Add a layout |
+| `GET/POST /admin/layouts/edit?file=...` | Edit a layout |
+| `POST /admin/layouts/delete` | Delete a layout |
+| `GET /admin/users` | List configured users |
+| `GET/POST /admin/users/new` | Add a user |
+| `GET/POST /admin/users/edit?user=...` | Edit a user |
+| `POST /admin/users/delete` | Delete a user |
+| `GET/POST /admin/data/new` | Create data file |
+| `GET/POST /admin/data/edit?name=...` | Edit data file |
+| `POST /admin/data/delete` | Delete data file |
+| `GET /admin/media?dir=...` | Browse media folder |
+| `POST /admin/media/folder` | Create folder |
+| `POST /admin/media/upload` | Upload files |
+| `POST /admin/media/delete` | Delete file or empty folder |
+| `GET /admin/tools` | Cache and YAML tools |
+
+Successful writes answer with `303 See Other` (POST/Redirect/GET).
+
+## Features
+
+- **Pages**: tree-aware list with breadcrumbs, typed front matter fields,
+  layout-dependent segment editors and child protection on move and delete.
+  Moving or renaming a leaf page happens on its own page.
+- **Page fields**: list, create and edit generic fields in dedicated views;
+  delete them from the list. The definitions are written to
+  `site/config/main.php` and apply to every page.
+- **Layouts**: list, add, edit and remove the layouts in `plugins.admin.layouts`.
+  The file must exist in the active theme or its parent, and at least one
+  segment must be entered. An empty segment key is the default segment; it is
+  added automatically when only named segments were entered.
+- **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`.
+  Each account stores a `password_hash()` value and a UI language; the language
+  is applied at login and can still be changed for the current session. The
+  user name is read-only when editing, an empty password keeps the stored hash,
+  and the signed-in or last remaining user cannot be deleted.
+- **Data**: create, edit and delete YAML files in `@site/data` as lists of typed
+  records. Records can be added and removed in the browser; unconfigured files
+  stay editable as raw YAML. Files are normalized with `Yaml::dump()` on save.
+- **Media**: browse folders, create folders, upload with extension and size
+  whitelist, delete files and empty folders.
+- **Tools**: clear the system cache, Twig cache, image cache or published web
+  assets individually or all at once, reformat a single YAML file or all YAML
+  files at once, and inspect paths and PHP version.
+- **Session auth**: regenerated session id, idle timeout, per-session CSRF
+  token, hashed passwords only. Logged-in users can change their own password
+  from the user menu; the new hash is written to `site/config/main.php`.
+- **Frontend bar**: edit link and logout on rendered frontend pages while
+  logged in; can be disabled with `frontendBar: false`.
+- **i18n**: German, English, Italian and French messages in `messages/`; the
+  language is persistent per session, initialized from the user record at login
+  and switchable in the sidebar.
+  The selector is a native `<select>` driven by `Languages::SUPPORTED`, so it stays
+  usable with any number of languages; adding one needs a message file plus one
+  registry entry.
+
+## Security notes
+
+- `plugins.admin.credentials` accepts only `password_hash()` values, either as a
+  scalar hash (legacy) or as `['password' => …hash…, 'language' => 'de|en|it|fr']`;
+  plain-text passwords are rejected when the plugin is initialized.
+- Every POST requires a session-bound `_csrf` token.
+- Page ids, data file names and media paths are restricted to simple path
+  segments; traversal, absolute paths and unknown extensions are rejected.
+- Page and data writes use temporary files plus `rename()` and invalidate the
+  cache. Configured selections and YAML values are validated before a file is
+  written.
+- Uploaded file names are sanitized before they reach the media directory.
+- Moving or deleting a page with subpages is rejected with HTTP 409.
+
+## Scope
+
+The plugin intentionally has no image editor and no WYSIWYG editor. The 2.x admin panel branch served as a reference for
+the field schema; the plugin itself is implemented against the 3.x core APIs.

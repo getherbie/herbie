@@ -1,0 +1,477 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\tests\unit;
+
+use Codeception\Test\Unit;
+use herbie\Alias;
+use herbie\plugins\admin\DataSchemaService;
+use InvalidArgumentException;
+use PHPUnit\Framework\Assert;
+use RuntimeException;
+
+/**
+ * @coversDefaultClass \herbie\plugins\admin\DataSchemaService
+ */
+final class AdminDataSchemaServiceTest extends Unit
+{
+    private string $root;
+    private string $configPath;
+    private DataSchemaService $service;
+
+    protected function _before(): void
+    {
+        $this->root = sys_get_temp_dir() . '/herbie-admin-schema-' . bin2hex(random_bytes(8));
+        mkdir($this->root . '/config', 0755, true);
+        $this->configPath = $this->root . '/config/main.php';
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+$isProduction = false;
+
+return [
+    'language' => 'de',
+    'plugins' => [
+        'admin' => [
+            'credentials' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
+            'data' => [
+                'menu' => ['config' => [
+                    'route' => ['label' => 'Route', 'type' => 'text'],
+                ]],
+            ],
+        ],
+    ],
+];
+PHP);
+        $this->service = new DataSchemaService(new Alias(['@site' => $this->root]));
+    }
+
+    protected function _after(): void
+    {
+        unlink($this->configPath);
+        rmdir($this->root . '/config');
+        rmdir($this->root);
+    }
+
+    /**
+     * @covers ::schema
+     */
+    public function testSchemaBuildsTypedFields(): void
+    {
+        $schema = $this->service->schema([
+            [
+                'key' => 'title',
+                'label' => 'Title',
+                'type' => 'text',
+                'group' => 'General',
+            ],
+            [
+                'key' => 'format',
+                'label' => 'Format',
+                'type' => 'dropdownlist',
+                'items' => "markdown: Markdown\nraw: Raw",
+            ],
+            [
+                'key' => 'params',
+                'label' => 'Parameters',
+                'type' => 'matrix',
+                'config' => "name: text\nvalue: text",
+            ],
+        ]);
+
+        $this->assertSame([
+            'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
+            'format' => [
+                'label' => 'Format',
+                'type' => 'dropdownlist',
+                'items' => ['markdown' => 'Markdown', 'raw' => 'Raw'],
+            ],
+            'params' => [
+                'label' => 'Parameters',
+                'type' => 'matrix',
+                'config' => [
+                    'name' => ['type' => 'text'],
+                    'value' => ['type' => 'text'],
+                ],
+            ],
+        ], $schema);
+    }
+
+    /**
+     * @covers ::schema
+     */
+    public function testSchemaRejectsInvalidKeys(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->schema([['key' => 'Bad-Key', 'type' => 'text']]);
+    }
+
+    /**
+     * @covers ::schema
+     */
+    public function testSchemaRequiresAtLeastOneField(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->schema([]);
+    }
+
+    /**
+     * @covers ::save
+     */
+    public function testSaveAddsSchemaAndKeepsSiteConfig(): void
+    {
+        $schema = $this->service->schema([
+            ['key' => 'name', 'label' => 'Name', 'type' => 'text'],
+            ['key' => 'enabled', 'label' => 'Enabled', 'type' => 'checkbox'],
+        ]);
+
+        $this->service->save('events.yml', $schema);
+
+        $source = (string)file_get_contents($this->configPath);
+        $this->assertStringContainsString('$isProduction = false;', $source);
+        $this->assertStringContainsString("'menu' => ['config' => [", $source);
+        $config = require $this->configPath;
+        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config']);
+        $this->assertSame('text', $config['plugins']['admin']['data']['menu']['config']['route']['type']);
+    }
+
+    /**
+     * @covers ::save
+     */
+    public function testSaveCreatesMissingDataSection(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'credentials' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
+        ],
+    ],
+];
+PHP);
+        $schema = $this->service->schema([['key' => 'name', 'type' => 'text']]);
+
+        $this->service->save('events.yml', $schema);
+
+        $config = require $this->configPath;
+        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config'] ?? null);
+    }
+
+    /**
+     * @covers ::save
+     */
+    public function testSaveCreatesMissingPluginSection(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'imagine' => [],
+    ],
+];
+PHP);
+        $schema = $this->service->schema([['key' => 'name', 'type' => 'text']]);
+
+        $this->service->save('events.yml', $schema);
+
+        $config = require $this->configPath;
+        $this->assertSame([], $config['plugins']['imagine']);
+        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config'] ?? null);
+    }
+
+    /**
+     * @covers ::save
+     */
+    public function testSaveRejectsDuplicateSchema(): void
+    {
+        $schema = $this->service->schema([['key' => 'name', 'type' => 'text']]);
+        $this->service->save('events.yml', $schema);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->save('events.yml', $schema);
+    }
+
+    /**
+     * @covers ::remove
+     */
+    public function testRemoveDeletesStaleSchemaAndKeepsOtherEntries(): void
+    {
+        $schema = $this->service->schema([['key' => 'name', 'type' => 'text']]);
+        $this->service->save('events.yml', $schema);
+
+        $this->assertTrue($this->service->remove('events.yml'));
+        $config = require $this->configPath;
+        $this->assertArrayNotHasKey('events', $config['plugins']['admin']['data']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertFalse($this->service->remove('events.yml'));
+    }
+
+    /**
+     * @covers ::schemaFor
+     * @covers ::update
+     */
+    public function testUpdateReplacesSchemaAndKeepsOtherEntries(): void
+    {
+        $this->assertSame(
+            ['route' => ['label' => 'Route', 'type' => 'text']],
+            $this->service->schemaFor('menu.yml'),
+        );
+        $schema = $this->service->schema([['key' => 'title', 'label' => 'Title', 'type' => 'text']]);
+
+        $this->assertTrue($this->service->update('menu.yml', $schema));
+        $config = require $this->configPath;
+        $this->assertSame($schema, $config['plugins']['admin']['data']['menu']['config']);
+        $this->assertNull($this->service->schemaFor('missing.yml'));
+        $this->assertFalse($this->service->update('missing.yml', $schema));
+    }
+
+    /**
+     * @covers ::orphans
+     */
+    public function testOrphansFindsConfigNamesWithoutDataFiles(): void
+    {
+        $this->assertSame(['menu'], $this->service->orphans([]));
+        $this->assertSame([], $this->service->orphans(['menu.yaml']));
+    }
+
+    /**
+     * @covers ::saveCredential
+     */
+    public function testSaveCredentialReplacesHashAndKeepsSiteConfig(): void
+    {
+        $hash = password_hash('newsecret', PASSWORD_DEFAULT);
+        $this->service->saveCredential('admin', $hash);
+        $config = require $this->configPath;
+
+        $this->assertSame(
+            ['password' => $hash, 'language' => ''],
+            $config['plugins']['admin']['credentials']['admin'],
+        );
+        $this->assertSame('de', $config['language']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
+    }
+
+    /**
+     * @covers ::saveCredential
+     */
+    public function testSaveCredentialRejectsPlainTextAndUnknownUser(): void
+    {
+        $before = (string)file_get_contents($this->configPath);
+
+        try {
+            $this->service->saveCredential('admin', 'secret');
+            $this->fail('Plain text password was accepted.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid password hash.', $e->getMessage());
+        }
+        $this->assertSame($before, file_get_contents($this->configPath));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('User not found.');
+        $this->service->saveCredential('missing', password_hash('secret', PASSWORD_DEFAULT));
+    }
+
+    /**
+     * @covers ::users
+     * @covers ::saveUser
+     */
+    public function testUsersNormalizesLegacyHashAndSavesStructuredUser(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        Assert::assertSame([
+            'admin' => ['password' => $hash, 'language' => ''],
+        ], $this->service->users());
+
+        $user = ['password' => $hash, 'language' => 'it'];
+        $this->service->saveUser('editor', $user);
+
+        $config = require $this->configPath;
+        Assert::assertSame($user, $config['plugins']['admin']['credentials']['editor']);
+        Assert::assertSame([
+            'admin' => ['password' => $hash, 'language' => ''],
+            'editor' => $user,
+        ], $this->service->users());
+    }
+
+    /**
+     * @covers ::saveUser
+     * @covers ::updateUser
+     * @covers ::removeUser
+     */
+    public function testUserCanBeUpdatedAndRemoved(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de']);
+
+        $updated = ['password' => $hash, 'language' => 'fr'];
+        Assert::assertTrue($this->service->updateUser('editor', $updated));
+        Assert::assertSame($updated, $this->service->users()['editor']);
+        Assert::assertFalse($this->service->updateUser('missing', $updated));
+
+        Assert::assertTrue($this->service->removeUser('editor'));
+        Assert::assertArrayNotHasKey('editor', $this->service->users());
+        Assert::assertFalse($this->service->removeUser('editor'));
+    }
+
+    /**
+     * @covers ::saveUser
+     */
+    public function testSaveUserRejectsDuplicateAndInvalidInput(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('User already exists.');
+        $this->service->saveUser('admin', ['password' => $hash, 'language' => 'de']);
+    }
+
+    /**
+     * @covers ::saveCredential
+     */
+    public function testSaveCredentialPreservesUserLanguage(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $this->service->saveUser('editor', ['password' => $hash, 'language' => 'en']);
+        $newHash = password_hash('newsecret', PASSWORD_DEFAULT);
+        $this->service->saveCredential('editor', $newHash);
+
+        Assert::assertSame([
+            'password' => $newHash,
+            'language' => 'en',
+        ], $this->service->users()['editor']);
+    }
+
+    /**
+     * @covers ::pageFields
+     */
+    public function testPageFieldsReturnsEmptyListWithoutSection(): void
+    {
+        $this->assertSame([], $this->service->pageFields());
+    }
+
+    /**
+     * @covers ::pageFields
+     * @covers ::savePageField
+     */
+    public function testSavePageFieldCreatesSectionAndKeepsSiteConfig(): void
+    {
+        $field = ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'];
+        $this->service->savePageField('image', $field);
+
+        $config = require $this->configPath;
+        $this->assertSame($field, $config['plugins']['admin']['fields']['image']);
+        $this->assertSame(['image' => $field], $this->service->pageFields());
+        $this->assertSame('de', $config['language']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
+    }
+
+    /**
+     * @covers ::savePageField
+     */
+    public function testSavePageFieldRejectsDuplicateAndInvalidKeys(): void
+    {
+        $this->service->savePageField('image', ['label' => 'Image', 'type' => 'mediaimage']);
+
+        try {
+            $this->service->savePageField('image', ['label' => 'Other', 'type' => 'text']);
+            $this->fail('Duplicate field key was accepted.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Duplicate field key.', $e->getMessage());
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid field key.');
+        $this->service->savePageField('Bad-Key', ['label' => 'Bad', 'type' => 'text']);
+    }
+
+    /**
+     * @covers ::savePageField
+     */
+    public function testSavePageFieldIgnoresNestedKeys(): void
+    {
+        $this->service->savePageField('image', ['label' => 'Image', 'type' => 'mediaimage']);
+        $this->service->savePageField('label', ['label' => 'Label', 'type' => 'text']);
+
+        $this->assertSame(['image', 'label'], array_keys($this->service->pageFields()));
+    }
+
+    /**
+     * @covers ::updatePageField
+     * @covers ::removePageField
+     */
+    public function testPageFieldCanBeUpdatedAndRemoved(): void
+    {
+        $this->service->savePageField('image', ['label' => 'Image', 'type' => 'mediaimage']);
+        $updated = ['label' => 'Teaser image', 'type' => 'mediaimage', 'group' => 'Media'];
+
+        $this->assertTrue($this->service->updatePageField('image', $updated));
+        $this->assertSame(['image' => $updated], $this->service->pageFields());
+        $this->assertFalse($this->service->updatePageField('missing', $updated));
+
+        $this->assertTrue($this->service->removePageField('image'));
+        $this->assertSame([], $this->service->pageFields());
+        $this->assertFalse($this->service->removePageField('image'));
+    }
+
+    /**
+     * @covers ::layouts
+     */
+    public function testLayoutsReturnsEmptyListWithoutSection(): void
+    {
+        $this->assertSame([], $this->service->layouts());
+    }
+
+    /**
+     * @covers ::layouts
+     * @covers ::saveLayout
+     */
+    public function testSaveLayoutCreatesSectionAndKeepsSiteConfig(): void
+    {
+        $layout = ['segments' => ['' => 'Content']];
+        $this->service->saveLayout('default.twig', $layout);
+
+        $config = require $this->configPath;
+        $this->assertSame($layout, $config['plugins']['admin']['layouts']['default.twig']);
+        $this->assertSame(['default.twig' => $layout], $this->service->layouts());
+        $this->assertSame('de', $config['language']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
+    }
+
+    /**
+     * @covers ::saveLayout
+     */
+    public function testSaveLayoutRejectsDuplicateKey(): void
+    {
+        $layout = ['segments' => ['' => 'Content']];
+        $this->service->saveLayout('default.twig', $layout);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Layout already exists.');
+        $this->service->saveLayout('default.twig', $layout);
+    }
+
+    /**
+     * @covers ::updateLayout
+     * @covers ::removeLayout
+     */
+    public function testLayoutCanBeUpdatedAndRemoved(): void
+    {
+        $this->service->saveLayout('default.twig', ['segments' => ['' => 'Content']]);
+        $updated = ['segments' => ['' => 'Content', 'sidebar' => 'Sidebar']];
+
+        $this->assertTrue($this->service->updateLayout('default.twig', $updated));
+        $this->assertSame(['default.twig' => $updated], $this->service->layouts());
+        $this->assertFalse($this->service->updateLayout('missing.twig', $updated));
+
+        $this->assertTrue($this->service->removeLayout('default.twig'));
+        $this->assertSame([], $this->service->layouts());
+        $this->assertFalse($this->service->removeLayout('default.twig'));
+    }
+
+}

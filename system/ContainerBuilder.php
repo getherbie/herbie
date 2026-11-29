@@ -235,6 +235,16 @@ final readonly class ContainerBuilder
             $c->get(PagePersistenceInterface::class),
         ));
 
+        $c->set(PageWriterInterface::class, function (ContainerInterface $c): \herbie\FlatFilePageWriter {
+            $config = $c->get(Config::class);
+            return new FlatFilePageWriter(
+                $c->get(Alias::class),
+                $c->get(Cache::class),
+                $c->get(PagePersistenceInterface::class),
+                ['extensions' => str_explode_filtered($config->getAsString('fileExtensions.pages'), ',')],
+            );
+        });
+
         $c->set(PageResolverMiddleware::class, fn(ContainerInterface $c): \herbie\middlewares\PageResolverMiddleware => new PageResolverMiddleware(
             $c->get(PageRepositoryInterface::class),
             $c->get(UrlManager::class),

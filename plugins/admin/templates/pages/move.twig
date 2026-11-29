@@ -1,0 +1,50 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('movePage') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col"><h1 class="page-title">{{ admin_t('movePage') }}</h1></div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}" data-admin-back>{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ action }}" class="admin-form admin-move">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <input type="hidden" name="id" value="{{ id }}">
+
+        <div class="card">
+            <div class="card-header"><h2 class="card-title">{{ admin_t('movePage') }}</h2></div>
+            <div class="card-body">
+                {% if hasChildren %}
+                    <div class="alert alert-warning">{{ admin_t('pageHasChildrenMove') }}</div>
+                {% endif %}
+                <div class="mb-3">
+                    <span class="text-muted">{{ admin_t('path') }}:</span>
+                    <code>{{ id }}</code>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-move-filename">{{ admin_t('fileName') }}</label>
+                        <input class="form-control" id="admin-move-filename" type="text" name="filename" value="{{ filename }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[.][A-Za-z0-9]+">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-move-parent">{{ admin_t('parent') }}</label>
+                        <input class="form-control" id="admin-move-parent" type="text" name="parent" value="{{ parent }}" placeholder="{{ admin_t('parentPathPlaceholder') }}">
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer admin-actions">
+                <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('move') }} {{ admin_t('move') }}</button>
+                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            </div>
+        </div>
+    </form>
+{% endblock %}

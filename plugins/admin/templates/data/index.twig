@@ -1,0 +1,93 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navData') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col"><h1 class="page-title">{{ admin_t('navData') }}</h1></div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.data_new }}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if orphans %}
+        <div class="card mb-3">
+            <div class="card-header">{{ admin_t('orphansHint') }}</div>
+            <div class="table-responsive">
+                <table class="table table-sm table-vcenter card-table admin-orphan-table mb-0">
+                    <tbody>
+                    {% for name in orphans %}
+                        <tr>
+                            <td><code>{{ name }}</code></td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_edit_orphan }}?name={{ name|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <form method="post" action="{{ urls.data_create_empty }}" class="admin-inline admin-create-empty">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="name" value="{{ name }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('createEmptyFile') }}" title="{{ admin_t('createEmptyFile') }}">{{ admin_icon('file') }} <span class="admin-action-label">{{ admin_t('createEmptyFile') }}</span></button>
+                                    </form>
+                                    <form method="post" action="{{ urls.data_remove_orphan }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="name" value="{{ name }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('removeEntry') }}" title="{{ admin_t('removeEntry') }}"
+                                                onclick="return confirm('{{ admin_t('confirmRemoveOrphan') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('removeEntry') }}</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if files %}
+        <div class="card">
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-files-table">
+                    <thead>
+                    <tr>
+                        <th class="w-1"></th>
+                        <th>{{ admin_t('fileName') }}</th>
+                        <th>{{ admin_t('size') }}</th>
+                        <th>{{ admin_t('modified') }}</th>
+                        <th class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for file in files %}
+                        <tr>
+                            <td class="admin-icon-cell">{{ admin_icon('data') }}</td>
+                            <td><code>{{ file.name }}</code></td>
+                            <td>{{ file.size|format_bytes }}</td>
+                            <td>{{ file.modified|date('d.m.y H:i') }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_edit }}?name={{ file.name|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <form method="post" action="{{ urls.data_delete }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="name" value="{{ file.name }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="empty">
+            <p class="empty-title">{{ admin_t('noFiles') }}</p>
+        </div>
+    {% endif %}
+{% endblock %}

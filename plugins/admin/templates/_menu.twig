@@ -1,0 +1,62 @@
+<ul class="navbar-nav admin-menu{% if menuClass is defined and menuClass %} {{ menuClass }}{% endif %}">
+    <li class="nav-section-title">{{ admin_t('brand') }}</li>
+    <li class="nav-item{% if active == 'pages' %} active{% endif %}">
+        <a class="nav-link{% if active == 'pages' %} is-active{% endif %}" href="{{ urls.pages_index }}">
+            <span class="nav-link-icon">{{ admin_icon('pages') }}</span>
+            <span class="nav-link-title">{{ admin_t('navPages') }}</span>
+        </a>
+    </li>
+    <li class="nav-item{% if active == 'fields' %} active{% endif %}">
+        <a class="nav-link{% if active == 'fields' %} is-active{% endif %}" href="{{ urls.fields_index }}">
+            <span class="nav-link-icon">{{ admin_icon('fields') }}</span>
+            <span class="nav-link-title">{{ admin_t('navFields') }}</span>
+        </a>
+    </li>
+    <li class="nav-item{% if active == 'layouts' %} active{% endif %}">
+        <a class="nav-link{% if active == 'layouts' %} is-active{% endif %}" href="{{ urls.layouts_index }}">
+            <span class="nav-link-icon">{{ admin_icon('layout') }}</span>
+            <span class="nav-link-title">{{ admin_t('navLayouts') }}</span>
+        </a>
+    </li>
+    <li class="nav-item{% if active == 'users' %} active{% endif %}">
+        <a class="nav-link{% if active == 'users' %} is-active{% endif %}" href="{{ urls.users_index }}">
+            <span class="nav-link-icon">{{ admin_icon('user') }}</span>
+            <span class="nav-link-title">{{ admin_t('navUsers') }}</span>
+        </a>
+    </li>
+    <li class="nav-item{% if active == 'data' %} active{% endif %}">
+        <a class="nav-link{% if active == 'data' %} is-active{% endif %}" href="{{ urls.data_index }}">
+            <span class="nav-link-icon">{{ admin_icon('data') }}</span>
+            <span class="nav-link-title">{{ admin_t('navData') }}</span>
+        </a>
+    </li>
+    <li class="nav-item{% if active == 'media' %} active{% endif %}">
+        <a class="nav-link{% if active == 'media' %} is-active{% endif %}" href="{{ urls.media_index }}">
+            <span class="nav-link-icon">{{ admin_icon('media') }}</span>
+            <span class="nav-link-title">{{ admin_t('navMedia') }}</span>
+        </a>
+    </li>
+    <li class="nav-item{% if active == 'tools' %} active{% endif %}">
+        <a class="nav-link{% if active == 'tools' %} is-active{% endif %}" href="{{ urls.tools_index }}">
+            <span class="nav-link-icon">{{ admin_icon('tools') }}</span>
+            <span class="nav-link-title">{{ admin_t('navTools') }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" href="{{ urls.frontend }}">
+            <span class="nav-link-icon">{{ admin_icon('frontend') }}</span>
+            <span class="nav-link-title">{{ admin_t('frontend') }}</span>
+        </a>
+    </li>
+    <li class="nav-section-title">{{ admin_t('language') }}</li>
+    <li class="nav-item px-3 py-2">
+        {{ include('@plugin/admin/templates/_language.twig') }}
+    </li>
+    <li class="nav-section-title">{{ admin_t('theme') }}</li>
+    <li class="nav-item d-flex flex-row align-items-center justify-content-start gap-2 px-3 py-2 admin-theme-switch">
+        <button type="button" class="nav-link px-0 hide-theme-dark" data-admin-theme-toggle
+                aria-label="{{ admin_t('toggleTheme') }}" title="{{ admin_t('toggleTheme') }}">{{ admin_icon('moon') }}</button>
+        <button type="button" class="nav-link px-0 hide-theme-light" data-admin-theme-toggle
+                aria-label="{{ admin_t('toggleTheme') }}" title="{{ admin_t('toggleTheme') }}">{{ admin_icon('sun') }}</button>
+    </li>
+</ul>

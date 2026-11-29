@@ -1,0 +1,63 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navPages') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col"><h1 class="page-title">{{ admin_t('navPages') }}</h1></div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.pages_new }}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if pages %}
+        <div class="card">
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
+                    <thead>
+                    <tr>
+                        <th>{{ admin_t('title') }}</th>
+                        <th>{{ admin_t('route') }}</th>
+                        <th>{{ admin_t('fileName') }}</th>
+                        <th class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for page in pages %}
+                        <tr>
+                            <td class="admin-page-title" style="--admin-depth: {{ page.depth }}"{% if page.breadcrumb %} title="{{ page.breadcrumb }}"{% endif %}>
+                                <span class="admin-page-label">
+                                    {% if page.hasChildren %}{{ admin_icon('folder') }}{% else %}{{ admin_file_icon(page.id) }}{% endif %}
+                                    {{ page.title }}
+                                </span>
+                            </td>
+                            <td title="{{ page.route }}">{{ page.route }}</td>
+                            <td title="{{ page.id }}"><code>{{ page.id }}</code></td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <form method="post" action="{{ urls.pages_delete }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="id" value="{{ page.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" onclick="return confirm('{{ admin_t('confirmDelete') }}')" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="empty">
+            <p class="empty-title">{{ admin_t('noPages') }}</p>
+        </div>
+    {% endif %}
+{% endblock %}

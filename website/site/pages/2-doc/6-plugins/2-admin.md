@@ -1,0 +1,113 @@
+---
+title: Admin
+layout: doc
+---
+
+# Admin
+
+The `admin` plugin is a system plugin with a small web interface for
+managing pages, data files and media. It has no Composer dependencies.
+
+## Configuration
+
+Enable the plugin in `site/config/main.php` and set at least one user:
+
+~~~php
+<?php
+
+return [
+    'enabledPlugins' => 'twig,admin',
+    'plugins' => [
+        'admin' => [
+            'credentials' => [
+                'admin' => [
+                    'password' => password_hash('a-long-random-password', PASSWORD_DEFAULT),
+                    'language' => 'de',
+                ],
+            ],
+        ],
+    ],
+];
+~~~
+
+`credentials` maps user names to hashes created with `password_hash()`, either
+directly or as `['password' => …hash…, 'language' => 'de|en|it|fr']`; plain-text
+passwords are rejected. A stored language is applied when that user logs in.
+`sessionTimeout` (default `1800` seconds),
+`frontendBar` (default `true`), `showRawData` (default `false`; the 2.x name
+`show_raw_data` is accepted as an alias), `mediaExtensions` and `mediaMaxSize`
+are optional. `language` selects the UI language (`de`, `en`, `it` or `fr`);
+when empty, the site language is used. Store real credentials outside the
+repository and use HTTPS.
+Logged-in users can change their own password in the user menu; the new hash is
+written to `site/config/main.php` and takes effect on the next request.
+
+Page and data forms are schema-driven. `plugins/admin/config.php` holds
+generic defaults and the core front matter fields; `site/config/main.php` adds
+site-specific fields, concrete layout names/segments and record schemas for
+data files. A plugin field can stay generic while the site supplies its
+options: `pagelayout` uses the configured `layouts`, `mediaimage` uses `@media`,
+and any field can override the defaults with `items`. Field types are
+`text`, `textarea`, `checkbox`, `checkboxlist`, `radiolist`,
+`dropdownlist`, `multitext`, `matrix`, `yaml`, `label`, `pagelayout`,
+`pageformat` and `mediaimage`. Unconfigured keys are kept unchanged and data
+files without a configuration remain raw YAML editors. Schema entries without
+a data file are listed on the data page; there you can edit the schema, create
+an empty YAML file for it or remove the entry. Site-specific page fields can be
+added, edited and removed on the Page fields page; they are written to
+`site/config/main.php` and appear in every page form. Layouts are managed on
+their own page: a layout must have a file in the active theme (or its parent)
+and at least one segment. An empty segment key is the default segment and is
+added automatically when only named segments were entered.
+
+## Using the admin area
+
+Open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled)
+and sign in. The dashboard links to seven areas:
+
+- **Pages** lists the page tree with breadcrumbs and lets you create, edit,
+  move/rename and delete pages. Front matter fields are rendered according to
+  their configured types, and the layout decides which content segments are
+  edited. Moving or renaming a page is a separate form reachable from the edit
+  view.
+- **Page fields** lists the generic fields from `site/config/main.php` and
+  offers separate create and edit views; deletion happens from the list.
+  They appear on every page form; the generic core fields stay in
+  `plugins/admin/config.php`. The key is editable on creation and read-only
+  afterwards.
+- **Layouts** lists the layouts from `site/config/main.php` and offers separate
+  create and edit views; deletion happens from the list. The layout file must
+  exist in the theme, at least one segment is required, and an empty segment key
+  denotes the default content. The file name is read-only when editing.
+- **Users** manages accounts from `site/config/main.php`. Each user has a
+  password hash and a language; the user name is read-only on edit, leaving the
+  password empty keeps the stored hash, and the current or last user cannot be
+  deleted.
+- **Data** lists YAML files from `@site/data`. Configured files are edited as
+  lists of typed records with add/remove controls; other files use a raw YAML
+  textarea. Files are normalized on save.
+- **Media** browses `@media`, creates folders, uploads files and deletes files
+  or empty folders. Extensions and file size are configurable.
+- **Tools** clears the system cache, Twig cache, image cache or published web
+  assets individually or all at once, reformats one or all YAML files, and shows
+  system information.
+
+Moving or deleting a page that has subpages is refused. All write actions
+require a CSRF token, and successful writes redirect back to the corresponding
+list.
+
+While logged in, a small bar on frontend pages offers an edit link for the
+current page and a logout button. Set `frontendBar` to `false` to hide it.
+Messages are available in German, English, Italian and French; the choice is
+initialized from the user record at login, kept in the session and can be
+changed with the language selector in the sidebar. The selector uses a native dropdown and is generated
+from the supported-language registry, so it also works well with more than ten
+languages.
+
+## Implementation notes
+
+The plugin registers one PSR-15 route middleware on `^admin(/|$)` and one
+listener on `LayoutRenderedEvent`. Page writes use the core
+`PageWriterInterface`, which serializes front matter with `Yaml::dump()` and
+invalidates the page cache. See `plugins/admin/README.md` for the full
+route table and security notes.

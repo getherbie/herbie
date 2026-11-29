@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\tests\unit;
+
+use Codeception\Test\Unit;
+use herbie\plugins\admin\FieldService;
+use InvalidArgumentException;
+
+/**
+ * @coversDefaultClass \herbie\plugins\admin\FieldService
+ */
+final class AdminFieldServiceTest extends Unit
+{
+    private FieldService $service;
+
+    protected function _before(): void
+    {
+        $this->service = new FieldService(
+            [
+                'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
+                'hidden' => ['type' => 'checkbox', 'group' => 'General'],
+                'layout' => ['type' => 'pagelayout', 'group' => 'Layout'],
+                'format' => ['type' => 'pageformat', 'group' => 'Layout'],
+                'image' => ['type' => 'mediaimage', 'group' => 'Media'],
+                'tags' => ['type' => 'multitext', 'group' => 'Tags'],
+            ],
+            [
+                'default.twig' => ['segments' => ['' => 'Content']],
+                'home.twig' => ['segments' => ['' => 'Content', 'boxes' => 'Boxes']],
+            ],
+            [
+                'menu' => ['config' => [
+                    'route' => ['type' => 'text'],
+                    'label' => ['type' => 'text'],
+                    'choice' => ['type' => 'dropdownlist', 'items' => ['a' => 'A', 'b' => 'B']],
+                    'flags' => ['type' => 'checkboxlist', 'items' => ['x' => 'X', 'y' => 'Y']],
+                    'single' => ['type' => 'radiolist', 'items' => ['a' => 'A', 'b' => 'B']],
+                    'params' => [
+                        'type' => 'matrix',
+                        'config' => ['name' => ['type' => 'text'], 'value' => ['type' => 'text']],
+                    ],
+                    'extra' => ['type' => 'yaml'],
+                    'id' => ['type' => 'label'],
+                ]],
+            ],
+            true,
+        );
+    }
+
+    /**
+     * @covers ::dataFields
+     */
+    public function testDataFieldsUsesFileNameWithoutExtension(): void
+    {
+        $fields = $this->service->dataFields('menu.yml');
+
+        $this->assertSame('text', $fields['route']['type']);
+        $this->assertSame([], $this->service->dataFields('unknown.yml'));
+    }
+
+    /**
+     * @covers ::segmentLabels
+     */
+    public function testSegmentLabels(): void
+    {
+        $this->assertSame(['default' => 'Content'], $this->service->segmentLabels('default.twig'));
+        $this->assertSame(
+            ['default' => 'Content', 'boxes' => 'Boxes'],
+            $this->service->segmentLabels('home.twig'),
+        );
+        $this->assertSame(['default' => 'Content'], $this->service->segmentLabels('unknown.twig'));
+    }
+
+    /**
+     * @covers ::withItems
+     */
+    public function testWithItemsResolvesSpecialTypes(): void
+    {
+        $fields = $this->service->withItems($this->service->fields(), ['hero.png']);
+
+        $this->assertSame('default.twig', (string)array_keys($fields['layout']['resolvedItems'])[1]);
+        $this->assertArrayHasKey('markdown', $fields['format']['resolvedItems']);
+        $this->assertArrayHasKey('rst', $fields['format']['resolvedItems']);
+        $this->assertSame(['', 'hero.png'], array_values($fields['image']['resolvedItems']));
+    }
+
+    /**
+     * @covers ::emptyValues
+     */
+    public function testEmptyValues(): void
+    {
+        $values = $this->service->emptyValues($this->service->fields());
+
+        $this->assertSame('', $values['title']);
+        $this->assertFalse($values['hidden']);
+        $this->assertSame([], $values['tags']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testValuesAreConvertedByType(): void
+    {
+        $fields = $this->service->dataFields('menu.yml');
+        $values = $this->service->values($fields, [
+            'route' => 'doc',
+            'label' => 'Documentation',
+            'choice' => 'b',
+            'flags' => ['x', 'invalid', 'x'],
+            'single' => 'a',
+            'params' => [
+                ['name' => 'one', 'value' => '1'],
+                ['name' => '', 'value' => ''],
+            ],
+            'extra' => '{count: 3}',
+            'id' => '{"id":7}',
+        ]);
+
+        $this->assertSame('doc', $values['route']);
+        $this->assertSame('b', $values['choice']);
+        $this->assertSame(['x'], $values['flags']);
+        $this->assertSame('a', $values['single']);
+        $this->assertSame([['name' => 'one', 'value' => '1']], $values['params']);
+        $this->assertSame(['count' => 3], $values['extra']);
+        $this->assertSame(['id' => 7], $values['id']);
+        $this->assertFalse($this->service->values($fields, [])['flags'] === false);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testCheckboxAndMultitextDefaults(): void
+    {
+        $values = $this->service->values($this->service->fields(), [
+            'hidden' => '1',
+            'tags' => ['one', '', 'two'],
+        ]);
+
+        $this->assertTrue($values['hidden']);
+        $this->assertSame(['one', 'two'], $values['tags']);
+        $this->assertFalse($this->service->values($this->service->fields(), [])['hidden']);
+        $this->assertSame([], $this->service->values($this->service->fields(), [])['tags']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testInvalidSelectionIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->values($this->service->dataFields('menu.yml'), ['choice' => 'invalid']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testInvalidYamlIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->values($this->service->dataFields('menu.yml'), ['extra' => "[unclosed\n"]);
+    }
+
+    /**
+     * @covers ::pageField
+     */
+    public function testPageFieldBuildsGenericPageField(): void
+    {
+        [$key, $field] = $this->service->pageField([
+            'key' => 'image',
+            'label' => 'Image',
+            'type' => 'mediaimage',
+            'group' => 'Media',
+            'hint' => 'Choose an image',
+        ]);
+
+        $this->assertSame('image', $key);
+        $this->assertSame([
+            'label' => 'Image',
+            'type' => 'mediaimage',
+            'group' => 'Media',
+            'hint' => 'Choose an image',
+        ], $field);
+    }
+
+    /**
+     * @covers ::pageField
+     */
+    public function testPageFieldDefaultsLabelToKey(): void
+    {
+        [, $field] = $this->service->pageField(['key' => 'teaser_image', 'type' => 'text']);
+        $this->assertSame(['label' => 'teaser_image', 'type' => 'text'], $field);
+    }
+
+    /**
+     * @covers ::pageField
+     */
+    public function testPageFieldRejectsDataOnlyTypes(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->pageField(['key' => 'params', 'type' => 'matrix']);
+    }
+
+    /**
+     * @covers ::pageField
+     */
+    public function testPageFieldRejectsUnknownGroup(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->pageField(['key' => 'image', 'type' => 'mediaimage', 'group' => 'Unknown']);
+    }
+}

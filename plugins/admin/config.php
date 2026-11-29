@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    // Required: map of usernames to password_hash() values or to
+    // ['password' => password_hash(...), 'language' => 'de|en|it|fr'].
+    'credentials' => [],
+    // Admin language (de/en/it/fr). Empty follows the site language.
+    'language' => '',
+    // Login lifetime in seconds.
+    'sessionTimeout' => 1800,
+    // Show an edit bar on frontend pages while logged in.
+    'frontendBar' => true,
+    // Show escaped raw values below the configured form fields.
+    'showRawData' => false,
+    // Generic front matter fields derived from Herbie core page properties.
+    // Site-specific fields belong in site/config/main.php.
+    'fields' => [
+        'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
+        'menu_title' => ['label' => 'Menu title', 'type' => 'text', 'group' => 'General'],
+        'date' => ['label' => 'Date', 'type' => 'text', 'group' => 'General', 'placeholder' => 'YYYY-MM-DD'],
+        'redirect' => ['label' => 'Redirect', 'type' => 'text', 'group' => 'General'],
+        'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'group' => 'General'],
+        'hidden' => ['label' => 'Hide in menus', 'type' => 'checkbox', 'group' => 'General'],
+        'layout' => ['label' => 'Layout', 'type' => 'pagelayout', 'group' => 'Layout'],
+        'type' => ['label' => 'Type', 'type' => 'text', 'group' => 'Layout'],
+        'format' => ['label' => 'Format', 'type' => 'pageformat', 'group' => 'Layout'],
+        'keep_extension' => ['label' => 'Keep extension', 'type' => 'checkbox', 'group' => 'Layout'],
+        'content_type' => ['label' => 'Content type', 'type' => 'text', 'group' => 'Layout'],
+        'tags' => ['label' => 'Tags', 'type' => 'multitext', 'group' => 'Tags'],
+        'categories' => ['label' => 'Categories', 'type' => 'multitext', 'group' => 'Tags'],
+        'authors' => ['label' => 'Authors', 'type' => 'multitext', 'group' => 'Tags'],
+        'path' => ['label' => 'Path', 'type' => 'label', 'group' => 'Info'],
+    ],
+    // Generic fallback; concrete layout names and segments are site knowledge.
+    'layouts' => [
+        'default.twig' => ['segments' => ['' => 'Content']],
+    ],
+    // Site-specific record schemas, keyed by data file name without extension.
+    'data' => [],
+    // Comma separated list of uploadable file extensions.
+    'mediaExtensions' => 'png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip',
+    // Maximum upload size in bytes, 0 disables the limit.
+    'mediaMaxSize' => 5242880,
+];

@@ -261,6 +261,7 @@ function di_class_whitelist(): array
         LoggerInterface::class,
         MiddlewareDispatcher::class,
         PageRepositoryInterface::class,
+        PageWriterInterface::class,
         PluginManager::class,
         ResponseFactoryInterface::class,
         ServerRequestFactoryInterface::class,

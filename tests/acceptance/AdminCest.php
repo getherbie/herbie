@@ -1,0 +1,1107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\tests\acceptance;
+
+use AcceptanceTester;
+use Codeception\Lib\Interfaces\Web;
+use Codeception\Util\HttpCode;
+use herbie\Alias;
+use herbie\FlatFilePagePersistence;
+use herbie\plugins\admin\DataSchemaService;
+use PHPUnit\Framework\Assert;
+use Symfony\Component\Yaml\Yaml;
+
+final class AdminCest
+{
+    private const string PAGE = 'admin-acceptance.md';
+    private const string DATA = 'admin-acceptance.yml';
+    private const string SCHEMA_DATA = 'admin-schema.yml';
+    private const string ORPHAN_DATA = 'orphan.yml';
+    private const string FOLDER = 'admin-folder';
+    private const string UPLOAD = 'admin-upload.txt';
+    private const string PAGE_FOLDER = 'admin-pages';
+    private const string PARENT_PAGE = 'index.md';
+    private const string CHILD_PAGE = 'child.md';
+    private const string MOVED_PAGE = 'admin-moved.md';
+
+    private string $pagePath;
+    private string $dataPath;
+    private string $schemaDataPath;
+    private string $orphanDataPath;
+    private string $configPath;
+    private string $configBackup;
+    private string $mediaDir;
+    private string $uploadPath;
+    private string $twigCachePath;
+    private string $pageFolder;
+    private string $parentPath;
+    private string $childPath;
+    private string $movedPath;
+
+    public function _before(): void
+    {
+        $site = codecept_data_dir() . '/site';
+        $this->configPath = $site . '/config/main.php';
+        $this->configBackup = (string)file_get_contents($this->configPath);
+        $this->pagePath = $site . '/pages/' . self::PAGE;
+        $this->dataPath = $site . '/data/' . self::DATA;
+        $this->schemaDataPath = $site . '/data/' . self::SCHEMA_DATA;
+        $this->orphanDataPath = $site . '/data/' . self::ORPHAN_DATA;
+        $this->mediaDir = $site . '/media';
+        $this->uploadPath = codecept_data_dir() . '/' . self::UPLOAD;
+        $this->twigCachePath = $site . '/runtime/cache/twig/admin-test.php';
+        $this->pageFolder = $site . '/pages/' . self::PAGE_FOLDER;
+        $this->parentPath = $this->pageFolder . '/' . self::PARENT_PAGE;
+        $this->childPath = $this->pageFolder . '/' . self::CHILD_PAGE;
+        $this->movedPath = $site . '/pages/' . self::MOVED_PAGE;
+        $this->cleanup();
+        file_put_contents($this->uploadPath, "Upload content\n");
+    }
+
+    public function _after(): void
+    {
+        $this->restoreConfig();
+        $this->cleanup();
+    }
+
+    public function testLoginIsRequired(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $I->amOnPage('/index.php/admin/pages');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Anmelden', 'button');
+
+        $I->sendAjaxPostRequest('/index.php/admin/pages/new', [
+            'title' => 'Unauthorized',
+            'filename' => self::PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::UNAUTHORIZED);
+        Assert::assertFileDoesNotExist($this->pagePath);
+    }
+
+    public function testCsrfTokenIsRequired(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->sendAjaxPostRequest('/index.php/admin/pages/new', [
+            'title' => 'No token',
+            'filename' => self::PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+        $I->seeInSource('alert alert-danger');
+        $I->seeInSource('Ungültiges CSRF-Token.');
+        Assert::assertFileDoesNotExist($this->pagePath);
+    }
+
+    public function testPasswordChange(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/password');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Passwort ändern', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="_csrf"]');
+
+        $before = (string)file_get_contents($this->configPath);
+
+        $I->submitForm('form.admin-form', [
+            'currentPassword' => 'wrong',
+            'newPassword' => 'newsecret',
+            'confirmPassword' => 'newsecret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Das aktuelle Passwort ist nicht korrekt.', '.admin-field-error');
+        Assert::assertSame($before, file_get_contents($this->configPath));
+
+        $I->submitForm('form.admin-form', [
+            'currentPassword' => 'secret',
+            'newPassword' => 'newsecret',
+            'confirmPassword' => 'different',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Die neuen Passwörter stimmen nicht überein.', '.admin-field-error');
+        Assert::assertSame($before, file_get_contents($this->configPath));
+
+        $I->submitForm('form.admin-form', [
+            'currentPassword' => 'secret',
+            'newPassword' => 'newsecret',
+            'confirmPassword' => 'newsecret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Passwort wurde geändert.', '.alert-success');
+
+        $config = require $this->configPath;
+        $hash = $config['plugins']['admin']['credentials']['admin']['password'];
+        Assert::assertTrue(password_verify('newsecret', $hash));
+        Assert::assertFalse(password_verify('secret', $hash));
+
+        $I->submitForm('form.admin-logout', []);
+        $I->amOnPage('/index.php/admin/login');
+        $I->seeElement('.admin-login-card svg.admin-logo');
+        $I->submitForm('form.admin-form', [
+            'username' => 'admin',
+            'password' => 'newsecret',
+        ]);
+        $I->see('Anmeldung erfolgreich.', '.alert-success');
+    }
+
+    public function testPageFormShowsFieldErrorsInsteadOfDangerToast(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+
+        $I->sendAjaxPostRequest('/index.php/admin/pages/new', [
+            '_csrf' => $token,
+            'filename' => '',
+            'parent' => '',
+            'data[title]' => '',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('class="invalid-feedback d-block admin-field-error');
+        $I->seeInSource('Bitte alle Pflichtfelder ausfüllen.');
+        $I->dontSeeInSource('alert alert-danger');
+    }
+
+    public function testPageCreateEditDelete(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seiten', 'h1');
+
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $title = "A: \"B\" # C\nSecond line";
+        $I->submitForm('form.admin-form', [
+            'data[title]' => $title,
+            'data[layout]' => 'default.twig',
+            'data[image]' => 'tulpen.jpg',
+            'filename' => self::PAGE,
+            'parent' => '',
+            'segments[default][content]' => "Hello\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Neue Seite', 'a');
+        $I->see('Seite wurde erstellt.', '.alert-success');
+        Assert::assertFileExists($this->pagePath);
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
+        $stored = Yaml::parse($yaml);
+        Assert::assertSame($title, $stored['title'] ?? null);
+        Assert::assertSame('default.twig', $stored['layout'] ?? null);
+        Assert::assertSame('tulpen.jpg', $stored['image'] ?? null);
+        Assert::assertSame(false, $stored['hidden'] ?? null);
+
+        // An unconfigured front matter value must survive an edit.
+        $stored['custom'] = 42;
+        file_put_contents($this->pagePath, "---\n" . Yaml::dump($stored) . "---\nHello\n");
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="data[title]"]', $title);
+        $I->seeElement('img.admin-preview');
+        $I->seeInField('input[name="unconfigured[custom]"]', '42');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+            'filename' => self::PAGE,
+            'parent' => '',
+            'data[title]' => 'Updated title',
+            'data[layout]' => 'default.twig',
+            'segments[default][content]' => "Updated content\n",
+            'unconfigured[custom]' => '42',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Updated title');
+        $I->see('Seite wurde gespeichert.', '.alert-success');
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
+        Assert::assertSame(42, Yaml::parse($yaml)['custom'] ?? null);
+
+        $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->dontSee('Updated title');
+        $I->see('Seite wurde gelöscht.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->pagePath);
+    }
+
+    public function testPageMoveAndBreadcrumb(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Parent title',
+            'filename' => self::PARENT_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Parent\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($this->parentPath);
+
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Child title',
+            'filename' => self::CHILD_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Child\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($this->childPath);
+
+        $I->amOnPage('/index.php/admin/pages');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('.admin-page-title[title*="Parent title"]');
+
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('form.admin-form input[name="filename"][readonly]');
+        $I->dontSeeElement('form.admin-move');
+        $I->seeElement('a[href*="/admin/pages/move"]');
+
+        $I->amOnPage('/index.php/admin/pages/move?id=' . urlencode('@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite verschieben oder umbenennen', 'h1.page-title');
+        $I->seeNumberOfElements('a[data-admin-back]', 2);
+        $I->seeInField('form.admin-move input[name="filename"]', self::CHILD_PAGE);
+        $I->seeInField('form.admin-move input[name="parent"]', self::PAGE_FOLDER);
+        $token = $I->grabValueFrom('form.admin-move input[name="_csrf"]');
+        $I->submitForm('form.admin-move', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE,
+            'parent' => '',
+            'filename' => self::MOVED_PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde verschoben oder umbenannt.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->childPath);
+        Assert::assertFileExists($this->movedPath);
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->movedPath));
+        Assert::assertSame('Child title', Yaml::parse($yaml)['title'] ?? null);
+    }
+
+    public function testDataCreateEditDelete(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        file_put_contents($this->dataPath, Yaml::dump([]));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($this->dataPath);
+        Assert::assertSame([], Yaml::parse((string)file_get_contents($this->dataPath)));
+
+        $I->amOnPage('/index.php/admin/data');
+        $I->see(self::DATA, 'code');
+
+        file_put_contents($this->dataPath, "---\n- title: Test\n  enabled: false\n  tags: [one, two]\n  params: [{name: old, value: '0'}]\n  format: raw\n  radios: a\n  choices: [a]\n  extra: {n: 1}\n");
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="records[0][title]"]', 'Test');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'name' => self::DATA,
+            'records[0][title]' => 'Changed',
+            'records[0][enabled]' => '1',
+            'records[0][tags][]' => 'changed',
+            'records[0][params][0][name]' => 'a',
+            'records[0][params][0][value]' => '1',
+            'records[0][format]' => 'markdown',
+            'records[0][radios]' => 'b',
+            'records[0][choices][]' => 'b',
+            'records[0][extra]' => '{n: 2}',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde gespeichert.', '.alert-success');
+        $records = Yaml::parse((string)file_get_contents($this->dataPath));
+        Assert::assertIsArray($records);
+        $record = $records[0] ?? [];
+        Assert::assertSame('Changed', $record['title'] ?? null);
+        Assert::assertSame(true, $record['enabled'] ?? null);
+        Assert::assertSame(['changed', 'two'], $record['tags'] ?? null);
+        Assert::assertSame([['name' => 'a', 'value' => '1']], $record['params'] ?? null);
+        Assert::assertSame('markdown', $record['format'] ?? null);
+        Assert::assertSame('b', $record['radios'] ?? null);
+        Assert::assertSame(['b'], $record['choices'] ?? null);
+        Assert::assertSame(['n' => 2], $record['extra'] ?? null);
+
+        $I->amOnPage('/index.php/admin/data');
+        $I->submitForm($this->deleteForm(self::DATA), [
+            '_csrf' => $token,
+            'name' => self::DATA,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde gelöscht.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->dataPath);
+    }
+
+    public function testDataCreateDefinesSchema(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/data/new');
+        $I->seeElement('form.admin-form [data-admin-add]');
+        $I->seeElement('[data-admin-schema-row] .card-header [data-admin-remove][title]');
+        $I->dontSeeElement('[data-admin-schema-row] .card-body [data-admin-remove]');
+        $I->submitForm('form.admin-form', [
+            'name' => self::SCHEMA_DATA,
+            'schema[0][key]' => 'title',
+            'schema[0][label]' => 'Title',
+            'schema[0][type]' => 'text',
+            'schema[1][key]' => 'format',
+            'schema[1][label]' => 'Format',
+            'schema[1][type]' => 'dropdownlist',
+            'schema[1][items]' => "markdown: Markdown\nraw: Raw",
+            'schema[2][key]' => 'params',
+            'schema[2][label]' => 'Parameters',
+            'schema[2][type]' => 'matrix',
+            'schema[2][config]' => "name: text\nvalue: text",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde angelegt.', '.alert-success');
+        Assert::assertFileExists($this->schemaDataPath);
+        Assert::assertSame([], Yaml::parse((string)file_get_contents($this->schemaDataPath)));
+
+        $config = require $this->configPath;
+        $schema = $config['plugins']['admin']['data']['admin-schema']['config'] ?? null;
+        Assert::assertSame('text', $schema['title']['type'] ?? null);
+        Assert::assertSame(['markdown' => 'Markdown', 'raw' => 'Raw'], $schema['format']['items'] ?? null);
+        Assert::assertSame(
+            ['name' => ['type' => 'text'], 'value' => ['type' => 'text']],
+            $schema['params']['config'] ?? null,
+        );
+
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::SCHEMA_DATA);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('input[name="records[0][title]"]');
+        $I->seeElement('select[name="records[0][format]"]');
+        $I->seeElement('.admin-field[data-type="matrix"] button[data-admin-add]');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'name' => self::SCHEMA_DATA,
+            'records[0][title]' => 'Created',
+            'records[0][format]' => 'markdown',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde gespeichert.', '.alert-success');
+        $records = Yaml::parse((string)file_get_contents($this->schemaDataPath));
+        Assert::assertSame('Created', $records[0]['title'] ?? null);
+        Assert::assertSame('markdown', $records[0]['format'] ?? null);
+    }
+
+    public function testDataNewRequiresCsrf(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+            'name' => self::SCHEMA_DATA,
+            'schema[0][key]' => 'title',
+            'schema[0][type]' => 'text',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+        Assert::assertFileDoesNotExist($this->schemaDataPath);
+    }
+
+    public function testDataOrphanActions(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        file_put_contents($this->dataPath, Yaml::dump([]));
+        $schema = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schema->save(self::ORPHAN_DATA, $schema->schema([
+            ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
+        ]));
+        $debugConfig = require $this->configPath;
+        Assert::assertArrayHasKey('orphan', $debugConfig['plugins']['admin']['data']);
+
+        $I->sendAjaxPostRequest('/index.php/admin/data/create_empty', ['name' => 'orphan']);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+        $I->sendAjaxPostRequest('/index.php/admin/data/remove_orphan', ['name' => 'orphan']);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+        $I->sendAjaxPostRequest('/index.php/admin/data/edit_orphan', ['name' => 'orphan.yml']);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+
+        $createForm = '//form[contains(@action, "/data/create_empty") and ./input[@name="name" and @value="orphan"]]';
+        $removeForm = '//form[contains(@action, "/data/remove_orphan") and ./input[@name="name" and @value="orphan"]]';
+
+        $I->amOnPage('/index.php/admin/data');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('orphan', '.card code');
+        $I->seeElement('a[href*="/data/edit_orphan?name=orphan"]');
+
+        $I->amOnPage('/index.php/admin/data/edit_orphan?name=orphan');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Schemaeintrag bearbeiten', 'h1.page-title');
+        $I->seeInField('input[name="name"]', 'orphan.yml');
+        $I->seeInField('input[name="schema[0][label]"]', 'Title');
+        $I->submitForm('form.admin-form', [
+            'name' => 'orphan.yml',
+            'schema[0][key]' => 'title',
+            'schema[0][label]' => 'Changed',
+            'schema[0][type]' => 'text',
+        ]);
+        $I->see('Schemaeintrag "orphan" wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame('Changed', $config['plugins']['admin']['data']['orphan']['config']['title']['label']);
+
+        $I->amOnPage('/index.php/admin/data');
+        $I->submitForm($createForm, []);
+        $I->see('Leere Datendatei "orphan.yml" wurde angelegt.', '.alert-success');
+        Assert::assertFileExists($this->orphanDataPath);
+        $config = require $this->configPath;
+        Assert::assertArrayHasKey('orphan', $config['plugins']['admin']['data']);
+
+        unlink($this->orphanDataPath);
+        $I->amOnPage('/index.php/admin/data');
+        $I->submitForm($removeForm, []);
+        $I->see('Schemaeintrag entfernt: "orphan".', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('orphan', $config['plugins']['admin']['data']);
+        Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['data']);
+    }
+
+    public function testDataNewRejectsInvalidInput(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/data/new');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $before = (string)file_get_contents($this->configPath);
+
+        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+            '_csrf' => $token,
+            'name' => self::SCHEMA_DATA,
+            'schema[0][key]' => 'title',
+            'schema[0][type]' => 'unknown',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('class="invalid-feedback d-block admin-field-error');
+        $I->seeInSource('Ungültiger Datentyp.');
+        $I->dontSeeInSource('alert alert-danger');
+        Assert::assertFileDoesNotExist($this->schemaDataPath);
+        Assert::assertSame($before, (string)file_get_contents($this->configPath));
+
+        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+            '_csrf' => $token,
+            'name' => 'Bad.yml',
+            'schema[0][key]' => 'title',
+            'schema[0][type]' => 'text',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('class="invalid-feedback d-block admin-field-error');
+        $I->seeInSource('Ungültiger Datendateiname.');
+        $I->dontSeeInSource('alert alert-danger');
+        Assert::assertFileDoesNotExist(codecept_data_dir() . '/site/data/Bad.yml');
+        Assert::assertSame($before, (string)file_get_contents($this->configPath));
+    }
+
+    public function testDataMatrixRowsUseDistinctIndices(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        file_put_contents($this->dataPath, Yaml::dump([]));
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+
+        $I->sendAjaxPostRequest('/index.php/admin/data/edit?name=' . self::DATA, [
+            '_csrf' => $token,
+            'name' => self::DATA,
+            'records[0][title]' => 'First',
+            'records[0][params][0][name]' => 'alpha',
+            'records[0][params][1][name]' => 'beta',
+            'records[1][title]' => 'Second',
+            'records[1][params][0][name]' => 'gamma',
+            'records[1][params][1][name]' => 'delta',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $records = Yaml::parse((string)file_get_contents($this->dataPath));
+        Assert::assertSame('First', $records[0]['title'] ?? null);
+        Assert::assertSame([['name' => 'alpha'], ['name' => 'beta']], $records[0]['params'] ?? null);
+        Assert::assertSame('Second', $records[1]['title'] ?? null);
+        Assert::assertSame([['name' => 'gamma'], ['name' => 'delta']], $records[1]['params'] ?? null);
+    }
+
+    public function testMediaFolderUploadDelete(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-folder', ['name' => self::FOLDER]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Ordner wurde angelegt.', '.alert-success');
+        Assert::assertDirectoryExists($this->mediaDir . '/' . self::FOLDER);
+
+        $I->amOnPage('/index.php/admin/media?dir=' . self::FOLDER);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->attachFile('input[name="files[]"]', self::UPLOAD);
+        $I->submitForm('form.admin-upload', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei(en) wurden hochgeladen.', '.alert-success');
+        $uploaded = $this->mediaDir . '/' . self::FOLDER . '/' . self::UPLOAD;
+        Assert::assertFileExists($uploaded);
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm(self::UPLOAD), [
+            '_csrf' => $token,
+            'dir' => self::FOLDER,
+            'name' => self::UPLOAD,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei oder Ordner wurde gelöscht.', '.alert-success');
+        Assert::assertFileDoesNotExist($uploaded);
+
+        $I->amOnPage('/index.php/admin/media');
+        $I->submitForm($this->deleteForm(self::FOLDER), [
+            '_csrf' => $token,
+            'name' => self::FOLDER,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
+    }
+
+    public function testTools(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        file_put_contents($this->dataPath, "items:\n    - one\n");
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/tools');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Werkzeuge', 'h1');
+        $I->see('Cache & Assets', '.card-title');
+        $I->dontSee('Twig-Cache leeren', '.card-title');
+        $I->seeElement('form.admin-clear-all input[name="target"][value="all"]');
+        $I->seeElement('form.admin-image-cache input[name="target"][value="images"]');
+        $I->seeElement('form.admin-web-assets input[name="target"][value="assets"]');
+        $I->seeElement('form.admin-twig-cache button[title]');
+
+        $I->submitForm('form.admin-cache', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('System-Cache wurde geleert.', '.alert-success');
+
+        file_put_contents($this->twigCachePath, '<?php // cached');
+        $I->amOnPage('/index.php/admin/tools');
+        $I->dontSee('System-Cache wurde geleert.', '.alert-success');
+        $I->see('System-Cache leeren', 'button');
+        $I->see('Twig-Cache leeren', 'button');
+        $I->submitForm('form.admin-twig-cache', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Twig-Cache wurde geleert.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->twigCachePath);
+        Assert::assertFileExists(dirname($this->twigCachePath) . '/.gitignore');
+
+        $I->amOnPage('/index.php/admin/tools');
+        $I->seeElement('.admin-system-info');
+        $I->see('Systeminformationen', '.card-title');
+        $I->see('PHP-Version', '.admin-system-info');
+        $I->seeElement('button[data-admin-modal-open="#admin-system-info-modal"]');
+        $I->seeElement('#admin-system-info-modal');
+        $I->see('Version', '#admin-system-info-modal');
+        $I->see('PHP-Version', '#admin-system-info-modal');
+        $I->see('Site-Pfad', '#admin-system-info-modal');
+        $I->see('Alle Dateien', 'form.admin-reformat option[value="__all__"]');
+        $I->submitForm('form.admin-reformat', ['name' => self::DATA]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('YAML-Datei wurde formatiert.', '.alert-success');
+        Assert::assertStringContainsString('items:', (string)file_get_contents($this->dataPath));
+
+        $I->amOnPage('/index.php/admin/tools');
+        $I->submitForm('form.admin-reformat', ['name' => '__all__']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Alle YAML-Dateien wurden formatiert.', '.alert-success');
+
+        $I->amOnPage('/index.php/admin/tools');
+        $token = $I->grabValueFrom('form.admin-clear-all input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/tools/clear', [
+            '_csrf' => $token,
+            'target' => 'sessions',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Ungültiges Cache-Ziel.');
+    }
+
+    public function testFormControlsUseIconsAndExternalScript(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('link[href*="tabler.min.css"]');
+        $I->seeElement('link[href*="admin.css"]');
+        $I->seeElement('script[src*="theme-init.js"]');
+        $I->seeElement('script[src*="admin.js"]');
+        $I->seeElement('aside.admin-sidebar');
+        $I->seeElement('.admin-brand .admin-logo');
+        $I->seeElement('.admin-icon-label .admin-icon');
+        $I->seeElement('[data-admin-theme-toggle]');
+        $I->seeElement('form.admin-form button[type="submit"] .admin-icon');
+        $pattern = $I->grabAttributeFrom('input[name="filename"]', 'pattern');
+        Assert::assertStringContainsString('\\-', $pattern);
+
+        $I->amOnPage('/index.php/admin/pages');
+        $I->seeElement('.admin-menu a.is-active');
+        $I->seeElement('.admin-page-title .admin-icon');
+        $I->seeElement('.admin-table .btn-sm .admin-action-label');
+
+        file_put_contents($this->dataPath, Yaml::dump([]));
+        $I->amOnPage('/index.php/admin/data');
+        $I->seeElement('.admin-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-table .btn-sm .admin-action-label');
+        $modified = $I->grabTextFrom('.admin-files-table tbody tr:first-child td:nth-child(4)');
+        Assert::assertMatchesRegularExpression('/^\d{2}\.\d{2}\.\d{2} \d{2}:\d{2}$/', $modified);
+
+        $I->amOnPage('/index.php/admin/media');
+        $I->seeElement('.admin-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-table .btn-sm .admin-action-label');
+
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('button[data-admin-add] .admin-icon');
+        $I->seeElement('button[data-admin-add] .admin-action-label');
+        $I->seeElement('button[data-admin-remove] .admin-icon');
+        $I->seeElement('button[data-admin-remove] .admin-action-label');
+
+        $I->amOnPage('/index.php/admin/tools');
+        $I->seeElement('.admin-tools .btn-sm .admin-action-label');
+    }
+
+    public function testFrontendBarAndLogout(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('.admin-bar');
+        $I->seeInSource('<style>.admin-bar{position:fixed');
+        $I->seeElement('.admin-bar .admin-icon-label .admin-icon');
+        $I->see('Admin', '.admin-bar');
+
+        $I->submitForm('form.admin-logout', []);
+        $I->see('Abmeldung erfolgreich.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages');
+        $I->see('Anmelden', 'button');
+    }
+
+    public function testLanguageSwitcherIncludesItalianAndFrench(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $I->amOnPage('/index.php/admin/login');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('.admin-login-language.d-none');
+
+        $this->login($I);
+        $I->seeNumberOfElements('form.admin-language option', 4);
+        foreach (['Deutsch (DE)', 'English (EN)', 'Italiano (IT)', 'Français (FR)'] as $option) {
+            $I->see($option, 'form.admin-language select');
+        }
+
+        $I->submitForm('form.admin-language', ['language' => 'it']);
+        $I->seeElement('html[lang="it"]');
+        $I->see('Strumenti', '.admin-menu .nav-link-title');
+        $I->see('Lingua modificata.', '.alert-success');
+
+        $I->submitForm('form.admin-language', ['language' => 'fr']);
+        $I->seeElement('html[lang="fr"]');
+        $I->see('Outils', '.admin-menu .nav-link-title');
+        $I->see('Langue modifiée.', '.alert-success');
+
+        $I->submitForm('form.admin-language', ['language' => 'de']);
+        $I->seeElement('html[lang="de"]');
+        $I->see('Werkzeuge', '.admin-menu .nav-link-title');
+    }
+
+    public function testPageFieldsManagement(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/fields');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seitenfelder', 'h1.page-title');
+        $I->seeElement('.admin-menu a.is-active');
+        $I->see('image', '.admin-fields-table code');
+        $I->seeElement('a[href*="fields/new"]');
+
+        $I->amOnPage('/index.php/admin/fields/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Feld hinzufügen', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            'key' => 'teaser_text',
+            'label' => 'Teaser',
+            'type' => 'text',
+            'group' => 'General',
+            'placeholder' => 'Optional',
+            'hint' => 'Shown on every page',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Feld wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame([
+            'label' => 'Teaser',
+            'type' => 'text',
+            'group' => 'General',
+            'placeholder' => 'Optional',
+            'hint' => 'Shown on every page',
+        ], $config['plugins']['admin']['fields']['teaser_text'] ?? null);
+
+        foreach (['@page/index.html', '@page/plugins/index.html'] as $id) {
+            $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode($id));
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $I->seeElement('input[name="data[teaser_text]"]');
+        }
+
+        $I->amOnPage('/index.php/admin/fields');
+        $I->seeElement('a[href*="fields/edit?key=teaser_text"]');
+        $I->amOnPage('/index.php/admin/fields/edit?key=teaser_text');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Feld bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="key"][readonly]');
+        $I->see('Der Feldname kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
+        $I->seeInField('input[name="label"]', 'Teaser');
+        $I->submitForm('form.admin-form', [
+            'key' => 'teaser_text',
+            'label' => 'Changed teaser',
+            'type' => 'textarea',
+            'group' => 'Media',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Feld wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame('Changed teaser', $config['plugins']['admin']['fields']['teaser_text']['label'] ?? null);
+        Assert::assertSame('textarea', $config['plugins']['admin']['fields']['teaser_text']['type'] ?? null);
+        Assert::assertSame('Media', $config['plugins']['admin']['fields']['teaser_text']['group'] ?? null);
+
+        $I->amOnPage('/index.php/admin/fields/edit?key=missing');
+        $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
+
+        $I->amOnPage('/index.php/admin/fields/new');
+        $I->submitForm('form.admin-form', [
+            'key' => 'Bad-Key',
+            'label' => 'Invalid',
+            'type' => 'text',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Feldname.', '.admin-field-error');
+        $I->dontSeeElement('form.admin-form input[name="key"][readonly]');
+
+        $I->sendAjaxPostRequest('/index.php/admin/fields/new', [
+            'key' => 'no_token',
+            'type' => 'text',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+
+        $I->amOnPage('/index.php/admin/fields');
+        $I->submitForm($this->deleteForm('teaser_text', 'key'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Feld wurde entfernt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('teaser_text', $config['plugins']['admin']['fields'] ?? []);
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
+        $I->dontSeeElement('input[name="data[teaser_text]"]');
+    }
+
+    public function testLayoutsManagement(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/layouts');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layouts', 'h1.page-title');
+        $I->seeElement('.admin-menu a.is-active');
+        $I->see('default.twig', '.admin-layouts-table code');
+        $I->seeElement('.admin-layouts-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('a[href*="layouts/new"]');
+
+        $I->amOnPage('/index.php/admin/layouts/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layout hinzufügen', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->dontSeeElement('form.admin-form input[name="file"][readonly]');
+        $I->seeInField('input[name="segments[0][key]"]', '');
+        $I->seeInField('input[name="segments[0][label]"]', 'Inhalt');
+        $I->submitForm('form.admin-form', [
+            'file' => 'error.twig',
+            'segments[0][key]' => '',
+            'segments[0][label]' => 'Content',
+            'segments[1][key]' => 'sidebar',
+            'segments[1][label]' => 'Sidebar',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layout wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame([
+            'segments' => ['' => 'Content', 'sidebar' => 'Sidebar'],
+        ], $config['plugins']['admin']['layouts']['error.twig'] ?? null);
+
+        $I->amOnPage('/index.php/admin/layouts');
+        $I->see('error.twig', '.admin-layouts-table code');
+        $I->see('Sidebar', '.admin-layouts-table');
+        $I->seeElement('.admin-layouts-table .badge.bg-success');
+
+        $I->amOnPage('/index.php/admin/layouts/edit?file=error.twig');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layout bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="file"][readonly]');
+        $I->see('Der Dateiname kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
+        $I->seeInField('input[name="file"]', 'error.twig');
+        $I->submitForm('form.admin-form', [
+            'file' => 'error.twig',
+            'segments[0][key]' => '',
+            'segments[0][label]' => 'Main content',
+            'segments[1][key]' => 'sidebar',
+            'segments[1][label]' => 'Sidebar',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layout wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame('Main content', $config['plugins']['admin']['layouts']['error.twig']['segments'][''] ?? null);
+
+        $I->amOnPage('/index.php/admin/layouts/edit?file=missing.twig');
+        $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
+
+        $I->amOnPage('/index.php/admin/layouts/new');
+        $I->submitForm('form.admin-form', [
+            'file' => 'does-not-exist.twig',
+            'segments[0][key]' => '',
+            'segments[0][label]' => 'Content',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Datei nicht gefunden.', '.admin-field-error');
+
+        $I->amOnPage('/index.php/admin/layouts/new');
+        $I->submitForm('form.admin-form', [
+            'file' => 'error.twig',
+            'segments[0][key]' => '',
+            'segments[0][label]' => '',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Segmentname oder -inhalt.', '.admin-field-error');
+
+        $token = $I->grabValueFrom('form.admin-form input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/layouts/new', [
+            '_csrf' => $token,
+            'file' => 'main.twig',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Segmentname oder -inhalt.', '.admin-field-error');
+
+        $I->sendAjaxPostRequest('/index.php/admin/layouts/new', [
+            'file' => 'main.twig',
+            'segments[0][key]' => '',
+            'segments[0][label]' => 'Content',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+
+        $I->amOnPage('/index.php/admin/layouts');
+        $I->submitForm($this->deleteForm('error.twig', 'file'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layout wurde entfernt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('error.twig', $config['plugins']['admin']['layouts'] ?? []);
+    }
+
+    public function testUsersManagement(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/users');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer', 'h1.page-title');
+        $I->seeElement('.admin-menu a.is-active');
+        $I->see('admin', '.admin-users-table code');
+        $I->seeElement('.admin-users-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('a[href*="users/new"]');
+
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer hinzufügen', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->dontSeeElement('form.admin-form input[name="user"][readonly]');
+        $I->submitForm('form.admin-form', [
+            'user' => 'acceptance_user',
+            'language' => 'en',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        $created = $config['plugins']['admin']['credentials']['acceptance_user'] ?? null;
+        Assert::assertIsArray($created);
+        Assert::assertSame('en', $created['language'] ?? null);
+        Assert::assertTrue(password_verify('secret', (string)($created['password'] ?? '')));
+
+        $I->amOnPage('/index.php/admin/users');
+        $I->see('acceptance_user', '.admin-users-table code');
+        $I->see('English', '.admin-users-table');
+
+        $I->amOnPage('/index.php/admin/users/edit?user=acceptance_user');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="user"][readonly]');
+        $I->see('Der Benutzername kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
+        $I->seeInField('input[name="user"]', 'acceptance_user');
+        $I->submitForm('form.admin-form', [
+            'user' => 'acceptance_user',
+            'language' => 'fr',
+            'password' => '',
+            'confirmPassword' => '',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame('fr', $config['plugins']['admin']['credentials']['acceptance_user']['language'] ?? null);
+        Assert::assertSame($created['password'], $config['plugins']['admin']['credentials']['acceptance_user']['password'] ?? null);
+
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->submitForm('form.admin-form', [
+            'user' => 'Bad Name',
+            'language' => 'de',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Benutzername.', '.admin-field-error');
+
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->submitForm('form.admin-form', [
+            'user' => 'admin',
+            'language' => 'de',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ein Benutzer mit diesem Namen existiert bereits.', '.admin-field-error');
+
+        $token = $I->grabValueFrom('form.admin-form input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/users/new', [
+            '_csrf' => $token,
+            'user' => 'other_user',
+            'language' => 'es',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Diese Sprache wird nicht unterstützt.');
+
+        $I->sendAjaxPostRequest('/index.php/admin/users/new', [
+            'user' => 'other_user',
+            'language' => 'de',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+
+        $I->amOnPage('/index.php/admin/users/edit?user=missing_user');
+        $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
+
+        $I->amOnPage('/index.php/admin/users');
+        $I->submitForm($this->deleteForm('admin', 'user'), []);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Der angemeldete Benutzer kann nicht gelöscht werden.', '.alert-danger');
+
+        $I->amOnPage('/index.php/admin/users');
+        $I->submitForm($this->deleteForm('acceptance_user', 'user'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer wurde entfernt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('acceptance_user', $config['plugins']['admin']['credentials']);
+    }
+
+    public function testUserLanguageIsAppliedOnLogin(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->submitForm('form.admin-form', [
+            'user' => 'language_user',
+            'language' => 'en',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer wurde gespeichert.', '.alert-success');
+
+        $I->submitForm('form.admin-logout', []);
+        $I->amOnPage('/index.php/admin/login');
+        $I->submitForm('form.admin-form', [
+            'username' => 'language_user',
+            'password' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Login successful.', '.alert-success');
+        $I->seeElement('html[lang="en"]');
+        $I->see('Users', '.admin-menu .nav-link-title');
+
+        $I->submitForm('form.admin-logout', []);
+        $this->login($I);
+    }
+
+    private function login(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $I->amOnPage('/index.php/admin/login');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', [
+            'username' => 'admin',
+            'password' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Anmeldung erfolgreich.', '.alert-success');
+    }
+
+    private function deleteForm(string $name, string $field = 'name'): string
+    {
+        return '//form[contains(concat(" ", normalize-space(@class), " "), " admin-delete ")'
+            . ' and ./input[@name="' . $field . '" and @value="' . $name . '"]]';
+    }
+
+    private function restoreConfig(): void
+    {
+        if (isset($this->configBackup) && is_file($this->configPath)) {
+            file_put_contents($this->configPath, $this->configBackup);
+        }
+    }
+
+    private function cleanup(): void
+    {
+        foreach ([
+            $this->pagePath ?? '',
+            $this->dataPath ?? '',
+            $this->schemaDataPath ?? '',
+            $this->orphanDataPath ?? '',
+            $this->uploadPath ?? '',
+            $this->twigCachePath ?? '',
+            $this->parentPath ?? '',
+            $this->childPath ?? '',
+            $this->movedPath ?? '',
+        ] as $file) {
+            if ($file !== '' && is_file($file)) {
+                unlink($file);
+            }
+        }
+        $folder = ($this->mediaDir ?? '') . '/' . self::FOLDER;
+        if (is_dir($folder)) {
+            foreach (glob($folder . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($folder);
+        }
+        $pages = $this->pageFolder ?? '';
+        if (is_dir($pages)) {
+            foreach (glob($pages . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($pages);
+        }
+    }
+}

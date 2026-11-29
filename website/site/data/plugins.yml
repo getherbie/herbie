@@ -1,4 +1,13 @@
 -
+  id: admin
+  name: Admin
+  desc: Admin provides a small web interface for creating, editing and deleting pages, data files and media.
+  composer:
+  github: https://github.com/getherbie/herbie/tree/3.x/plugins/admin
+  packagist:
+  status: stable
+  enabled: true
+-
   id: contact
   name: Contact
   desc: Contact adds a simple contact form with name, email and message fields to a website created with Herbie.

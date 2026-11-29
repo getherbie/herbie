@@ -1,0 +1,106 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navMedia') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    <h1 class="page-title">{{ admin_t('navMedia') }}{% if dir %} / {{ dir }}{% endif %}</h1>
+                </div>
+                {% if dir %}
+                    {% set parent = dir|split('/')|slice(0, -1)|join('/') %}
+                    <div class="col-auto ms-auto">
+                        <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.media_index }}{% if parent %}?dir={{ parent|url_encode }}{% endif %}">{{ admin_icon('arrow-up') }} {{ admin_t('back') }}</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3 align-items-end admin-toolbar">
+                <div class="col-md-6">
+                    <form method="post" action="{{ urls.media_folder }}" class="admin-inline admin-folder">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <input type="hidden" name="dir" value="{{ dir }}">
+                        <label class="form-label" for="admin-folder-name">{{ admin_t('folderName') }}</label>
+                        <div class="input-group">
+                            <input class="form-control" id="admin-folder-name" type="text" name="name" placeholder="{{ admin_t('folderName') }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*">
+                            <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('folder') }} {{ admin_t('createFolder') }}</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="col-md-6">
+                    <form method="post" action="{{ urls.media_upload }}" enctype="multipart/form-data" class="admin-inline admin-upload">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <input type="hidden" name="dir" value="{{ dir }}">
+                        <label class="form-label" for="admin-upload">{{ admin_t('upload') }}</label>
+                        <div class="input-group">
+                            <input class="form-control" id="admin-upload" type="file" name="files[]" multiple required>
+                            <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive admin-table-wrap">
+            <table class="table table-hover table-vcenter card-table admin-table admin-files-table">
+                <thead>
+                <tr>
+                    <th class="w-1"></th>
+                    <th>{{ admin_t('fileName') }}</th>
+                    <th>{{ admin_t('size') }}</th>
+                    <th>{{ admin_t('modified') }}</th>
+                    <th class="text-end">{{ admin_t('actions') }}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for folder in dirs %}
+                    <tr>
+                        <td class="admin-icon-cell">{{ admin_icon('folder') }}</td>
+                        <td><a href="{{ urls.media_index }}?dir={{ (dir ? dir ~ '/' : '') ~ folder|url_encode }}">{{ folder }}/</a></td>
+                        <td></td>
+                        <td></td>
+                        <td class="text-end">
+                            <div class="admin-actions">
+                                <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ folder }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                {% for file in files %}
+                    <tr>
+                        <td class="admin-icon-cell">{{ admin_file_icon(file.name) }}</td>
+                        <td><code>{{ file.name }}</code></td>
+                        <td>{{ file.size|format_bytes }}</td>
+                        <td>{{ file.modified|date('d.m.y H:i') }}</td>
+                        <td class="text-end">
+                            <div class="admin-actions">
+                                <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ file.name }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

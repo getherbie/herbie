@@ -1,0 +1,25 @@
+{{ css_add(['@plugin/admin/assets/vendor/tabler.min.css', '@plugin/admin/assets/admin.css']) }}
+{{ js_add('@plugin/admin/assets/theme-init.js', {}, 'admin-theme-head') }}
+<!doctype html>
+<html lang="{{ adminLanguage }}" class="admin-html">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ admin_t('errorTitle') }} – {{ admin_t('brand') }}</title>
+    {{ css_render() }}
+    {{ js_render('admin-theme-head') }}
+</head>
+<body class="admin">
+<div class="page page-center admin-login">
+    <div class="container container-tight py-4">
+        <div class="card card-md admin-login-card">
+            <div class="card-body">
+                {{ include('@plugin/admin/templates/_alerts.twig') }}
+                <a class="btn btn-primary w-100 admin-icon-label" href="{{ urls.index }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{{ js_render() }}
+</body>
+</html>
