@@ -23,6 +23,7 @@ final class AdminFieldServiceTest extends Unit
                 'hidden' => ['type' => 'checkbox', 'group' => 'General'],
                 'layout' => ['type' => 'pagelayout', 'group' => 'Layout'],
                 'type' => ['type' => 'pagetype', 'group' => 'Layout'],
+                'content_type' => ['type' => 'contenttype', 'group' => 'Layout'],
                 'format' => ['type' => 'pageformat', 'group' => 'Layout'],
                 'image' => ['type' => 'mediaimage', 'group' => 'Media'],
                 'tags' => ['type' => 'multitext', 'group' => 'Tags'],
@@ -51,6 +52,10 @@ final class AdminFieldServiceTest extends Unit
             [
                 'page' => ['label' => 'Page'],
                 'recipe' => ['label' => 'Recipe'],
+            ],
+            [
+                'text/html' => ['label' => 'HTML'],
+                'application/json' => ['label' => 'JSON'],
             ],
         );
     }
@@ -105,6 +110,36 @@ final class AdminFieldServiceTest extends Unit
             $fields['type']['resolvedItems'],
         );
         $this->assertSame('recipe', $this->service->values($fields, ['type' => 'recipe'])['type']);
+    }
+
+    /**
+     * @covers ::withItems
+     * @covers ::values
+     */
+    public function testContentTypeUsesConfiguredOptions(): void
+    {
+        $fields = $this->service->withItems($this->service->fields());
+
+        $this->assertSame(
+            ['' => '[Default]', 'text/html' => 'HTML', 'application/json' => 'JSON'],
+            $fields['content_type']['resolvedItems'],
+        );
+        $this->assertSame(
+            'application/json',
+            $this->service->values($fields, ['content_type' => 'application/json'])['content_type'],
+        );
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testValuesRejectUnknownContentType(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for field "content_type".');
+        $this->service->values($this->service->withItems($this->service->fields()), [
+            'content_type' => 'application/xml',
+        ]);
     }
 
     /**

@@ -58,7 +58,7 @@ supplies its options: `pagelayout` uses the configured `layouts`, `pagetype` use
 with `items`. Field types are
 `text`, `textarea`, `date`, `checkbox`, `checkboxlist`, `radiolist`,
 `dropdownlist`, `multitext`, `matrix`, `yaml`, `label`, `pagelayout`,
-`pagetype`, `pageformat` and `mediaimage`. The `date` type uses the native date picker and
+`pagetype`, `contenttype`, `pageformat` and `mediaimage`. The `date` type uses the native date picker and
 stores `YYYY-MM-DD`. Unconfigured keys are kept unchanged and data
 files without a configuration remain raw YAML editors. Schema entries without
 a data file are listed on the data page; there you can edit the schema, create
@@ -73,7 +73,8 @@ lowercase value and a label, and the values populate the `type` dropdown in the
 page form. A site entry may reuse a built-in value from
 `plugins/admin/config.php` and override it. A stored value that is no longer
 managed stays selectable until the page is saved with another type, so old pages
-are not silently changed.
+are not silently changed. Content types are managed on their own page in the same
+way and populate the `content_type` dropdown in the page form.
 
 ## Using the admin area
 
@@ -81,7 +82,7 @@ Open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled)
 and sign in. The dashboard shows counts for pages, data files and media, quick
 actions for a new page, media, cache clearing and password change, the five most
 recently edited pages or data files, and system information (Herbie/PHP version,
-active plugins, cache sizes and writable paths). It links to eight areas:
+active plugins, cache sizes and writable paths). It links to nine areas:
 
 - **Pages** lists the page tree with breadcrumbs and lets you create, edit,
   move/rename and delete pages. Front matter fields are rendered according to
@@ -103,6 +104,11 @@ active plugins, cache sizes and writable paths). It links to eight areas:
    may be reused to override its label. The dropdown in the page form uses the
    labels. Legacy values remain selectable on their page until it is saved with
    a different type.
+- **Content types** lists MIME types from `site/config/main.php` and offers the
+   same create, edit and delete workflow. A built-in value may be reused to
+   override its label. The `content_type` dropdown in the page form uses these
+   labels, and legacy values stay selectable until the page is saved with a
+   different content type.
 - **Users** manages accounts from `site/config/main.php`. Each user has a
   password hash and a language; the user name is read-only on edit, leaving the
   password empty keeps the stored hash, and the current or last user cannot be

@@ -29,7 +29,7 @@ return [
         'type' => ['label' => 'Type', 'type' => 'pagetype', 'group' => 'Layout'],
         'format' => ['label' => 'Format', 'type' => 'pageformat', 'group' => 'Layout'],
         'keep_extension' => ['label' => 'Keep extension', 'type' => 'checkbox', 'group' => 'Layout'],
-        'content_type' => ['label' => 'Content type', 'type' => 'text', 'group' => 'Layout'],
+        'content_type' => ['label' => 'Content type', 'type' => 'contenttype', 'group' => 'Layout'],
         'tags' => ['label' => 'Tags', 'type' => 'multitext', 'group' => 'Tags'],
         'categories' => ['label' => 'Categories', 'type' => 'multitext', 'group' => 'Tags'],
         'authors' => ['label' => 'Authors', 'type' => 'multitext', 'group' => 'Tags'],
@@ -47,6 +47,13 @@ return [
         'rss' => ['label' => 'RSS'],
         'data' => ['label' => 'Data page'],
         'site' => ['label' => 'Site page'],
+    ],
+    // Built-in content types; site/config/main.php can add or override entries here.
+    'contentTypes' => [
+        'application/json' => ['label' => 'JSON'],
+        'text/html' => ['label' => 'HTML'],
+        'text/plain' => ['label' => 'Plain text'],
+        'text/xml' => ['label' => 'XML'],
     ],
     // Site-specific record schemas, keyed by data file name without extension.
     'data' => [],

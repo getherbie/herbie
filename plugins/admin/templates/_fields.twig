@@ -34,7 +34,7 @@
                         <input class="form-check-input" type="radio" name="{{ name }}" value="{{ option }}" {% if option == selected %}checked{% endif %}> <span class="form-check-label">{{ label }}</span>
                     </label>
                 {% endfor %}
-            {% elseif type in ['dropdownlist', 'pagelayout', 'pagetype', 'pageformat', 'mediaimage'] %}
+            {% elseif type in ['dropdownlist', 'pagelayout', 'pagetype', 'contenttype', 'pageformat', 'mediaimage'] %}
                 <select class="form-select" name="{{ name }}">
                     {% for option, label in field.items|default(field.resolvedItems|default({})) %}
                         <option value="{{ option }}" {% if option == value|default('') %}selected{% endif %}>{{ label }}</option>

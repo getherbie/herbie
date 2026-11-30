@@ -1,0 +1,61 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navContentTypes') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col"><h1 class="page-title">{{ admin_t('navContentTypes') }}</h1></div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.contenttypes_new }}">{{ admin_icon('plus') }} {{ admin_t('addContentType') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card mb-3">
+        <div class="card-body">{{ admin_t('contentTypesHint') }}</div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">{{ admin_t('navContentTypes') }}</h2></div>
+        {% if contentTypes %}
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-content-types-table">
+                    <thead>
+                    <tr>
+                        <th class="w-1"></th>
+                        <th>{{ admin_t('typeValue') }}</th>
+                        <th>{{ admin_t('typeLabel') }}</th>
+                        <th class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for contentType in contentTypes %}
+                        <tr>
+                            <td class="admin-icon-cell">{{ admin_icon('contenttypes') }}</td>
+                            <td><code>{{ contentType.value }}</code></td>
+                            <td>{{ contentType.label }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.contenttypes_edit }}?value={{ contentType.value|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <form method="post" action="{{ urls.contenttypes_delete }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="value" value="{{ contentType.value }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="card-body"><p class="empty-title">{{ admin_t('noContentTypes') }}</p></div>
+        {% endif %}
+    </div>
+{% endblock %}

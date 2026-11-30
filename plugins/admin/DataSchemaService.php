@@ -174,6 +174,12 @@ final class DataSchemaService
         return $this->sectionEntries('types');
     }
 
+    /** @return array<string, array<string, mixed>> */
+    public function contentTypes(): array
+    {
+        return $this->sectionEntries('contentTypes');
+    }
+
     /** @param array<string, mixed> $field */
     public function savePageField(string $key, array $field): void
     {
@@ -195,6 +201,12 @@ final class DataSchemaService
         $this->saveSectionEntry('types', $value, $type, 'Page type already exists.');
     }
 
+    /** @param array{label: string} $contentType */
+    public function saveContentType(string $value, array $contentType): void
+    {
+        $this->saveSectionEntry('contentTypes', $value, $contentType, 'Content type already exists.');
+    }
+
     /** @param array<string, mixed> $field */
     public function updatePageField(string $key, array $field): bool
     {
@@ -213,6 +225,12 @@ final class DataSchemaService
         return $this->updateSectionEntry('types', $value, $type);
     }
 
+    /** @param array{label: string} $contentType */
+    public function updateContentType(string $value, array $contentType): bool
+    {
+        return $this->updateSectionEntry('contentTypes', $value, $contentType);
+    }
+
     public function removePageField(string $key): bool
     {
         return $this->removeSectionEntry('fields', $key);
@@ -226,6 +244,11 @@ final class DataSchemaService
     public function removePageType(string $value): bool
     {
         return $this->removeSectionEntry('types', $value);
+    }
+
+    public function removeContentType(string $value): bool
+    {
+        return $this->removeSectionEntry('contentTypes', $value);
     }
 
     /** @return array<string, array<string, mixed>> */

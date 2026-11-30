@@ -11,7 +11,7 @@ use Symfony\Component\Yaml\Yaml;
 use Throwable;
 
 /**
- * Typed form fields configured under plugins.admin.fields/layouts/types/data.
+ * Typed form fields configured under plugins.admin.fields/layouts/types/contentTypes/data.
  */
 final class FieldService
 {
@@ -26,6 +26,7 @@ final class FieldService
         'label' => 'Label',
         'pagelayout' => 'Page layout',
         'pagetype' => 'Page type',
+        'contenttype' => 'Content type',
         'pageformat' => 'Page format',
         'mediaimage' => 'Media image',
     ];
@@ -38,6 +39,7 @@ final class FieldService
      * @param array<string, mixed> $layouts
      * @param array<string, mixed> $data
      * @param array<string, mixed> $types
+     * @param array<string, mixed> $contentTypes
      */
     public function __construct(
         private readonly array $fields,
@@ -45,6 +47,7 @@ final class FieldService
         private readonly array $data,
         private readonly bool $showRawData = false,
         private readonly array $types = [],
+        private readonly array $contentTypes = [],
     ) {}
 
     /** @return array<string, mixed> */
@@ -63,6 +66,12 @@ final class FieldService
     public function types(): array
     {
         return $this->types;
+    }
+
+    /** @return array<string, mixed> */
+    public function contentTypes(): array
+    {
+        return $this->contentTypes;
     }
 
     public function showRawData(): bool
@@ -220,6 +229,14 @@ final class FieldService
             }
             return $items;
         }
+        if ($type === 'contenttype') {
+            $items = ['' => '[Default]'];
+            foreach ($this->contentTypes as $value => $definition) {
+                $label = is_array($definition) ? ($definition['label'] ?? $value) : $definition;
+                $items[(string)$value] = is_scalar($label) ? (string)$label : (string)$value;
+            }
+            return $items;
+        }
         if ($type === 'pageformat') {
             return [
                 '' => '[Default]',
@@ -250,6 +267,7 @@ final class FieldService
             case 'dropdownlist':
             case 'pagelayout':
             case 'pagetype':
+            case 'contenttype':
             case 'pageformat':
             case 'mediaimage':
                 return $this->selection($posted, $field, $key);

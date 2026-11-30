@@ -44,6 +44,7 @@ return [
 | `fields` | core page fields | Generic front matter fields; add site-specific ones per site. |
 | `layouts` | `default.twig` | Generic fallback; layout names and segments are site config. |
 | `types` | `page`, `navigation`, `search`, `rss`, `data`, `site` | Built-in page types; site config entries can add or override them. |
+| `contentTypes` | `application/json`, `text/html`, `text/plain`, `text/xml` | Built-in content types; site config entries can add or override them. |
 | `data` | `[]` | Site-specific record fields per data file name. |
 | `mediaExtensions` | `png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip` | Comma separated upload whitelist. |
 | `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. |
@@ -128,6 +129,13 @@ the page form under `Layout`. A stored value that is no longer managed stays
 selectable on that page until a different type is saved, so old pages are not
 silently changed.
 
+The **Content types** page manages the `contentTypes` entries in the same way.
+Values are lowercase MIME types such as `text/html`, and the value is read-only
+when editing. Site entries may reuse and override built-in values. All entries
+populate the `content_type` dropdown in the page form under `Layout`; stored
+values that are no longer managed remain selectable until the page is saved with
+another content type.
+
 ## Routes
 
 With `niceUrls` disabled, all routes are prefixed with `index.php`.
@@ -155,6 +163,10 @@ With `niceUrls` disabled, all routes are prefixed with `index.php`.
 | `GET/POST /admin/types/new` | Add a page type |
 | `GET/POST /admin/types/edit?value=...` | Edit a page type |
 | `POST /admin/types/delete` | Delete a page type |
+| `GET /admin/contenttypes` | List configured content types |
+| `GET/POST /admin/contenttypes/new` | Add a content type |
+| `GET/POST /admin/contenttypes/edit?value=...` | Edit a content type |
+| `POST /admin/contenttypes/delete` | Delete a content type |
 | `GET /admin/users` | List configured users |
 | `GET/POST /admin/users/new` | Add a user |
 | `GET/POST /admin/users/edit?user=...` | Edit a user |
@@ -190,6 +202,10 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   A site entry may reuse a built-in value and override its default label. The
   values populate the `type` dropdown in the page form, and legacy values remain
   selectable until the page is saved with a new type.
+- **Content types**: list, add, edit and remove MIME types in
+  `plugins.admin.contentTypes`. They behave like page types: site entries may
+  override built-in values, values are read-only after creation, and legacy
+  values stay selectable until the page is saved with a new content type.
 - **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`, including first name, last name and avatar. The list and the sidebar user menu show a Tabler simple avatar or an initials placeholder.
   Each account stores a `password_hash()` value and a UI language; the language
   is applied at login and can still be changed for the current session. The

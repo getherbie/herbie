@@ -601,4 +601,40 @@ PHP);
         $this->assertFalse($this->service->removePageType('recipe'));
     }
 
+    /**
+     * @covers ::contentTypes
+     * @covers ::saveContentType
+     * @covers ::updateContentType
+     * @covers ::removeContentType
+     */
+    public function testContentTypeCanBeSavedUpdatedAndRemoved(): void
+    {
+        $this->assertSame([], $this->service->contentTypes());
+
+        $this->service->saveContentType('text/html', ['label' => 'HTML']);
+        $config = require $this->configPath;
+        $this->assertSame(['label' => 'HTML'], $config['plugins']['admin']['contentTypes']['text/html'] ?? null);
+        $this->assertSame(['text/html' => ['label' => 'HTML']], $this->service->contentTypes());
+
+        $this->assertTrue($this->service->updateContentType('text/html', ['label' => 'Web page']));
+        $this->assertSame(['text/html' => ['label' => 'Web page']], $this->service->contentTypes());
+        $this->assertFalse($this->service->updateContentType('missing', ['label' => 'Missing']));
+
+        $this->assertTrue($this->service->removeContentType('text/html'));
+        $this->assertSame([], $this->service->contentTypes());
+        $this->assertFalse($this->service->removeContentType('text/html'));
+    }
+
+    /**
+     * @covers ::saveContentType
+     */
+    public function testSaveContentTypeRejectsDuplicate(): void
+    {
+        $this->service->saveContentType('text/html', ['label' => 'HTML']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Content type already exists.');
+        $this->service->saveContentType('text/html', ['label' => 'Duplicate']);
+    }
+
 }

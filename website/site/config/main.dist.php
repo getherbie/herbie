@@ -63,6 +63,8 @@ return [
             ],
             // Page types managed in the admin panel; entries override plugin defaults with the same value.
             'types' => [],
+            // Content types managed in the admin panel; entries override plugin defaults with the same value.
+            'contentTypes' => [],
             'data' => [
                 'commands' => ['config' => [
                     'name' => ['label' => 'Name', 'type' => 'text'],

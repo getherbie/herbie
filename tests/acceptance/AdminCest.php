@@ -1105,6 +1105,154 @@ final class AdminCest
         Assert::assertSame('legacy_type', Yaml::parse($yaml)['type'] ?? null);
     }
 
+    public function testContentTypesManagement(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/contenttypes');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstypen', 'h1.page-title');
+        $I->seeElement('.admin-menu a.is-active');
+        $I->see('Keine Inhaltstypen konfiguriert.', '.empty-title');
+        $I->see('Diese Inhaltstypen erscheinen im Seitenformular unter Layout › Inhaltstyp.', '.card-body');
+        $I->seeElement('a[href*="contenttypes/new"]');
+
+        $I->amOnPage('/index.php/admin/contenttypes/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp hinzufügen', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->dontSeeElement('form.admin-form input[name="value"][readonly]');
+        $I->submitForm('form.admin-form', [
+            'value' => 'application/pdf',
+            'label' => 'PDF',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame(
+            ['label' => 'PDF'],
+            $config['plugins']['admin']['contentTypes']['application/pdf'] ?? null,
+        );
+
+        $I->amOnPage('/index.php/admin/contenttypes');
+        $I->see('application/pdf', '.admin-content-types-table code');
+        $I->see('PDF', '.admin-content-types-table');
+        $I->seeElement('.admin-content-types-table .admin-icon-cell svg.admin-icon');
+
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->seeElement('form.admin-form .admin-field[data-type="contenttype"] select[name="data[content_type]"]');
+        $I->see('PDF', 'select[name="data[content_type]"] option[value="application/pdf"]');
+        $I->see('HTML', 'select[name="data[content_type]"] option[value="text/html"]');
+
+        $I->amOnPage('/index.php/admin/contenttypes/edit?value=application%2Fpdf');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="value"][readonly].admin-readonly[aria-readonly="true"]');
+        $I->see('Der Wert kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
+        $I->seeInField('input[name="value"]', 'application/pdf');
+        $I->submitForm('form.admin-form', [
+            'value' => 'application/pdf',
+            'label' => 'PDF document',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame(
+            'PDF document',
+            $config['plugins']['admin']['contentTypes']['application/pdf']['label'] ?? null,
+        );
+
+        $I->amOnPage('/index.php/admin/contenttypes/new');
+        $I->submitForm('form.admin-form', [
+            'value' => 'text/html',
+            'label' => 'Eigenes HTML',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->see('Eigenes HTML', 'select[name="data[content_type]"] option[value="text/html"]');
+
+        $I->amOnPage('/index.php/admin/contenttypes/edit?value=text%2Fhtml');
+        $I->submitForm('form.admin-form', [
+            'value' => 'text/html',
+            'label' => 'Angepasstes HTML',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $config = require $this->configPath;
+        Assert::assertSame(
+            'Angepasstes HTML',
+            $config['plugins']['admin']['contentTypes']['text/html']['label'] ?? null,
+        );
+
+        $I->amOnPage('/index.php/admin/contenttypes');
+        $I->submitForm($this->deleteForm('text/html', 'value'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp wurde entfernt.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->see('HTML', 'select[name="data[content_type]"] option[value="text/html"]');
+
+        $I->amOnPage('/index.php/admin/contenttypes/edit?value=missing');
+        $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
+
+        $I->amOnPage('/index.php/admin/contenttypes/new');
+        $I->submitForm('form.admin-form', [
+            'value' => 'application/pdf',
+            'label' => 'Duplicate',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ein Inhaltstyp mit diesem Wert existiert bereits.', '.admin-field-error');
+
+        $I->amOnPage('/index.php/admin/contenttypes/new');
+        $I->submitForm('form.admin-form', [
+            'value' => 'text',
+            'label' => 'Invalid',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Inhaltstyp.', '.admin-field-error');
+
+        $I->sendAjaxPostRequest('/index.php/admin/contenttypes/new', [
+            'value' => 'application/rss+xml',
+            'label' => 'RSS',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+
+        $I->amOnPage('/index.php/admin/contenttypes');
+        $I->submitForm($this->deleteForm('application/pdf', 'value'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp wurde entfernt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('application/pdf', $config['plugins']['admin']['contentTypes'] ?? []);
+        Assert::assertArrayNotHasKey('text/html', $config['plugins']['admin']['contentTypes'] ?? []);
+    }
+
+    public function testPageKeepsUnmanagedContentTypeValue(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        file_put_contents(
+            $this->pagePath,
+            "---\ntitle: Legacy content type\ncontent_type: text/calendar\n---\nLegacy content\n",
+        );
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('form.admin-form select[name="data[content_type]"]');
+        $I->seeElement('select[name="data[content_type]"] option[value="text/calendar"][selected]');
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+            'filename' => self::PAGE,
+            'data[title]' => 'Legacy content type',
+            'data[content_type]' => 'text/calendar',
+            'segments[default][content]' => "Legacy content\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde gespeichert.', '.alert-success');
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
+        Assert::assertSame('text/calendar', Yaml::parse($yaml)['content_type'] ?? null);
+    }
+
     public function testUsersManagement(AcceptanceTester $I): void
     {
         /** @var Web $I */

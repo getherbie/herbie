@@ -46,6 +46,10 @@ final class AdminPlugin extends AbstractPlugin
         'Format' => 'format',
         'Keep extension' => 'keepExtension',
         'Content type' => 'contentType',
+        'HTML' => 'contentTypeHtml',
+        'JSON' => 'contentTypeJson',
+        'Plain text' => 'contentTypePlain',
+        'XML' => 'contentTypeXml',
         'Tags' => 'tags',
         'Categories' => 'categories',
         'Authors' => 'authors',
@@ -114,6 +118,9 @@ final class AdminPlugin extends AbstractPlugin
         'Invalid page type.' => 'invalidPageType',
         'Page type already exists.' => 'typeExists',
         'Page type not found.' => 'typeNotFound',
+        'Invalid content type.' => 'invalidContentType',
+        'Content type already exists.' => 'contentTypeExists',
+        'Content type not found.' => 'contentTypeNotFound',
         'Site config not found.' => 'siteConfigNotFound',
         'Site config section not found.' => 'siteConfigSectionMissing',
         'Site config section not closed.' => 'siteConfigSectionMissing',
@@ -191,6 +198,7 @@ final class AdminPlugin extends AbstractPlugin
     private FieldService $fields;
     private LayoutService $layoutService;
     private PageTypeService $pageTypes;
+    private ContentTypeService $contentTypes;
     private bool $frontendBar;
     private string $activeSection = '';
     private Translator $translator;
@@ -223,6 +231,7 @@ final class AdminPlugin extends AbstractPlugin
         $this->dataSchema = new DataSchemaService($alias);
         $this->layoutService = new LayoutService($alias, $config);
         $this->pageTypes = new PageTypeService();
+        $this->contentTypes = new ContentTypeService();
         $this->media = new MediaService($alias, $config);
         $this->tools = new ToolsService($cache, $this->data, $alias, $this->config);
         // "show_raw_data" is the name used by the 2.x admin config.
@@ -234,6 +243,7 @@ final class AdminPlugin extends AbstractPlugin
             $config->getAsArray('plugins.admin.data'),
             $showRawData,
             $config->getAsArray('plugins.admin.types'),
+            $config->getAsArray('plugins.admin.contentTypes'),
         );
         $this->frontendBar = $config->getAsBool('plugins.admin.frontendBar', true);
     }
@@ -391,6 +401,7 @@ final class AdminPlugin extends AbstractPlugin
             'fields' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
             'layout' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
             'types' => '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="3"/>',
+            'contenttypes' => '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
             'data' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
             'media' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
             'tools' => '<path d="M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4"/><path d="M14.5 5.5l4 4"/><path d="M12 8l-5 -5l-4 4l5 5"/><path d="M7 8l-1.5 1.5"/><path d="M16 12l5 5l-4 4l-5 -5"/><path d="M16 17l-1.5 1.5"/>',
@@ -491,6 +502,7 @@ final class AdminPlugin extends AbstractPlugin
             'fields' => $this->fieldsAction($request, $segments[1] ?? 'index'),
             'layouts' => $this->layoutsAction($request, $segments[1] ?? 'index'),
             'types' => $this->typesAction($request, $segments[1] ?? 'index'),
+            'contenttypes' => $this->contentTypesAction($request, $segments[1] ?? 'index'),
             'users' => $this->usersAction($request, $segments[1] ?? 'index'),
             'data' => $this->dataAction($request, $segments[1] ?? 'index'),
             'media' => $this->mediaAction($request, $segments[1] ?? 'index'),
@@ -1019,6 +1031,144 @@ final class AdminPlugin extends AbstractPlugin
         return $this->redirect('types/index');
     }
 
+    private function contentTypesAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->contentTypesIndex(),
+            'new' => $this->contentTypeForm($request, ''),
+            'edit' => $this->contentTypeForm($request, $this->contentTypeValue($request)),
+            'delete' => $this->contentTypeDelete($request),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function contentTypesIndex(): ResponseInterface
+    {
+        $contentTypes = [];
+        foreach ($this->dataSchema->contentTypes() as $value => $contentType) {
+            if (!is_array($contentType)) {
+                continue;
+            }
+            $contentTypes[] = [
+                'value' => (string)$value,
+                'label' => is_scalar($contentType['label'] ?? null)
+                    ? (string)$contentType['label']
+                    : (string)$value,
+            ];
+        }
+        return $this->render('content-types/index.twig', ['contentTypes' => $contentTypes]);
+    }
+
+    private function contentTypeValue(ServerRequestInterface $request): string
+    {
+        return trim((string)($this->query($request)['value'] ?? $this->body($request)['value'] ?? ''));
+    }
+
+    /**
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function contentTypeFormContext(
+        string $value,
+        string $label,
+        array $errors,
+        string $action,
+        string $heading,
+        bool $editing,
+    ): array {
+        return [
+            'value' => $value,
+            'label' => $label,
+            'errors' => $errors,
+            'formAction' => $action,
+            'heading' => $heading,
+            'editing' => $editing,
+        ];
+    }
+
+    private function contentTypeForm(ServerRequestInterface $request, string $value): ResponseInterface
+    {
+        $editing = $value !== '';
+        $contentTypes = $this->dataSchema->contentTypes();
+        if ($editing && (!isset($contentTypes[$value]) || !is_array($contentTypes[$value]))) {
+            return $this->error($this->translate('contentTypeNotFound'), 404);
+        }
+        $action = $this->url($editing ? 'contenttypes/edit' : 'contenttypes/new');
+        if ($editing) {
+            $action .= '?value=' . urlencode($value);
+        }
+        $heading = $this->translate($editing ? 'editContentType' : 'addContentType');
+        if ($request->getMethod() === 'GET') {
+            $label = $editing
+                ? $this->translateLabel(is_scalar($contentTypes[$value]['label'] ?? null)
+                    ? (string)$contentTypes[$value]['label']
+                    : $value)
+                : '';
+            return $this->render('content-types/form.twig', $this->contentTypeFormContext(
+                $value,
+                $label,
+                [],
+                $action,
+                $heading,
+                $editing,
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        try {
+            [$postedValue, $contentType] = $this->contentTypes->type($body);
+            if ($editing && $postedValue !== $value) {
+                throw new InvalidArgumentException('Invalid content type.');
+            }
+            if (!$editing && array_key_exists($postedValue, $contentTypes)) {
+                throw new InvalidArgumentException('Content type already exists.');
+            }
+            if ($editing) {
+                if (!$this->dataSchema->updateContentType($value, $contentType)) {
+                    throw new RuntimeException('Site config section not found.');
+                }
+            } else {
+                $this->dataSchema->saveContentType($postedValue, $contentType);
+            }
+        } catch (Throwable $e) {
+            return $this->render('content-types/form.twig', $this->contentTypeFormContext(
+                $editing ? $value : (string)($body['value'] ?? ''),
+                (string)($body['label'] ?? ''),
+                $this->contentTypeErrors($e),
+                $action,
+                $heading,
+                $editing,
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate('contentTypeSaved'));
+        return $this->redirect('contenttypes/index');
+    }
+
+    /** @return array<string, string> */
+    private function contentTypeErrors(Throwable $e): array
+    {
+        $key = match ($e->getMessage()) {
+            'Invalid content type.', 'Content type already exists.' => 'value',
+            default => 'common',
+        };
+        return [$key => $this->translateException($e)];
+    }
+
+    private function contentTypeDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $value = $this->contentTypeValue($request);
+        if ($value === '' || !$this->dataSchema->removeContentType($value)) {
+            return $this->error($this->translate('contentTypeNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate('contentTypeDeleted'));
+        return $this->redirect('contenttypes/index');
+    }
+
     private function usersAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
@@ -1349,15 +1499,10 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
-        $legacyType = null;
-        $postedType = is_array($body['data'] ?? null) ? ($body['data']['type'] ?? null) : null;
-        if (!$isNew && is_string($postedType) && $postedType !== '') {
-            $original = $this->pageValues($id);
-            if ($original !== null && ($original['data']['type'] ?? null) === $postedType) {
-                $legacyType = $postedType;
-            }
-        }
-        $values = $this->pageFormValues($body, $legacyType);
+        $original = $isNew ? null : $this->pageValues($id);
+        $legacyType = $this->legacyPageValue($body, $original, 'type');
+        $legacyContentType = $this->legacyPageValue($body, $original, 'content_type');
+        $values = $this->pageFormValues($body, $legacyType, $legacyContentType);
         if (!$isNew && $this->pages->find($id) === null) {
             return $this->error($this->translate('pageNotFound'), 404);
         }
@@ -1406,12 +1551,16 @@ final class AdminPlugin extends AbstractPlugin
     private function pageContext(array $values, string $id, array $errors, bool $isNew): array
     {
         $type = $values['data']['type'] ?? null;
+        $contentType = $values['data']['content_type'] ?? null;
         return [
             'values' => $values,
             'id' => $id,
             'errors' => $errors,
             'action' => $this->url($isNew ? 'pages/new' : 'pages/edit'),
-            'fields' => $this->fieldDefinitions(is_string($type) ? $type : null),
+            'fields' => $this->fieldDefinitions(
+                is_string($type) ? $type : null,
+                is_string($contentType) ? $contentType : null,
+            ),
             'fieldGroups' => $this->groupLabels(),
             'showRawData' => $this->fields->showRawData(),
         ];
@@ -1557,19 +1706,39 @@ final class AdminPlugin extends AbstractPlugin
         return $values;
     }
 
+    /** @param array<string, mixed>|null $original */
+    private function legacyPageValue(array $body, ?array $original, string $key): ?string
+    {
+        if ($original === null) {
+            return null;
+        }
+        $posted = is_array($body['data'] ?? null) ? ($body['data'][$key] ?? null) : null;
+        if (!is_string($posted) || $posted === '' || ($original['data'][$key] ?? null) !== $posted) {
+            return null;
+        }
+        return $posted;
+    }
+
     /**
      * @param array<string, mixed> $body
-     * @param string|null $legacyType A stored type that is no longer managed.
+     * @param string|null $legacyType A stored page type that is no longer managed.
+     * @param string|null $legacyContentType A stored content type that is no longer managed.
      * @return array<string, mixed>
      */
-    private function pageFormValues(array $body, ?string $legacyType = null): array
-    {
+    private function pageFormValues(
+        array $body,
+        ?string $legacyType = null,
+        ?string $legacyContentType = null,
+    ): array {
         $values = $this->emptyPageValues();
         $values['id'] = is_string($body['id'] ?? null) ? $body['id'] : '';
         $values['parent'] = is_string($body['parent'] ?? null) ? $body['parent'] : '';
         $values['filename'] = is_string($body['filename'] ?? null) ? $body['filename'] : '';
         $postedData = is_array($body['data'] ?? null) ? $body['data'] : [];
-        $values['data'] = $this->fields->values($this->fieldDefinitions($legacyType), $postedData);
+        $values['data'] = $this->fields->values(
+            $this->fieldDefinitions($legacyType, $legacyContentType),
+            $postedData,
+        );
         $values['unconfigured'] = $this->decodeMap($body['unconfigured'] ?? []);
         $postedSegments = is_array($body['segments'] ?? null) ? $body['segments'] : [];
         foreach ($postedSegments as $key => $segment) {
@@ -1621,16 +1790,33 @@ final class AdminPlugin extends AbstractPlugin
         return $segments;
     }
 
-    /** @return array<string, array<string, mixed>> */
-    private function fieldDefinitions(?string $legacyType = null): array
-    {
+    /**
+     * @param string|null $legacyType A stored page type that is no longer managed.
+     * @param string|null $legacyContentType A stored content type that is no longer managed.
+     * @return array<string, array<string, mixed>>
+     */
+    private function fieldDefinitions(
+        ?string $legacyType = null,
+        ?string $legacyContentType = null,
+    ): array {
         $fields = $this->localizeFields($this->fields->withItems($this->fields->fields(), $this->imageFiles()));
-        if ($legacyType !== null && $legacyType !== '' && isset($fields['type']['resolvedItems'])) {
-            $items = is_array($fields['type']['resolvedItems']) ? $fields['type']['resolvedItems'] : [];
-            if (!array_key_exists($legacyType, $items)) {
-                $items[$legacyType] = $legacyType;
-                $fields['type']['resolvedItems'] = $items;
-            }
+        $fields = $this->withLegacyItem($fields, 'type', $legacyType);
+        return $this->withLegacyItem($fields, 'content_type', $legacyContentType);
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $fields
+     * @return array<string, array<string, mixed>>
+     */
+    private function withLegacyItem(array $fields, string $key, ?string $value): array
+    {
+        if ($value === null || $value === '' || !isset($fields[$key]['resolvedItems'])) {
+            return $fields;
+        }
+        $items = is_array($fields[$key]['resolvedItems']) ? $fields[$key]['resolvedItems'] : [];
+        if (!array_key_exists($value, $items)) {
+            $items[$value] = $value;
+            $fields[$key]['resolvedItems'] = $items;
         }
         return $fields;
     }
@@ -2153,7 +2339,7 @@ final class AdminPlugin extends AbstractPlugin
     private function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');
