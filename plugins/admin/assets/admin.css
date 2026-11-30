@@ -7,11 +7,12 @@
 }
 
 /* Tabler expects a full-page shell; some host layouts indent <html> itself.
-   Both scrollbars stay visible so module changes do not shift the layout. */
+   Keep the vertical scrollbar stable so module changes do not shift content
+   horizontally; the horizontal bar appears only on real overflow. */
 html.admin-html {
     margin-left: 0 !important;
     margin-right: 0 !important;
-    overflow-x: scroll;
+    overflow-x: auto;
     overflow-y: scroll;
 }
 
