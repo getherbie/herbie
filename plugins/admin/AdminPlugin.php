@@ -54,7 +54,10 @@ final class AdminPlugin extends AbstractPlugin
         'Tags' => 'tags',
         'Categories' => 'categories',
         'Authors' => 'authors',
+        'Cached' => 'cached',
+        'Created' => 'created',
         'Path' => 'path',
+        'Twig' => 'twig',
         'General' => 'groupGeneral',
         'Media' => 'navMedia',
         'Info' => 'groupInfo',
@@ -2035,7 +2038,7 @@ final class AdminPlugin extends AbstractPlugin
      */
     private function emptyPageValues(): array
     {
-        return [
+        $values = [
             'id' => '',
             'parent' => '',
             'filename' => '',
@@ -2044,6 +2047,13 @@ final class AdminPlugin extends AbstractPlugin
             'content' => '',
             'segments' => [],
         ];
+        if (array_key_exists('twig', $values['data'])) {
+            $values['data']['twig'] = true;
+        }
+        if (array_key_exists('cached', $values['data'])) {
+            $values['data']['cached'] = true;
+        }
+        return $values;
     }
 
     /** @return array<string, mixed>|null */
