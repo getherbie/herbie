@@ -378,6 +378,18 @@ html.admin-html span.avatar {
     color: var(--tblr-primary);
 }
 
+.admin-page-folder-static {
+    cursor: default;
+}
+
+.admin-page-folder-static:hover {
+    color: var(--tblr-body-color);
+}
+
+.admin-page-folder-static:hover .admin-page-folder-title {
+    text-decoration: none;
+}
+
 .admin-page-child-count {
     display: inline-flex;
     align-items: center;

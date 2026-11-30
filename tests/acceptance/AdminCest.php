@@ -363,9 +363,9 @@ final class AdminCest
         $I->see('Alle Seiten', '.admin-page-views');
         $I->seeElement('.admin-page-views .admin-filter.is-active');
         $I->see('Eine Ebene hoch');
-        $I->seeElement('.admin-page-folder-link');
+        $I->seeElement('a.admin-page-folder-link');
         // The implicit homepage root is skipped; its children are the first level.
-        $I->see('Parent title', '.admin-page-folder-link');
+        $I->see('Parent title', 'a.admin-page-folder-link');
         $I->see('1', '.admin-page-child-count');
         $I->dontSee('Child title', '.admin-pages-table');
 
@@ -381,12 +381,14 @@ final class AdminCest
         // One level up returns to the implicit root, not to the skipped page.
         $I->click('Eine Ebene hoch', '.admin-page-tree-bar');
         $I->dontSeeInCurrentUrl('parent=');
-        $I->see('Parent title', '.admin-page-folder-link');
+        $I->see('Parent title', 'a.admin-page-folder-link');
 
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Parent title', '.admin-pages-table');
         $I->see('Child title', '.admin-pages-table');
+        $I->see('Parent title', '.admin-page-folder-static');
+        $I->dontSeeElement('a.admin-page-folder-link');
     }
 
     public function testPageListShowsBadgesAndSpecialSections(AcceptanceTester $I): void

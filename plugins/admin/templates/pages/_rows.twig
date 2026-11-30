@@ -4,9 +4,15 @@
         <td class="admin-page-title" style="--admin-depth: {{ page.depth }}"{% if page.breadcrumb %} title="{{ page.breadcrumb }}"{% endif %}>
             <span class="admin-page-label">
                 {% if page.hasChildren %}
-                    <a class="admin-page-folder-link" href="{{ urls.pages_index }}?view=tree&parent={{ page.id|url_encode }}" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
-                        {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
-                    </a>
+                    {% if view == 'flat' %}
+                        <span class="admin-page-folder-link admin-page-folder-static" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
+                            {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
+                        </span>
+                    {% else %}
+                        <a class="admin-page-folder-link" href="{{ urls.pages_index }}?view=tree&parent={{ page.id|url_encode }}" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
+                            {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
+                        </a>
+                    {% endif %}
                 {% else %}
                     {{ admin_file_icon(page.id) }}{{ page.title }}
                 {% endif %}
