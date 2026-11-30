@@ -40,6 +40,13 @@ html.admin-html[data-bs-theme='dark'] .text-secondary {
     color: #94a3b8 !important;
 }
 
+/* Tabler colours table headers and avatars with --tblr-secondary, which is not
+   part of the admin palette. Keep Tabler's a.avatar:hover accent untouched. */
+html.admin-html .table thead th,
+html.admin-html span.avatar {
+    color: var(--tblr-body-color);
+}
+
 .admin-icon {
     width: 1em;
     height: 1em;
