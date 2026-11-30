@@ -197,6 +197,7 @@ final class AdminPlugin extends AbstractPlugin
     private ToolsService $tools;
     private FieldService $fields;
     private LayoutService $layoutService;
+    private ManagedConfigService $managedConfig;
     private PageTypeService $pageTypes;
     private ContentTypeService $contentTypes;
     private bool $frontendBar;
@@ -229,6 +230,16 @@ final class AdminPlugin extends AbstractPlugin
         $this->pages = new PageService($pageRepository, $pageWriter);
         $this->data = new DataService($alias);
         $this->dataSchema = new DataSchemaService($alias);
+        $pluginDefaults = require $alias->get('@plugin/admin/config.php');
+        $this->managedConfig = new ManagedConfigService(
+            is_array($pluginDefaults) ? $pluginDefaults : [],
+            [
+                'fields' => $this->dataSchema->pageFields(),
+                'layouts' => $this->dataSchema->layouts(),
+                'types' => $this->dataSchema->pageTypes(),
+                'contentTypes' => $this->dataSchema->contentTypes(),
+            ],
+        );
         $this->layoutService = new LayoutService($alias, $config);
         $this->pageTypes = new PageTypeService();
         $this->contentTypes = new ContentTypeService();
@@ -392,6 +403,99 @@ final class AdminPlugin extends AbstractPlugin
             }
         }
         return '';
+    }
+
+    private function listFilter(ServerRequestInterface $request): string
+    {
+        $filter = (string)($this->query($request)['filter'] ?? $this->body($request)['filter'] ?? 'all');
+        return in_array($filter, ManagedConfigService::FILTERS, true) ? $filter : 'all';
+    }
+
+    /** @return array<string, array<string, string>|string> */
+    private function overviewContext(string $route, string $filter, string $emptyMessage): array
+    {
+        return [
+            'filter' => $filter,
+            'filters' => [
+                'all' => $this->translate('filterAll'),
+                'site' => $this->translate('filterSite'),
+                'overrides' => $this->translate('filterOverrides'),
+                'defaults' => $this->translate('filterDefaults'),
+            ],
+            'filterUrls' => $this->filterUrls($route),
+            'indexUrl' => $this->withFilter($this->url($route), $filter),
+            'emptyMessage' => $this->translate($filter === 'all' ? $emptyMessage : 'noMatches'),
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function filterUrls(string $route): array
+    {
+        $url = $this->url($route);
+        $urls = [];
+        foreach (ManagedConfigService::FILTERS as $filter) {
+            $urls[$filter] = $this->withFilter($url, $filter);
+        }
+        return $urls;
+    }
+
+    /** @param array<string, string|int> $params */
+    private function actionUrl(string $route, array $params, string $filter): string
+    {
+        if ($filter !== 'all') {
+            $params['filter'] = $filter;
+        }
+        $url = $this->url($route);
+        return $params === [] ? $url : $url . '?' . http_build_query($params);
+    }
+
+    private function withFilter(string $url, string $filter): string
+    {
+        if ($filter === 'all') {
+            return $url;
+        }
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'filter=' . urlencode($filter);
+    }
+
+    private function redirectToList(string $route, string $filter): ResponseInterface
+    {
+        return $this->redirect($route, $filter === 'all' ? [] : ['filter' => $filter]);
+    }
+
+    /** @return array{definition: array<string, mixed>, default: bool, site: bool, override: bool, source: string, status: string}|null */
+    private function managedEntry(string $section, string $key): ?array
+    {
+        return $this->managedConfig->entry($section, $key);
+    }
+
+    private function sourceLabel(string $status): string
+    {
+        return match ($status) {
+            'site' => $this->translate('sourceSite'),
+            'overridden' => $this->translate('sourceOverridden'),
+            default => $this->translate('sourcePlugin'),
+        };
+    }
+
+    /**
+     * @param array<string, string|int> $editParams
+     * @return array<string, string>
+     */
+    private function managedRowActions(
+        string $editRoute,
+        array $editParams,
+        string $deleteRoute,
+        array $managed,
+        string $filter,
+    ): array {
+        return [
+            'sourceLabel' => $this->sourceLabel($managed['status']),
+            'editUrl' => $this->actionUrl($editRoute, $editParams, $filter),
+            'deleteUrl' => $this->actionUrl($deleteRoute, [], $filter),
+            'actionLabel' => $this->translate($managed['site'] ? 'edit' : 'overwrite'),
+            'deleteLabel' => $this->translate($managed['override'] ? 'restoreDefault' : 'delete'),
+            'confirmMessage' => $this->translate($managed['override'] ? 'confirmRestoreDefault' : 'confirmDelete'),
+        ];
     }
 
     public function icon(string $name): string
@@ -559,7 +663,7 @@ final class AdminPlugin extends AbstractPlugin
     private function fieldsAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
-            'index' => $this->pageFieldsIndex(),
+            'index' => $this->pageFieldsIndex($request),
             'new' => $this->pageFieldNew($request),
             'edit' => $this->pageFieldEdit($request),
             'delete' => $this->pageFieldDelete($request),
@@ -567,11 +671,25 @@ final class AdminPlugin extends AbstractPlugin
         };
     }
 
-    private function pageFieldsIndex(): ResponseInterface
+    private function pageFieldsIndex(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->render('fields/index.twig', [
-            'fields' => $this->dataSchema->pageFields(),
-        ]);
+        $filter = $this->listFilter($request);
+        $fields = [];
+        foreach ($this->managedConfig->entries('fields', $filter) as $key => $managed) {
+            $row = $this->pageFieldRow($key, $managed['definition']);
+            $row['managed'] = $managed;
+            $row = array_replace($row, $this->managedRowActions(
+                'fields/edit',
+                ['key' => $key],
+                'fields/delete',
+                $managed,
+                $filter,
+            ));
+            $fields[] = $row;
+        }
+        return $this->render('fields/index.twig', array_replace([
+            'fields' => $fields,
+        ], $this->overviewContext('fields/index', $filter, 'noPageFields')));
     }
 
     /**
@@ -608,14 +726,24 @@ final class AdminPlugin extends AbstractPlugin
      * @param array<string, string> $errors
      * @return array<string, mixed>
      */
-    private function pageFieldFormContext(array $row, array $errors, string $action, string $heading, bool $editing): array
-    {
+    private function pageFieldFormContext(
+        array $row,
+        array $errors,
+        string $action,
+        string $heading,
+        bool $editing,
+        string $filter = 'all',
+        ?array $managed = null,
+    ): array {
         return [
             'row' => $row,
             'errors' => $errors,
             'formAction' => $action,
             'heading' => $heading,
             'editing' => $editing,
+            'filter' => $filter,
+            'managed' => $managed,
+            'indexUrl' => $this->withFilter($this->url('fields/index'), $filter),
             'types' => $this->translateMap(FieldService::PAGE_TYPES),
             'groups' => $this->translateMap(array_combine(FieldService::PAGE_GROUPS, FieldService::PAGE_GROUPS)),
         ];
@@ -623,7 +751,8 @@ final class AdminPlugin extends AbstractPlugin
 
     private function pageFieldNew(ServerRequestInterface $request): ResponseInterface
     {
-        $action = $this->url('fields/new');
+        $filter = $this->listFilter($request);
+        $action = $this->actionUrl('fields/new', [], $filter);
         $heading = $this->translate('addField');
         if ($request->getMethod() === 'GET') {
             return $this->render('fields/form.twig', $this->pageFieldFormContext(
@@ -632,6 +761,7 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 false,
+                $filter,
             ));
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -640,7 +770,7 @@ final class AdminPlugin extends AbstractPlugin
         $body = $this->body($request);
         try {
             [$key, $field] = $this->fields->pageField($body);
-            if (array_key_exists($key, $this->dataSchema->pageFields())) {
+            if ($this->managedEntry('fields', $key) !== null) {
                 throw new InvalidArgumentException('Duplicate field key.');
             }
             $this->dataSchema->savePageField($key, $field);
@@ -651,28 +781,32 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 false,
+                $filter,
             ), 400);
         }
         $this->session->flash('success', $this->translate('fieldSaved'));
-        return $this->redirect('fields/index');
+        return $this->redirectToList('fields/index', $filter);
     }
 
     private function pageFieldEdit(ServerRequestInterface $request): ResponseInterface
     {
         $key = trim((string)($this->query($request)['key'] ?? $this->body($request)['key'] ?? ''));
-        $fields = $this->dataSchema->pageFields();
-        if ($key === '' || !isset($fields[$key]) || !is_array($fields[$key])) {
+        $filter = $this->listFilter($request);
+        $managed = $this->managedEntry('fields', $key);
+        if ($managed === null) {
             return $this->error($this->translate('fieldNotFound'), 404);
         }
-        $action = $this->url('fields/edit') . '?key=' . urlencode($key);
-        $heading = $this->translate('editField');
+        $action = $this->actionUrl('fields/edit', ['key' => $key], $filter);
+        $heading = $this->translate($managed['site'] ? 'editField' : 'overwriteField');
         if ($request->getMethod() === 'GET') {
             return $this->render('fields/form.twig', $this->pageFieldFormContext(
-                $this->pageFieldRow($key, $fields[$key]),
+                $this->pageFieldRow($key, $managed['definition']),
                 [],
                 $action,
                 $heading,
                 true,
+                $filter,
+                $managed,
             ));
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -684,7 +818,13 @@ final class AdminPlugin extends AbstractPlugin
             if ($postedKey !== $key) {
                 throw new InvalidArgumentException('Invalid field key.');
             }
-            if (!$this->dataSchema->updatePageField($key, $field)) {
+            if ($managed['site']) {
+                $saved = $this->dataSchema->updatePageField($key, $field);
+            } else {
+                $this->dataSchema->savePageField($key, $field);
+                $saved = true;
+            }
+            if (!$saved) {
                 throw new RuntimeException('Site config section not found.');
             }
         } catch (Throwable $e) {
@@ -694,10 +834,12 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 true,
+                $filter,
+                $managed,
             ), 400);
         }
         $this->session->flash('success', $this->translate('fieldSaved'));
-        return $this->redirect('fields/index');
+        return $this->redirectToList('fields/index', $filter);
     }
 
     /** @return array<string, string> */
@@ -718,17 +860,27 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $key = trim((string)($this->body($request)['key'] ?? ''));
-        if ($key === '' || !$this->dataSchema->removePageField($key)) {
+        $filter = $this->listFilter($request);
+        $managed = $this->managedEntry('fields', $key);
+        if ($managed === null) {
             return $this->error($this->translate('fieldNotFound'), 404);
         }
-        $this->session->flash('success', $this->translate('fieldDeleted'));
-        return $this->redirect('fields/index');
+        if (!$managed['site']) {
+            return $this->error($this->translate('fieldCannotDelete'), 400);
+        }
+        if (!$this->dataSchema->removePageField($key)) {
+            return $this->error($this->translate('fieldNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate(
+            $managed['override'] ? 'fieldDefaultRestored' : 'fieldDeleted',
+        ));
+        return $this->redirectToList('fields/index', $filter);
     }
 
     private function layoutsAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
-            'index' => $this->layoutsIndex(),
+            'index' => $this->layoutsIndex($request),
             'new' => $this->layoutForm($request, ''),
             'edit' => $this->layoutForm($request, $this->layoutFile($request)),
             'delete' => $this->layoutDelete($request),
@@ -736,20 +888,27 @@ final class AdminPlugin extends AbstractPlugin
         };
     }
 
-    private function layoutsIndex(): ResponseInterface
+    private function layoutsIndex(ServerRequestInterface $request): ResponseInterface
     {
+        $filter = $this->listFilter($request);
         $layouts = [];
-        foreach ($this->dataSchema->layouts() as $file => $layout) {
-            if (!is_array($layout)) {
-                continue;
-            }
-            $layouts[] = [
+        foreach ($this->managedConfig->entries('layouts', $filter) as $file => $managed) {
+            $layouts[] = array_replace([
                 'file' => (string)$file,
-                'segments' => $this->layoutSegments($layout),
+                'segments' => $this->layoutSegments($managed['definition']),
                 'exists' => $this->layoutService->exists((string)$file),
-            ];
+                'managed' => $managed,
+            ], $this->managedRowActions(
+                'layouts/edit',
+                ['file' => $file],
+                'layouts/delete',
+                $managed,
+                $filter,
+            ));
         }
-        return $this->render('layouts/index.twig', ['layouts' => $layouts]);
+        return $this->render('layouts/index.twig', array_replace([
+            'layouts' => $layouts,
+        ], $this->overviewContext('layouts/index', $filter, 'noLayouts')));
     }
 
     private function layoutFile(ServerRequestInterface $request): string
@@ -769,6 +928,8 @@ final class AdminPlugin extends AbstractPlugin
         string $action,
         string $heading,
         bool $editing,
+        string $filter = 'all',
+        ?array $managed = null,
     ): array {
         return [
             'file' => $file,
@@ -777,24 +938,31 @@ final class AdminPlugin extends AbstractPlugin
             'formAction' => $action,
             'heading' => $heading,
             'editing' => $editing,
+            'filter' => $filter,
+            'managed' => $managed,
+            'indexUrl' => $this->withFilter($this->url('layouts/index'), $filter),
         ];
     }
 
     private function layoutForm(ServerRequestInterface $request, string $file): ResponseInterface
     {
+        $filter = $this->listFilter($request);
         $editing = $file !== '';
-        $layouts = $this->dataSchema->layouts();
-        if ($editing && (!isset($layouts[$file]) || !is_array($layouts[$file]))) {
+        $managed = $editing ? $this->managedEntry('layouts', $file) : null;
+        if ($editing && $managed === null) {
             return $this->error($this->translate('layoutNotFound'), 404);
         }
-        $action = $this->url($editing ? 'layouts/edit' : 'layouts/new');
-        if ($editing) {
-            $action .= '?file=' . urlencode($file);
-        }
-        $heading = $this->translate($editing ? 'editLayout' : 'addLayout');
+        $action = $this->actionUrl(
+            $editing ? 'layouts/edit' : 'layouts/new',
+            $editing ? ['file' => $file] : [],
+            $filter,
+        );
+        $heading = $this->translate($editing
+            ? ($managed['site'] ? 'editLayout' : 'overwriteLayout')
+            : 'addLayout');
         if ($request->getMethod() === 'GET') {
             $segments = $editing
-                ? $this->layoutSegments($layouts[$file])
+                ? $this->layoutSegments($managed['definition'])
                 : [['key' => '', 'label' => $this->translateLabel('Content')]];
             return $this->render('layouts/form.twig', $this->layoutFormContext(
                 $file,
@@ -803,6 +971,8 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 $editing,
+                $filter,
+                $managed,
             ));
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -814,10 +984,10 @@ final class AdminPlugin extends AbstractPlugin
             if ($editing && $postedFile !== $file) {
                 throw new InvalidArgumentException('Invalid layout file name.');
             }
-            if (!$editing && array_key_exists($postedFile, $layouts)) {
+            if (!$editing && array_key_exists($postedFile, $this->managedConfig->entries('layouts'))) {
                 throw new InvalidArgumentException('Layout already exists.');
             }
-            if ($editing) {
+            if ($managed !== null && $managed['site']) {
                 if (!$this->dataSchema->updateLayout($file, $layout)) {
                     throw new RuntimeException('Site config section not found.');
                 }
@@ -832,10 +1002,12 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 $editing,
+                $filter,
+                $managed,
             ), 400);
         }
         $this->session->flash('success', $this->translate('layoutSaved'));
-        return $this->redirect('layouts/index');
+        return $this->redirectToList('layouts/index', $filter);
     }
 
     /** @param array<string, mixed> $body */
@@ -888,17 +1060,27 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $file = $this->layoutFile($request);
-        if ($file === '' || !$this->dataSchema->removeLayout($file)) {
+        $filter = $this->listFilter($request);
+        $managed = $this->managedEntry('layouts', $file);
+        if ($managed === null) {
             return $this->error($this->translate('layoutNotFound'), 404);
         }
-        $this->session->flash('success', $this->translate('layoutDeleted'));
-        return $this->redirect('layouts/index');
+        if (!$managed['site']) {
+            return $this->error($this->translate('layoutCannotDelete'), 400);
+        }
+        if (!$this->dataSchema->removeLayout($file)) {
+            return $this->error($this->translate('layoutNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate(
+            $managed['override'] ? 'layoutDefaultRestored' : 'layoutDeleted',
+        ));
+        return $this->redirectToList('layouts/index', $filter);
     }
 
     private function typesAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
-            'index' => $this->typesIndex(),
+            'index' => $this->typesIndex($request),
             'new' => $this->typeForm($request, ''),
             'edit' => $this->typeForm($request, $this->typeValue($request)),
             'delete' => $this->typeDelete($request),
@@ -906,24 +1088,38 @@ final class AdminPlugin extends AbstractPlugin
         };
     }
 
-    private function typesIndex(): ResponseInterface
+    private function typesIndex(ServerRequestInterface $request): ResponseInterface
     {
+        $filter = $this->listFilter($request);
         $types = [];
-        foreach ($this->dataSchema->pageTypes() as $value => $type) {
-            if (!is_array($type)) {
-                continue;
-            }
-            $types[] = [
+        foreach ($this->managedConfig->entries('types', $filter) as $value => $managed) {
+            $types[] = array_replace([
                 'value' => (string)$value,
-                'label' => is_scalar($type['label'] ?? null) ? (string)$type['label'] : (string)$value,
-            ];
+                'label' => $this->typeLabel($value, $managed['definition']),
+                'managed' => $managed,
+            ], $this->managedRowActions(
+                'types/edit',
+                ['value' => $value],
+                'types/delete',
+                $managed,
+                $filter,
+            ));
         }
-        return $this->render('types/index.twig', ['types' => $types]);
+        return $this->render('types/index.twig', array_replace([
+            'types' => $types,
+        ], $this->overviewContext('types/index', $filter, 'noTypes')));
     }
 
     private function typeValue(ServerRequestInterface $request): string
     {
         return trim((string)($this->query($request)['value'] ?? $this->body($request)['value'] ?? ''));
+    }
+
+    /** @param array<string, mixed> $definition */
+    private function typeLabel(string $value, array $definition): string
+    {
+        $label = $definition['label'] ?? $value;
+        return $this->translateLabel(is_scalar($label) ? (string)$label : $value);
     }
 
     /**
@@ -937,6 +1133,8 @@ final class AdminPlugin extends AbstractPlugin
         string $action,
         string $heading,
         bool $editing,
+        string $filter = 'all',
+        ?array $managed = null,
     ): array {
         return [
             'value' => $value,
@@ -945,27 +1143,30 @@ final class AdminPlugin extends AbstractPlugin
             'formAction' => $action,
             'heading' => $heading,
             'editing' => $editing,
+            'filter' => $filter,
+            'managed' => $managed,
+            'indexUrl' => $this->withFilter($this->url('types/index'), $filter),
         ];
     }
 
     private function typeForm(ServerRequestInterface $request, string $value): ResponseInterface
     {
+        $filter = $this->listFilter($request);
         $editing = $value !== '';
-        $types = $this->dataSchema->pageTypes();
-        if ($editing && (!isset($types[$value]) || !is_array($types[$value]))) {
+        $managed = $editing ? $this->managedEntry('types', $value) : null;
+        if ($editing && $managed === null) {
             return $this->error($this->translate('typeNotFound'), 404);
         }
-        $action = $this->url($editing ? 'types/edit' : 'types/new');
-        if ($editing) {
-            $action .= '?value=' . urlencode($value);
-        }
-        $heading = $this->translate($editing ? 'editType' : 'addType');
+        $action = $this->actionUrl(
+            $editing ? 'types/edit' : 'types/new',
+            $editing ? ['value' => $value] : [],
+            $filter,
+        );
+        $heading = $this->translate($editing
+            ? ($managed['site'] ? 'editType' : 'overwriteType')
+            : 'addType');
         if ($request->getMethod() === 'GET') {
-            $label = $editing
-                ? $this->translateLabel(is_scalar($types[$value]['label'] ?? null)
-                    ? (string)$types[$value]['label']
-                    : $value)
-                : '';
+            $label = $editing ? $this->typeLabel($value, $managed['definition']) : '';
             return $this->render('types/form.twig', $this->typeFormContext(
                 $value,
                 $label,
@@ -973,6 +1174,8 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 $editing,
+                $filter,
+                $managed,
             ));
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -984,10 +1187,10 @@ final class AdminPlugin extends AbstractPlugin
             if ($editing && $postedValue !== $value) {
                 throw new InvalidArgumentException('Invalid page type.');
             }
-            if (!$editing && array_key_exists($postedValue, $types)) {
+            if (!$editing && array_key_exists($postedValue, $this->managedConfig->entries('types'))) {
                 throw new InvalidArgumentException('Page type already exists.');
             }
-            if ($editing) {
+            if ($managed !== null && $managed['site']) {
                 if (!$this->dataSchema->updatePageType($value, $type)) {
                     throw new RuntimeException('Site config section not found.');
                 }
@@ -1002,10 +1205,12 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 $editing,
+                $filter,
+                $managed,
             ), 400);
         }
         $this->session->flash('success', $this->translate('typeSaved'));
-        return $this->redirect('types/index');
+        return $this->redirectToList('types/index', $filter);
     }
 
     /** @return array<string, string> */
@@ -1024,17 +1229,27 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $value = $this->typeValue($request);
-        if ($value === '' || !$this->dataSchema->removePageType($value)) {
+        $filter = $this->listFilter($request);
+        $managed = $this->managedEntry('types', $value);
+        if ($managed === null) {
             return $this->error($this->translate('typeNotFound'), 404);
         }
-        $this->session->flash('success', $this->translate('typeDeleted'));
-        return $this->redirect('types/index');
+        if (!$managed['site']) {
+            return $this->error($this->translate('typeCannotDelete'), 400);
+        }
+        if (!$this->dataSchema->removePageType($value)) {
+            return $this->error($this->translate('typeNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate(
+            $managed['override'] ? 'typeDefaultRestored' : 'typeDeleted',
+        ));
+        return $this->redirectToList('types/index', $filter);
     }
 
     private function contentTypesAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
-            'index' => $this->contentTypesIndex(),
+            'index' => $this->contentTypesIndex($request),
             'new' => $this->contentTypeForm($request, ''),
             'edit' => $this->contentTypeForm($request, $this->contentTypeValue($request)),
             'delete' => $this->contentTypeDelete($request),
@@ -1042,21 +1257,26 @@ final class AdminPlugin extends AbstractPlugin
         };
     }
 
-    private function contentTypesIndex(): ResponseInterface
+    private function contentTypesIndex(ServerRequestInterface $request): ResponseInterface
     {
+        $filter = $this->listFilter($request);
         $contentTypes = [];
-        foreach ($this->dataSchema->contentTypes() as $value => $contentType) {
-            if (!is_array($contentType)) {
-                continue;
-            }
-            $contentTypes[] = [
+        foreach ($this->managedConfig->entries('contentTypes', $filter) as $value => $managed) {
+            $contentTypes[] = array_replace([
                 'value' => (string)$value,
-                'label' => is_scalar($contentType['label'] ?? null)
-                    ? (string)$contentType['label']
-                    : (string)$value,
-            ];
+                'label' => $this->typeLabel($value, $managed['definition']),
+                'managed' => $managed,
+            ], $this->managedRowActions(
+                'contenttypes/edit',
+                ['value' => $value],
+                'contenttypes/delete',
+                $managed,
+                $filter,
+            ));
         }
-        return $this->render('content-types/index.twig', ['contentTypes' => $contentTypes]);
+        return $this->render('content-types/index.twig', array_replace([
+            'contentTypes' => $contentTypes,
+        ], $this->overviewContext('contenttypes/index', $filter, 'noContentTypes')));
     }
 
     private function contentTypeValue(ServerRequestInterface $request): string
@@ -1075,6 +1295,8 @@ final class AdminPlugin extends AbstractPlugin
         string $action,
         string $heading,
         bool $editing,
+        string $filter = 'all',
+        ?array $managed = null,
     ): array {
         return [
             'value' => $value,
@@ -1083,27 +1305,30 @@ final class AdminPlugin extends AbstractPlugin
             'formAction' => $action,
             'heading' => $heading,
             'editing' => $editing,
+            'filter' => $filter,
+            'managed' => $managed,
+            'indexUrl' => $this->withFilter($this->url('contenttypes/index'), $filter),
         ];
     }
 
     private function contentTypeForm(ServerRequestInterface $request, string $value): ResponseInterface
     {
+        $filter = $this->listFilter($request);
         $editing = $value !== '';
-        $contentTypes = $this->dataSchema->contentTypes();
-        if ($editing && (!isset($contentTypes[$value]) || !is_array($contentTypes[$value]))) {
+        $managed = $editing ? $this->managedEntry('contentTypes', $value) : null;
+        if ($editing && $managed === null) {
             return $this->error($this->translate('contentTypeNotFound'), 404);
         }
-        $action = $this->url($editing ? 'contenttypes/edit' : 'contenttypes/new');
-        if ($editing) {
-            $action .= '?value=' . urlencode($value);
-        }
-        $heading = $this->translate($editing ? 'editContentType' : 'addContentType');
+        $action = $this->actionUrl(
+            $editing ? 'contenttypes/edit' : 'contenttypes/new',
+            $editing ? ['value' => $value] : [],
+            $filter,
+        );
+        $heading = $this->translate($editing
+            ? ($managed['site'] ? 'editContentType' : 'overwriteContentType')
+            : 'addContentType');
         if ($request->getMethod() === 'GET') {
-            $label = $editing
-                ? $this->translateLabel(is_scalar($contentTypes[$value]['label'] ?? null)
-                    ? (string)$contentTypes[$value]['label']
-                    : $value)
-                : '';
+            $label = $editing ? $this->typeLabel($value, $managed['definition']) : '';
             return $this->render('content-types/form.twig', $this->contentTypeFormContext(
                 $value,
                 $label,
@@ -1111,6 +1336,8 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 $editing,
+                $filter,
+                $managed,
             ));
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -1122,10 +1349,10 @@ final class AdminPlugin extends AbstractPlugin
             if ($editing && $postedValue !== $value) {
                 throw new InvalidArgumentException('Invalid content type.');
             }
-            if (!$editing && array_key_exists($postedValue, $contentTypes)) {
+            if (!$editing && array_key_exists($postedValue, $this->managedConfig->entries('contentTypes'))) {
                 throw new InvalidArgumentException('Content type already exists.');
             }
-            if ($editing) {
+            if ($managed !== null && $managed['site']) {
                 if (!$this->dataSchema->updateContentType($value, $contentType)) {
                     throw new RuntimeException('Site config section not found.');
                 }
@@ -1140,10 +1367,12 @@ final class AdminPlugin extends AbstractPlugin
                 $action,
                 $heading,
                 $editing,
+                $filter,
+                $managed,
             ), 400);
         }
         $this->session->flash('success', $this->translate('contentTypeSaved'));
-        return $this->redirect('contenttypes/index');
+        return $this->redirectToList('contenttypes/index', $filter);
     }
 
     /** @return array<string, string> */
@@ -1162,11 +1391,21 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $value = $this->contentTypeValue($request);
-        if ($value === '' || !$this->dataSchema->removeContentType($value)) {
+        $filter = $this->listFilter($request);
+        $managed = $this->managedEntry('contentTypes', $value);
+        if ($managed === null) {
             return $this->error($this->translate('contentTypeNotFound'), 404);
         }
-        $this->session->flash('success', $this->translate('contentTypeDeleted'));
-        return $this->redirect('contenttypes/index');
+        if (!$managed['site']) {
+            return $this->error($this->translate('contentTypeCannotDelete'), 400);
+        }
+        if (!$this->dataSchema->removeContentType($value)) {
+            return $this->error($this->translate('contentTypeNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate(
+            $managed['override'] ? 'contentTypeDefaultRestored' : 'contentTypeDeleted',
+        ));
+        return $this->redirectToList('contenttypes/index', $filter);
     }
 
     private function usersAction(ServerRequestInterface $request, string $action): ResponseInterface

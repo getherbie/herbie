@@ -9,7 +9,7 @@
             <div class="row g-2 align-items-center">
                 <div class="col"><h1 class="page-title">{{ heading }}</h1></div>
                 <div class="col-auto ms-auto">
-                    <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.layouts_index }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                    <a class="btn btn-outline-primary admin-icon-label" href="{{ indexUrl }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
                 </div>
             </div>
         </div>
@@ -20,6 +20,9 @@
     <div class="card">
         <div class="card-header"><h2 class="card-title">{{ heading }}</h2></div>
         <div class="card-body">
+            {% if managed is not null and managed.default and not managed.site %}
+                <div class="admin-hint mb-3">{{ admin_t('layoutOverrideHint') }}</div>
+            {% endif %}
             <form method="post" action="{{ formAction }}" class="admin-form">
                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                 <div class="row g-3">
@@ -65,7 +68,7 @@
                 {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
                 <div class="admin-actions mt-4">
                     <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
-                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.layouts_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ indexUrl }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
                 </div>
             </form>
         </div>

@@ -21,7 +21,14 @@
     </div>
 
     <div class="card">
-        <div class="card-header"><h2 class="card-title">{{ admin_t('navContentTypes') }}</h2></div>
+        <div class="card-header gap-2">
+            <h2 class="card-title">{{ admin_t('navContentTypes') }}</h2>
+            <div class="admin-filters ms-auto" aria-label="{{ admin_t('filter') }}">
+                {% for value, label in filters %}
+                    <a class="admin-filter{% if filter == value %} is-active{% endif %}" href="{{ filterUrls[value] }}">{{ label }}</a>
+                {% endfor %}
+            </div>
+        </div>
         {% if contentTypes %}
             <div class="table-responsive admin-table-wrap">
                 <table class="table table-hover table-vcenter card-table admin-table admin-content-types-table">
@@ -29,6 +36,7 @@
                     <tr>
                         <th class="w-1"></th>
                         <th>{{ admin_t('typeValue') }}</th>
+                        <th>{{ admin_t('status') }}</th>
                         <th>{{ admin_t('typeLabel') }}</th>
                         <th class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
@@ -38,15 +46,18 @@
                         <tr>
                             <td class="admin-icon-cell">{{ admin_icon('contenttypes') }}</td>
                             <td><code>{{ contentType.value }}</code></td>
+                            <td><span class="admin-source admin-source--{{ contentType.managed.status }}">{{ contentType.sourceLabel }}</span></td>
                             <td>{{ contentType.label }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
-                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.contenttypes_edit }}?value={{ contentType.value|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
-                                    <form method="post" action="{{ urls.contenttypes_delete }}" class="admin-inline admin-delete">
-                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                                        <input type="hidden" name="value" value="{{ contentType.value }}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
-                                    </form>
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ contentType.actionLabel }}" title="{{ contentType.actionLabel }}" href="{{ contentType.editUrl }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ contentType.actionLabel }}</span></a>
+                                    {% if contentType.managed.site %}
+                                        <form method="post" action="{{ contentType.deleteUrl }}" class="admin-inline admin-delete">
+                                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                            <input type="hidden" name="value" value="{{ contentType.value }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ contentType.deleteLabel }}" title="{{ contentType.deleteLabel }}" onclick="return confirm('{{ contentType.confirmMessage }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ contentType.deleteLabel }}</span></button>
+                                        </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
@@ -55,7 +66,7 @@
                 </table>
             </div>
         {% else %}
-            <div class="card-body"><p class="empty-title">{{ admin_t('noContentTypes') }}</p></div>
+            <div class="card-body"><p class="empty-title">{{ emptyMessage }}</p></div>
         {% endif %}
     </div>
 {% endblock %}

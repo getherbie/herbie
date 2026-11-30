@@ -64,17 +64,19 @@ files without a configuration remain raw YAML editors. Schema entries without
 a data file are listed on the data page; there you can edit the schema, create
 an empty YAML file for it or remove the entry. Site-specific page fields can be
 added, edited and removed on the Page fields page; they are written to
-`site/config/main.php` and appear in every page form. Layouts are managed on
-their own page: a layout must have a file in the active theme (or its parent)
-and at least one segment. An empty segment key is the default segment and is
-added automatically when only named segments were entered. Page types are
-managed on their own page and written to `site/config/main.php`. Each type has a
-lowercase value and a label, and the values populate the `type` dropdown in the
-page form. A site entry may reuse a built-in value from
-`plugins/admin/config.php` and override it. A stored value that is no longer
-managed stays selectable until the page is saved with another type, so old pages
-are not silently changed. Content types are managed on their own page in the same
-way and populate the `content_type` dropdown in the page form.
+`site/config/main.php` and appear in every page form. The Page fields, Layouts,
+Types and Content types overviews all show plugin defaults from
+`plugins/admin/config.php` merged with site entries. Each row has a source
+badge, and the list can be filtered by all entries, site entries, overrides or
+defaults. Plugin-only entries can be overridden but not deleted; deleting a site
+override restores the plugin default. Layouts must have a file in the active
+theme (or its parent) and at least one segment; the list also shows whether the
+file exists. An empty segment key is the default segment and is added
+automatically when only named segments were entered. Page types have a lowercase
+value and a label, and the effective values populate the `type` dropdown in the
+page form. A stored value that is no longer managed stays selectable until the
+page is saved with another type, so old pages are not silently changed. Content
+types follow the same workflow and populate the `content_type` dropdown.
 
 ## Using the admin area
 
@@ -89,26 +91,25 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   their configured types, and the layout decides which content segments are
   edited. Moving or renaming a page is a separate form reachable from the edit
   view.
-- **Page fields** lists the site-specific fields from `site/config/main.php` and
-  offers separate create and edit views; deletion happens from the list.
-  They appear on every page form; the generic core fields stay in
-  `plugins/admin/config.php`. The key is editable on creation and read-only
-  afterwards.
-- **Layouts** lists the layouts from `site/config/main.php` and offers separate
-  create and edit views; deletion happens from the list. The layout file must
-  exist in the theme, at least one segment is required, and an empty segment key
-  denotes the default content. The file name is read-only when editing.
-- **Types** lists page types from `site/config/main.php` and offers separate
-   create and edit views; deletion happens from the list. The value is lowercase
-   and read-only when editing. A built-in value from `plugins/admin/config.php`
-   may be reused to override its label. The dropdown in the page form uses the
-   labels. Legacy values remain selectable on their page until it is saved with
-   a different type.
-- **Content types** lists MIME types from `site/config/main.php` and offers the
-   same create, edit and delete workflow. A built-in value may be reused to
-   override its label. The `content_type` dropdown in the page form uses these
-   labels, and legacy values stay selectable until the page is saved with a
-   different content type.
+- **Page fields**, **Layouts**, **Types** and **Content types** list plugin
+  defaults together with site entries. Source badges distinguish `Plugin`,
+  `Site` and overridden rows, and filters show all entries, site entries,
+  overrides or defaults. Editing a plugin-only entry creates a site override;
+  deleting an override restores the default. Site-only entries can be deleted.
+  The active filter is kept when moving between the list and the forms.
+- **Page fields** apply to every page form. Core fields such as `title` and
+  `layout` stay in `plugins/admin/config.php` and can only be overridden; the
+  edit form warns when an override may affect existing front matter. The key of
+  a site field is editable on creation and read-only afterwards.
+- **Layouts** need a file in the active theme and at least one segment; the list
+  also marks a missing theme file. An empty segment key denotes the default
+  content. The file name is read-only when editing.
+- **Types** have a lowercase, read-only value and a label. The effective values
+  populate the `type` dropdown in the page form, and legacy values remain
+  selectable until the page is saved with a different type.
+- **Content types** are MIME types with the same workflow. They populate the
+  `content_type` dropdown, and legacy values stay selectable until the page is
+  saved with a different content type.
 - **Users** manages accounts from `site/config/main.php`. Each user has a
   password hash and a language; the user name is read-only on edit, leaving the
   password empty keeps the stored hash, and the current or last user cannot be

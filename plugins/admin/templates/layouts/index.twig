@@ -21,7 +21,14 @@
     </div>
 
     <div class="card">
-        <div class="card-header"><h2 class="card-title">{{ admin_t('navLayouts') }}</h2></div>
+        <div class="card-header gap-2">
+            <h2 class="card-title">{{ admin_t('navLayouts') }}</h2>
+            <div class="admin-filters ms-auto" aria-label="{{ admin_t('filter') }}">
+                {% for value, label in filters %}
+                    <a class="admin-filter{% if filter == value %} is-active{% endif %}" href="{{ filterUrls[value] }}">{{ label }}</a>
+                {% endfor %}
+            </div>
+        </div>
         {% if layouts %}
             <div class="table-responsive admin-table-wrap">
                 <table class="table table-hover table-vcenter card-table admin-table admin-layouts-table">
@@ -29,8 +36,9 @@
                     <tr>
                         <th class="w-1"></th>
                         <th>{{ admin_t('layoutFile') }}</th>
-                        <th>{{ admin_t('segments') }}</th>
                         <th>{{ admin_t('status') }}</th>
+                        <th>{{ admin_t('segments') }}</th>
+                        <th>{{ admin_t('fileStatus') }}</th>
                         <th class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
                     </thead>
@@ -39,22 +47,25 @@
                         <tr>
                             <td class="admin-icon-cell">{{ admin_icon('layout') }}</td>
                             <td><code>{{ layout.file }}</code></td>
+                            <td><span class="admin-source admin-source--{{ layout.managed.status }}">{{ layout.sourceLabel }}</span></td>
                             <td>
                                 {% for segment in layout.segments %}
                                     <div><code>{{ segment.key|default('') == '' ? admin_t('defaultSegment') : segment.key }}</code> {{ segment.label }}</div>
                                 {% endfor %}
                             </td>
                             <td>
-                                <span class="badge {{ layout.exists ? 'text-bg-success' : 'text-bg-danger' }}">{{ admin_t(layout.exists ? 'layoutFileExists' : 'layoutFileMissing') }}</span>
+                                <span class="badge {{ layout.exists ? 'text-bg-success' : 'text-bg-danger' }}">{{ admin_t(layout.exists ? 'layoutFileExists' : 'fileMissingInTheme') }}</span>
                             </td>
                             <td class="text-end">
                                 <div class="admin-actions">
-                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.layouts_edit }}?file={{ layout.file|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
-                                    <form method="post" action="{{ urls.layouts_delete }}" class="admin-inline admin-delete">
-                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                                        <input type="hidden" name="file" value="{{ layout.file }}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
-                                    </form>
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ layout.actionLabel }}" title="{{ layout.actionLabel }}" href="{{ layout.editUrl }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ layout.actionLabel }}</span></a>
+                                    {% if layout.managed.site %}
+                                        <form method="post" action="{{ layout.deleteUrl }}" class="admin-inline admin-delete">
+                                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                            <input type="hidden" name="file" value="{{ layout.file }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ layout.deleteLabel }}" title="{{ layout.deleteLabel }}" onclick="return confirm('{{ layout.confirmMessage }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ layout.deleteLabel }}</span></button>
+                                        </form>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
@@ -63,7 +74,7 @@
                 </table>
             </div>
         {% else %}
-            <div class="card-body"><p class="empty-title">{{ admin_t('noLayouts') }}</p></div>
+            <div class="card-body"><p class="empty-title">{{ emptyMessage }}</p></div>
         {% endif %}
     </div>
 {% endblock %}

@@ -108,33 +108,42 @@ happens automatically.
 the default segment; segments found in a page but not in the layout remain
 editable. The `label` field type shows a read-only value, `yaml` accepts any
 YAML value and `mediaimage` offers the images found in `@media` with a preview.
-The **Page fields** page manages the site-specific `fields` entries above. It
-lists only the fields from `site/config/main.php`, not the generic defaults from
-the plugin; saved fields appear in every page form. Keys must start with a
-lowercase letter and may contain lowercase letters, digits and underscores.
-They can be corrected while creating a field and are read-only afterwards.
+The managed overviews for **Page fields**, **Layouts**, **Types** and
+**Content types** show the effective entries: plugin defaults from
+`plugins/admin/config.php` merged with the site entries in
+`site/config/main.php`. Each row carries a source badge (`Plugin`, `Site` or
+`Überschrieben`) and the list can be filtered with `Alle`, `Nur Site`,
+`Nur Überschreibungen` and `Nur Standard`. Plugin-only entries are not
+deletable; editing one writes a site override, and deleting a site override
+restores the plugin default. Site-only entries can be deleted normally. The
+active filter survives create, edit and delete redirects.
 
-The **Layouts** page manages the site-specific `layouts` entries above. A layout
-must reference an existing file in the active theme (or its parent theme) and
-needs at least one segment. The empty segment key is the default segment; a
-posted form without it gets `'' => 'Content'` added automatically. The layout
-file name is read-only when editing, and the segment rows can be added and
-removed in the browser.
+The **Page fields** page uses this workflow for front matter fields. Keys must
+start with a lowercase letter and may contain lowercase letters, digits and
+underscores. They can be corrected while creating a field and are read-only
+afterwards. Core fields such as `title` and `layout` come from the plugin: they
+can be overridden, but not deleted. The edit form points out that an override
+may affect existing front matter values.
 
-The **Types** page manages the `types` entries above. Each entry has a lowercase
+The **Layouts** page uses the same workflow. A layout must reference an
+existing file in the active theme (or its parent theme) and needs at least one
+segment. The list also shows whether the layout file exists in the theme. The
+empty segment key is the default segment; a posted form without it gets
+`'' => 'Content'` added automatically. The layout file name is read-only when
+editing, and the segment rows can be added and removed in the browser.
+
+The **Types** page uses the workflow for `types`. Each entry has a lowercase
 value and a label; the value is read-only when editing because it is stored in
-page front matter. Entries in `site/config/main.php` can reuse a built-in value,
-which overrides the plugin default. All entries populate the `type` dropdown in
-the page form under `Layout`. A stored value that is no longer managed stays
+page front matter. All effective entries populate the `type` dropdown in the
+page form under `Layout`. A stored value that is no longer managed stays
 selectable on that page until a different type is saved, so old pages are not
 silently changed.
 
-The **Content types** page manages the `contentTypes` entries in the same way.
-Values are lowercase MIME types such as `text/html`, and the value is read-only
-when editing. Site entries may reuse and override built-in values. All entries
-populate the `content_type` dropdown in the page form under `Layout`; stored
-values that are no longer managed remain selectable until the page is saved with
-another content type.
+The **Content types** page manages `contentTypes` in the same way. Values are
+lowercase MIME types such as `text/html`, and the value is read-only when
+editing. All effective entries populate the `content_type` dropdown in the page
+form under `Layout`; stored values that are no longer managed remain selectable
+until the page is saved with another content type.
 
 ## Routes
 
@@ -190,6 +199,10 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
 - **Pages**: tree-aware list with breadcrumbs, typed front matter fields,
   layout-dependent segment editors and child protection on move and delete.
   Moving or renaming a leaf page happens on its own page.
+- **Managed config overviews**: Page fields, Layouts, Types and Content types
+  list plugin defaults plus site entries with source badges and filters.
+  Plugin entries can be overridden but not deleted; deleting a site override
+  restores the default.
 - **Page fields**: list, create and edit generic fields in dedicated views;
   delete them from the list. The definitions are written to
   `site/config/main.php` and apply to every page.

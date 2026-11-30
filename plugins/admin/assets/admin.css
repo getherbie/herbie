@@ -583,3 +583,200 @@ html.admin-html[data-bs-theme='dark'] .form-control:focus::file-selector-button 
         gap: 0.25rem;
     }
 }
+
+/* Neue Admin-Buttons: feste Farben je Theme, keine abgeleiteten Ränder. */
+html.admin-html {
+    --ab-quiet-top: #ffffff;
+    --ab-quiet-bottom: #f5f7fa;
+    --ab-quiet-border: #d9dfe7;
+    --ab-quiet-border-hover: #b6c0cd;
+    --ab-quiet-color: #475569;
+    --ab-accent-top: #eef1f5;
+    --ab-accent-bottom: #e6eaf0;
+    --ab-accent-border: #cbd2dc;
+    --ab-accent-border-hover: #aab4c2;
+    --ab-accent-color: #334155;
+    --ab-danger-color: #a85b5b;
+    --ab-danger-border: #d9c4c4;
+    --ab-danger-border-hover: #c19a9a;
+    --ab-shadow: inset 0 1px 0 rgb(255 255 255 / 85%), inset 1px 0 0 rgb(255 255 255 / 25%), inset 0 -1px 0 rgb(15 23 42 / 5%), 0 1px 2px rgb(15 23 42 / 7%);
+    --ab-active-shadow: inset 0 2px 4px rgb(15 23 42 / 16%), inset 0 -1px 0 rgb(255 255 255 / 50%);
+    --ab-focus: rgb(100 116 139 / 45%);
+}
+
+html.admin-html[data-bs-theme='dark'] {
+    --ab-quiet-top: #263245;
+    --ab-quiet-bottom: #1f2a3a;
+    --ab-quiet-border: #3f4b5f;
+    --ab-quiet-border-hover: #6b7686;
+    --ab-quiet-color: #cbd5e1;
+    --ab-accent-top: #414a58;
+    --ab-accent-bottom: #333c49;
+    --ab-accent-border: #6b7583;
+    --ab-accent-border-hover: #8a95a2;
+    --ab-accent-color: #f1f5f9;
+    --ab-danger-color: #e0a0a0;
+    --ab-danger-border: #3f4b5f;
+    --ab-danger-border-hover: #6b7686;
+    --ab-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), inset -1px 0 0 rgb(0 0 0 / 14%), inset 0 -1px 0 rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 16%);
+    --ab-active-shadow: inset 0 2px 4px rgb(0 0 0 / 36%), inset 0 -1px 0 rgb(255 255 255 / 5%);
+    --ab-focus: rgb(203 213 225 / 45%);
+}
+
+:is(
+    .btn-primary.admin-button,
+    .btn-primary.admin-icon-label,
+    .btn-outline-primary.admin-button,
+    .btn-outline-primary.admin-icon-label,
+    .btn-outline-secondary.admin-button,
+    .btn-outline-secondary.admin-icon-label,
+    .btn-outline-danger.admin-danger
+) {
+    --ab-btn-top: var(--ab-quiet-top);
+    --ab-btn-bottom: var(--ab-quiet-bottom);
+    --ab-btn-border: var(--ab-quiet-border);
+    --ab-btn-border-hover: var(--ab-quiet-border-hover);
+    --ab-btn-color: var(--ab-quiet-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--ab-btn-border);
+    border-radius: 0.375rem;
+    background: linear-gradient(180deg, var(--ab-btn-top), var(--ab-btn-bottom));
+    box-shadow: var(--ab-shadow);
+    color: var(--ab-btn-color);
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+:is(.btn-primary.admin-button, .btn-primary.admin-icon-label) {
+    --ab-btn-top: var(--ab-accent-top);
+    --ab-btn-bottom: var(--ab-accent-bottom);
+    --ab-btn-border: var(--ab-accent-border);
+    --ab-btn-border-hover: var(--ab-accent-border-hover);
+    --ab-btn-color: var(--ab-accent-color);
+}
+
+.btn-outline-danger.admin-danger {
+    --ab-btn-color: var(--ab-danger-color);
+    --ab-btn-border: var(--ab-danger-border);
+    --ab-btn-border-hover: var(--ab-danger-border-hover);
+}
+
+:is(
+    .btn-primary.admin-button,
+    .btn-primary.admin-icon-label,
+    .btn-outline-primary.admin-button,
+    .btn-outline-primary.admin-icon-label,
+    .btn-outline-secondary.admin-button,
+    .btn-outline-secondary.admin-icon-label,
+    .btn-outline-danger.admin-danger
+):hover {
+    border-color: var(--ab-btn-border-hover);
+    color: var(--ab-btn-color);
+    text-decoration: none;
+}
+
+:is(
+    .btn-primary.admin-button,
+    .btn-primary.admin-icon-label,
+    .btn-outline-primary.admin-button,
+    .btn-outline-primary.admin-icon-label,
+    .btn-outline-secondary.admin-button,
+    .btn-outline-secondary.admin-icon-label,
+    .btn-outline-danger.admin-danger
+):active {
+    border-color: var(--ab-btn-border-hover);
+    box-shadow: var(--ab-active-shadow);
+    color: var(--ab-btn-color);
+    transform: none;
+}
+
+:is(
+    .btn-primary.admin-button,
+    .btn-primary.admin-icon-label,
+    .btn-outline-primary.admin-button,
+    .btn-outline-primary.admin-icon-label,
+    .btn-outline-secondary.admin-button,
+    .btn-outline-secondary.admin-icon-label,
+    .btn-outline-danger.admin-danger
+):focus-visible {
+    border-color: var(--ab-btn-border-hover);
+    box-shadow: var(--ab-shadow);
+    outline: 2px solid var(--ab-focus);
+    outline-offset: 2px;
+}
+
+:is(
+    .btn-primary.admin-button,
+    .btn-primary.admin-icon-label,
+    .btn-outline-primary.admin-button,
+    .btn-outline-primary.admin-icon-label,
+    .btn-outline-secondary.admin-button,
+    .btn-outline-secondary.admin-icon-label,
+    .btn-outline-danger.admin-danger
+):active,
+:is(
+    .btn-primary.admin-button,
+    .btn-primary.admin-icon-label,
+    .btn-outline-primary.admin-button,
+    .btn-outline-primary.admin-icon-label,
+    .btn-outline-secondary.admin-button,
+    .btn-outline-secondary.admin-icon-label,
+    .btn-outline-danger.admin-danger
+):active:focus-visible {
+    outline: none;
+}
+
+.admin-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.admin-filter {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--tblr-border-color);
+    border-radius: 0.375rem;
+    color: var(--tblr-muted);
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    text-decoration: none;
+}
+
+.admin-filter:hover {
+    border-color: var(--ab-quiet-border-hover);
+    color: var(--tblr-body-color);
+    text-decoration: none;
+}
+
+.admin-filter.is-active {
+    border-color: var(--ab-quiet-border-hover);
+    background: var(--ab-quiet-top);
+    color: var(--tblr-body-color);
+    font-weight: 600;
+}
+
+.admin-source {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.4rem;
+    border: 1px solid var(--tblr-border-color);
+    border-radius: 0.35rem;
+    background: var(--ab-quiet-top);
+    color: var(--tblr-muted);
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.admin-source--site,
+.admin-source--overridden {
+    border-color: var(--ab-accent-border);
+    background: var(--ab-accent-top);
+    color: var(--ab-accent-color);
+}

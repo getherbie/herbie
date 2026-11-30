@@ -778,6 +778,48 @@ final class AdminCest
         $I->see('image', '.admin-fields-table code');
         $I->seeElement('a[href*="fields/new"]');
 
+        $I->see('Plugin', '.admin-fields-table');
+        $I->see('Alle', '.admin-filters');
+        $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
+        $I->seeElement('a[href*="fields/edit?key=title"]');
+        $I->dontSeeElement($this->deleteForm('title', 'key'));
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/fields/delete', [
+            '_csrf' => $token,
+            'key' => 'title',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Plugin-Felder können nicht gelöscht werden.');
+
+        $I->amOnPage('/index.php/admin/fields/edit?key=title');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Feld überschreiben', 'h1.page-title');
+        $I->see('Dieses Feld stammt aus dem Plugin-Standard.', '.admin-hint');
+        $I->submitForm('form.admin-form', [
+            'key' => 'title',
+            'label' => 'Titel (Site)',
+            'type' => 'text',
+            'group' => 'General',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Feld wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame('Titel (Site)', $config['plugins']['admin']['fields']['title']['label'] ?? null);
+
+        $I->amOnPage('/index.php/admin/fields');
+        $I->see('Überschrieben', '.admin-fields-table');
+        $I->seeElement($this->deleteForm('title', 'key'));
+        $I->submitForm($this->deleteForm('title', 'key'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('title', $config['plugins']['admin']['fields'] ?? []);
+
+        $I->amOnPage('/index.php/admin/fields?filter=defaults');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('title', '.admin-fields-table code');
+        $I->dontSee('image', '.admin-fields-table code');
+
         $I->amOnPage('/index.php/admin/fields/new');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld hinzufügen', 'h1.page-title');
@@ -868,7 +910,56 @@ final class AdminCest
         $I->seeElement('.admin-menu a.is-active');
         $I->see('default.twig', '.admin-layouts-table code');
         $I->seeElement('.admin-layouts-table .admin-icon-cell svg.admin-icon');
+        $I->see('Alle', '.admin-filters');
+        $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
+        $I->see('Dateistatus', '.admin-layouts-table th');
+        $I->see('Datei vorhanden', '.admin-layouts-table .badge.text-bg-success');
         $I->seeElement('a[href*="layouts/new"]');
+
+        $schema = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schema->removeLayout('default.twig');
+        $I->amOnPage('/index.php/admin/layouts');
+        $I->see('Plugin', '.admin-layouts-table');
+        $I->seeElement('a[href*="layouts/edit?file=default.twig"]');
+        $I->dontSeeElement($this->deleteForm('default.twig', 'file'));
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/layouts/delete', [
+            '_csrf' => $token,
+            'file' => 'default.twig',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Plugin-Layouts können nicht gelöscht werden.');
+
+        $I->amOnPage('/index.php/admin/layouts/edit?file=default.twig');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layout überschreiben', 'h1.page-title');
+        $I->see('Dieses Layout stammt aus dem Plugin-Standard.', '.admin-hint');
+        $I->submitForm('form.admin-form', [
+            'file' => 'default.twig',
+            'segments[0][key]' => '',
+            'segments[0][label]' => 'Content (Site)',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Layout wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame(
+            'Content (Site)',
+            $config['plugins']['admin']['layouts']['default.twig']['segments'][''] ?? null,
+        );
+
+        $I->amOnPage('/index.php/admin/layouts');
+        $I->see('Überschrieben', '.admin-layouts-table');
+        $I->seeElement($this->deleteForm('default.twig', 'file'));
+        $I->submitForm($this->deleteForm('default.twig', 'file'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('default.twig', $config['plugins']['admin']['layouts'] ?? []);
+
+        $I->amOnPage('/index.php/admin/layouts?filter=defaults');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('default.twig', '.admin-layouts-table code');
+        $I->dontSee('error.twig', '.admin-layouts-table code');
 
         $I->amOnPage('/index.php/admin/layouts/new');
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -896,9 +987,12 @@ final class AdminCest
         $I->see('Sidebar', '.admin-layouts-table');
         $I->seeElement('.admin-layouts-table .badge.text-bg-success');
 
-        $I->amOnPage('/index.php/admin/layouts/edit?file=error.twig');
+        $I->amOnPage('/index.php/admin/layouts?filter=site');
+        $I->seeElement('a[href*="layouts/edit?file=error.twig"][href*="filter=site"]');
+        $I->amOnPage('/index.php/admin/layouts/edit?file=error.twig&filter=site');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form[action*="filter=site"]');
         $I->seeElement('form.admin-form input[name="file"][readonly].admin-readonly[aria-readonly="true"]');
         $I->see('Der Dateiname kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
         $I->seeInField('input[name="file"]', 'error.twig');
@@ -911,6 +1005,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout wurde gespeichert.', '.alert-success');
+        $I->seeInCurrentUrl('filter=site');
         $config = require $this->configPath;
         Assert::assertSame('Main content', $config['plugins']['admin']['layouts']['error.twig']['segments'][''] ?? null);
 
@@ -950,10 +1045,11 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
 
-        $I->amOnPage('/index.php/admin/layouts');
+        $I->amOnPage('/index.php/admin/layouts?filter=site');
         $I->submitForm($this->deleteForm('error.twig', 'file'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout wurde entfernt.', '.alert-success');
+        $I->seeInCurrentUrl('filter=site');
         $config = require $this->configPath;
         Assert::assertArrayNotHasKey('error.twig', $config['plugins']['admin']['layouts'] ?? []);
     }
@@ -966,9 +1062,48 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typen', 'h1.page-title');
         $I->seeElement('.admin-menu a.is-active');
-        $I->see('Keine Typen konfiguriert.', '.empty-title');
+        $I->see('page', '.admin-types-table code');
+        $I->see('Plugin', '.admin-types-table');
         $I->see('Diese Typen erscheinen im Seitenformular unter Layout › Typ.', '.card-body');
+        $I->see('Alle', '.admin-filters');
+        $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
         $I->seeElement('a[href*="types/new"]');
+        $I->dontSeeElement($this->deleteForm('page', 'value'));
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/types/delete', [
+            '_csrf' => $token,
+            'value' => 'page',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Plugin-Typen können nicht gelöscht werden.');
+
+        $I->amOnPage('/index.php/admin/types/edit?value=page');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ überschreiben', 'h1.page-title');
+        $I->see('Dieser Typ stammt aus dem Plugin-Standard.', '.admin-hint');
+        $I->submitForm('form.admin-form', [
+            'value' => 'page',
+            'label' => 'Eigene Seite',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame(['label' => 'Eigene Seite'], $config['plugins']['admin']['types']['page'] ?? null);
+
+        $I->amOnPage('/index.php/admin/types');
+        $I->see('Überschrieben', '.admin-types-table');
+        $I->seeElement($this->deleteForm('page', 'value'));
+        $I->submitForm($this->deleteForm('page', 'value'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('page', $config['plugins']['admin']['types'] ?? []);
+
+        $I->amOnPage('/index.php/admin/types?filter=defaults');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('page', '.admin-types-table code');
+        $I->dontSee('recipe', '.admin-types-table code');
 
         $I->amOnPage('/index.php/admin/types/new');
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -987,6 +1122,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/types');
         $I->see('recipe', '.admin-types-table code');
         $I->see('Recipe', '.admin-types-table');
+        $I->see('Site', '.admin-types-table');
         $I->seeElement('.admin-types-table .admin-icon-cell svg.admin-icon');
 
         $I->amOnPage('/index.php/admin/pages/new');
@@ -994,9 +1130,12 @@ final class AdminCest
         $I->see('Recipe', 'select[name="data[type]"] option[value="recipe"]');
         $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
 
-        $I->amOnPage('/index.php/admin/types/edit?value=recipe');
+        $I->amOnPage('/index.php/admin/types?filter=site');
+        $I->seeElement('a[href*="types/edit?value=recipe"][href*="filter=site"]');
+        $I->amOnPage('/index.php/admin/types/edit?value=recipe&filter=site');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form[action*="filter=site"]');
         $I->seeElement('form.admin-form input[name="value"][readonly].admin-readonly[aria-readonly="true"]');
         $I->see('Der Wert kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
         $I->seeInField('input[name="value"]', 'recipe');
@@ -1006,42 +1145,9 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
+        $I->seeInCurrentUrl('filter=site');
         $config = require $this->configPath;
         Assert::assertSame('Recipes', $config['plugins']['admin']['types']['recipe']['label'] ?? null);
-
-        $I->amOnPage('/index.php/admin/types/new');
-        $I->submitForm('form.admin-form', [
-            'value' => 'page',
-            'label' => 'Eigene Seite',
-        ]);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Typ wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
-        Assert::assertSame(['label' => 'Eigene Seite'], $config['plugins']['admin']['types']['page'] ?? null);
-
-        $I->amOnPage('/index.php/admin/types');
-        $I->see('page', '.admin-types-table code');
-        $I->see('Eigene Seite', '.admin-types-table');
-
-        $I->amOnPage('/index.php/admin/pages/new');
-        $I->see('Eigene Seite', 'select[name="data[type]"] option[value="page"]');
-
-        $I->amOnPage('/index.php/admin/types/edit?value=page');
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->submitForm('form.admin-form', [
-            'value' => 'page',
-            'label' => 'Angepasste Seite',
-        ]);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $config = require $this->configPath;
-        Assert::assertSame('Angepasste Seite', $config['plugins']['admin']['types']['page']['label'] ?? null);
-
-        $I->amOnPage('/index.php/admin/types');
-        $I->submitForm($this->deleteForm('page', 'value'), []);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Typ wurde entfernt.', '.alert-success');
-        $I->amOnPage('/index.php/admin/pages/new');
-        $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
 
         $I->amOnPage('/index.php/admin/types/edit?value=missing');
         $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
@@ -1068,10 +1174,11 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
 
-        $I->amOnPage('/index.php/admin/types');
+        $I->amOnPage('/index.php/admin/types?filter=site');
         $I->submitForm($this->deleteForm('recipe', 'value'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde entfernt.', '.alert-success');
+        $I->seeInCurrentUrl('filter=site');
         $config = require $this->configPath;
         Assert::assertArrayNotHasKey('recipe', $config['plugins']['admin']['types'] ?? []);
         Assert::assertArrayNotHasKey('page', $config['plugins']['admin']['types'] ?? []);
@@ -1113,9 +1220,51 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstypen', 'h1.page-title');
         $I->seeElement('.admin-menu a.is-active');
-        $I->see('Keine Inhaltstypen konfiguriert.', '.empty-title');
+        $I->see('text/html', '.admin-content-types-table code');
+        $I->see('Plugin', '.admin-content-types-table');
         $I->see('Diese Inhaltstypen erscheinen im Seitenformular unter Layout › Inhaltstyp.', '.card-body');
+        $I->see('Alle', '.admin-filters');
+        $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
         $I->seeElement('a[href*="contenttypes/new"]');
+        $I->dontSeeElement($this->deleteForm('text/html', 'value'));
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/contenttypes/delete', [
+            '_csrf' => $token,
+            'value' => 'text/html',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Plugin-Inhaltstypen können nicht gelöscht werden.');
+
+        $I->amOnPage('/index.php/admin/contenttypes/edit?value=text%2Fhtml');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp überschreiben', 'h1.page-title');
+        $I->see('Dieser Inhaltstyp stammt aus dem Plugin-Standard.', '.admin-hint');
+        $I->submitForm('form.admin-form', [
+            'value' => 'text/html',
+            'label' => 'Eigenes HTML',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame(
+            ['label' => 'Eigenes HTML'],
+            $config['plugins']['admin']['contentTypes']['text/html'] ?? null,
+        );
+
+        $I->amOnPage('/index.php/admin/contenttypes');
+        $I->see('Überschrieben', '.admin-content-types-table');
+        $I->seeElement($this->deleteForm('text/html', 'value'));
+        $I->submitForm($this->deleteForm('text/html', 'value'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('text/html', $config['plugins']['admin']['contentTypes'] ?? []);
+
+        $I->amOnPage('/index.php/admin/contenttypes?filter=defaults');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('text/html', '.admin-content-types-table code');
+        $I->dontSee('application/pdf', '.admin-content-types-table code');
 
         $I->amOnPage('/index.php/admin/contenttypes/new');
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -1137,6 +1286,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/contenttypes');
         $I->see('application/pdf', '.admin-content-types-table code');
         $I->see('PDF', '.admin-content-types-table');
+        $I->see('Site', '.admin-content-types-table');
         $I->seeElement('.admin-content-types-table .admin-icon-cell svg.admin-icon');
 
         $I->amOnPage('/index.php/admin/pages/new');
@@ -1144,9 +1294,12 @@ final class AdminCest
         $I->see('PDF', 'select[name="data[content_type]"] option[value="application/pdf"]');
         $I->see('HTML', 'select[name="data[content_type]"] option[value="text/html"]');
 
-        $I->amOnPage('/index.php/admin/contenttypes/edit?value=application%2Fpdf');
+        $I->amOnPage('/index.php/admin/contenttypes?filter=site');
+        $I->seeElement('a[href*="contenttypes/edit?value=application%2Fpdf"][href*="filter=site"]');
+        $I->amOnPage('/index.php/admin/contenttypes/edit?value=application%2Fpdf&filter=site');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstyp bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form[action*="filter=site"]');
         $I->seeElement('form.admin-form input[name="value"][readonly].admin-readonly[aria-readonly="true"]');
         $I->see('Der Wert kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
         $I->seeInField('input[name="value"]', 'application/pdf');
@@ -1156,40 +1309,12 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
+        $I->seeInCurrentUrl('filter=site');
         $config = require $this->configPath;
         Assert::assertSame(
             'PDF document',
             $config['plugins']['admin']['contentTypes']['application/pdf']['label'] ?? null,
         );
-
-        $I->amOnPage('/index.php/admin/contenttypes/new');
-        $I->submitForm('form.admin-form', [
-            'value' => 'text/html',
-            'label' => 'Eigenes HTML',
-        ]);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
-        $I->amOnPage('/index.php/admin/pages/new');
-        $I->see('Eigenes HTML', 'select[name="data[content_type]"] option[value="text/html"]');
-
-        $I->amOnPage('/index.php/admin/contenttypes/edit?value=text%2Fhtml');
-        $I->submitForm('form.admin-form', [
-            'value' => 'text/html',
-            'label' => 'Angepasstes HTML',
-        ]);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $config = require $this->configPath;
-        Assert::assertSame(
-            'Angepasstes HTML',
-            $config['plugins']['admin']['contentTypes']['text/html']['label'] ?? null,
-        );
-
-        $I->amOnPage('/index.php/admin/contenttypes');
-        $I->submitForm($this->deleteForm('text/html', 'value'), []);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Inhaltstyp wurde entfernt.', '.alert-success');
-        $I->amOnPage('/index.php/admin/pages/new');
-        $I->see('HTML', 'select[name="data[content_type]"] option[value="text/html"]');
 
         $I->amOnPage('/index.php/admin/contenttypes/edit?value=missing');
         $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
@@ -1216,10 +1341,11 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
 
-        $I->amOnPage('/index.php/admin/contenttypes');
+        $I->amOnPage('/index.php/admin/contenttypes?filter=site');
         $I->submitForm($this->deleteForm('application/pdf', 'value'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstyp wurde entfernt.', '.alert-success');
+        $I->seeInCurrentUrl('filter=site');
         $config = require $this->configPath;
         Assert::assertArrayNotHasKey('application/pdf', $config['plugins']['admin']['contentTypes'] ?? []);
         Assert::assertArrayNotHasKey('text/html', $config['plugins']['admin']['contentTypes'] ?? []);
