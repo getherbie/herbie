@@ -31,7 +31,7 @@ final class Session
 
     private bool $started = false;
     private readonly string $defaultLanguage;
-    /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string}> */
+    /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}> */
     private readonly array $credentials;
 
     /** @param array<string, mixed> $credentials */
@@ -47,7 +47,7 @@ final class Session
         foreach ($credentials as $username => $credential) {
             $user = UserService::credential($credential);
             if ($user === null) {
-                throw new RuntimeException('Admin: plugins.admin.credentials must contain password_hash() values.');
+                throw new RuntimeException('Admin: plugins.admin.credentials must contain valid password_hash() values and roles.');
             }
             $normalized[(string)$username] = $user;
         }
@@ -107,7 +107,7 @@ final class Session
         return is_string($_SESSION['user'] ?? null) ? $_SESSION['user'] : '';
     }
 
-    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string} */
+    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} */
     public function profile(): array
     {
         $this->start();
@@ -118,7 +118,18 @@ final class Session
             'firstName' => '',
             'lastName' => '',
             'avatar' => '',
+            'role' => UserService::ROLE_ADMIN,
         ];
+    }
+
+    public function role(): string
+    {
+        return $this->profile()['role'];
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role() === UserService::ROLE_ADMIN;
     }
 
     public function language(): string

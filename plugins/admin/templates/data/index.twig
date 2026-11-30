@@ -7,16 +7,18 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col"><h1 class="page-title">{{ admin_t('navData') }}</h1></div>
+                {% if isAdmin %}
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.data_new }}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div>
 {% endblock %}
 
 {% block content %}
-    {% if orphans %}
+    {% if orphans and isAdmin %}
         <div class="card mb-3">
             <div class="card-header">{{ admin_t('orphansHint') }}</div>
             <div class="table-responsive">

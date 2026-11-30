@@ -27,6 +27,7 @@ return [
                     'firstName' => 'Ada',
                     'lastName' => 'Lovelace',
                     'avatar' => 'avatars/ada.png',
+                    'role' => 'admin',
                 ],
             ],
         ],
@@ -36,7 +37,7 @@ return [
 
 | Option | Default | Meaning |
 |---|---|---|
-| `credentials` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …]`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid. |
+| `credentials` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. |
 | `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
 | `sessionTimeout` | `1800` | Idle timeout in seconds. |
 | `frontendBar` | `true` | Show a small admin bar on frontend pages while logged in. |
@@ -52,6 +53,16 @@ return [
 Never commit real credentials; store only hashes and read them from the
 environment in your site config. Deploy with HTTPS: sessions and passwords
 otherwise travel in clear text.
+
+## Roles
+
+Every account has exactly one role. `admin` has unrestricted access to all
+areas, including fields, layouts, types, content types, users, data schemas and
+tools. `editor` manages pages, media and existing data records, changes its own
+password and uses the frontend edit bar. Design/configuration areas, user
+management, tools and data-schema actions are denied server-side, not only
+hidden in the sidebar. Accounts created in the admin panel are editors by
+default; legacy credentials without `role` remain admins.
 
 ## Field schemas
 
@@ -224,11 +235,11 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   `plugins.admin.contentTypes`. They behave like page types: site entries may
   override built-in values, values are read-only after creation, and legacy
   values stay selectable until the page is saved with a new content type.
-- **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`, including first name, last name and avatar. The list and the sidebar user menu show a Tabler simple avatar or an initials placeholder.
-  Each account stores a `password_hash()` value and a UI language; the language
-  is applied at login and can still be changed for the current session. The
-  user name is read-only when editing, an empty password keeps the stored hash,
-  and the signed-in or last remaining user cannot be deleted.
+- **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`, including role, first name, last name and avatar. The list and the sidebar user menu show a Tabler simple avatar or an initials placeholder.
+  Each account stores a `password_hash()` value, a role and a UI language; the
+  language is applied at login and can still be changed for the current session.
+  The user name is read-only when editing, an empty password keeps the stored
+  hash, and the signed-in, last remaining or last admin user cannot be deleted.
 - **Data**: create, edit and delete YAML files in `@site/data` as lists of typed
   records. Records can be added and removed in the browser; unconfigured files
   stay editable as raw YAML. Files are normalized with `Yaml::dump()` on save.

@@ -60,7 +60,17 @@
                     </div>
                 </div>
                 <div class="row g-3 mt-3">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-role">{{ admin_t('role') }}</label>
+                        <select class="form-select" id="admin-user-role" name="role">
+                            {% for value, label in roles %}
+                                <option value="{{ value }}"{% if row.role == value %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="admin-hint">{{ admin_t('roleHint') }}</div>
+                        {% if errors.role is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.role }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-8">
                         <label class="form-label" for="admin-user-avatar">{{ admin_t('avatar') }}</label>
                         <input class="form-control" id="admin-user-avatar" type="text" name="avatar" value="{{ row.avatar }}" placeholder="avatars/user.png">
                         <div class="admin-hint">{{ admin_t('avatarHint') }}</div>

@@ -6,6 +6,7 @@
             <span class="nav-link-title">{{ admin_t('navPages') }}</span>
         </a>
     </li>
+    {% if isAdmin %}
     <li class="nav-item{% if active == 'fields' %} active{% endif %}">
         <a class="nav-link{% if active == 'fields' %} is-active{% endif %}" href="{{ urls.fields_index }}">
             <span class="nav-link-icon">{{ admin_icon('fields') }}</span>
@@ -36,6 +37,7 @@
             <span class="nav-link-title">{{ admin_t('navUsers') }}</span>
         </a>
     </li>
+    {% endif %}
     <li class="nav-item{% if active == 'data' %} active{% endif %}">
         <a class="nav-link{% if active == 'data' %} is-active{% endif %}" href="{{ urls.data_index }}">
             <span class="nav-link-icon">{{ admin_icon('data') }}</span>
@@ -48,12 +50,14 @@
             <span class="nav-link-title">{{ admin_t('navMedia') }}</span>
         </a>
     </li>
+    {% if isAdmin %}
     <li class="nav-item{% if active == 'tools' %} active{% endif %}">
         <a class="nav-link{% if active == 'tools' %} is-active{% endif %}" href="{{ urls.tools_index }}">
             <span class="nav-link-icon">{{ admin_icon('tools') }}</span>
             <span class="nav-link-title">{{ admin_t('navTools') }}</span>
         </a>
     </li>
+    {% endif %}
     <li class="nav-item">
         <a class="nav-link" href="{{ urls.frontend }}">
             <span class="nav-link-icon">{{ admin_icon('frontend') }}</span>

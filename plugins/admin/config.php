@@ -5,7 +5,9 @@ declare(strict_types=1);
 return [
     // Required: map of usernames to password_hash() values or to
     // ['password' => password_hash(...), 'language' => 'de|en|it|fr',
-    //  'firstName' => ..., 'lastName' => ..., 'avatar' => ...].
+    //  'firstName' => ..., 'lastName' => ..., 'avatar' => ...,
+    //  'role' => 'admin|editor']. Legacy credentials without a role are admins.
+    // Admins can do everything; editors manage pages, media and data records.
     // avatar is a media path or an absolute http(s) URL.
     'credentials' => [],
     // Admin language (de/en/it/fr). Empty follows the site language.

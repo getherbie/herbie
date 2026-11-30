@@ -1522,11 +1522,15 @@ final class AdminCest
         $I->seeElement('.admin-users-table .avatar');
         $I->see('AD', '.admin-users-table .avatar');
         $I->seeElement('a[href*="users/new"]');
+        $I->see('Rolle', 'th');
+        $I->see('Admin', '.admin-users-table');
 
         $I->amOnPage('/index.php/admin/users/new');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer hinzufügen', 'h1.page-title');
         $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->seeElement('form.admin-form select[name="role"] option[value="admin"]');
+        $I->seeElement('form.admin-form select[name="role"] option[value="editor"][selected]');
         $I->dontSeeElement('form.admin-form input[name="user"][readonly]');
         $I->submitForm('form.admin-form', [
             'user' => 'acceptance_user',
@@ -1546,6 +1550,7 @@ final class AdminCest
         Assert::assertSame('Ada', $created['firstName'] ?? null);
         Assert::assertSame('Lovelace', $created['lastName'] ?? null);
         Assert::assertSame('avatars/ada.png', $created['avatar'] ?? null);
+        Assert::assertSame('editor', $created['role'] ?? null);
         Assert::assertTrue(password_verify('secret', (string)($created['password'] ?? '')));
 
         $I->amOnPage('/index.php/admin/users');
@@ -1675,20 +1680,112 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Login successful.', '.alert-success');
         $I->seeElement('html[lang="en"]');
-        $I->see('Users', '.admin-menu .nav-link-title');
+        $I->see('Pages', '.admin-menu .nav-link-title');
 
         $I->submitForm('form.admin-logout', []);
         $this->login($I);
     }
 
-    private function login(AcceptanceTester $I): void
+    public function testEditorRoleCanManageContentButNotDesign(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->submitForm('form.admin-form', [
+            'user' => 'role_editor',
+            'role' => 'editor',
+            'language' => 'de',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Benutzer wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame('editor', $config['plugins']['admin']['credentials']['role_editor']['role'] ?? null);
+
+        $I->amOnPage('/index.php/admin/users');
+        $I->see('Editor', '.admin-users-table');
+        $I->see('Admin', '.admin-users-table');
+        $I->submitForm('form.admin-logout', []);
+
+        $this->login($I, 'role_editor');
+        $I->amOnPage('/index.php/admin/');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seiten', '.admin-menu .nav-link-title');
+        $I->see('Daten', '.admin-menu .nav-link-title');
+        $I->see('Medien', '.admin-menu .nav-link-title');
+        foreach (['fields', 'layouts', 'types', 'contenttypes', 'users', 'tools'] as $area) {
+            $I->dontSeeElement('.admin-menu a[href*="/admin/' . $area . '"]');
+            $I->amOnPage('/index.php/admin/' . $area);
+            $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+            $I->see('Kein Zugriff auf diesen Bereich.', '.alert-danger');
+        }
+        $I->amOnPage('/index.php/admin/');
+        $I->dontSeeElement('.admin-cache-quick');
+        $I->dontSeeElement('.admin-system-card');
+
+        foreach (['data/new', 'data/edit_orphan?name=menu', 'data/remove_orphan', 'data/create_empty'] as $route) {
+            $I->amOnPage('/index.php/admin/' . $route);
+            $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+        }
+        $I->amOnPage('/index.php/admin/data');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->dontSeeElement('a[href*="/admin/data/new"]');
+        $I->dontSeeElement('.admin-orphan-table');
+
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Editor page',
+            'data[layout]' => 'default.twig',
+            'data[type]' => 'page',
+            'filename' => self::PAGE,
+            'parent' => '',
+            'segments[default][content]' => "Editor content\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde erstellt.', '.alert-success');
+        Assert::assertFileExists($this->pagePath);
+
+        file_put_contents($this->dataPath, "---\n- title: Editor\n  enabled: false\n  tags: [one]\n  params: [{name: old, value: '0'}]\n  format: raw\n  radios: a\n  choices: [a]\n  extra: {n: 1}\n");
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'name' => self::DATA,
+            'records[0][title]' => 'Edited by editor',
+            'records[0][enabled]' => '1',
+            'records[0][tags][]' => 'changed',
+            'records[0][params][0][name]' => 'a',
+            'records[0][params][0][value]' => '1',
+            'records[0][format]' => 'markdown',
+            'records[0][radios]' => 'b',
+            'records[0][choices][]' => 'b',
+            'records[0][extra]' => '{n: 2}',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde gespeichert.', '.alert-success');
+        $records = Yaml::parse((string)file_get_contents($this->dataPath));
+        Assert::assertSame('Edited by editor', $records[0]['title'] ?? null);
+
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde gelöscht.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->pagePath);
+    }
+
+    private function login(AcceptanceTester $I, string $username = 'admin', string $password = 'secret'): void
     {
         /** @var Web $I */
         $I->amOnPage('/index.php/admin/login');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->submitForm('form.admin-form', [
-            'username' => 'admin',
-            'password' => 'secret',
+            'username' => $username,
+            'password' => $password,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Anmeldung erfolgreich.', '.alert-success');

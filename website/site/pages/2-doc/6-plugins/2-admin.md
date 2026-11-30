@@ -26,6 +26,7 @@ return [
                     'firstName' => 'Ada',
                     'lastName' => 'Lovelace',
                     'avatar' => 'avatars/ada.png',
+                    'role' => 'admin',
                 ],
             ],
         ],
@@ -35,8 +36,13 @@ return [
 
 `credentials` maps user names to hashes created with `password_hash()`, either
 directly or as `['password' => …hash…, 'language' => 'de|en|it|fr', 'firstName' => …,
-'lastName' => …, 'avatar' => …]`; plain-text passwords are rejected. A stored
-language is applied when that user logs in. `avatar` accepts a path relative to
+'lastName' => …, 'avatar' => …, 'role' => 'admin|editor']`; plain-text passwords
+are rejected. Every user has a role: `admin` has unrestricted access; `editor`
+manages pages, media and existing data records but cannot change templates,
+layouts, types, content types, users, data schemas or tools. Design/config
+areas are denied server-side, not only hidden in the sidebar. Accounts created
+in the admin panel are editors by default; legacy credentials without `role`
+remain admins. A stored language is applied when that user logs in. `avatar` accepts a path relative to
 the media directory or an absolute `http(s)`
 URL; the user list and the sidebar user menu render it as a Tabler simple avatar
 and fall back to an initials placeholder.

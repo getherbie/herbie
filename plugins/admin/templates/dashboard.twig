@@ -67,11 +67,13 @@
                 <div class="card-body d-grid gap-2">
                     <a class="btn btn-outline-primary admin-button text-start" href="{{ urls.pages_new }}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
                     <a class="btn btn-outline-primary admin-button text-start" href="{{ urls.media_index }}">{{ admin_icon('media') }} {{ admin_t('navMedia') }}</a>
+                    {% if isAdmin %}
                     <form method="post" action="{{ urls.tools_clear }}" class="admin-cache-quick">
                         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                         <input type="hidden" name="target" value="all">
                         <button type="submit" class="btn btn-outline-primary admin-button w-100 text-start">{{ admin_icon('cache') }} {{ admin_t('clearAllCaches') }}</button>
                     </form>
+                    {% endif %}
                     <a class="btn btn-outline-primary admin-button text-start" href="{{ urls.password }}">{{ admin_icon('password') }} {{ admin_t('changePassword') }}</a>
                 </div>
             </div>
@@ -95,6 +97,7 @@
                 </div>
             </div>
         </div>
+        {% if isAdmin %}
         <div class="col-12">
             <div class="card h-100 admin-system-card">
                 <div class="card-header"><h2 class="card-title">{{ admin_t('systemInfo') }}</h2></div>
@@ -126,6 +129,7 @@
                 </div>
             </div>
         </div>
+        {% endif %}
     </div>
 
     <p class="text-muted mt-3 small">{{ admin_t('version') }} {{ version }}</p>

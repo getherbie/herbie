@@ -44,13 +44,13 @@ final class AdminSessionTest extends Unit
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
         $session = new Session([
             'admin' => $hash,
-            'editor' => ['password' => $hash, 'language' => 'fr'],
+            'editor' => ['password' => $hash, 'language' => 'fr', 'role' => 'editor'],
         ]);
         $property = new ReflectionProperty(Session::class, 'credentials');
 
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
-            'editor' => ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            'editor' => ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'editor'],
         ], $property->getValue($session));
     }
 
@@ -88,5 +88,41 @@ final class AdminSessionTest extends Unit
         ], 1800, 'es');
         $property = new ReflectionProperty(Session::class, 'defaultLanguage');
         Assert::assertSame('de', $property->getValue($session));
+    }
+
+    /**
+     * @covers ::__construct
+     */
+    public function testConstructorRejectsInvalidRole(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('password_hash()');
+        new Session(['admin' => [
+            'password' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy',
+            'role' => 'author',
+        ]]);
+    }
+
+    /**
+     * @covers ::role
+     * @covers ::isAdmin
+     */
+    public function testRoleAndAdminFlagUseStoredCredential(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $session = new Session([
+            'admin' => $hash,
+            'editor' => ['password' => $hash, 'role' => 'editor'],
+        ]);
+        (new ReflectionProperty(Session::class, 'started'))->setValue($session, true);
+
+        $_SESSION['user'] = 'editor';
+        Assert::assertSame('editor', $session->role());
+        Assert::assertFalse($session->isAdmin());
+
+        $_SESSION['user'] = 'admin';
+        Assert::assertSame('admin', $session->role());
+        Assert::assertTrue($session->isAdmin());
+        unset($_SESSION['user']);
     }
 }

@@ -362,4 +362,11 @@ return [
     'routeOverride' => 'Custom route',
     'subPages' => 'Subpages',
     'noSubPages' => 'No subpages available.',
+    'accessDenied' => 'Access denied.',
+    'invalidRole' => 'Invalid role.',
+    'lastAdmin' => 'At least one administrator must remain.',
+    'role' => 'Role',
+    'roleAdmin' => 'Admin',
+    'roleEditor' => 'Editor',
+    'roleHint' => 'Admins manage layout, design and all content. Editors manage content only.',
 ];

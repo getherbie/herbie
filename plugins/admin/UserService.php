@@ -7,6 +7,7 @@ namespace herbie\plugins\admin;
 use InvalidArgumentException;
 
 use function filter_var;
+use function in_array;
 use function password_get_info;
 use function password_hash;
 use function preg_match;
@@ -17,7 +18,13 @@ use function trim;
  */
 final class UserService
 {
-    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string}|null */
+    public const string ROLE_ADMIN = 'admin';
+    public const string ROLE_EDITOR = 'editor';
+
+    /** @var string[] */
+    public const array ROLES = [self::ROLE_ADMIN, self::ROLE_EDITOR];
+
+    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}|null */
     public static function credential(mixed $value): ?array
     {
         if (is_string($value)) {
@@ -32,6 +39,11 @@ final class UserService
         if (!is_string($password) || password_get_info($password)['algo'] === null) {
             return null;
         }
+        try {
+            $role = self::normalizeRole($value['role'] ?? '');
+        } catch (InvalidArgumentException) {
+            return null;
+        }
         $language = $value['language'] ?? '';
         $language = is_string($language) ? trim($language) : '';
         if ($language !== '' && !Languages::isSupported($language)) {
@@ -43,12 +55,13 @@ final class UserService
             'firstName' => $value['firstName'] ?? '',
             'lastName' => $value['lastName'] ?? '',
             'avatar' => $value['avatar'] ?? '',
+            'role' => $role,
         ]);
     }
 
     /**
      * @param array<string, mixed> $value
-     * @return array{password: string, language: string, firstName: string, lastName: string, avatar: string}
+     * @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}
      */
     private static function profile(array $value): array
     {
@@ -58,7 +71,20 @@ final class UserService
             'firstName' => is_string($value['firstName'] ?? null) ? trim($value['firstName']) : '',
             'lastName' => is_string($value['lastName'] ?? null) ? trim($value['lastName']) : '',
             'avatar' => self::normalizeAvatar($value['avatar'] ?? ''),
+            'role' => self::normalizeRole($value['role'] ?? ''),
         ];
+    }
+
+    public static function normalizeRole(mixed $value): string
+    {
+        $role = is_string($value) ? trim($value) : '';
+        if ($role === '') {
+            return self::ROLE_ADMIN;
+        }
+        if (!in_array($role, self::ROLES, true)) {
+            throw new InvalidArgumentException('Invalid role.');
+        }
+        return $role;
     }
 
     public static function validateUsername(string $username): void
@@ -70,12 +96,14 @@ final class UserService
 
     /**
      * @param array<string, mixed> $body
-     * @return array{0: string, 1: array{password: string, language: string, firstName: string, lastName: string, avatar: string}}
+     * @return array{0: string, 1: array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}}
      */
     public static function fromForm(array $body, string $existingHash = ''): array
     {
         $username = trim((string)($body['user'] ?? ''));
         self::validateUsername($username);
+        $role = trim((string)($body['role'] ?? ''));
+        $role = $role === '' ? self::ROLE_EDITOR : self::normalizeRole($role);
         $language = trim((string)($body['language'] ?? ''));
         if (!Languages::isSupported($language)) {
             throw new InvalidArgumentException('Unsupported language.');
@@ -99,6 +127,7 @@ final class UserService
             'firstName' => $body['firstName'] ?? '',
             'lastName' => $body['lastName'] ?? '',
             'avatar' => self::validateAvatar($body['avatar'] ?? ''),
+            'role' => $role,
         ])];
     }
 

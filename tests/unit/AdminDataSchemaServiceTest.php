@@ -261,7 +261,7 @@ PHP);
         $config = require $this->configPath;
 
         $this->assertSame(
-            ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
+            ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
             $config['plugins']['admin']['credentials']['admin'],
         );
         $this->assertSame('de', $config['language']);
@@ -297,17 +297,24 @@ PHP);
     {
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
         ], $this->service->users());
 
-        $user = ['password' => $hash, 'language' => 'it'];
+        $user = ['password' => $hash, 'language' => 'it', 'role' => 'editor'];
         $this->service->saveUser('editor', $user);
 
         $config = require $this->configPath;
         Assert::assertSame($user, $config['plugins']['admin']['credentials']['editor']);
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
-            'editor' => array_replace($user, ['firstName' => '', 'lastName' => '', 'avatar' => '']),
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            'editor' => [
+                'password' => $hash,
+                'language' => 'it',
+                'firstName' => '',
+                'lastName' => '',
+                'avatar' => '',
+                'role' => 'editor',
+            ],
         ], $this->service->users());
     }
 
@@ -319,9 +326,9 @@ PHP);
     public function testUserCanBeUpdatedAndRemoved(): void
     {
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
-        $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de']);
+        $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de', 'role' => 'editor']);
 
-        $updated = ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => ''];
+        $updated = ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'editor'];
         Assert::assertTrue($this->service->updateUser('editor', $updated));
         Assert::assertSame($updated, $this->service->users()['editor']);
         Assert::assertFalse($this->service->updateUser('missing', $updated));
@@ -343,6 +350,17 @@ PHP);
     }
 
     /**
+     * @covers ::saveUser
+     */
+    public function testSaveUserRejectsInvalidRole(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid role.');
+        $this->service->saveUser('author', ['password' => $hash, 'role' => 'author']);
+    }
+
+    /**
      * @covers ::saveCredential
      */
     public function testSaveCredentialPreservesUserLanguage(): void
@@ -358,6 +376,7 @@ PHP);
             'firstName' => '',
             'lastName' => '',
             'avatar' => '',
+            'role' => 'admin',
         ], $this->service->users()['editor']);
     }
 

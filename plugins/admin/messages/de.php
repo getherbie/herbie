@@ -362,4 +362,11 @@ return [
     'routeOverride' => 'Abweichende Route',
     'subPages' => 'Unterseiten',
     'noSubPages' => 'Keine Unterseiten vorhanden.',
+    'accessDenied' => 'Kein Zugriff auf diesen Bereich.',
+    'invalidRole' => 'Ungültige Rolle.',
+    'lastAdmin' => 'Es muss mindestens ein Administrator bleiben.',
+    'role' => 'Rolle',
+    'roleAdmin' => 'Admin',
+    'roleEditor' => 'Editor',
+    'roleHint' => 'Admins verwalten Layout und Design sowie alle Inhalte. Editoren verwalten nur Inhalte.',
 ];

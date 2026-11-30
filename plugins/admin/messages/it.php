@@ -362,4 +362,11 @@ return [
     'routeOverride' => 'Route personalizzata',
     'subPages' => 'Sottopagine',
     'noSubPages' => 'Nessuna sottopagina disponibile.',
+    'accessDenied' => 'Accesso negato a questa area.',
+    'invalidRole' => 'Ruolo non valido.',
+    'lastAdmin' => 'Deve rimanere almeno un amministratore.',
+    'role' => 'Ruolo',
+    'roleAdmin' => 'Amministratore',
+    'roleEditor' => 'Editor',
+    'roleHint' => 'Gli amministratori gestiscono layout, design e tutti i contenuti. Gli editor gestiscono solo i contenuti.',
 ];
