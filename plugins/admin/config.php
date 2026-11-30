@@ -6,10 +6,29 @@ return [
     // Required: map of usernames to password_hash() values or to
     // ['password' => password_hash(...), 'language' => 'de|en|it|fr',
     //  'firstName' => ..., 'lastName' => ..., 'avatar' => ...,
-    //  'role' => 'admin|editor']. Legacy credentials without a role are admins.
-    // Admins can do everything; editors manage pages, media and data records.
+    //  'role' => '<name from roles>']. Legacy credentials without a role are admins.
+    // See "roles" below for the default admin/editor roles and their permissions.
     // avatar is a media path or an absolute http(s) URL.
     'credentials' => [],
+    // Roles assigned to users. Site configs can add or override entries.
+    // Permission keys may be exact, "prefix.*" or "*" for unrestricted access.
+    // "labelKey" uses a translated message, "label" is a literal fallback.
+    'defaultRole' => 'editor',
+    'roles' => [
+        'admin' => [
+            'labelKey' => 'roleAdmin',
+            'permissions' => ['*'],
+        ],
+        'editor' => [
+            'labelKey' => 'roleEditor',
+            'permissions' => [
+                'pages.*',
+                'media.*',
+                'data.view',
+                'data.record.*',
+            ],
+        ],
+    ],
     // Admin language (de/en/it/fr). Empty follows the site language.
     'language' => '',
     // Login lifetime in seconds.

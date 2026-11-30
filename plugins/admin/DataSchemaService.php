@@ -29,7 +29,14 @@ final class DataSchemaService
 
     private const array SELECTION_TYPES = ['dropdownlist', 'radiolist', 'checkboxlist'];
 
-    public function __construct(private readonly Alias $alias) {}
+    /** @var array<string, array<string, mixed>> */
+    private readonly array $roles;
+
+    /** @param array<string, array<string, mixed>> $roles */
+    public function __construct(private readonly Alias $alias, array $roles = [])
+    {
+        $this->roles = $roles === [] ? RoleService::defaults()['roles'] : RoleService::normalize($roles);
+    }
 
     /** @return array<string, string> */
     public function types(): array
@@ -98,7 +105,7 @@ final class DataSchemaService
     {
         $users = [];
         foreach ($this->sectionEntries('credentials') as $username => $credential) {
-            $user = UserService::credential($credential);
+            $user = UserService::credential($credential, $this->roles);
             if ($user !== null) {
                 $users[(string)$username] = $user;
             }
@@ -147,8 +154,8 @@ final class DataSchemaService
     /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user */
     private function validateUser(array $user): void
     {
-        UserService::normalizeRole($user['role'] ?? '');
-        if (UserService::credential($user) === null) {
+        UserService::normalizeRole($user['role'] ?? '', $this->roles);
+        if (UserService::credential($user, $this->roles) === null) {
             throw new InvalidArgumentException('Invalid password hash.');
         }
         $language = (string)($user['language'] ?? '');

@@ -364,9 +364,9 @@ return [
     'noSubPages' => 'Aucune sous-page disponible.',
     'accessDenied' => 'Accès refusé à cette zone.',
     'invalidRole' => 'Rôle invalide.',
-    'lastAdmin' => 'Au moins un administrateur doit rester.',
+    'lastAdmin' => 'Au moins un utilisateur avec des droits de gestion des utilisateurs doit rester.',
     'role' => 'Rôle',
     'roleAdmin' => 'Administrateur',
     'roleEditor' => 'Éditeur',
-    'roleHint' => 'Les administrateurs gèrent la mise en page, le design et tous les contenus. Les éditeurs gèrent uniquement les contenus.',
+    'roleHint' => 'Le rôle détermine les zones auxquelles le compte peut accéder.',
 ];

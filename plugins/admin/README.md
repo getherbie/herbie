@@ -38,6 +38,8 @@ return [
 | Option | Default | Meaning |
 |---|---|---|
 | `credentials` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. |
+| `roles` | `admin`, `editor` | Map of role names to `['label' => '…', 'labelKey' => '…', 'permissions' => […]]`. Site config entries add to or override the defaults. See [Roles](#roles). |
+| `defaultRole` | `editor` | Role assigned to accounts created in the admin panel. Must exist in `roles`, otherwise the first configured role is used. |
 | `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
 | `sessionTimeout` | `1800` | Idle timeout in seconds. |
 | `frontendBar` | `true` | Show a small admin bar on frontend pages while logged in. |
@@ -56,13 +58,51 @@ otherwise travel in clear text.
 
 ## Roles
 
-Every account has exactly one role. `admin` has unrestricted access to all
-areas, including fields, layouts, types, content types, users, data schemas and
-tools. `editor` manages pages, media and existing data records, changes its own
-password and uses the frontend edit bar. Design/configuration areas, user
-management, tools and data-schema actions are denied server-side, not only
-hidden in the sidebar. Accounts created in the admin panel are editors by
-default; legacy credentials without `role` remain admins.
+Every account has exactly one role. Roles and their permissions are configuration
+data in `config.php` and can be extended or overridden per site in
+`site/config/main.php`. The two defaults are:
+
+- `admin` – unrestricted access (`permissions => ['*']`), including fields,
+  layouts, types, content types, users, data schemas and tools.
+- `editor` – pages, media and existing data records; it may change its own
+  password and use the frontend edit bar.
+
+Permissions are grant keys. A key is either exact (`pages.create`), a namespace
+wildcard (`pages.*`) or `*` for everything. Available namespaces are `pages`,
+`media`, `data`, `fields`, `layouts`, `types`, `contenttypes`, `users` and
+`tools`. Access is checked server-side on every route, not only hidden in the
+sidebar: a denied request returns HTTP 403.
+
+Accounts created in the admin panel get `defaultRole` (`editor` by default);
+legacy credentials without `role` remain admins. A credential with an unknown
+role is rejected at startup.
+
+To add a read-only role in `site/config/main.php`:
+
+~~~php
+'admin' => [
+    'roles' => [
+        'reader' => [
+            'label' => 'Reader',
+            'permissions' => ['pages.view', 'data.view'],
+        ],
+    ],
+    'credentials' => [
+        'reader_user' => [
+            'password' => password_hash('secret', PASSWORD_DEFAULT),
+            'role' => 'reader',
+        ],
+    ],
+],
+~~~
+
+`label` is shown as-is. Alternatively `labelKey` names a translated message.
+A role name may contain letters, digits, `_`, `-` and `.`. Site entries are
+merged recursively with the defaults, so adding `reader` above keeps `admin`
+and `editor`; overriding e.g. `roles.editor.permissions` replaces that list.
+Use `label`/`labelKey` plus a real permission set – leaving `permissions` empty
+means no access at all. Grant `users.*` only to fully trusted roles: it permits
+assigning any configured role, including `admin`.
 
 ## Field schemas
 

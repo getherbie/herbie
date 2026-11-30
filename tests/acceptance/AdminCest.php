@@ -1778,6 +1778,32 @@ final class AdminCest
         Assert::assertFileDoesNotExist($this->pagePath);
     }
 
+    public function testConfiguredRoleControlsAccess(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $config = require $this->configPath;
+        $config['plugins']['admin']['roles']['reader'] = [
+            'label' => 'Reader',
+            'permissions' => ['pages.view'],
+        ];
+        $config['plugins']['admin']['credentials']['reader_user'] = [
+            'password' => password_hash('secret', PASSWORD_BCRYPT),
+            'language' => 'de',
+            'role' => 'reader',
+        ];
+        file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
+
+        $this->login($I, 'reader_user');
+        $I->amOnPage('/index.php/admin/pages');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seiten', '.admin-menu .nav-link-title');
+        foreach (['fields', 'users', 'tools'] as $area) {
+            $I->dontSeeElement('.admin-menu a[href*="/admin/' . $area . '"]');
+            $I->amOnPage('/index.php/admin/' . $area);
+            $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+        }
+    }
+
     private function login(AcceptanceTester $I, string $username = 'admin', string $password = 'secret'): void
     {
         /** @var Web $I */

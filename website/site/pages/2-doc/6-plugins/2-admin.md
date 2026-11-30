@@ -36,12 +36,17 @@ return [
 
 `credentials` maps user names to hashes created with `password_hash()`, either
 directly or as `['password' => …hash…, 'language' => 'de|en|it|fr', 'firstName' => …,
-'lastName' => …, 'avatar' => …, 'role' => 'admin|editor']`; plain-text passwords
-are rejected. Every user has a role: `admin` has unrestricted access; `editor`
-manages pages, media and existing data records but cannot change templates,
-layouts, types, content types, users, data schemas or tools. Design/config
-areas are denied server-side, not only hidden in the sidebar. Accounts created
-in the admin panel are editors by default; legacy credentials without `role`
+'lastName' => …, 'avatar' => …, 'role' => '…']`; plain-text passwords
+are rejected. Every user has exactly one role. Roles are configurable in
+`plugins.admin.roles` (site entries add to or override the defaults). Each role
+has a `label` (or a translated `labelKey`) and a list of `permissions`; a
+permission is an exact key (`pages.create`), a namespace wildcard (`pages.*`)
+or `*` for everything. Namespaces are `pages`, `media`, `data`, `fields`,
+`layouts`, `types`, `contenttypes`, `users` and `tools`. The defaults are
+`admin` (`['*']`) with unrestricted access and `editor` with page, media and
+data-record rights. Access is checked server-side on every route (HTTP 403 on
+denial), not only hidden in the sidebar. `defaultRole` (`editor`) is assigned
+to accounts created in the admin panel; legacy credentials without `role`
 remain admins. A stored language is applied when that user logs in. `avatar` accepts a path relative to
 the media directory or an absolute `http(s)`
 URL; the user list and the sidebar user menu render it as a Tabler simple avatar

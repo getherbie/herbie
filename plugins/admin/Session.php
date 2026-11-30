@@ -33,19 +33,26 @@ final class Session
     private readonly string $defaultLanguage;
     /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}> */
     private readonly array $credentials;
+    /** @var array<string, array<string, mixed>> */
+    private readonly array $roles;
 
-    /** @param array<string, mixed> $credentials */
+    /**
+     * @param array<string, mixed> $credentials
+     * @param array<string, array<string, mixed>> $roles
+     */
     public function __construct(
         array $credentials,
         private readonly int $timeout = 1800,
         string $defaultLanguage = 'de',
+        array $roles = [],
     ) {
         if ($credentials === []) {
             throw new RuntimeException('Admin: configure plugins.admin.credentials.');
         }
+        $this->roles = $roles === [] ? RoleService::defaults()['roles'] : RoleService::normalize($roles);
         $normalized = [];
         foreach ($credentials as $username => $credential) {
-            $user = UserService::credential($credential);
+            $user = UserService::credential($credential, $this->roles);
             if ($user === null) {
                 throw new RuntimeException('Admin: plugins.admin.credentials must contain valid password_hash() values and roles.');
             }
@@ -118,7 +125,7 @@ final class Session
             'firstName' => '',
             'lastName' => '',
             'avatar' => '',
-            'role' => UserService::ROLE_ADMIN,
+            'role' => RoleService::LEGACY_ROLE,
         ];
     }
 
@@ -127,9 +134,14 @@ final class Session
         return $this->profile()['role'];
     }
 
+    public function can(string $permission): bool
+    {
+        return RoleService::can($this->roles, $this->role(), $permission);
+    }
+
     public function isAdmin(): bool
     {
-        return $this->role() === UserService::ROLE_ADMIN;
+        return $this->can('*');
     }
 
     public function language(): string

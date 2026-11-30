@@ -7,7 +7,7 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col"><h1 class="page-title">{{ admin_t('navData') }}</h1></div>
-                {% if isAdmin %}
+                {% if admin_can('data.schema.create') %}
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.data_new }}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>
                 </div>
@@ -18,7 +18,7 @@
 {% endblock %}
 
 {% block content %}
-    {% if orphans and isAdmin %}
+    {% if orphans and admin_can('data.schema.update') %}
         <div class="card mb-3">
             <div class="card-header">{{ admin_t('orphansHint') }}</div>
             <div class="table-responsive">

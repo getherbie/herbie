@@ -35,16 +35,6 @@ final class AdminPlugin extends AbstractPlugin
 
     private const array FIELD_GROUPS = ['General', 'Layout', 'Tags', 'Media', 'Info'];
 
-    /** @var string[] */
-    private const array ADMIN_ONLY_ACTIONS = [
-        'fields', 'layouts', 'types', 'contenttypes', 'users', 'tools',
-    ];
-
-    /** @var string[] */
-    private const array ADMIN_ONLY_DATA_ACTIONS = [
-        'new', 'edit_orphan', 'remove_orphan', 'create_empty',
-    ];
-
     private const array LABEL_KEYS = [
         'Title' => 'title',
         'Menu title' => 'menuTitle',
@@ -201,6 +191,9 @@ final class AdminPlugin extends AbstractPlugin
     ];
 
     private Session $session;
+    /** @var array<string, array<string, mixed>> */
+    private readonly array $roles;
+    private readonly string $defaultRole;
     private readonly PageRepositoryInterface $pageRepository;
     private PageService $pages;
     private DataService $data;
@@ -232,17 +225,25 @@ final class AdminPlugin extends AbstractPlugin
         $this->pageRepository = $pageRepository;
         $defaultLanguage = $config->getAsString('plugins.admin.language')
             ?: $config->getAsString('language', 'de');
+        $defaults = RoleService::defaults();
+        $configuredRoles = $config->getAsArray('plugins.admin.roles');
+        $this->roles = RoleService::normalize($configuredRoles === [] ? $defaults['roles'] : $configuredRoles);
+        $this->defaultRole = RoleService::defaultRole(
+            $this->roles,
+            $config->getAsString('plugins.admin.defaultRole') ?: $defaults['defaultRole'],
+        );
         $this->messagesPath = $alias->get('@plugin/admin/messages');
         $this->session = new Session(
             $config->getAsArray('plugins.admin.credentials'),
             $config->getAsInt('plugins.admin.sessionTimeout', 1800),
             $defaultLanguage,
+            $this->roles,
         );
         $this->translator = $this->createTranslator($defaultLanguage);
         $this->currentLanguage = $defaultLanguage;
         $this->pages = new PageService($pageRepository, $pageWriter, $pagePersistence);
         $this->data = new DataService($alias);
-        $this->dataSchema = new DataSchemaService($alias);
+        $this->dataSchema = new DataSchemaService($alias, $this->roles);
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
         $this->managedConfig = new ManagedConfigService(
             is_array($pluginDefaults) ? $pluginDefaults : [],
@@ -289,6 +290,7 @@ final class AdminPlugin extends AbstractPlugin
     {
         return [
             new TwigFunction('admin_t', $this->translate(...)),
+            new TwigFunction('admin_can', $this->session->can(...)),
             new TwigFunction('admin_icon', $this->icon(...), ['is_safe' => ['html']]),
             new TwigFunction('admin_file_icon', $this->fileIcon(...), ['is_safe' => ['html']]),
             new TwigFunction('admin_media_url', $this->mediaUrl(...)),
@@ -609,7 +611,8 @@ final class AdminPlugin extends AbstractPlugin
         if ($action === 'logout') {
             return $this->logout($request);
         }
-        if (!$this->session->isAdmin() && $this->isAdminOnlyRoute($action, $segments[1] ?? '')) {
+        $permission = RoleService::ROUTE_PERMISSIONS[$action][$segments[1] ?? 'index'] ?? null;
+        if ($permission !== null && !$this->session->can($permission)) {
             return $this->error($this->translate('accessDenied'), 403);
         }
 
@@ -629,12 +632,6 @@ final class AdminPlugin extends AbstractPlugin
             'tools' => $this->toolsAction($request, $segments[1] ?? 'index'),
             default => $this->error($this->translate('notFound'), 404),
         };
-    }
-
-    private function isAdminOnlyRoute(string $action, string $subAction): bool
-    {
-        return in_array($action, self::ADMIN_ONLY_ACTIONS, true)
-            || ($action === 'data' && in_array($subAction, self::ADMIN_ONLY_DATA_ACTIONS, true));
     }
 
     private function changeLanguage(ServerRequestInterface $request): ResponseInterface
@@ -1459,6 +1456,7 @@ final class AdminPlugin extends AbstractPlugin
         return $this->render('users/index.twig', [
             'users' => $users,
             'languages' => Languages::all(),
+            'roleLabels' => $this->roleOptions(),
             'currentUser' => $this->session->user(),
         ]);
     }
@@ -1510,11 +1508,30 @@ final class AdminPlugin extends AbstractPlugin
             'heading' => $heading,
             'editing' => $editing,
             'languages' => Languages::all(),
-            'roles' => [
-                UserService::ROLE_ADMIN => $this->translate('roleAdmin'),
-                UserService::ROLE_EDITOR => $this->translate('roleEditor'),
-            ],
+            'roles' => $this->roleOptions(),
         ];
+    }
+
+    /** @return array<string, string> */
+    private function roleOptions(): array
+    {
+        $options = [];
+        foreach ($this->roles as $role => $definition) {
+            $labelKey = (string)($definition['labelKey'] ?? '');
+            $options[$role] = $labelKey !== ''
+                ? $this->translate($labelKey)
+                : RoleService::label($role, $definition);
+        }
+        return $options;
+    }
+
+    /** @param array<string, array{role: string}> $users */
+    private function userManagerCount(array $users): int
+    {
+        return count(array_filter(
+            $users,
+            fn(array $user): bool => RoleService::can($this->roles, $user['role'], 'users.update'),
+        ));
     }
 
     /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user */
@@ -1528,15 +1545,6 @@ final class AdminPlugin extends AbstractPlugin
             'avatar' => $user['avatar'],
             'language' => $user['language'],
         ];
-    }
-
-    /** @param array<string, array{role: string}> $users */
-    private function adminCount(array $users): int
-    {
-        return count(array_filter(
-            $users,
-            static fn(array $user): bool => $user['role'] === UserService::ROLE_ADMIN,
-        ));
     }
 
     private function userForm(ServerRequestInterface $request, string $username): ResponseInterface
@@ -1557,7 +1565,7 @@ final class AdminPlugin extends AbstractPlugin
                     ? $this->userFormRow($username, $users[$username])
                     : [
                         'user' => '',
-                        'role' => UserService::ROLE_EDITOR,
+                        'role' => $this->defaultRole,
                         'firstName' => '',
                         'lastName' => '',
                         'avatar' => '',
@@ -1574,12 +1582,17 @@ final class AdminPlugin extends AbstractPlugin
         }
         $body = $this->body($request);
         try {
-            [$postedUser, $user] = UserService::fromForm($body, $editing ? $users[$username]['password'] : '');
+            [$postedUser, $user] = UserService::fromForm(
+                $body,
+                $editing ? $users[$username]['password'] : '',
+                $this->roles,
+                $this->defaultRole,
+            );
             if (
                 $editing
-                && $users[$username]['role'] === UserService::ROLE_ADMIN
-                && $user['role'] !== UserService::ROLE_ADMIN
-                && $this->adminCount($users) <= 1
+                && RoleService::can($this->roles, $users[$username]['role'], 'users.update')
+                && !RoleService::can($this->roles, $user['role'], 'users.update')
+                && $this->userManagerCount($users) <= 1
             ) {
                 throw new InvalidArgumentException('Cannot remove last admin.');
             }
@@ -1646,7 +1659,10 @@ final class AdminPlugin extends AbstractPlugin
         if (count($users) <= 1) {
             return $this->error($this->translate('cannotDeleteLastUser'), 400);
         }
-        if ($users[$username]['role'] === UserService::ROLE_ADMIN && $this->adminCount($users) <= 1) {
+        if (
+            RoleService::can($this->roles, $users[$username]['role'], 'users.update')
+            && $this->userManagerCount($users) <= 1
+        ) {
             return $this->error($this->translate('lastAdmin'), 400);
         }
         if (!$this->dataSchema->removeUser($username)) {
@@ -2665,7 +2681,6 @@ final class AdminPlugin extends AbstractPlugin
             'urls' => $this->urls(),
             'user' => $username,
             'userRole' => $profile['role'],
-            'isAdmin' => $this->session->isAdmin(),
             'userAvatar' => $this->userAvatarUrl($profile['avatar']),
             'userInitials' => $this->userInitials($profile, $username),
             'userDisplayName' => $displayName,

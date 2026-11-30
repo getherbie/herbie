@@ -364,9 +364,9 @@ return [
     'noSubPages' => 'Keine Unterseiten vorhanden.',
     'accessDenied' => 'Kein Zugriff auf diesen Bereich.',
     'invalidRole' => 'Ungültige Rolle.',
-    'lastAdmin' => 'Es muss mindestens ein Administrator bleiben.',
+    'lastAdmin' => 'Es muss mindestens ein Benutzer mit Benutzerverwaltungsrechten bleiben.',
     'role' => 'Rolle',
     'roleAdmin' => 'Admin',
     'roleEditor' => 'Editor',
-    'roleHint' => 'Admins verwalten Layout und Design sowie alle Inhalte. Editoren verwalten nur Inhalte.',
+    'roleHint' => 'Die Rolle bestimmt, auf welche Bereiche das Konto zugreifen darf.',
 ];

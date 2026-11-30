@@ -364,9 +364,9 @@ return [
     'noSubPages' => 'No subpages available.',
     'accessDenied' => 'Access denied.',
     'invalidRole' => 'Invalid role.',
-    'lastAdmin' => 'At least one administrator must remain.',
+    'lastAdmin' => 'At least one user with user management rights must remain.',
     'role' => 'Role',
     'roleAdmin' => 'Admin',
     'roleEditor' => 'Editor',
-    'roleHint' => 'Admins manage layout, design and all content. Editors manage content only.',
+    'roleHint' => 'The role determines which areas the account may access.',
 ];

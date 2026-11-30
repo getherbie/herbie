@@ -109,6 +109,40 @@ final class AdminUserServiceTest extends Unit
     }
 
     /**
+     * @covers ::credential
+     */
+    public function testCredentialUsesConfiguredRoles(): void
+    {
+        $roles = ['reader' => ['permissions' => ['pages.view']]];
+
+        $credential = UserService::credential([
+            'password' => self::HASH,
+            'role' => 'reader',
+        ], $roles);
+        Assert::assertSame('reader', $credential['role'] ?? null);
+        Assert::assertNull(UserService::credential([
+            'password' => self::HASH,
+            'role' => 'admin',
+        ], $roles));
+    }
+
+    /**
+     * @covers ::fromForm
+     */
+    public function testFromFormUsesConfiguredDefaultRole(): void
+    {
+        $roles = ['reader' => ['permissions' => ['pages.view']]];
+        [, $user] = UserService::fromForm([
+            'user' => 'reader',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+            'language' => 'de',
+        ], '', $roles, 'reader');
+
+        Assert::assertSame('reader', $user['role']);
+    }
+
+    /**
      * @covers ::validateUsername
      */
     public function testValidateUsernameRejectsInvalidNames(): void

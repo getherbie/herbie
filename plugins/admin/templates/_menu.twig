@@ -6,31 +6,39 @@
             <span class="nav-link-title">{{ admin_t('navPages') }}</span>
         </a>
     </li>
-    {% if isAdmin %}
+    {% if admin_can('fields.view') %}
     <li class="nav-item{% if active == 'fields' %} active{% endif %}">
         <a class="nav-link{% if active == 'fields' %} is-active{% endif %}" href="{{ urls.fields_index }}">
             <span class="nav-link-icon">{{ admin_icon('fields') }}</span>
             <span class="nav-link-title">{{ admin_t('navFields') }}</span>
         </a>
     </li>
+    {% endif %}
+    {% if admin_can('layouts.view') %}
     <li class="nav-item{% if active == 'layouts' %} active{% endif %}">
         <a class="nav-link{% if active == 'layouts' %} is-active{% endif %}" href="{{ urls.layouts_index }}">
             <span class="nav-link-icon">{{ admin_icon('layout') }}</span>
             <span class="nav-link-title">{{ admin_t('navLayouts') }}</span>
         </a>
     </li>
+    {% endif %}
+    {% if admin_can('types.view') %}
     <li class="nav-item{% if active == 'types' %} active{% endif %}">
         <a class="nav-link{% if active == 'types' %} is-active{% endif %}" href="{{ urls.types_index }}">
             <span class="nav-link-icon">{{ admin_icon('types') }}</span>
             <span class="nav-link-title">{{ admin_t('navTypes') }}</span>
         </a>
     </li>
+    {% endif %}
+    {% if admin_can('contenttypes.view') %}
     <li class="nav-item{% if active == 'contenttypes' %} active{% endif %}">
         <a class="nav-link{% if active == 'contenttypes' %} is-active{% endif %}" href="{{ urls.contenttypes_index }}">
             <span class="nav-link-icon">{{ admin_icon('contenttypes') }}</span>
             <span class="nav-link-title">{{ admin_t('navContentTypes') }}</span>
         </a>
     </li>
+    {% endif %}
+    {% if admin_can('users.view') %}
     <li class="nav-item{% if active == 'users' %} active{% endif %}">
         <a class="nav-link{% if active == 'users' %} is-active{% endif %}" href="{{ urls.users_index }}">
             <span class="nav-link-icon">{{ admin_icon('user') }}</span>
@@ -50,7 +58,7 @@
             <span class="nav-link-title">{{ admin_t('navMedia') }}</span>
         </a>
     </li>
-    {% if isAdmin %}
+    {% if admin_can('tools.view') %}
     <li class="nav-item{% if active == 'tools' %} active{% endif %}">
         <a class="nav-link{% if active == 'tools' %} is-active{% endif %}" href="{{ urls.tools_index }}">
             <span class="nav-link-icon">{{ admin_icon('tools') }}</span>

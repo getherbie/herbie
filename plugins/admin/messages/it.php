@@ -364,9 +364,9 @@ return [
     'noSubPages' => 'Nessuna sottopagina disponibile.',
     'accessDenied' => 'Accesso negato a questa area.',
     'invalidRole' => 'Ruolo non valido.',
-    'lastAdmin' => 'Deve rimanere almeno un amministratore.',
+    'lastAdmin' => 'Deve rimanere almeno un utente con diritti di gestione utenti.',
     'role' => 'Ruolo',
     'roleAdmin' => 'Amministratore',
     'roleEditor' => 'Editor',
-    'roleHint' => 'Gli amministratori gestiscono layout, design e tutti i contenuti. Gli editor gestiscono solo i contenuti.',
+    'roleHint' => 'Il ruolo determina a quali aree l\'account può accedere.',
 ];
