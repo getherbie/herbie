@@ -260,6 +260,7 @@ function di_class_whitelist(): array
         EventManager::class,
         LoggerInterface::class,
         MiddlewareDispatcher::class,
+        PagePersistenceInterface::class,
         PageRepositoryInterface::class,
         PageWriterInterface::class,
         PluginManager::class,

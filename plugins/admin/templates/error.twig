@@ -6,8 +6,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ admin_t('errorTitle') }} – {{ admin_t('brand') }}</title>
-    {{ css_render() }}
-    {{ js_render('admin-theme-head') }}
+    {{ css_render(null, true) }}
+    {{ js_render('admin-theme-head', true) }}
 </head>
 <body class="admin">
 <div class="page page-center admin-login">
@@ -20,6 +20,6 @@
         </div>
     </div>
 </div>
-{{ js_render() }}
+{{ js_render(null, true) }}
 </body>
 </html>

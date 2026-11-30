@@ -25,6 +25,9 @@ final class AdminCest
     private const string PARENT_PAGE = 'index.md';
     private const string CHILD_PAGE = 'child.md';
     private const string MOVED_PAGE = 'admin-moved.md';
+    private const string SPECIAL_PAGE = 'admin-special.md';
+    private const string DUPLICATE_A = 'admin-duplicate-a.md';
+    private const string DUPLICATE_B = 'admin-duplicate-b.md';
 
     private string $pagePath;
     private string $dataPath;
@@ -260,8 +263,9 @@ final class AdminCest
             'unconfigured[custom]' => '42',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Updated title');
         $I->see('Seite wurde gespeichert.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->see('Updated title');
         [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
         Assert::assertSame(42, Yaml::parse($yaml)['custom'] ?? null);
         Assert::assertSame('2026-12-01', Yaml::parse($yaml)['date'] ?? null);
@@ -271,8 +275,9 @@ final class AdminCest
             'id' => '@page/' . self::PAGE,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->dontSee('Updated title');
         $I->see('Seite wurde gelöscht.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->dontSee('Updated title');
         Assert::assertFileDoesNotExist($this->pagePath);
     }
 
@@ -300,7 +305,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         Assert::assertFileExists($this->childPath);
 
-        $I->amOnPage('/index.php/admin/pages');
+        $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeElement('.admin-page-title[title*="Parent title"]');
 
@@ -329,6 +334,128 @@ final class AdminCest
         Assert::assertFileExists($this->movedPath);
         [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->movedPath));
         Assert::assertSame('Child title', Yaml::parse($yaml)['title'] ?? null);
+    }
+
+    public function testPageTreeNavigationAndFlatToggle(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Parent title',
+            'filename' => self::PARENT_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Parent\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Child title',
+            'filename' => self::CHILD_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Child\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $I->amOnPage('/index.php/admin/pages?view=tree');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Baum', '.admin-page-views');
+        $I->see('Alle Seiten', '.admin-page-views');
+        $I->seeElement('.admin-page-views .admin-filter.is-active');
+        $I->see('Eine Ebene hoch');
+        $I->seeElement('.admin-page-folder-link');
+        // The implicit homepage root is skipped; its children are the first level.
+        $I->see('Parent title', '.admin-page-folder-link');
+        $I->see('1', '.admin-page-child-count');
+        $I->dontSee('Child title', '.admin-pages-table');
+
+        $parentId = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
+        $I->click('//a[contains(@class, "admin-page-folder-link")][contains(normalize-space(.), "Parent title")]');
+        $I->seeInCurrentUrl('parent=' . urlencode($parentId));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Child title', '.admin-pages-table');
+        $I->dontSee('Parent title', '.admin-pages-table');
+        $I->see('Parent title', '.admin-page-breadcrumb');
+        $I->dontSee('Index', '.admin-page-breadcrumb');
+
+        // One level up returns to the implicit root, not to the skipped page.
+        $I->click('Eine Ebene hoch', '.admin-page-tree-bar');
+        $I->dontSeeInCurrentUrl('parent=');
+        $I->see('Parent title', '.admin-page-folder-link');
+
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Parent title', '.admin-pages-table');
+        $I->see('Child title', '.admin-pages-table');
+    }
+
+    public function testPageListShowsBadgesAndSpecialSections(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $pages = dirname($this->pagePath);
+        file_put_contents($pages . '/' . self::SPECIAL_PAGE, "---\n" . Yaml::dump([
+            'title' => 'Special title',
+            'route' => 'custom-route',
+            'parent_id' => '@page/missing/index.md',
+            'hidden' => true,
+            'redirect' => '/target',
+        ]) . "---\nSpecial\n");
+        file_put_contents($pages . '/' . self::DUPLICATE_A, "---\n" . Yaml::dump([
+            'title' => 'Duplicate one',
+            'route' => 'duplicate',
+        ]) . "---\nOne\n");
+        file_put_contents($pages . '/' . self::DUPLICATE_B, "---\n" . Yaml::dump([
+            'title' => 'Duplicate two',
+            'route' => 'duplicate',
+        ]) . "---\nTwo\n");
+
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Versteckt', '.admin-pages-table');
+        $I->see('Weiterleitung', '.admin-pages-table');
+        $I->see('Abweichende Route', '.admin-pages-table');
+        $I->see('Verwaist', '.admin-pages-table');
+        $I->see('Doppelte Route', '.admin-pages-table');
+        $I->see('Verwaiste Seiten', 'h2.card-title');
+        $I->see('Doppelte Routen', 'h2.card-title');
+        $I->see('Duplicate one', '.admin-page-duplicate');
+    }
+
+    public function testPageMoveWithDescendantIsRejected(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Parent title',
+            'filename' => self::PARENT_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Parent\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Child title',
+            'filename' => self::CHILD_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Child\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $id = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
+        $I->amOnPage('/index.php/admin/pages/move?id=' . urlencode($id));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Diese Seite hat Unterseiten', '.alert-warning');
+        $token = $I->grabValueFrom('form.admin-move input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/pages/move', [
+            '_csrf' => $token,
+            'id' => $id,
+            'parent' => '',
+            'filename' => self::PARENT_PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::CONFLICT);
+        $I->seeInSource('Diese Seite hat Unterseiten und kann nicht verschoben werden.');
     }
 
     public function testDataCreateEditDelete(AcceptanceTester $I): void
@@ -1592,6 +1719,9 @@ final class AdminCest
             $this->parentPath ?? '',
             $this->childPath ?? '',
             $this->movedPath ?? '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::SPECIAL_PAGE : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_A : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_B : '',
         ] as $file) {
             if ($file !== '' && is_file($file)) {
                 unlink($file);

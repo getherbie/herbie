@@ -23,7 +23,7 @@
         <div class="card">
             <div class="card-header"><h2 class="card-title">{{ admin_t('movePage') }}</h2></div>
             <div class="card-body">
-                {% if hasChildren %}
+                {% if hasDescendants %}
                     <div class="alert alert-warning">{{ admin_t('pageHasChildrenMove') }}</div>
                 {% endif %}
                 <div class="mb-3">

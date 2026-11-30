@@ -16,6 +16,29 @@
 {% endblock %}
 
 {% block content %}
+    <div class="admin-filters admin-page-views">
+        <a class="admin-filter{% if view == 'tree' %} is-active{% endif %}" href="{{ treeUrl }}">{{ admin_t('treeView') }}</a>
+        <a class="admin-filter{% if view == 'flat' %} is-active{% endif %}" href="{{ flatUrl }}">{{ admin_t('allPages') }}</a>
+    </div>
+    <p class="text-muted small admin-page-hint">{{ admin_t('pageTreeHint') }}</p>
+
+    {% if view == 'tree' %}
+        <div class="admin-page-tree-bar">
+            <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ upUrl }}"{% if parent == '' %} aria-disabled="true" tabindex="-1"{% endif %}>{{ admin_icon('back') }} {{ admin_t('oneLevelUp') }}</a>
+            <nav class="admin-page-breadcrumb">
+                <a href="{{ urls.pages_index }}?view=tree">{{ admin_t('treeView') }}</a>
+                {% for item in breadcrumb %}
+                    <span class="admin-page-breadcrumb-sep">/</span>
+                    {% if loop.last %}
+                        <span>{{ item.title }}</span>
+                    {% else %}
+                        <a href="{{ urls.pages_index }}?view=tree&parent={{ item.id|url_encode }}">{{ item.title }}</a>
+                    {% endif %}
+                {% endfor %}
+            </nav>
+        </div>
+    {% endif %}
+
     {% if pages %}
         <div class="card">
             <div class="table-responsive admin-table-wrap">
@@ -28,36 +51,48 @@
                         <th class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
                     </thead>
-                    <tbody>
-                    {% for page in pages %}
-                        <tr>
-                            <td class="admin-page-title" style="--admin-depth: {{ page.depth }}"{% if page.breadcrumb %} title="{{ page.breadcrumb }}"{% endif %}>
-                                <span class="admin-page-label">
-                                    {% if page.hasChildren %}{{ admin_icon('folder') }}{% else %}{{ admin_file_icon(page.id) }}{% endif %}
-                                    {{ page.title }}
-                                </span>
-                            </td>
-                            <td title="{{ page.route }}">{{ page.route }}</td>
-                            <td title="{{ page.id }}"><code>{{ page.id }}</code></td>
-                            <td class="text-end">
-                                <div class="admin-actions">
-                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
-                                    <form method="post" action="{{ urls.pages_delete }}" class="admin-inline admin-delete">
-                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                                        <input type="hidden" name="id" value="{{ page.id }}">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" onclick="return confirm('{{ admin_t('confirmDelete') }}')" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
+                    {{ include('@plugin/admin/templates/pages/_rows.twig') }}
                 </table>
             </div>
         </div>
     {% else %}
         <div class="empty">
             <p class="empty-title">{{ admin_t('noPages') }}</p>
+        </div>
+    {% endif %}
+
+    {% if orphanPages %}
+        <div class="card mt-3">
+            <div class="card-header"><h2 class="card-title">{{ admin_t('orphanPages') }}</h2></div>
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
+                    <thead>
+                    <tr>
+                        <th>{{ admin_t('title') }}</th>
+                        <th>{{ admin_t('route') }}</th>
+                        <th>{{ admin_t('fileName') }}</th>
+                        <th class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    {{ include('@plugin/admin/templates/pages/_rows.twig', {pages: orphanPages}) }}
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if duplicateRoutes %}
+        <div class="card mt-3">
+            <div class="card-header"><h2 class="card-title">{{ admin_t('duplicateRoutes') }}</h2></div>
+            <ul class="list-group list-group-flush">
+                {% for entry in duplicateRoutes %}
+                    <li class="list-group-item">
+                        <code>{{ entry.route }}</code>
+                        {% for page in entry.pages %}
+                            <a class="admin-page-duplicate" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}">{{ page.title }}</a>
+                        {% endfor %}
+                    </li>
+                {% endfor %}
+            </ul>
         </div>
     {% endif %}
 {% endblock %}

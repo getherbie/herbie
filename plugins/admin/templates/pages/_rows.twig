@@ -1,0 +1,37 @@
+<tbody>
+{% for page in pages %}
+    <tr>
+        <td class="admin-page-title" style="--admin-depth: {{ page.depth }}"{% if page.breadcrumb %} title="{{ page.breadcrumb }}"{% endif %}>
+            <span class="admin-page-label">
+                {% if page.hasChildren %}
+                    <a class="admin-page-folder-link" href="{{ urls.pages_index }}?view=tree&parent={{ page.id|url_encode }}" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
+                        {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
+                    </a>
+                {% else %}
+                    {{ admin_file_icon(page.id) }}{{ page.title }}
+                {% endif %}
+            </span>
+            <span class="admin-page-badges">
+                {% if page.hidden %}<span class="admin-page-badge" title="{{ admin_t('hidden') }}">{{ admin_t('hidden') }}</span>{% endif %}
+                {% if page.redirect %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.redirect }}">{{ admin_t('redirect') }}</span>{% endif %}
+                {% if page.routeOverridden %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.route }}">{{ admin_t('routeOverride') }}</span>{% endif %}
+                {% if page.orphan %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('orphanPage') }}</span>{% endif %}
+                {% if page.duplicateRoute %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('duplicateRoute') }}</span>{% endif %}
+            </span>
+        </td>
+        <td title="{{ page.route }}">{{ page.route }}</td>
+        <td title="{{ page.id }}"><code>{{ page.id }}</code></td>
+        <td class="text-end">
+            <div class="admin-actions">
+                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_move }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('move') }}" title="{{ admin_t('move') }}">{{ admin_icon('move') }} <span class="admin-action-label">{{ admin_t('move') }}</span></a>
+                <form method="post" action="{{ urls.pages_delete }}" class="admin-inline admin-delete">
+                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                    <input type="hidden" name="id" value="{{ page.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" onclick="return confirm('{{ admin_t('confirmDelete') }}')" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                </form>
+            </div>
+        </td>
+    </tr>
+{% endfor %}
+</tbody>

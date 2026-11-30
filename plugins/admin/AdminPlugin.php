@@ -10,6 +10,7 @@ use herbie\Application;
 use herbie\Cache;
 use herbie\Config;
 use herbie\events\LayoutRenderedEvent;
+use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
 use herbie\Plugin;
@@ -212,6 +213,7 @@ final class AdminPlugin extends AbstractPlugin
         Cache $cache,
         PageRepositoryInterface $pageRepository,
         PageWriterInterface $pageWriter,
+        PagePersistenceInterface $pagePersistence,
         private readonly ResponseFactoryInterface $responseFactory,
         private readonly TwigRenderer $twigRenderer,
         private readonly UrlManager $urlManager,
@@ -227,7 +229,7 @@ final class AdminPlugin extends AbstractPlugin
         );
         $this->translator = $this->createTranslator($defaultLanguage);
         $this->currentLanguage = $defaultLanguage;
-        $this->pages = new PageService($pageRepository, $pageWriter);
+        $this->pages = new PageService($pageRepository, $pageWriter, $pagePersistence);
         $this->data = new DataService($alias);
         $this->dataSchema = new DataSchemaService($alias);
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
@@ -1715,13 +1717,95 @@ final class AdminPlugin extends AbstractPlugin
     private function pagesAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
-            'index' => $this->render('pages/index.twig', ['pages' => $this->pages->all()]),
+            'index' => $this->render('pages/index.twig', $this->pageIndexContext($request)),
             'new' => $this->pageForm($request, ''),
             'edit' => $this->pageForm($request, $this->id($request)),
             'move' => $this->pageMove($request),
             'delete' => $this->pageDelete($request),
             default => $this->error($this->translate('notFound'), 404),
         };
+    }
+
+    /** @return array<string, mixed> */
+    private function pageIndexContext(ServerRequestInterface $request): array
+    {
+        $query = $this->query($request);
+        $view = ($query['view'] ?? '') === 'flat' ? 'flat' : 'tree';
+        $parent = (string)($query['parent'] ?? '');
+        $pages = $this->pages->all();
+
+        $byId = [];
+        foreach ($pages as $page) {
+            $byId[$page['id']] = $page;
+        }
+
+        $children = [];
+        $roots = [];
+        $orphans = [];
+        foreach ($pages as $page) {
+            $parentId = $page['parentId'];
+            if ($parentId === '') {
+                $roots[] = $page['id'];
+                continue;
+            }
+            if (!isset($byId[$parentId])) {
+                $orphans[] = $page['id'];
+                continue;
+            }
+            $children[$parentId][] = $page['id'];
+        }
+        // A single root page (usually the homepage) is an implementation detail
+        // of the file layout, not a real folder level. Skip it in tree view.
+        $implicitRoot = count($roots) === 1 ? $roots[0] : '';
+        if ($parent === $implicitRoot) {
+            $parent = '';
+        }
+        if ($parent !== '' && !isset($byId[$parent])) {
+            $parent = '';
+        }
+
+        $trail = [];
+        $seen = [];
+        $cursor = $parent;
+        while ($cursor !== '' && isset($byId[$cursor]) && !isset($seen[$cursor]) && count($trail) < 20) {
+            if ($cursor !== $implicitRoot) {
+                array_unshift($trail, ['id' => $cursor, 'title' => $byId[$cursor]['title']]);
+            }
+            $seen[$cursor] = true;
+            $cursor = $byId[$cursor]['parentId'];
+        }
+
+        // Tree view is a folder drilldown: only direct children of the selected
+        // parent are shown. Flat view keeps the full finder order.
+        $visibleIds = $parent === ''
+            ? ($implicitRoot !== '' ? ($children[$implicitRoot] ?? []) : $roots)
+            : ($children[$parent] ?? []);
+        $visible = $view === 'flat'
+            ? $pages
+            : array_map(static function (string $id) use ($byId): array {
+                $page = $byId[$id];
+                $page['depth'] = 0;
+                return $page;
+            }, $visibleIds);
+
+        $listUrl = $this->url('pages/index');
+        $upParent = $parent === '' ? '' : $byId[$parent]['parentId'];
+        $upParam = $upParent === '' || $upParent === $implicitRoot || !isset($byId[$upParent])
+            ? ''
+            : '&parent=' . rawurlencode($upParent);
+
+        return [
+            'pages' => $visible,
+            'view' => $view,
+            'parent' => $parent,
+            'parentTitle' => $parent === '' ? '' : $byId[$parent]['title'],
+            'breadcrumb' => $trail,
+            'flatUrl' => $listUrl . '?view=flat',
+            'treeUrl' => $listUrl . '?view=tree' . ($parent === '' ? '' : '&parent=' . rawurlencode($parent)),
+            'upUrl' => $listUrl . '?view=tree' . $upParam,
+            'orphanPages' => array_map(static fn(string $id): array => $byId[$id], $orphans),
+            'duplicateRoutes' => $this->pages->duplicateRoutes(),
+        ];
     }
 
     private function pageForm(ServerRequestInterface $request, string $id): ResponseInterface
@@ -1832,7 +1916,7 @@ final class AdminPlugin extends AbstractPlugin
                 'filename' => $location['filename'],
                 'parent' => $location['parent'],
                 'action' => $this->url('pages/move'),
-                'hasChildren' => $this->pages->hasChildren($id),
+                'hasDescendants' => $this->pages->hasDescendants($id),
             ]);
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -1843,11 +1927,12 @@ final class AdminPlugin extends AbstractPlugin
         if ($id === '' || $this->pages->find($id) === null) {
             return $this->error($this->translate('pageNotFound'), 404);
         }
-        if ($this->pages->hasChildren($id)) {
+        if ($this->pages->hasDescendants($id)) {
             return $this->error($this->translate('pageHasChildrenMove'), 409);
         }
+        $parentPath = (string)($body['parent'] ?? '');
         try {
-            $this->pages->move($id, (string)($body['parent'] ?? ''), (string)($body['filename'] ?? ''));
+            $this->pages->move($id, $parentPath, (string)($body['filename'] ?? ''));
         } catch (Throwable $e) {
             return $this->error($this->translateException($e), 400);
         }
@@ -1864,7 +1949,7 @@ final class AdminPlugin extends AbstractPlugin
         if ($id === '' || $this->pages->find($id) === null) {
             return $this->error($this->translate('pageNotFound'), 404);
         }
-        if ($this->pages->hasChildren($id)) {
+        if ($this->pages->hasDescendants($id)) {
             return $this->error($this->translate('pageHasChildren'), 409);
         }
         try {

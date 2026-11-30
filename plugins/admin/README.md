@@ -196,8 +196,13 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
 - **Dashboard**: counts for pages, data files and media, quick access to common
   actions, five recently edited pages/data files, and system information with
   Herbie/PHP version, active plugins, cache sizes and writable paths.
-- **Pages**: tree-aware list with breadcrumbs, typed front matter fields,
-  layout-dependent segment editors and child protection on move and delete.
+- **Pages**: tree view showing only direct children of the selected page and
+  skipping a single homepage root, with clickable folder titles and child counts
+  (`?view=tree&parent=<id>`), breadcrumb and "one level up", plus a flat
+  "All pages" view. Orphaned pages,
+  duplicate routes and hidden/redirect/custom-route pages are marked instead
+  of being hidden. Typed front matter fields and layout-dependent segment
+  editors are unchanged; move and delete reject pages with any descendant.
   Moving or renaming a leaf page happens on its own page.
 - **Managed config overviews**: Page fields, Layouts, Types and Content types
   list plugin defaults plus site entries with source badges and filters.

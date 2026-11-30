@@ -86,11 +86,15 @@ actions for a new page, media, cache clearing and password change, the five most
 recently edited pages or data files, and system information (Herbie/PHP version,
 active plugins, cache sizes and writable paths). It links to nine areas:
 
-- **Pages** lists the page tree with breadcrumbs and lets you create, edit,
-  move/rename and delete pages. Front matter fields are rendered according to
-  their configured types, and the layout decides which content segments are
-  edited. Moving or renaming a page is a separate form reachable from the edit
-  view.
+- **Pages** offers a tree view that shows only direct children of the selected
+  page and skips a single homepage root, with clickable folder titles and child
+  counts, breadcrumb and "one level up", and a flat "All pages" view. Orphaned
+  pages, duplicate routes and hidden/redirect/custom-route pages are marked
+  instead of being hidden. You can create, edit, move/rename and delete pages.
+  Front matter fields are rendered according to their configured types, and the
+  layout decides which content segments are edited. Moving or renaming a page is
+  a separate form reachable
+  from the edit view.
 - **Page fields**, **Layouts**, **Types** and **Content types** list plugin
   defaults together with site entries. Source badges distinguish `Plugin`,
   `Site` and overridden rows, and filters show all entries, site entries,
@@ -123,7 +127,7 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   assets individually or all at once, reformats one or all YAML files, and shows
   system information.
 
-Moving or deleting a page that has subpages is refused. All write actions
+Moving or deleting a page that has any descendant is refused. All write actions
 require a CSRF token, and successful writes redirect back to the corresponding
 list.
 

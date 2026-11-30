@@ -224,13 +224,13 @@ html.admin-html[data-bs-theme='dark'] .text-secondary {
 }
 
 .admin-pages-table th:nth-child(1),
-.admin-pages-table td:nth-child(1) { width: 28%; }
+.admin-pages-table td:nth-child(1) { width: 26%; }
 .admin-pages-table th:nth-child(2),
-.admin-pages-table td:nth-child(2) { width: 18%; }
+.admin-pages-table td:nth-child(2) { width: 16%; }
 .admin-pages-table th:nth-child(3),
-.admin-pages-table td:nth-child(3) { width: 26%; }
+.admin-pages-table td:nth-child(3) { width: 22%; }
 .admin-pages-table th:nth-child(4),
-.admin-pages-table td:nth-child(4) { width: 28%; }
+.admin-pages-table td:nth-child(4) { width: 36%; }
 
 .admin-files-table th:nth-child(2),
 .admin-files-table td:nth-child(2) { width: 40%; }
@@ -270,6 +270,113 @@ html.admin-html[data-bs-theme='dark'] .text-secondary {
     width: 1.1rem;
     height: 1.1rem;
     color: var(--tblr-muted);
+}
+
+.admin-page-views {
+    margin-bottom: 0.35rem;
+}
+
+.admin-page-hint {
+    margin-bottom: 0.75rem;
+}
+
+.admin-page-tree-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+}
+
+.admin-page-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    color: var(--tblr-muted);
+    font-size: 0.875rem;
+}
+
+.admin-page-breadcrumb a {
+    color: var(--tblr-body-color);
+    text-decoration: none;
+}
+
+.admin-page-breadcrumb a:hover {
+    text-decoration: underline;
+}
+
+.admin-page-breadcrumb-sep {
+    color: var(--tblr-muted);
+}
+
+.admin-page-folder-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--admin-icon-gap);
+    color: var(--tblr-body-color);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.admin-page-folder-link:hover {
+    color: var(--tblr-primary);
+    text-decoration: none;
+}
+
+.admin-page-folder-link:hover .admin-page-folder-title {
+    text-decoration: underline;
+}
+
+.admin-page-folder-link .admin-icon {
+    color: var(--tblr-primary);
+}
+
+.admin-page-child-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: var(--tblr-muted);
+    color: var(--tblr-bg-surface);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.admin-page-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-left: 0.35rem;
+}
+
+.admin-page-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.05rem 0.35rem;
+    border: 1px solid var(--ab-quiet-border);
+    border-radius: 0.25rem;
+    color: var(--tblr-muted);
+    font-size: 0.6875rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.admin-page-badge-info {
+    border-color: var(--ab-accent-border);
+    background: var(--ab-accent-top);
+}
+
+.admin-page-badge-warning {
+    border-color: var(--ab-danger-border);
+    color: var(--ab-danger-color);
+}
+
+.admin-page-duplicate {
+    margin-left: 0.5rem;
 }
 
 .admin-table code {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin;
 
+use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
 
@@ -12,39 +13,58 @@ final class PageService
     public function __construct(
         private readonly PageRepositoryInterface $pageRepository,
         private readonly PageWriterInterface $pageWriter,
+        private readonly ?PagePersistenceInterface $pagePersistence = null,
     ) {}
 
     /**
-     * @return array<int, array{id: string, title: string, route: string, parentId: string, depth: int, breadcrumb: string, hasChildren: bool}>
+     * @return array<int, array{
+     *     id: string, title: string, route: string, parentId: string,
+     *     depth: int, breadcrumb: string, hasChildren: bool, childCount: int,
+     *     hidden: bool, redirect: string, routeOverridden: bool,
+     *     orphan: bool, duplicateRoute: bool
+     * }>
      */
     public function all(): array
     {
         $pages = [];
-        $childIds = [];
+        $duplicateRoutes = [];
+        foreach ($this->duplicateRoutes() as $entry) {
+            $duplicateRoutes[$entry['route']] = true;
+        }
         foreach ($this->pageRepository->findAll() as $page) {
-            $parentId = $page->getParentId();
-            if ($parentId !== '') {
-                $childIds[$parentId] = true;
-            }
+            $route = $page->getRoute();
+            $redirect = $page->getRedirect();
             $pages[] = [
                 'id' => $page->getId(),
                 'title' => $page->getTitle(),
-                'route' => $page->getRoute(),
-                'parentId' => $parentId,
+                'route' => $route,
+                'parentId' => $page->getParentId(),
                 'depth' => 0,
                 'breadcrumb' => '',
                 'hasChildren' => false,
+                'childCount' => 0,
+                'hidden' => $page->getHidden(),
+                'redirect' => (string)($redirect[0] ?? ''),
+                'routeOverridden' => $route !== $this->expectedRoute($page->getId(), !$page->getKeepExtension()),
+                'orphan' => false,
+                'duplicateRoute' => false,
             ];
         }
         $byId = [];
         foreach ($pages as $page) {
             $byId[$page['id']] = $page;
         }
-        foreach ($pages as &$page) {
-            $page['hasChildren'] = isset($childIds[$page['id']]);
+        $childCounts = [];
+        foreach ($pages as $page) {
+            if ($page['parentId'] !== '' && isset($byId[$page['parentId']])) {
+                $childCounts[$page['parentId']] = ($childCounts[$page['parentId']] ?? 0) + 1;
+            }
         }
-        unset($page);
         foreach ($pages as &$page) {
+            $page['childCount'] = $childCounts[$page['id']] ?? 0;
+            $page['hasChildren'] = $page['childCount'] > 0;
+            $page['orphan'] = $page['parentId'] !== '' && !isset($byId[$page['parentId']]);
+            $page['duplicateRoute'] = isset($duplicateRoutes[$page['route']]);
             $ancestors = [];
             $seen = [$page['id'] => true];
             $parentId = $page['parentId'];
@@ -58,6 +78,70 @@ final class PageService
         }
         unset($page);
         return $pages;
+    }
+
+    /**
+     * The page list is keyed by route, so collisions are invisible there. The
+     * persistence list keeps every page file and is used to report them.
+     *
+     * @return array<int, array{route: string, pages: array<int, array{id: string, title: string, route: string}>}>
+     */
+    public function duplicateRoutes(): array
+    {
+        $groups = [];
+        $items = $this->pagePersistence !== null
+            ? $this->pagePersistence->findAll()
+            : [];
+        if ($items !== []) {
+            foreach ($items as $item) {
+                /** @var array<string, mixed> $data */
+                $data = $item['data'] ?? [];
+                $route = (string)($data['route'] ?? '');
+                $groups[$route][] = [
+                    'id' => (string)($data['id'] ?? ''),
+                    'title' => (string)($data['title'] ?? ''),
+                    'route' => $route,
+                ];
+            }
+        } else {
+            foreach ($this->pageRepository->findAll() as $page) {
+                $groups[$page->getRoute()][] = [
+                    'id' => $page->getId(),
+                    'title' => $page->getTitle(),
+                    'route' => $page->getRoute(),
+                ];
+            }
+        }
+        $duplicates = [];
+        foreach ($groups as $route => $pages) {
+            if (count($pages) > 1) {
+                $duplicates[] = ['route' => (string)$route, 'pages' => $pages];
+            }
+        }
+        return $duplicates;
+    }
+
+    /**
+     * Mirrors FlatFilePagePersistence::createRoute() so the admin can flag an
+     * overridden route without changing the persistence layer.
+     */
+    private function expectedRoute(string $id, bool $trimExtension): string
+    {
+        $segments = explode('/', ltrim($id, '/'));
+        if (($segments[0] ?? '') === '@page') {
+            array_shift($segments);
+        }
+        foreach ($segments as $i => $segment) {
+            if (preg_match('/^([0-9]{4}-[0-9]{2}-[0-9]{2}).*$/', $segment) !== 1) {
+                $segments[$i] = (string)preg_replace('/^[0-9]+-/', '', $segment);
+            }
+        }
+        $route = implode('/', $segments);
+        if ($trimExtension && ($pos = strrpos($route, '.')) !== false) {
+            $route = substr($route, 0, $pos);
+        }
+        $route = (string)preg_replace('#\/index$#', '', trim($route, '/'));
+        return $route === '' || $route === 'index' ? '' : $route;
     }
 
     /** @return array<int, array{id: string, title: string, modified: int}> */
@@ -93,6 +177,52 @@ final class PageService
             }
         }
         return false;
+    }
+
+    public function hasDescendants(string $id): bool
+    {
+        $parents = $this->parentMap();
+        foreach ($parents as $childId => $parentId) {
+            if ($childId !== $id && $this->isDescendant($childId, $id, $parents)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param array<string, string>|null $parents
+     * @param array<string, bool> $seen
+     */
+    public function isDescendant(string $id, string $ancestorId, ?array $parents = null, array $seen = []): bool
+    {
+        if ($id === '' || $ancestorId === '' || $id === $ancestorId) {
+            return false;
+        }
+        $parents ??= $this->parentMap();
+        $cursor = $id;
+        $localSeen = $seen;
+        while (isset($parents[$cursor]) && $parents[$cursor] !== '') {
+            $cursor = $parents[$cursor];
+            if ($cursor === $ancestorId) {
+                return true;
+            }
+            if (isset($localSeen[$cursor])) {
+                return false;
+            }
+            $localSeen[$cursor] = true;
+        }
+        return false;
+    }
+
+    /** @return array<string, string> */
+    private function parentMap(): array
+    {
+        $parents = [];
+        foreach ($this->pageRepository->findAll() as $page) {
+            $parents[$page->getId()] = $page->getParentId();
+        }
+        return $parents;
     }
 
     /** @param array<string, mixed> $data */

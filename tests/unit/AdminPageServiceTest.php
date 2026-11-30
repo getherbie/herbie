@@ -7,6 +7,7 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Page;
 use herbie\PageList;
+use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
 use herbie\plugins\admin\PageService;
@@ -116,5 +117,112 @@ final class AdminPageServiceTest extends Unit
         $this->assertSame('@page/1-about/team.md', $service->create('1-about', 'team.md', ['title' => 'Team'], 'Hello'));
         $service->update('@page/1-about/team.md', ['title' => 'New'], ['default' => 'Updated']);
         $service->delete('@page/1-about/team.md');
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testAllFlagsSpecialPages(): void
+    {
+        $plain = new Page([
+            'id' => '@page/team.md',
+            'title' => 'Team',
+            'route' => 'team',
+            'parent_id' => '',
+        ]);
+        $override = new Page([
+            'id' => '@page/about.md',
+            'title' => 'About',
+            'route' => 'custom-route',
+            'parent_id' => '',
+            'hidden' => true,
+            'redirect' => ['/target', 301],
+        ]);
+        $orphan = new Page([
+            'id' => '@page/1-about/ghost.md',
+            'title' => 'Ghost',
+            'route' => 'about/ghost',
+            'parent_id' => '@page/missing/index.md',
+        ]);
+        $first = new Page([
+            'id' => '@page/1-news.md',
+            'title' => 'News one',
+            'route' => 'news',
+            'parent_id' => '',
+        ]);
+        $second = new Page([
+            'id' => '@page/2-news.md',
+            'title' => 'News two',
+            'route' => 'news',
+            'parent_id' => '',
+        ]);
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([$plain, $override, $orphan, $first, $second]));
+        $service = new PageService($repository, $this->createMock(PageWriterInterface::class));
+
+        $byId = [];
+        foreach ($service->all() as $page) {
+            $byId[$page['id']] = $page;
+        }
+
+        $this->assertFalse($byId['@page/team.md']['hidden']);
+        $this->assertFalse($byId['@page/team.md']['routeOverridden']);
+        $this->assertFalse($byId['@page/team.md']['orphan']);
+        $this->assertFalse($byId['@page/team.md']['duplicateRoute']);
+        $this->assertTrue($byId['@page/about.md']['hidden']);
+        $this->assertSame('/target', $byId['@page/about.md']['redirect']);
+        $this->assertTrue($byId['@page/about.md']['routeOverridden']);
+        $this->assertTrue($byId['@page/1-about/ghost.md']['orphan']);
+        $this->assertTrue($byId['@page/1-news.md']['duplicateRoute']);
+        $this->assertTrue($byId['@page/2-news.md']['duplicateRoute']);
+    }
+
+    /**
+     * @covers ::duplicateRoutes
+     * @covers ::all
+     */
+    public function testDuplicateRoutesAreReadFromPersistence(): void
+    {
+        $page = new Page([
+            'id' => '@page/1-news.md',
+            'title' => 'News one',
+            'route' => 'news',
+            'parent_id' => '',
+        ]);
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([$page]));
+        $persistence = $this->createMock(PagePersistenceInterface::class);
+        $persistence->method('findAll')->willReturn([
+            ['data' => ['id' => '@page/1-news.md', 'title' => 'News one', 'route' => 'news']],
+            ['data' => ['id' => '@page/2-news.md', 'title' => 'News two', 'route' => 'news']],
+        ]);
+        $service = new PageService($repository, $this->createMock(PageWriterInterface::class), $persistence);
+
+        $duplicates = $service->duplicateRoutes();
+
+        $this->assertCount(1, $duplicates);
+        $this->assertSame('news', $duplicates[0]['route']);
+        $this->assertSame('@page/2-news.md', $duplicates[0]['pages'][1]['id']);
+        $this->assertTrue($service->all()[0]['duplicateRoute']);
+    }
+
+    /**
+     * @covers ::hasDescendants
+     * @covers ::isDescendant
+     */
+    public function testDescendantProtectionFollowsTheFullChain(): void
+    {
+        $root = new Page(['id' => '@page/1-about/index.md', 'parent_id' => '']);
+        $child = new Page(['id' => '@page/1-about/2-team/index.md', 'parent_id' => '@page/1-about/index.md']);
+        $grandchild = new Page(['id' => '@page/1-about/2-team/3-member.md', 'parent_id' => '@page/1-about/2-team/index.md']);
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([$root, $child, $grandchild]));
+        $service = new PageService($repository, $this->createMock(PageWriterInterface::class));
+
+        $this->assertTrue($service->hasChildren('@page/1-about/index.md'));
+        $this->assertTrue($service->hasDescendants('@page/1-about/index.md'));
+        $this->assertTrue($service->isDescendant('@page/1-about/2-team/3-member.md', '@page/1-about/index.md'));
+        $this->assertFalse($service->isDescendant('@page/1-about/index.md', '@page/1-about/2-team/3-member.md'));
+        $this->assertFalse($service->hasDescendants('@page/1-about/2-team/3-member.md'));
     }
 }

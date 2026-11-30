@@ -7,8 +7,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{{ admin_t('brand') }}{% endblock %}</title>
-    {{ css_render() }}
-    {{ js_render('admin-theme-head') }}
+    {{ css_render(null, true) }}
+    {{ js_render('admin-theme-head', true) }}
 </head>
 <body class="admin">
 <a href="#admin-content" class="visually-hidden-focusable">{{ admin_t('skipToContent') }}</a>
@@ -56,6 +56,6 @@
         </main>
     </div>
 </div>
-{{ js_render() }}
+{{ js_render(null, true) }}
 </body>
 </html>
