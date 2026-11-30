@@ -17,29 +17,29 @@ final class AdminUserServiceTest extends Unit
     private const string HASH = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialAcceptsLegacyHash(): void
     {
         Assert::assertSame(
             ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
-            UserService::credential(self::HASH),
+            UserService::user(self::HASH),
         );
     }
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialAcceptsPasswordAndLanguage(): void
     {
         Assert::assertSame(
             ['password' => self::HASH, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
-            UserService::credential(['password' => self::HASH, 'language' => 'fr']),
+            UserService::user(['password' => self::HASH, 'language' => 'fr']),
         );
     }
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialNormalizesProfileFields(): void
     {
@@ -52,7 +52,7 @@ final class AdminUserServiceTest extends Unit
                 'avatar' => 'avatars/ada.png',
                 'role' => 'editor',
             ],
-            UserService::credential([
+            UserService::user([
                 'password' => self::HASH,
                 'language' => 'de',
                 'firstName' => ' Ada ',
@@ -64,11 +64,11 @@ final class AdminUserServiceTest extends Unit
     }
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialDropsInvalidAvatar(): void
     {
-        $user = UserService::credential([
+        $user = UserService::user([
             'password' => self::HASH,
             'language' => 'de',
             'avatar' => 'javascript:alert(1)',
@@ -77,50 +77,50 @@ final class AdminUserServiceTest extends Unit
     }
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialFallsBackForInvalidLanguage(): void
     {
         Assert::assertSame(
             ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
-            UserService::credential(['password' => self::HASH, 'language' => 'es']),
+            UserService::user(['password' => self::HASH, 'language' => 'es']),
         );
     }
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialRejectsPlainText(): void
     {
-        Assert::assertNull(UserService::credential('secret'));
-        Assert::assertNull(UserService::credential(['password' => 'secret', 'language' => 'de']));
-        Assert::assertNull(UserService::credential(null));
+        Assert::assertNull(UserService::user('secret'));
+        Assert::assertNull(UserService::user(['password' => 'secret', 'language' => 'de']));
+        Assert::assertNull(UserService::user(null));
     }
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialRejectsInvalidRole(): void
     {
-        Assert::assertNull(UserService::credential([
+        Assert::assertNull(UserService::user([
             'password' => self::HASH,
             'role' => 'author',
         ]));
     }
 
     /**
-     * @covers ::credential
+     * @covers ::user
      */
     public function testCredentialUsesConfiguredRoles(): void
     {
         $roles = ['reader' => ['permissions' => ['pages.view']]];
 
-        $credential = UserService::credential([
+        $user = UserService::user([
             'password' => self::HASH,
             'role' => 'reader',
         ], $roles);
-        Assert::assertSame('reader', $credential['role'] ?? null);
-        Assert::assertNull(UserService::credential([
+        Assert::assertSame('reader', $user['role'] ?? null);
+        Assert::assertNull(UserService::user([
             'password' => self::HASH,
             'role' => 'admin',
         ], $roles));

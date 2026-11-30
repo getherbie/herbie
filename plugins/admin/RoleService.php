@@ -24,7 +24,7 @@ use function ucfirst;
  */
 final class RoleService
 {
-    /** Role used for credentials without an explicit role (2.x compatibility). */
+    /** Role used for users without an explicit role (2.x compatibility). */
     public const string LEGACY_ROLE = 'admin';
 
     /**

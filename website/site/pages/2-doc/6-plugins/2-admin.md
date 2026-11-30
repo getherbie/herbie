@@ -19,7 +19,7 @@ return [
     'enabledPlugins' => 'twig,admin',
     'plugins' => [
         'admin' => [
-            'credentials' => [
+            'users' => [
                 'admin' => [
                     'password' => password_hash('a-long-random-password', PASSWORD_DEFAULT),
                     'language' => 'de',
@@ -34,7 +34,7 @@ return [
 ];
 ~~~
 
-`credentials` maps user names to hashes created with `password_hash()`, either
+`users` maps user names to hashes created with `password_hash()`, either
 directly or as `['password' => …hash…, 'language' => 'de|en|it|fr', 'firstName' => …,
 'lastName' => …, 'avatar' => …, 'role' => '…']`; plain-text passwords
 are rejected. Every user has exactly one role. Roles are configurable in
@@ -46,7 +46,7 @@ or `*` for everything. Namespaces are `pages`, `media`, `data`, `fields`,
 `admin` (`['*']`) with unrestricted access and `editor` with page, media and
 data-record rights. Access is checked server-side on every route (HTTP 403 on
 denial), not only hidden in the sidebar. `defaultRole` (`editor`) is assigned
-to accounts created in the admin panel; legacy credentials without `role`
+to accounts created in the admin panel; legacy users without `role`
 remain admins. A stored language is applied when that user logs in. `avatar` accepts a path relative to
 the media directory or an absolute `http(s)`
 URL; the user list and the sidebar user menu render it as a Tabler simple avatar

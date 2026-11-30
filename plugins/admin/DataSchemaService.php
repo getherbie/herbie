@@ -104,8 +104,8 @@ final class DataSchemaService
     public function users(): array
     {
         $users = [];
-        foreach ($this->sectionEntries('credentials') as $username => $credential) {
-            $user = UserService::credential($credential, $this->roles);
+        foreach ($this->sectionEntries('users') as $username => $value) {
+            $user = UserService::user($value, $this->roles);
             if ($user !== null) {
                 $users[(string)$username] = $user;
             }
@@ -118,7 +118,7 @@ final class DataSchemaService
     {
         UserService::validateUsername($username);
         $this->validateUser($user);
-        $this->saveSectionEntry('credentials', $username, $user, 'User already exists.');
+        $this->saveSectionEntry('users', $username, $user, 'User already exists.');
     }
 
     /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user */
@@ -126,15 +126,15 @@ final class DataSchemaService
     {
         UserService::validateUsername($username);
         $this->validateUser($user);
-        return $this->updateSectionEntry('credentials', $username, $user);
+        return $this->updateSectionEntry('users', $username, $user);
     }
 
     public function removeUser(string $username): bool
     {
-        return $this->removeSectionEntry('credentials', $username);
+        return $this->removeSectionEntry('users', $username);
     }
 
-    public function saveCredential(string $username, string $hash): void
+    public function savePasswordHash(string $username, string $hash): void
     {
         UserService::validateUsername($username);
         if (password_get_info($hash)['algo'] === null) {
@@ -155,7 +155,7 @@ final class DataSchemaService
     private function validateUser(array $user): void
     {
         UserService::normalizeRole($user['role'] ?? '', $this->roles);
-        if (UserService::credential($user, $this->roles) === null) {
+        if (UserService::user($user, $this->roles) === null) {
             throw new InvalidArgumentException('Invalid password hash.');
         }
         $language = (string)($user['language'] ?? '');

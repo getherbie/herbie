@@ -32,33 +32,33 @@ final class Session
     private bool $started = false;
     private readonly string $defaultLanguage;
     /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}> */
-    private readonly array $credentials;
+    private readonly array $users;
     /** @var array<string, array<string, mixed>> */
     private readonly array $roles;
 
     /**
-     * @param array<string, mixed> $credentials
+     * @param array<string, mixed> $users
      * @param array<string, array<string, mixed>> $roles
      */
     public function __construct(
-        array $credentials,
+        array $users,
         private readonly int $timeout = 1800,
         string $defaultLanguage = 'de',
         array $roles = [],
     ) {
-        if ($credentials === []) {
-            throw new RuntimeException('Admin: configure plugins.admin.credentials.');
+        if ($users === []) {
+            throw new RuntimeException('Admin: configure plugins.admin.users.');
         }
         $this->roles = $roles === [] ? RoleService::defaults()['roles'] : RoleService::normalize($roles);
         $normalized = [];
-        foreach ($credentials as $username => $credential) {
-            $user = UserService::credential($credential, $this->roles);
+        foreach ($users as $username => $value) {
+            $user = UserService::user($value, $this->roles);
             if ($user === null) {
-                throw new RuntimeException('Admin: plugins.admin.credentials must contain valid password_hash() values and roles.');
+                throw new RuntimeException('Admin: plugins.admin.users must contain valid password_hash() values and roles.');
             }
             $normalized[(string)$username] = $user;
         }
-        $this->credentials = $normalized;
+        $this->users = $normalized;
         $this->defaultLanguage = Languages::isSupported($defaultLanguage) ? $defaultLanguage : 'de';
     }
 
@@ -119,7 +119,7 @@ final class Session
     {
         $this->start();
         $username = is_string($_SESSION['user'] ?? null) ? $_SESSION['user'] : '';
-        return $this->credentials[$username] ?? [
+        return $this->users[$username] ?? [
             'password' => '',
             'language' => $this->language(),
             'firstName' => '',
@@ -166,16 +166,16 @@ final class Session
     public function login(string $username, string $password): bool
     {
         $this->start();
-        $credential = $this->credentials[$username] ?? null;
-        if ($credential === null || !$this->verify($credential['password'], $password)) {
+        $user = $this->users[$username] ?? null;
+        if ($user === null || !$this->verify($user['password'], $password)) {
             return false;
         }
         session_regenerate_id(true);
         $_SESSION['user'] = $username;
         $_SESSION['lastActivity'] = time();
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
-        $_SESSION['language'] = $credential['language'] !== ''
-            ? $credential['language']
+        $_SESSION['language'] = $user['language'] !== ''
+            ? $user['language']
             : $this->defaultLanguage;
         return true;
     }
@@ -183,12 +183,12 @@ final class Session
     public function verifyPassword(string $password): bool
     {
         $this->start();
-        $user = $this->user();
-        $credential = $this->credentials[$user] ?? null;
-        if ($credential === null) {
+        $username = $this->user();
+        $user = $this->users[$username] ?? null;
+        if ($user === null) {
             return false;
         }
-        return $this->verify($credential['password'], $password);
+        return $this->verify($user['password'], $password);
     }
 
     public function logout(): void

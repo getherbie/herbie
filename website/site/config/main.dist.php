@@ -52,7 +52,7 @@ return [
     ],
     'plugins' => [
         'admin' => [
-            'credentials' => ['admin' => '<plugin_admin_password_hash>'],
+            'users' => ['admin' => '<plugin_admin_password_hash>'],
             // Generic page fields come from the admin plugin defaults.
             'fields' => [
                 'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],

@@ -20,7 +20,7 @@ return [
     'enabledPlugins' => 'twig,markdown,rst,textile,imagine,dummy,admin',
     'plugins' => [
         'admin' => [
-            'credentials' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
+            'users' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
             'fields' => [
                 'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
             ],

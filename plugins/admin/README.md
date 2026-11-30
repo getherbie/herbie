@@ -20,7 +20,7 @@ return [
     'enabledPlugins' => 'twig,admin',
     'plugins' => [
         'admin' => [
-            'credentials' => [
+            'users' => [
                 'admin' => [
                     'password' => password_hash('a-long-random-password', PASSWORD_DEFAULT),
                     'language' => 'de',
@@ -37,7 +37,7 @@ return [
 
 | Option | Default | Meaning |
 |---|---|---|
-| `credentials` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. |
+| `users` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. |
 | `roles` | `admin`, `editor` | Map of role names to `['label' => '…', 'labelKey' => '…', 'permissions' => […]]`. Site config entries add to or override the defaults. See [Roles](#roles). |
 | `defaultRole` | `editor` | Role assigned to accounts created in the admin panel. Must exist in `roles`, otherwise the first configured role is used. |
 | `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
@@ -74,7 +74,7 @@ wildcard (`pages.*`) or `*` for everything. Available namespaces are `pages`,
 sidebar: a denied request returns HTTP 403.
 
 Accounts created in the admin panel get `defaultRole` (`editor` by default);
-legacy credentials without `role` remain admins. A credential with an unknown
+legacy users without `role` remain admins. A user with an unknown
 role is rejected at startup.
 
 To add a read-only role in `site/config/main.php`:
@@ -87,7 +87,7 @@ To add a read-only role in `site/config/main.php`:
             'permissions' => ['pages.view', 'data.view'],
         ],
     ],
-    'credentials' => [
+    'users' => [
         'reader_user' => [
             'password' => password_hash('secret', PASSWORD_DEFAULT),
             'role' => 'reader',
@@ -131,7 +131,7 @@ happens automatically.
 ~~~php
 'plugins' => [
     'admin' => [
-        'credentials' => [
+        'users' => [
             'admin' => ['password' => password_hash('secret', PASSWORD_DEFAULT), 'language' => 'de'],
         ],
         'fields' => [
@@ -275,7 +275,7 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   `plugins.admin.contentTypes`. They behave like page types: site entries may
   override built-in values, values are read-only after creation, and legacy
   values stay selectable until the page is saved with a new content type.
-- **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`, including role, first name, last name and avatar. The list and the sidebar user menu show a Tabler simple avatar or an initials placeholder.
+- **Users**: list, add, edit and remove accounts in `plugins.admin.users`, including role, first name, last name and avatar. The list and the sidebar user menu show a Tabler simple avatar or an initials placeholder.
   Each account stores a `password_hash()` value, a role and a UI language; the
   language is applied at login and can still be changed for the current session.
   The user name is read-only when editing, an empty password keeps the stored
@@ -302,7 +302,7 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
 
 ## Security notes
 
-- `plugins.admin.credentials` accepts only `password_hash()` values, either as a
+- `plugins.admin.users` accepts only `password_hash()` values, either as a
   scalar hash (legacy) or as `['password' => …hash…, 'language' => 'de|en|it|fr']`;
   plain-text passwords are rejected when the plugin is initialized.
 - Every POST requires a session-bound `_csrf` token.

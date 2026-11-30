@@ -234,7 +234,7 @@ final class AdminPlugin extends AbstractPlugin
         );
         $this->messagesPath = $alias->get('@plugin/admin/messages');
         $this->session = new Session(
-            $config->getAsArray('plugins.admin.credentials'),
+            $config->getAsArray('plugins.admin.users'),
             $config->getAsInt('plugins.admin.sessionTimeout', 1800),
             $defaultLanguage,
             $this->roles,
@@ -1697,7 +1697,7 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('password.twig', ['errors' => $errors], 400);
         }
         try {
-            $this->dataSchema->saveCredential(
+            $this->dataSchema->savePasswordHash(
                 $this->session->user(),
                 password_hash($new, PASSWORD_DEFAULT),
             );

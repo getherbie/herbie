@@ -136,7 +136,7 @@ final class AdminCest
         $I->see('Passwort wurde geändert.', '.alert-success');
 
         $config = require $this->configPath;
-        $hash = $config['plugins']['admin']['credentials']['admin']['password'];
+        $hash = $config['plugins']['admin']['users']['admin']['password'];
         Assert::assertTrue(password_verify('newsecret', $hash));
         Assert::assertFalse(password_verify('secret', $hash));
 
@@ -1544,7 +1544,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        $created = $config['plugins']['admin']['credentials']['acceptance_user'] ?? null;
+        $created = $config['plugins']['admin']['users']['acceptance_user'] ?? null;
         Assert::assertIsArray($created);
         Assert::assertSame('en', $created['language'] ?? null);
         Assert::assertSame('Ada', $created['firstName'] ?? null);
@@ -1580,7 +1580,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        $updated = $config['plugins']['admin']['credentials']['acceptance_user'] ?? [];
+        $updated = $config['plugins']['admin']['users']['acceptance_user'] ?? [];
         Assert::assertSame('fr', $updated['language'] ?? null);
         Assert::assertSame('Grace', $updated['firstName'] ?? null);
         Assert::assertSame('Hopper', $updated['lastName'] ?? null);
@@ -1654,7 +1654,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde entfernt.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertArrayNotHasKey('acceptance_user', $config['plugins']['admin']['credentials']);
+        Assert::assertArrayNotHasKey('acceptance_user', $config['plugins']['admin']['users']);
     }
 
     public function testUserLanguageIsAppliedOnLogin(AcceptanceTester $I): void
@@ -1701,7 +1701,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame('editor', $config['plugins']['admin']['credentials']['role_editor']['role'] ?? null);
+        Assert::assertSame('editor', $config['plugins']['admin']['users']['role_editor']['role'] ?? null);
 
         $I->amOnPage('/index.php/admin/users');
         $I->see('Editor', '.admin-users-table');
@@ -1786,7 +1786,7 @@ final class AdminCest
             'label' => 'Reader',
             'permissions' => ['pages.view'],
         ];
-        $config['plugins']['admin']['credentials']['reader_user'] = [
+        $config['plugins']['admin']['users']['reader_user'] = [
             'password' => password_hash('secret', PASSWORD_BCRYPT),
             'language' => 'de',
             'role' => 'reader',

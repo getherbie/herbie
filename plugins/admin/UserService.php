@@ -14,12 +14,12 @@ use function preg_match;
 use function trim;
 
 /**
- * Normalizes credentials and validates user form input.
+ * Normalizes users and validates user form input.
  */
 final class UserService
 {
     /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}|null */
-    public static function credential(mixed $value, array $roles = []): ?array
+    public static function user(mixed $value, array $roles = []): ?array
     {
         $roles = self::roles($roles);
         if (is_string($value)) {

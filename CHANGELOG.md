@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 - New system plugin `admin`: session login with idle timeout, per-session CSRF tokens and `password_hash()` credentials (plain text rejected), tree-aware page list with breadcrumbs, page create/edit/move/delete, schema-driven editors with typed front matter fields, layout segments and data records, media management, cache and YAML tools, a frontend edit bar and English/German messages. Configure it under `plugins.admin.*` in `site/config/main.php`.
 - Admin `pages` view: media-style folder navigation (`?view=tree&parent=<id>`) with breadcrumb and a flat "All pages" fallback. Orphaned pages, duplicate routes and hidden/redirect/custom-route pages are marked; move and delete checks follow the full descendant chain.
-- Admin roles `admin` and `editor`: every account has a role, admins keep unrestricted access and editors manage pages, media and existing data records. Design/configuration, user, tool and data-schema areas are denied server-side and hidden in the UI; legacy credentials without `role` stay admins.
+- Admin roles `admin` and `editor`: every account has a role, admins keep unrestricted access and editors manage pages, media and existing data records. Design/configuration, user, tool and data-schema areas are denied server-side and hidden in the UI; legacy users without `role` stay admins.
 - Configurable admin roles and permissions: `plugins.admin.roles` defines named roles with `label`/`labelKey` and permission keys (exact, `namespace.*` or `*`); site config extends or overrides the defaults. `plugins.admin.defaultRole` sets the role for newly created accounts (`editor`). All admin routes are guarded by permission keys with server-side 403 responses.
 - Twig functions `page_url()`, `page_link()`, `file_link()` and `mail_link()` follow the `<object>_<result>` naming scheme. `page_url(route, absolute: true)` replaces `url_abs()`. `page_link()` and `file_link()` accept `absolute: true` for the configured origin; `file_link()` additionally accepts `download: true`, which appends `?download` for media files.
 - Twig functions `css_render()` and `js_render()` output the registered assets and pair with `css_add()` / `js_add()`.
@@ -16,6 +16,9 @@ All notable changes to this project will be documented in this file.
 - The integration suite renders all Twig examples from the documentation and checks that their string literals use single quotes; examples that cannot run in the test site are marked with `~~~twig no-test`.
 - The integration suite checks the Twig reference data against the functions, filters and tests registered in the test site.
 - The integration suite checks the syntax of PHP, YAML, JSON and Bash examples in the documentation; `no-test` now applies to any code fence.
+
+### Changed
+- Admin config key `plugins.admin.credentials` is now `plugins.admin.users`, matching the `users` routes and permissions. `UserService::credential()` is now `UserService::user()`; `DataSchemaService::saveCredential()` is now `savePasswordHash()`. Existing site configs must rename the key.
 
 ### Deprecated
 - The Twig functions `url_rel()`, `url_abs()`, `link_page()`, `link_file()`, `link_download()` and `link_mail()` are deprecated since 3.3.0 and will be removed in 4.0. They still behave as before. `link_download()` keeps adding `/media/` itself; replace it with `file_link('/media/x.pdf', 'Label', download: true)`. `image()`, `file_url()` and `imagine()` keep their names.

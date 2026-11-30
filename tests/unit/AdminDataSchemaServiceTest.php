@@ -34,7 +34,7 @@ return [
     'language' => 'de',
     'plugins' => [
         'admin' => [
-            'credentials' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
+            'users' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
             'data' => [
                 'menu' => ['config' => [
                     'route' => ['label' => 'Route', 'type' => 'text'],
@@ -160,7 +160,7 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'credentials' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
+            'users' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
         ],
     ],
 ];
@@ -252,17 +252,17 @@ PHP);
     }
 
     /**
-     * @covers ::saveCredential
+     * @covers ::savePasswordHash
      */
     public function testSaveCredentialReplacesHashAndKeepsSiteConfig(): void
     {
         $hash = password_hash('newsecret', PASSWORD_DEFAULT);
-        $this->service->saveCredential('admin', $hash);
+        $this->service->savePasswordHash('admin', $hash);
         $config = require $this->configPath;
 
         $this->assertSame(
             ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
-            $config['plugins']['admin']['credentials']['admin'],
+            $config['plugins']['admin']['users']['admin'],
         );
         $this->assertSame('de', $config['language']);
         $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
@@ -270,14 +270,14 @@ PHP);
     }
 
     /**
-     * @covers ::saveCredential
+     * @covers ::savePasswordHash
      */
     public function testSaveCredentialRejectsPlainTextAndUnknownUser(): void
     {
         $before = (string)file_get_contents($this->configPath);
 
         try {
-            $this->service->saveCredential('admin', 'secret');
+            $this->service->savePasswordHash('admin', 'secret');
             $this->fail('Plain text password was accepted.');
         } catch (InvalidArgumentException $e) {
             $this->assertSame('Invalid password hash.', $e->getMessage());
@@ -286,7 +286,7 @@ PHP);
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('User not found.');
-        $this->service->saveCredential('missing', password_hash('secret', PASSWORD_DEFAULT));
+        $this->service->savePasswordHash('missing', password_hash('secret', PASSWORD_DEFAULT));
     }
 
     /**
@@ -304,7 +304,7 @@ PHP);
         $this->service->saveUser('editor', $user);
 
         $config = require $this->configPath;
-        Assert::assertSame($user, $config['plugins']['admin']['credentials']['editor']);
+        Assert::assertSame($user, $config['plugins']['admin']['users']['editor']);
         Assert::assertSame([
             'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
             'editor' => [
@@ -361,14 +361,14 @@ PHP);
     }
 
     /**
-     * @covers ::saveCredential
+     * @covers ::savePasswordHash
      */
     public function testSaveCredentialPreservesUserLanguage(): void
     {
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
         $this->service->saveUser('editor', ['password' => $hash, 'language' => 'en']);
         $newHash = password_hash('newsecret', PASSWORD_DEFAULT);
-        $this->service->saveCredential('editor', $newHash);
+        $this->service->savePasswordHash('editor', $newHash);
 
         Assert::assertSame([
             'password' => $newHash,
