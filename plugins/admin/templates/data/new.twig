@@ -13,23 +13,23 @@
     {% set configError = attribute(errors, 'schema[' ~ index ~ '][config]')|default('') %}
     <div class="admin-repeat admin-schema-row card mb-3" data-admin-schema-row>
         <div class="card-header d-flex justify-content-between align-items-center gap-2">
-            <span>{{ row.key|default(admin_t('field')) }}</span>
-            {{ form.remove(admin_t('removeField')) }}
+            <h2 class="card-title">{{ row.key|default(admin_t('field')) }}</h2>
+            <div class="card-actions">{{ form.remove(admin_t('removeField')) }}</div>
         </div>
         <div class="card-body">
             <div class="row g-2">
                 <div class="col-md-3">
-                    <label class="form-label">{{ admin_t('fieldKey') }}</label>
-                    <input class="form-control" type="text" name="schema[{{ index }}][key]" value="{{ row.key|default('') }}"
+                    <label class="form-label" for="admin-schema-{{ index }}-key">{{ admin_t('fieldKey') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-key" type="text" name="schema[{{ index }}][key]" value="{{ row.key|default('') }}"
                            pattern="[a-z][a-z0-9_]*" required>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">{{ admin_t('fieldLabel') }}</label>
-                    <input class="form-control" type="text" name="schema[{{ index }}][label]" value="{{ row.label|default('') }}" required>
+                    <label class="form-label" for="admin-schema-{{ index }}-label">{{ admin_t('fieldLabel') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-label" type="text" name="schema[{{ index }}][label]" value="{{ row.label|default('') }}" required>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">{{ admin_t('fieldType') }}</label>
-                    <select class="form-select" name="schema[{{ index }}][type]" data-admin-field-type>
+                    <label class="form-label" for="admin-schema-{{ index }}-type">{{ admin_t('fieldType') }}</label>
+                    <select class="form-select" id="admin-schema-{{ index }}-type" name="schema[{{ index }}][type]" data-admin-field-type>
                         {% for type, label in types %}
                             <option value="{{ type }}" {% if row.type|default('text') == type %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
@@ -39,20 +39,20 @@
             {% if keyError or typeError %}
                 <div class="row g-2 mt-1">
                     <div class="col-md-3">{% if keyError %}<div class="invalid-feedback d-block admin-field-error">{{ keyError }}</div>{% endif %}</div>
-                    <div class="col-md-4 offset-md-3">{% if typeError %}<div class="invalid-feedback d-block admin-field-error">{{ typeError }}</div>{% endif %}</div>
+                    <div class="col-md-6">{% if typeError %}<div class="invalid-feedback d-block admin-field-error">{{ typeError }}</div>{% endif %}</div>
                 </div>
             {% endif %}
             <div class="row g-2 mt-2">
                 <div class="col-md-6" data-admin-options>
-                    <label class="form-label">{{ admin_t('fieldOptions') }}</label>
-                    <textarea class="form-control admin-code" rows="4" name="schema[{{ index }}][items]"
+                    <label class="form-label" for="admin-schema-{{ index }}-items">{{ admin_t('fieldOptions') }}</label>
+                    <textarea class="form-control admin-code" id="admin-schema-{{ index }}-items" rows="4" name="schema[{{ index }}][items]"
                               placeholder="markdown: Markdown">{{ row.items|default('') }}</textarea>
                     {% if itemsError %}<div class="invalid-feedback d-block admin-field-error">{{ itemsError }}</div>{% endif %}
                     <div class="form-text">{{ admin_t('fieldOptionsHint') }}</div>
                 </div>
                 <div class="col-md-6" data-admin-matrix>
-                    <label class="form-label">{{ admin_t('matrixFields') }}</label>
-                    <textarea class="form-control admin-code" rows="4" name="schema[{{ index }}][config]"
+                    <label class="form-label" for="admin-schema-{{ index }}-config">{{ admin_t('matrixFields') }}</label>
+                    <textarea class="form-control admin-code" id="admin-schema-{{ index }}-config" rows="4" name="schema[{{ index }}][config]"
                               placeholder="name: text">{{ row.config|default('') }}</textarea>
                     {% if configError %}<div class="invalid-feedback d-block admin-field-error">{{ configError }}</div>{% endif %}
                     <div class="form-text">{{ admin_t('matrixFieldsHint') }}</div>
@@ -60,16 +60,16 @@
             </div>
             <div class="row g-2 mt-2">
                 <div class="col-md-4">
-                    <label class="form-label">{{ admin_t('group') }}</label>
-                    <input class="form-control" type="text" name="schema[{{ index }}][group]" value="{{ row.group|default('') }}">
+                    <label class="form-label" for="admin-schema-{{ index }}-group">{{ admin_t('group') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-group" type="text" name="schema[{{ index }}][group]" value="{{ row.group|default('') }}">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">{{ admin_t('placeholder') }}</label>
-                    <input class="form-control" type="text" name="schema[{{ index }}][placeholder]" value="{{ row.placeholder|default('') }}">
+                    <label class="form-label" for="admin-schema-{{ index }}-placeholder">{{ admin_t('placeholder') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-placeholder" type="text" name="schema[{{ index }}][placeholder]" value="{{ row.placeholder|default('') }}">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">{{ admin_t('hint') }}</label>
-                    <input class="form-control" type="text" name="schema[{{ index }}][hint]" value="{{ row.hint|default('') }}">
+                    <label class="form-label" for="admin-schema-{{ index }}-hint">{{ admin_t('hint') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-hint" type="text" name="schema[{{ index }}][hint]" value="{{ row.hint|default('') }}">
                 </div>
             </div>
         </div>

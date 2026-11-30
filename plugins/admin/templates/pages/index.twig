@@ -16,15 +16,15 @@
 {% endblock %}
 
 {% block content %}
-    <div class="admin-filters admin-page-views">
-        <a class="admin-filter{% if view == 'tree' %} is-active{% endif %}" href="{{ treeUrl }}">{{ admin_t('treeView') }}</a>
-        <a class="admin-filter{% if view == 'flat' %} is-active{% endif %}" href="{{ flatUrl }}">{{ admin_t('allPages') }}</a>
-    </div>
     <p class="text-muted small admin-page-hint">{{ admin_t('pageTreeHint') }}</p>
 
     {% if view == 'tree' %}
         <div class="admin-page-tree-bar">
-            <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ upUrl }}"{% if parent == '' %} aria-disabled="true" tabindex="-1"{% endif %}>{{ admin_icon('back') }} {{ admin_t('oneLevelUp') }}</a>
+            {% if parent == '' %}
+                <a class="btn btn-sm btn-outline-secondary admin-icon-label disabled" aria-disabled="true" tabindex="-1">{{ admin_icon('back') }} {{ admin_t('oneLevelUp') }}</a>
+            {% else %}
+                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ upUrl }}">{{ admin_icon('back') }} {{ admin_t('oneLevelUp') }}</a>
+            {% endif %}
             <nav class="admin-page-breadcrumb">
                 <a href="{{ urls.pages_index }}?view=tree">{{ admin_t('treeView') }}</a>
                 {% for item in breadcrumb %}
@@ -41,14 +41,21 @@
 
     {% if pages %}
         <div class="card">
+            <div class="card-header gap-2">
+                <h2 class="card-title">{{ admin_t('navPages') }}</h2>
+                <div class="card-actions admin-filters admin-page-views ms-auto" aria-label="{{ admin_t('filter') }}">
+                    <a class="admin-filter{% if view == 'tree' %} is-active{% endif %}" href="{{ treeUrl }}">{{ admin_t('treeView') }}</a>
+                    <a class="admin-filter{% if view == 'flat' %} is-active{% endif %}" href="{{ flatUrl }}">{{ admin_t('allPages') }}</a>
+                </div>
+            </div>
             <div class="table-responsive admin-table-wrap">
                 <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
                     <thead>
                     <tr>
-                        <th>{{ admin_t('title') }}</th>
-                        <th>{{ admin_t('route') }}</th>
-                        <th>{{ admin_t('fileName') }}</th>
-                        <th class="text-end">{{ admin_t('actions') }}</th>
+                        <th scope="col">{{ admin_t('title') }}</th>
+                        <th scope="col">{{ admin_t('route') }}</th>
+                        <th scope="col">{{ admin_t('fileName') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
                     </thead>
                     {{ include('@plugin/admin/templates/pages/_rows.twig') }}
@@ -68,10 +75,10 @@
                 <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
                     <thead>
                     <tr>
-                        <th>{{ admin_t('title') }}</th>
-                        <th>{{ admin_t('route') }}</th>
-                        <th>{{ admin_t('fileName') }}</th>
-                        <th class="text-end">{{ admin_t('actions') }}</th>
+                        <th scope="col">{{ admin_t('title') }}</th>
+                        <th scope="col">{{ admin_t('route') }}</th>
+                        <th scope="col">{{ admin_t('fileName') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
                     </thead>
                     {{ include('@plugin/admin/templates/pages/_rows.twig', {pages: orphanPages}) }}

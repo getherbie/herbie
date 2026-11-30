@@ -75,7 +75,8 @@
             <div class="card h-100 admin-system-card">
                 <div class="card-header"><h2 class="card-title">{{ admin_t('systemInfo') }}</h2></div>
                 <div class="card-body">
-                    <table class="table table-sm admin-system-info mb-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm admin-system-info mb-0">
                         <tbody>
                         {% for row in systemInfo|slice(0, 2) %}
                             <tr>
@@ -85,6 +86,7 @@
                         {% endfor %}
                         </tbody>
                     </table>
+                    </div>
                 </div>
                 <div class="card-footer">
                     <button type="button" class="btn btn-outline-primary admin-button" data-admin-modal-open="#admin-system-info-modal">{{ admin_icon('info') }} {{ admin_t('systemInfoDetails') }}</button>
@@ -93,15 +95,16 @@
         </div>
     </div>
 
-    <div class="modal admin-modal" id="admin-system-info-modal" role="dialog" aria-modal="true" aria-labelledby="admin-system-info-modal-title" hidden>
-        <div class="modal-dialog">
+    <div class="modal admin-modal" id="admin-system-info-modal" role="dialog" aria-modal="true" aria-labelledby="admin-system-info-modal-title" tabindex="-1" hidden>
+        <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h2 class="modal-title" id="admin-system-info-modal-title">{{ admin_t('systemInfo') }}</h2>
                     <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
                 </div>
                 <div class="modal-body">
-                    <table class="table table-sm admin-system-info mb-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm admin-system-info mb-0">
                         <tbody>
                         {% for row in systemInfo %}
                             <tr>
@@ -122,6 +125,7 @@
                         </tr>
                         </tbody>
                     </table>
+                    </div>
                 </div>
             </div>
         </div>

@@ -22,7 +22,7 @@
     <div class="card">
         <div class="card-header gap-2">
             <h2 class="card-title">{{ admin_t('navLayouts') }}</h2>
-            <div class="admin-filters ms-auto" aria-label="{{ admin_t('filter') }}">
+            <div class="card-actions admin-filters ms-auto" aria-label="{{ admin_t('filter') }}">
                 {% for value, label in filters %}
                     <a class="admin-filter{% if filter == value %} is-active{% endif %}" href="{{ filterUrls[value] }}">{{ label }}</a>
                 {% endfor %}
@@ -33,12 +33,12 @@
                 <table class="table table-hover table-vcenter card-table admin-table admin-layouts-table">
                     <thead>
                     <tr>
-                        <th class="w-1"></th>
-                        <th>{{ admin_t('layoutFile') }}</th>
-                        <th>{{ admin_t('status') }}</th>
-                        <th>{{ admin_t('segments') }}</th>
-                        <th>{{ admin_t('fileStatus') }}</th>
-                        <th class="text-end">{{ admin_t('actions') }}</th>
+                        <th scope="col" class="w-1"></th>
+                        <th scope="col">{{ admin_t('layoutFile') }}</th>
+                        <th scope="col">{{ admin_t('status') }}</th>
+                        <th scope="col">{{ admin_t('segments') }}</th>
+                        <th scope="col">{{ admin_t('fileStatus') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
                     </thead>
                     <tbody>

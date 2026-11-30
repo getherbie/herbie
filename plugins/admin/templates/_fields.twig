@@ -14,11 +14,12 @@
     {% set type = field.type|default('text') %}
     {% set error = errors[name]|default(errors[key]|default('')) %}
     <div class="admin-field row g-2 mb-3" data-type="{{ type }}">
-        <label class="col-md-3 col-form-label admin-field-label">{% if field.label is defined and field.label != '' %}{{ field.label }}{% else %}{{ key }}{% endif %}</label>
+        {% set controlId = 'admin-field-' ~ name|replace({'[': '-', ']': '', ' ': '-'})|trim('-') %}
+        <label class="col-md-3 col-form-label admin-field-label" for="{{ controlId }}">{% if field.label is defined and field.label != '' %}{{ field.label }}{% else %}{{ key }}{% endif %}</label>
         <div class="col admin-field-control">
             {% if type == 'checkbox' %}
                 <div class="form-check">
-                    <input class="form-check-input" type="checkbox" name="{{ name }}" value="1" {% if value %}checked{% endif %}>
+                    <input class="form-check-input" type="checkbox" id="{{ controlId }}" name="{{ name }}" value="1" {% if value %}checked{% endif %}>
                 </div>
             {% elseif type == 'checkboxlist' %}
                 {% set selected = value is iterable ? value : [] %}
@@ -35,7 +36,7 @@
                     </label>
                 {% endfor %}
             {% elseif type in ['dropdownlist', 'pagelayout', 'pagetype', 'contenttype', 'pageformat', 'mediaimage'] %}
-                <select class="form-select" name="{{ name }}">
+                <select class="form-select" id="{{ controlId }}" name="{{ name }}">
                     {% for option, label in field.items|default(field.resolvedItems|default({})) %}
                         <option value="{{ option }}" {% if option == value|default('') %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
@@ -44,21 +45,21 @@
                     <img class="img-thumbnail admin-preview" src="{{ admin_media_url(value) }}" alt="{{ value }}" height="100">
                 {% endif %}
             {% elseif type == 'date' %}
-                <input class="form-control" type="date" name="{{ name }}" value="{{ value|default('') }}">
+                <input class="form-control" type="date" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}">
             {% elseif type in ['textarea', 'yaml'] %}
-                <textarea class="form-control{% if type == 'yaml' %} admin-code{% endif %}" name="{{ name }}" rows="{{ type == 'yaml' ? 6 : 4 }}">{{ (value is iterable ? value|json_encode : value)|default('') }}</textarea>
+                <textarea class="form-control{% if type == 'yaml' %} admin-code{% endif %}" id="{{ controlId }}" name="{{ name }}" rows="{{ type == 'yaml' ? 6 : 4 }}">{{ (value is iterable ? value|json_encode : value)|default('') }}</textarea>
             {% elseif type == 'multitext' %}
                 {% set values = value is iterable ? value : [] %}
                 <div class="admin-list" data-admin-list>
                     {% for item in values %}
                         <div class="admin-repeat admin-inline">
-                            <input class="form-control" type="text" name="{{ name }}[]" value="{{ item }}">
+                            <input class="form-control" type="text" name="{{ name }}[]" value="{{ item }}" aria-label="{{ field.label|default(key) }}">
                             {{ _self.remove('') }}
                         </div>
                     {% endfor %}
                     <template data-admin-template>
                         <div class="admin-repeat admin-inline">
-                            <input class="form-control" type="text" name="{{ name }}[]" value="">
+                            <input class="form-control" type="text" name="{{ name }}[]" value="" aria-label="{{ field.label|default(key) }}">
                             {{ _self.remove('') }}
                         </div>
                     </template>
@@ -93,7 +94,7 @@
                 {{ _self.hidden(name, value) }}
                 <span class="form-control-plaintext admin-readonly">{{ value is iterable ? value|json_encode : value }}</span>
             {% else %}
-                <input class="form-control" type="text" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}">
+                <input class="form-control" type="text" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}">
             {% endif %}
             {% if field.hint is defined and field.hint != '' %}
                 <div class="form-text admin-hint">{{ field.hint }}</div>
@@ -113,7 +114,8 @@
         {% endfor %}
         {% if members is not empty %}
             <fieldset class="admin-fieldset card mb-3">
-                <legend class="card-header admin-fieldset-legend">{{ group }}</legend>
+                <legend class="visually-hidden">{{ group }}</legend>
+                <div class="card-header"><h2 class="card-title">{{ group }}</h2></div>
                 <div class="card-body">
                     {% for key, field in members %}
                         {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors) }}
@@ -127,13 +129,13 @@
         {% if field.group|default('') not in groups %}{% set others = others|merge({(key): field}) %}{% endif %}
     {% endfor %}
     {% if others is not empty %}
-        <fieldset class="admin-fieldset card mb-3">
+        <div class="card mb-3">
             <div class="card-body">
                 {% for key, field in others %}
                     {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors) }}
                 {% endfor %}
             </div>
-        </fieldset>
+        </div>
     {% endif %}
     {% if showRaw %}
         <pre class="admin-raw">{{ values|json_encode(constant('JSON_PRETTY_PRINT')) }}</pre>

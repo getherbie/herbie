@@ -2,7 +2,7 @@
 {% if size is defined and size %}{% set avatarClass = avatarClass ~ ' avatar-' ~ size %}{% endif %}
 {% set avatarLabel = label is defined ? label : '' %}
 {% if avatar is defined and avatar %}
-    <span class="{{ avatarClass }}" style="background-image: url({{ avatar }})" role="img"{% if avatarLabel %} title="{{ avatarLabel }}" aria-label="{{ avatarLabel }}"{% endif %}></span>
+    <span class="{{ avatarClass }}" style="background-image: url('{{ avatar|e }}')" role="img"{% if avatarLabel %} title="{{ avatarLabel }}" aria-label="{{ avatarLabel }}"{% endif %}></span>
 {% else %}
     <span class="{{ avatarClass }}"{% if avatarLabel %} title="{{ avatarLabel }}"{% endif %}>{{ initials is defined ? initials : '' }}</span>
 {% endif %}
