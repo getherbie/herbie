@@ -43,6 +43,7 @@ return [
 | `showRawData` | `false` | Show escaped raw values below the configured form fields. The 2.x name `show_raw_data` is accepted as an alias. |
 | `fields` | core page fields | Generic front matter fields; add site-specific ones per site. |
 | `layouts` | `default.twig` | Generic fallback; layout names and segments are site config. |
+| `types` | `page`, `navigation`, `search`, `rss`, `data`, `site` | Built-in page types; site config entries can add or override them. |
 | `data` | `[]` | Site-specific record fields per data file name. |
 | `mediaExtensions` | `png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip` | Comma separated upload whitelist. |
 | `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. |
@@ -57,11 +58,11 @@ Generic operational defaults and the core front matter fields live in
 `config.php`. Site-specific fields, concrete layout names/segments and data
 schemas belong in `site/config/main.php`. Plugin field definitions can stay
 generic while the site supplies the options: `pagelayout` reads its options
-from `layouts`, `mediaimage` from `@media`, and any field can override the
-plugin defaults with its own `items`. Page fields are keyed by front matter
-name and can be grouped:
+from `layouts`, `pagetype` from `types`, `mediaimage` from `@media`, and any
+field can override the plugin defaults with its own `items`. Page fields are
+keyed by front matter name and can be grouped:
 `text`, `textarea`, `date`, `checkbox`, `multitext`, `yaml`, `label`,
-`pagelayout`, `pageformat` and `mediaimage`. The `date` type renders the native
+`pagelayout`, `pagetype`, `pageformat` and `mediaimage`. The `date` type renders the native
 date picker and stores `YYYY-MM-DD`. Data files are lists of records; their fields are
 configured under `data.<file name without extension>.config` and additionally
 support `checkboxlist`, `radiolist`, `dropdownlist` and `matrix`. Each field
@@ -88,6 +89,9 @@ happens automatically.
         'layouts' => [
             'default.twig' => ['segments' => ['' => 'Content']],
             'landing.twig' => ['segments' => ['' => 'Content', 'boxes' => 'Boxes']],
+        ],
+        'types' => [
+            'recipe' => ['label' => 'Recipe'],
         ],
         'data' => [
             'menu' => ['config' => [
@@ -116,6 +120,14 @@ posted form without it gets `'' => 'Content'` added automatically. The layout
 file name is read-only when editing, and the segment rows can be added and
 removed in the browser.
 
+The **Types** page manages the `types` entries above. Each entry has a lowercase
+value and a label; the value is read-only when editing because it is stored in
+page front matter. Entries in `site/config/main.php` can reuse a built-in value,
+which overrides the plugin default. All entries populate the `type` dropdown in
+the page form under `Layout`. A stored value that is no longer managed stays
+selectable on that page until a different type is saved, so old pages are not
+silently changed.
+
 ## Routes
 
 With `niceUrls` disabled, all routes are prefixed with `index.php`.
@@ -139,6 +151,10 @@ With `niceUrls` disabled, all routes are prefixed with `index.php`.
 | `GET/POST /admin/layouts/new` | Add a layout |
 | `GET/POST /admin/layouts/edit?file=...` | Edit a layout |
 | `POST /admin/layouts/delete` | Delete a layout |
+| `GET /admin/types` | List configured page types |
+| `GET/POST /admin/types/new` | Add a page type |
+| `GET/POST /admin/types/edit?value=...` | Edit a page type |
+| `POST /admin/types/delete` | Delete a page type |
 | `GET /admin/users` | List configured users |
 | `GET/POST /admin/users/new` | Add a user |
 | `GET/POST /admin/users/edit?user=...` | Edit a user |
@@ -169,6 +185,11 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   The file must exist in the active theme or its parent, and at least one
   segment must be entered. An empty segment key is the default segment; it is
   added automatically when only named segments were entered.
+- **Types**: list, add, edit and remove page types in `plugins.admin.types`.
+  Each value is lowercase and read-only after creation; the label can be changed.
+  A site entry may reuse a built-in value and override its default label. The
+  values populate the `type` dropdown in the page form, and legacy values remain
+  selectable until the page is saved with a new type.
 - **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`, including first name, last name and avatar. The list and the sidebar user menu show a Tabler simple avatar or an initials placeholder.
   Each account stores a `password_hash()` value and a UI language; the language
   is applied at login and can still be changed for the current session. The

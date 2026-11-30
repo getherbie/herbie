@@ -61,6 +61,8 @@ return [
                 'default.twig' => ['segments' => ['' => 'Content']],
                 'doc.twig' => ['segments' => ['' => 'Content']],
             ],
+            // Page types managed in the admin panel; entries override plugin defaults with the same value.
+            'types' => [],
             'data' => [
                 'commands' => ['config' => [
                     'name' => ['label' => 'Name', 'type' => 'text'],

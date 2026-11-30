@@ -71,8 +71,15 @@ final class AdminPlugin extends AbstractPlugin
         'Matrix' => 'typeMatrix',
         'Label' => 'typeLabel',
         'Page layout' => 'typePageLayout',
+        'Page type' => 'typePageType',
         'Page format' => 'typePageFormat',
         'Media image' => 'typeMediaImage',
+        'Page' => 'typePage',
+        'Navigation' => 'typeNavigation',
+        'Search' => 'typeSearch',
+        'RSS' => 'typeRss',
+        'Data page' => 'typeData',
+        'Site page' => 'typeSite',
     ];
 
     private const array MESSAGE_KEYS = [
@@ -104,6 +111,9 @@ final class AdminPlugin extends AbstractPlugin
         'Layout file not found.' => 'layoutFileMissing',
         'Layout already exists.' => 'layoutExists',
         'Invalid layout segment.' => 'invalidSegment',
+        'Invalid page type.' => 'invalidPageType',
+        'Page type already exists.' => 'typeExists',
+        'Page type not found.' => 'typeNotFound',
         'Site config not found.' => 'siteConfigNotFound',
         'Site config section not found.' => 'siteConfigSectionMissing',
         'Site config section not closed.' => 'siteConfigSectionMissing',
@@ -180,6 +190,7 @@ final class AdminPlugin extends AbstractPlugin
     private ToolsService $tools;
     private FieldService $fields;
     private LayoutService $layoutService;
+    private PageTypeService $pageTypes;
     private bool $frontendBar;
     private string $activeSection = '';
     private Translator $translator;
@@ -211,6 +222,7 @@ final class AdminPlugin extends AbstractPlugin
         $this->data = new DataService($alias);
         $this->dataSchema = new DataSchemaService($alias);
         $this->layoutService = new LayoutService($alias, $config);
+        $this->pageTypes = new PageTypeService();
         $this->media = new MediaService($alias, $config);
         $this->tools = new ToolsService($cache, $this->data, $alias, $this->config);
         // "show_raw_data" is the name used by the 2.x admin config.
@@ -221,6 +233,7 @@ final class AdminPlugin extends AbstractPlugin
             $config->getAsArray('plugins.admin.layouts'),
             $config->getAsArray('plugins.admin.data'),
             $showRawData,
+            $config->getAsArray('plugins.admin.types'),
         );
         $this->frontendBar = $config->getAsBool('plugins.admin.frontendBar', true);
     }
@@ -377,6 +390,7 @@ final class AdminPlugin extends AbstractPlugin
             'pages' => '<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/>',
             'fields' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
             'layout' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+            'types' => '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="3"/>',
             'data' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
             'media' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
             'tools' => '<path d="M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4"/><path d="M14.5 5.5l4 4"/><path d="M12 8l-5 -5l-4 4l5 5"/><path d="M7 8l-1.5 1.5"/><path d="M16 12l5 5l-4 4l-5 -5"/><path d="M16 17l-1.5 1.5"/>',
@@ -476,6 +490,7 @@ final class AdminPlugin extends AbstractPlugin
             'pages' => $this->pagesAction($request, $segments[1] ?? 'index'),
             'fields' => $this->fieldsAction($request, $segments[1] ?? 'index'),
             'layouts' => $this->layoutsAction($request, $segments[1] ?? 'index'),
+            'types' => $this->typesAction($request, $segments[1] ?? 'index'),
             'users' => $this->usersAction($request, $segments[1] ?? 'index'),
             'data' => $this->dataAction($request, $segments[1] ?? 'index'),
             'media' => $this->mediaAction($request, $segments[1] ?? 'index'),
@@ -868,6 +883,142 @@ final class AdminPlugin extends AbstractPlugin
         return $this->redirect('layouts/index');
     }
 
+    private function typesAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->typesIndex(),
+            'new' => $this->typeForm($request, ''),
+            'edit' => $this->typeForm($request, $this->typeValue($request)),
+            'delete' => $this->typeDelete($request),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function typesIndex(): ResponseInterface
+    {
+        $types = [];
+        foreach ($this->dataSchema->pageTypes() as $value => $type) {
+            if (!is_array($type)) {
+                continue;
+            }
+            $types[] = [
+                'value' => (string)$value,
+                'label' => is_scalar($type['label'] ?? null) ? (string)$type['label'] : (string)$value,
+            ];
+        }
+        return $this->render('types/index.twig', ['types' => $types]);
+    }
+
+    private function typeValue(ServerRequestInterface $request): string
+    {
+        return trim((string)($this->query($request)['value'] ?? $this->body($request)['value'] ?? ''));
+    }
+
+    /**
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function typeFormContext(
+        string $value,
+        string $label,
+        array $errors,
+        string $action,
+        string $heading,
+        bool $editing,
+    ): array {
+        return [
+            'value' => $value,
+            'label' => $label,
+            'errors' => $errors,
+            'formAction' => $action,
+            'heading' => $heading,
+            'editing' => $editing,
+        ];
+    }
+
+    private function typeForm(ServerRequestInterface $request, string $value): ResponseInterface
+    {
+        $editing = $value !== '';
+        $types = $this->dataSchema->pageTypes();
+        if ($editing && (!isset($types[$value]) || !is_array($types[$value]))) {
+            return $this->error($this->translate('typeNotFound'), 404);
+        }
+        $action = $this->url($editing ? 'types/edit' : 'types/new');
+        if ($editing) {
+            $action .= '?value=' . urlencode($value);
+        }
+        $heading = $this->translate($editing ? 'editType' : 'addType');
+        if ($request->getMethod() === 'GET') {
+            $label = $editing
+                ? $this->translateLabel(is_scalar($types[$value]['label'] ?? null)
+                    ? (string)$types[$value]['label']
+                    : $value)
+                : '';
+            return $this->render('types/form.twig', $this->typeFormContext(
+                $value,
+                $label,
+                [],
+                $action,
+                $heading,
+                $editing,
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        try {
+            [$postedValue, $type] = $this->pageTypes->type($body);
+            if ($editing && $postedValue !== $value) {
+                throw new InvalidArgumentException('Invalid page type.');
+            }
+            if (!$editing && array_key_exists($postedValue, $types)) {
+                throw new InvalidArgumentException('Page type already exists.');
+            }
+            if ($editing) {
+                if (!$this->dataSchema->updatePageType($value, $type)) {
+                    throw new RuntimeException('Site config section not found.');
+                }
+            } else {
+                $this->dataSchema->savePageType($postedValue, $type);
+            }
+        } catch (Throwable $e) {
+            return $this->render('types/form.twig', $this->typeFormContext(
+                $editing ? $value : (string)($body['value'] ?? ''),
+                (string)($body['label'] ?? ''),
+                $this->typeErrors($e),
+                $action,
+                $heading,
+                $editing,
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate('typeSaved'));
+        return $this->redirect('types/index');
+    }
+
+    /** @return array<string, string> */
+    private function typeErrors(Throwable $e): array
+    {
+        $key = match ($e->getMessage()) {
+            'Invalid page type.', 'Page type already exists.' => 'value',
+            default => 'common',
+        };
+        return [$key => $this->translateException($e)];
+    }
+
+    private function typeDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $value = $this->typeValue($request);
+        if ($value === '' || !$this->dataSchema->removePageType($value)) {
+            return $this->error($this->translate('typeNotFound'), 404);
+        }
+        $this->session->flash('success', $this->translate('typeDeleted'));
+        return $this->redirect('types/index');
+    }
+
     private function usersAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
@@ -1197,7 +1348,16 @@ final class AdminPlugin extends AbstractPlugin
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
-        $values = $this->pageFormValues($this->body($request));
+        $body = $this->body($request);
+        $legacyType = null;
+        $postedType = is_array($body['data'] ?? null) ? ($body['data']['type'] ?? null) : null;
+        if (!$isNew && is_string($postedType) && $postedType !== '') {
+            $original = $this->pageValues($id);
+            if ($original !== null && ($original['data']['type'] ?? null) === $postedType) {
+                $legacyType = $postedType;
+            }
+        }
+        $values = $this->pageFormValues($body, $legacyType);
         if (!$isNew && $this->pages->find($id) === null) {
             return $this->error($this->translate('pageNotFound'), 404);
         }
@@ -1245,12 +1405,13 @@ final class AdminPlugin extends AbstractPlugin
      */
     private function pageContext(array $values, string $id, array $errors, bool $isNew): array
     {
+        $type = $values['data']['type'] ?? null;
         return [
             'values' => $values,
             'id' => $id,
             'errors' => $errors,
             'action' => $this->url($isNew ? 'pages/new' : 'pages/edit'),
-            'fields' => $this->fieldDefinitions(),
+            'fields' => $this->fieldDefinitions(is_string($type) ? $type : null),
             'fieldGroups' => $this->groupLabels(),
             'showRawData' => $this->fields->showRawData(),
         ];
@@ -1396,15 +1557,19 @@ final class AdminPlugin extends AbstractPlugin
         return $values;
     }
 
-    /** @param array<string, mixed> $body */
-    private function pageFormValues(array $body): array
+    /**
+     * @param array<string, mixed> $body
+     * @param string|null $legacyType A stored type that is no longer managed.
+     * @return array<string, mixed>
+     */
+    private function pageFormValues(array $body, ?string $legacyType = null): array
     {
         $values = $this->emptyPageValues();
         $values['id'] = is_string($body['id'] ?? null) ? $body['id'] : '';
         $values['parent'] = is_string($body['parent'] ?? null) ? $body['parent'] : '';
         $values['filename'] = is_string($body['filename'] ?? null) ? $body['filename'] : '';
         $postedData = is_array($body['data'] ?? null) ? $body['data'] : [];
-        $values['data'] = $this->fields->values($this->fieldDefinitions(), $postedData);
+        $values['data'] = $this->fields->values($this->fieldDefinitions($legacyType), $postedData);
         $values['unconfigured'] = $this->decodeMap($body['unconfigured'] ?? []);
         $postedSegments = is_array($body['segments'] ?? null) ? $body['segments'] : [];
         foreach ($postedSegments as $key => $segment) {
@@ -1457,9 +1622,17 @@ final class AdminPlugin extends AbstractPlugin
     }
 
     /** @return array<string, array<string, mixed>> */
-    private function fieldDefinitions(): array
+    private function fieldDefinitions(?string $legacyType = null): array
     {
-        return $this->localizeFields($this->fields->withItems($this->fields->fields(), $this->imageFiles()));
+        $fields = $this->localizeFields($this->fields->withItems($this->fields->fields(), $this->imageFiles()));
+        if ($legacyType !== null && $legacyType !== '' && isset($fields['type']['resolvedItems'])) {
+            $items = is_array($fields['type']['resolvedItems']) ? $fields['type']['resolvedItems'] : [];
+            if (!array_key_exists($legacyType, $items)) {
+                $items[$legacyType] = $legacyType;
+                $fields['type']['resolvedItems'] = $items;
+            }
+        }
+        return $fields;
     }
 
     /** @return array<int, string> */
@@ -1980,7 +2153,7 @@ final class AdminPlugin extends AbstractPlugin
     private function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

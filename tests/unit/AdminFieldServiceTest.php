@@ -22,6 +22,7 @@ final class AdminFieldServiceTest extends Unit
                 'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
                 'hidden' => ['type' => 'checkbox', 'group' => 'General'],
                 'layout' => ['type' => 'pagelayout', 'group' => 'Layout'],
+                'type' => ['type' => 'pagetype', 'group' => 'Layout'],
                 'format' => ['type' => 'pageformat', 'group' => 'Layout'],
                 'image' => ['type' => 'mediaimage', 'group' => 'Media'],
                 'tags' => ['type' => 'multitext', 'group' => 'Tags'],
@@ -47,6 +48,10 @@ final class AdminFieldServiceTest extends Unit
                 ]],
             ],
             true,
+            [
+                'page' => ['label' => 'Page'],
+                'recipe' => ['label' => 'Recipe'],
+            ],
         );
     }
 
@@ -85,6 +90,31 @@ final class AdminFieldServiceTest extends Unit
         $this->assertArrayHasKey('markdown', $fields['format']['resolvedItems']);
         $this->assertArrayHasKey('rst', $fields['format']['resolvedItems']);
         $this->assertSame(['', 'hero.png'], array_values($fields['image']['resolvedItems']));
+    }
+
+    /**
+     * @covers ::withItems
+     * @covers ::values
+     */
+    public function testPageTypeUsesConfiguredOptions(): void
+    {
+        $fields = $this->service->withItems($this->service->fields());
+
+        $this->assertSame(
+            ['' => '[Default]', 'page' => 'Page', 'recipe' => 'Recipe'],
+            $fields['type']['resolvedItems'],
+        );
+        $this->assertSame('recipe', $this->service->values($fields, ['type' => 'recipe'])['type']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testValuesRejectUnknownPageType(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for field "type".');
+        $this->service->values($this->service->withItems($this->service->fields()), ['type' => 'unknown']);
     }
 
     /**

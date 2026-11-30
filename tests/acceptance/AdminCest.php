@@ -214,6 +214,7 @@ final class AdminCest
             'data[title]' => $title,
             'data[date]' => '2026-11-30',
             'data[layout]' => 'default.twig',
+            'data[type]' => 'page',
             'data[image]' => 'tulpen.jpg',
             'filename' => self::PAGE,
             'parent' => '',
@@ -228,6 +229,7 @@ final class AdminCest
         Assert::assertSame($title, $stored['title'] ?? null);
         Assert::assertSame('2026-11-30', $stored['date'] ?? null);
         Assert::assertSame('default.twig', $stored['layout'] ?? null);
+        Assert::assertSame('page', $stored['type'] ?? null);
         Assert::assertSame('tulpen.jpg', $stored['image'] ?? null);
         Assert::assertSame(false, $stored['hidden'] ?? null);
 
@@ -240,6 +242,8 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInField('input[name="data[title]"]', $title);
         $I->seeElement('form.admin-form .admin-field[data-type="date"] input[type="date"][name="data[date]"]');
+        $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
+        $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
         $I->seeInField('input[name="data[date]"]', '2026-11-30');
         $I->seeElement('img.admin-preview');
         $I->seeInField('input[name="unconfigured[custom]"]', '42');
@@ -251,6 +255,7 @@ final class AdminCest
             'data[title]' => 'Updated title',
             'data[date]' => '2026-12-01',
             'data[layout]' => 'default.twig',
+            'data[type]' => 'page',
             'segments[default][content]' => "Updated content\n",
             'unconfigured[custom]' => '42',
         ]);
@@ -951,6 +956,153 @@ final class AdminCest
         $I->see('Layout wurde entfernt.', '.alert-success');
         $config = require $this->configPath;
         Assert::assertArrayNotHasKey('error.twig', $config['plugins']['admin']['layouts'] ?? []);
+    }
+
+    public function testTypesManagement(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/types');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typen', 'h1.page-title');
+        $I->seeElement('.admin-menu a.is-active');
+        $I->see('Keine Typen konfiguriert.', '.empty-title');
+        $I->see('Diese Typen erscheinen im Seitenformular unter Layout › Typ.', '.card-body');
+        $I->seeElement('a[href*="types/new"]');
+
+        $I->amOnPage('/index.php/admin/types/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ hinzufügen', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->dontSeeElement('form.admin-form input[name="value"][readonly]');
+        $I->submitForm('form.admin-form', [
+            'value' => 'recipe',
+            'label' => 'Recipe',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame(['label' => 'Recipe'], $config['plugins']['admin']['types']['recipe'] ?? null);
+
+        $I->amOnPage('/index.php/admin/types');
+        $I->see('recipe', '.admin-types-table code');
+        $I->see('Recipe', '.admin-types-table');
+        $I->seeElement('.admin-types-table .admin-icon-cell svg.admin-icon');
+
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
+        $I->see('Recipe', 'select[name="data[type]"] option[value="recipe"]');
+        $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
+
+        $I->amOnPage('/index.php/admin/types/edit?value=recipe');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ bearbeiten', 'h1.page-title');
+        $I->seeElement('form.admin-form input[name="value"][readonly].admin-readonly[aria-readonly="true"]');
+        $I->see('Der Wert kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
+        $I->seeInField('input[name="value"]', 'recipe');
+        $I->submitForm('form.admin-form', [
+            'value' => 'recipe',
+            'label' => 'Recipes',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame('Recipes', $config['plugins']['admin']['types']['recipe']['label'] ?? null);
+
+        $I->amOnPage('/index.php/admin/types/new');
+        $I->submitForm('form.admin-form', [
+            'value' => 'page',
+            'label' => 'Eigene Seite',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ wurde gespeichert.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertSame(['label' => 'Eigene Seite'], $config['plugins']['admin']['types']['page'] ?? null);
+
+        $I->amOnPage('/index.php/admin/types');
+        $I->see('page', '.admin-types-table code');
+        $I->see('Eigene Seite', '.admin-types-table');
+
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->see('Eigene Seite', 'select[name="data[type]"] option[value="page"]');
+
+        $I->amOnPage('/index.php/admin/types/edit?value=page');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', [
+            'value' => 'page',
+            'label' => 'Angepasste Seite',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $config = require $this->configPath;
+        Assert::assertSame('Angepasste Seite', $config['plugins']['admin']['types']['page']['label'] ?? null);
+
+        $I->amOnPage('/index.php/admin/types');
+        $I->submitForm($this->deleteForm('page', 'value'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ wurde entfernt.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
+
+        $I->amOnPage('/index.php/admin/types/edit?value=missing');
+        $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
+
+        $I->amOnPage('/index.php/admin/types/new');
+        $I->submitForm('form.admin-form', [
+            'value' => 'recipe',
+            'label' => 'Duplicate',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ein Typ mit diesem Wert existiert bereits.', '.admin-field-error');
+
+        $I->amOnPage('/index.php/admin/types/new');
+        $I->submitForm('form.admin-form', [
+            'value' => 'Bad Value',
+            'label' => 'Invalid',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Seitentyp.', '.admin-field-error');
+
+        $I->sendAjaxPostRequest('/index.php/admin/types/new', [
+            'value' => 'post',
+            'label' => 'Post',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+
+        $I->amOnPage('/index.php/admin/types');
+        $I->submitForm($this->deleteForm('recipe', 'value'), []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ wurde entfernt.', '.alert-success');
+        $config = require $this->configPath;
+        Assert::assertArrayNotHasKey('recipe', $config['plugins']['admin']['types'] ?? []);
+        Assert::assertArrayNotHasKey('page', $config['plugins']['admin']['types'] ?? []);
+    }
+
+    public function testPageKeepsUnmanagedTypeValue(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        file_put_contents(
+            $this->pagePath,
+            "---\ntitle: Legacy page\ntype: legacy_type\n---\nLegacy content\n",
+        );
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('form.admin-form select[name="data[type]"]');
+        $I->seeElement('select[name="data[type]"] option[value="legacy_type"][selected]');
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+            'filename' => self::PAGE,
+            'data[title]' => 'Legacy page',
+            'data[type]' => 'legacy_type',
+            'segments[default][content]' => "Legacy content\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde gespeichert.', '.alert-success');
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
+        Assert::assertSame('legacy_type', Yaml::parse($yaml)['type'] ?? null);
     }
 
     public function testUsersManagement(AcceptanceTester $I): void

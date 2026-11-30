@@ -22,6 +22,10 @@ final class AdminConfigTest extends Unit
         Assert::assertArrayHasKey('format', $fields);
         Assert::assertSame('pageformat', $fields['format']['type'] ?? null);
         Assert::assertArrayNotHasKey('items', $fields['format'] ?? []);
+        Assert::assertArrayHasKey('type', $fields);
+        Assert::assertSame('pagetype', $fields['type']['type'] ?? null);
+        Assert::assertArrayHasKey('page', $config['types'] ?? []);
+        Assert::assertArrayNotHasKey('items', $fields['type'] ?? []);
         Assert::assertArrayNotHasKey('image', $fields);
         Assert::assertSame([], $config['data'] ?? null);
     }
@@ -36,6 +40,7 @@ final class AdminConfigTest extends Unit
         Assert::assertArrayNotHasKey('title', $admin['fields'] ?? []);
         Assert::assertSame('mediaimage', $admin['fields']['image']['type'] ?? null);
         Assert::assertArrayHasKey('doc.twig', $admin['layouts'] ?? []);
+        Assert::assertSame([], $admin['types'] ?? null);
         Assert::assertArrayHasKey('status', $admin['data']['plugins']['config'] ?? []);
     }
 }

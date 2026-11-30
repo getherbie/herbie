@@ -26,7 +26,7 @@ return [
         'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'group' => 'General'],
         'hidden' => ['label' => 'Hide in menus', 'type' => 'checkbox', 'group' => 'General'],
         'layout' => ['label' => 'Layout', 'type' => 'pagelayout', 'group' => 'Layout'],
-        'type' => ['label' => 'Type', 'type' => 'text', 'group' => 'Layout'],
+        'type' => ['label' => 'Type', 'type' => 'pagetype', 'group' => 'Layout'],
         'format' => ['label' => 'Format', 'type' => 'pageformat', 'group' => 'Layout'],
         'keep_extension' => ['label' => 'Keep extension', 'type' => 'checkbox', 'group' => 'Layout'],
         'content_type' => ['label' => 'Content type', 'type' => 'text', 'group' => 'Layout'],
@@ -38,6 +38,15 @@ return [
     // Generic fallback; concrete layout names and segments are site knowledge.
     'layouts' => [
         'default.twig' => ['segments' => ['' => 'Content']],
+    ],
+    // Built-in page types; site/config/main.php can add or override entries here.
+    'types' => [
+        'page' => ['label' => 'Page'],
+        'navigation' => ['label' => 'Navigation'],
+        'search' => ['label' => 'Search'],
+        'rss' => ['label' => 'RSS'],
+        'data' => ['label' => 'Data page'],
+        'site' => ['label' => 'Site page'],
     ],
     // Site-specific record schemas, keyed by data file name without extension.
     'data' => [],

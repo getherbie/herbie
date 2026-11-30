@@ -18,6 +18,12 @@
             <span class="nav-link-title">{{ admin_t('navLayouts') }}</span>
         </a>
     </li>
+    <li class="nav-item{% if active == 'types' %} active{% endif %}">
+        <a class="nav-link{% if active == 'types' %} is-active{% endif %}" href="{{ urls.types_index }}">
+            <span class="nav-link-icon">{{ admin_icon('types') }}</span>
+            <span class="nav-link-title">{{ admin_t('navTypes') }}</span>
+        </a>
+    </li>
     <li class="nav-item{% if active == 'users' %} active{% endif %}">
         <a class="nav-link{% if active == 'users' %} is-active{% endif %}" href="{{ urls.users_index }}">
             <span class="nav-link-icon">{{ admin_icon('user') }}</span>

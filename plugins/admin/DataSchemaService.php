@@ -168,6 +168,12 @@ final class DataSchemaService
         return $this->sectionEntries('layouts');
     }
 
+    /** @return array<string, array<string, mixed>> */
+    public function pageTypes(): array
+    {
+        return $this->sectionEntries('types');
+    }
+
     /** @param array<string, mixed> $field */
     public function savePageField(string $key, array $field): void
     {
@@ -183,6 +189,12 @@ final class DataSchemaService
         $this->saveSectionEntry('layouts', $file, $layout, 'Layout already exists.');
     }
 
+    /** @param array{label: string} $type */
+    public function savePageType(string $value, array $type): void
+    {
+        $this->saveSectionEntry('types', $value, $type, 'Page type already exists.');
+    }
+
     /** @param array<string, mixed> $field */
     public function updatePageField(string $key, array $field): bool
     {
@@ -195,6 +207,12 @@ final class DataSchemaService
         return $this->updateSectionEntry('layouts', $file, $layout);
     }
 
+    /** @param array{label: string} $type */
+    public function updatePageType(string $value, array $type): bool
+    {
+        return $this->updateSectionEntry('types', $value, $type);
+    }
+
     public function removePageField(string $key): bool
     {
         return $this->removeSectionEntry('fields', $key);
@@ -203,6 +221,11 @@ final class DataSchemaService
     public function removeLayout(string $file): bool
     {
         return $this->removeSectionEntry('layouts', $file);
+    }
+
+    public function removePageType(string $value): bool
+    {
+        return $this->removeSectionEntry('types', $value);
     }
 
     /** @return array<string, array<string, mixed>> */

@@ -51,13 +51,14 @@ written to `site/config/main.php` and takes effect on the next request.
 
 Page and data forms are schema-driven. `plugins/admin/config.php` holds
 generic defaults and the core front matter fields; `site/config/main.php` adds
-site-specific fields, concrete layout names/segments and record schemas for
-data files. A plugin field can stay generic while the site supplies its
-options: `pagelayout` uses the configured `layouts`, `mediaimage` uses `@media`,
-and any field can override the defaults with `items`. Field types are
+site-specific fields, concrete layout names/segments, page type options and
+record schemas for data files. A plugin field can stay generic while the site
+supplies its options: `pagelayout` uses the configured `layouts`, `pagetype` uses
+`types`, `mediaimage` uses `@media`, and any field can override the defaults
+with `items`. Field types are
 `text`, `textarea`, `date`, `checkbox`, `checkboxlist`, `radiolist`,
 `dropdownlist`, `multitext`, `matrix`, `yaml`, `label`, `pagelayout`,
-`pageformat` and `mediaimage`. The `date` type uses the native date picker and
+`pagetype`, `pageformat` and `mediaimage`. The `date` type uses the native date picker and
 stores `YYYY-MM-DD`. Unconfigured keys are kept unchanged and data
 files without a configuration remain raw YAML editors. Schema entries without
 a data file are listed on the data page; there you can edit the schema, create
@@ -66,7 +67,13 @@ added, edited and removed on the Page fields page; they are written to
 `site/config/main.php` and appear in every page form. Layouts are managed on
 their own page: a layout must have a file in the active theme (or its parent)
 and at least one segment. An empty segment key is the default segment and is
-added automatically when only named segments were entered.
+added automatically when only named segments were entered. Page types are
+managed on their own page and written to `site/config/main.php`. Each type has a
+lowercase value and a label, and the values populate the `type` dropdown in the
+page form. A site entry may reuse a built-in value from
+`plugins/admin/config.php` and override it. A stored value that is no longer
+managed stays selectable until the page is saved with another type, so old pages
+are not silently changed.
 
 ## Using the admin area
 
@@ -74,14 +81,14 @@ Open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled)
 and sign in. The dashboard shows counts for pages, data files and media, quick
 actions for a new page, media, cache clearing and password change, the five most
 recently edited pages or data files, and system information (Herbie/PHP version,
-active plugins, cache sizes and writable paths). It links to seven areas:
+active plugins, cache sizes and writable paths). It links to eight areas:
 
 - **Pages** lists the page tree with breadcrumbs and lets you create, edit,
   move/rename and delete pages. Front matter fields are rendered according to
   their configured types, and the layout decides which content segments are
   edited. Moving or renaming a page is a separate form reachable from the edit
   view.
-- **Page fields** lists the generic fields from `site/config/main.php` and
+- **Page fields** lists the site-specific fields from `site/config/main.php` and
   offers separate create and edit views; deletion happens from the list.
   They appear on every page form; the generic core fields stay in
   `plugins/admin/config.php`. The key is editable on creation and read-only
@@ -90,6 +97,12 @@ active plugins, cache sizes and writable paths). It links to seven areas:
   create and edit views; deletion happens from the list. The layout file must
   exist in the theme, at least one segment is required, and an empty segment key
   denotes the default content. The file name is read-only when editing.
+- **Types** lists page types from `site/config/main.php` and offers separate
+   create and edit views; deletion happens from the list. The value is lowercase
+   and read-only when editing. A built-in value from `plugins/admin/config.php`
+   may be reused to override its label. The dropdown in the page form uses the
+   labels. Legacy values remain selectable on their page until it is saved with
+   a different type.
 - **Users** manages accounts from `site/config/main.php`. Each user has a
   password hash and a language; the user name is read-only on edit, leaving the
   password empty keeps the stored hash, and the current or last user cannot be

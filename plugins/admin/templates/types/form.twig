@@ -1,0 +1,45 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ heading }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col"><h1 class="page-title">{{ heading }}</h1></div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.types_index }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-header"><h2 class="card-title">{{ heading }}</h2></div>
+        <div class="card-body">
+            <form method="post" action="{{ formAction }}" class="admin-form">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-type-value">{{ admin_t('typeValue') }}</label>
+                        <input class="form-control{% if editing %} admin-readonly{% endif %}" id="admin-type-value" type="text" name="value" value="{{ value }}" required{% if editing %} readonly aria-readonly="true"{% endif %}>
+                        {% if editing %}<div class="admin-hint">{{ admin_t('typeValueReadonly') }}</div>{% endif %}
+                        {% if errors.value is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.value }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-type-label">{{ admin_t('typeLabel') }}</label>
+                        <input class="form-control" id="admin-type-label" type="text" name="label" value="{{ label }}" required>
+                        {% if errors.label is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.label }}</div>{% endif %}
+                    </div>
+                </div>
+                {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
+                <div class="admin-actions mt-4">
+                    <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.types_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

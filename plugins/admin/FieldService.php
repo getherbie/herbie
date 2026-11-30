@@ -11,7 +11,7 @@ use Symfony\Component\Yaml\Yaml;
 use Throwable;
 
 /**
- * Typed form fields configured under plugins.admin.fields/layouts/data.
+ * Typed form fields configured under plugins.admin.fields/layouts/types/data.
  */
 final class FieldService
 {
@@ -25,6 +25,7 @@ final class FieldService
         'yaml' => 'YAML',
         'label' => 'Label',
         'pagelayout' => 'Page layout',
+        'pagetype' => 'Page type',
         'pageformat' => 'Page format',
         'mediaimage' => 'Media image',
     ];
@@ -36,12 +37,14 @@ final class FieldService
      * @param array<string, mixed> $fields
      * @param array<string, mixed> $layouts
      * @param array<string, mixed> $data
+     * @param array<string, mixed> $types
      */
     public function __construct(
         private readonly array $fields,
         private readonly array $layouts,
         private readonly array $data,
         private readonly bool $showRawData = false,
+        private readonly array $types = [],
     ) {}
 
     /** @return array<string, mixed> */
@@ -54,6 +57,12 @@ final class FieldService
     public function layouts(): array
     {
         return $this->layouts;
+    }
+
+    /** @return array<string, mixed> */
+    public function types(): array
+    {
+        return $this->types;
     }
 
     public function showRawData(): bool
@@ -203,6 +212,14 @@ final class FieldService
             }
             return $items;
         }
+        if ($type === 'pagetype') {
+            $items = ['' => '[Default]'];
+            foreach ($this->types as $value => $definition) {
+                $label = is_array($definition) ? ($definition['label'] ?? $value) : $definition;
+                $items[(string)$value] = is_scalar($label) ? (string)$label : (string)$value;
+            }
+            return $items;
+        }
         if ($type === 'pageformat') {
             return [
                 '' => '[Default]',
@@ -232,6 +249,7 @@ final class FieldService
             case 'radiolist':
             case 'dropdownlist':
             case 'pagelayout':
+            case 'pagetype':
             case 'pageformat':
             case 'mediaimage':
                 return $this->selection($posted, $field, $key);

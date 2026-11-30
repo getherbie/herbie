@@ -396,6 +396,15 @@ html.admin-html[data-bs-theme='light'] input.admin-readonly:focus {
     background-color: var(--tblr-gray-200, var(--tblr-light));
 }
 
+/* The native file button keeps Tabler's gray in dark mode; align it with our form controls. */
+html.admin-html[data-bs-theme='dark'] .form-control::file-selector-button,
+html.admin-html[data-bs-theme='dark'] .form-control:hover::file-selector-button,
+html.admin-html[data-bs-theme='dark'] .form-control:focus::file-selector-button {
+    background-color: var(--tblr-bg-surface-secondary, var(--tblr-light));
+    border-color: var(--tblr-border-color);
+    color: var(--tblr-body-color);
+}
+
 .admin-preview {
     display: block;
     max-height: 100px;

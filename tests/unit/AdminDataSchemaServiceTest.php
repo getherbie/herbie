@@ -490,4 +490,58 @@ PHP);
         $this->assertFalse($this->service->removeLayout('default.twig'));
     }
 
+    /**
+     * @covers ::pageTypes
+     */
+    public function testPageTypesReturnsEmptyListWithoutSection(): void
+    {
+        $this->assertSame([], $this->service->pageTypes());
+    }
+
+    /**
+     * @covers ::pageTypes
+     * @covers ::savePageType
+     */
+    public function testSavePageTypeCreatesSectionAndKeepsSiteConfig(): void
+    {
+        $type = ['label' => 'Recipe'];
+        $this->service->savePageType('recipe', $type);
+
+        $config = require $this->configPath;
+        $this->assertSame($type, $config['plugins']['admin']['types']['recipe']);
+        $this->assertSame(['recipe' => $type], $this->service->pageTypes());
+        $this->assertSame('de', $config['language']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
+    }
+
+    /**
+     * @covers ::savePageType
+     */
+    public function testSavePageTypeRejectsDuplicateValue(): void
+    {
+        $this->service->savePageType('recipe', ['label' => 'Recipe']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Page type already exists.');
+        $this->service->savePageType('recipe', ['label' => 'Another recipe']);
+    }
+
+    /**
+     * @covers ::updatePageType
+     * @covers ::removePageType
+     */
+    public function testPageTypeCanBeUpdatedAndRemoved(): void
+    {
+        $this->service->savePageType('recipe', ['label' => 'Recipe']);
+
+        $this->assertTrue($this->service->updatePageType('recipe', ['label' => 'Recipes']));
+        $this->assertSame(['recipe' => ['label' => 'Recipes']], $this->service->pageTypes());
+        $this->assertFalse($this->service->updatePageType('missing', ['label' => 'Missing']));
+
+        $this->assertTrue($this->service->removePageType('recipe'));
+        $this->assertSame([], $this->service->pageTypes());
+        $this->assertFalse($this->service->removePageType('recipe'));
+    }
+
 }
