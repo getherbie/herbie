@@ -74,6 +74,19 @@ html.admin-html[data-bs-theme='dark'] .text-secondary {
     white-space: nowrap;
 }
 
+/* Dashboard quick access: identical button boxes and identical gaps. */
+.admin-quick-access .card-body > form {
+    display: flex;
+}
+
+.admin-quick-access .card-body > a.btn,
+.admin-quick-access .card-body > form > button.btn {
+    display: flex;
+    justify-content: flex-start;
+    min-height: 2.5rem;
+    white-space: nowrap;
+}
+
 /* Tabler renders 16px icons in small buttons; match it for our inline SVGs. */
 .btn-sm .admin-icon {
     width: 1rem;
@@ -193,6 +206,21 @@ html.admin-html[data-bs-theme='dark'] .text-secondary {
 .admin-table td {
     vertical-align: middle;
     white-space: nowrap;
+}
+
+.admin-users-table {
+    min-width: 34rem;
+    table-layout: auto;
+}
+
+.admin-users-table th:first-child,
+.admin-users-table td:first-child {
+    width: 5rem;
+}
+
+.admin-users-table th:last-child,
+.admin-users-table td:last-child {
+    width: 12rem;
 }
 
 .admin-pages-table th:nth-child(1),
@@ -351,6 +379,21 @@ input.admin-readonly {
     background-color: var(--tblr-bg-surface-secondary, var(--tblr-light));
     font-size: 1rem;
     cursor: not-allowed;
+}
+
+html.admin-html[data-bs-theme='light'] input.admin-readonly {
+    background-color: var(--tblr-gray-200, var(--tblr-light));
+}
+
+/* Tabler's .form-control:focus would flip a readonly field back to editable colors. */
+input.admin-readonly:focus {
+    color: var(--tblr-muted);
+    background-color: var(--tblr-bg-surface-secondary, var(--tblr-light));
+    border-color: var(--tblr-border-color);
+}
+
+html.admin-html[data-bs-theme='light'] input.admin-readonly:focus {
+    background-color: var(--tblr-gray-200, var(--tblr-light));
 }
 
 .admin-preview {

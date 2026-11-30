@@ -6,6 +6,7 @@ namespace herbie\plugins\admin;
 
 use herbie\AbstractPlugin;
 use herbie\Alias;
+use herbie\Application;
 use herbie\Cache;
 use herbie\Config;
 use herbie\events\LayoutRenderedEvent;
@@ -137,6 +138,7 @@ final class AdminPlugin extends AbstractPlugin
         'Page id points outside of the page root.' => 'pageIdOutsideRoot',
         'Invalid segment name or content.' => 'invalidSegment',
         'Invalid user name.' => 'invalidUserName',
+        'Invalid avatar.' => 'invalidAvatar',
         'Invalid password hash.' => 'invalidPasswordHash',
         'User already exists.' => 'userExists',
         'User not found.' => 'userNotFound',
@@ -884,6 +886,11 @@ final class AdminPlugin extends AbstractPlugin
             $users[] = [
                 'user' => (string)$username,
                 'language' => $user['language'],
+                'firstName' => $user['firstName'],
+                'lastName' => $user['lastName'],
+                'displayName' => trim($user['firstName'] . ' ' . $user['lastName']),
+                'initials' => $this->userInitials($user, (string)$username),
+                'avatar' => $this->userAvatarUrl($user['avatar']),
             ];
         }
         return $this->render('users/index.twig', [
@@ -891,6 +898,34 @@ final class AdminPlugin extends AbstractPlugin
             'languages' => Languages::all(),
             'currentUser' => $this->session->user(),
         ]);
+    }
+
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string} $user */
+    private function userInitials(array $user, string $username): string
+    {
+        $initials = '';
+        if ($user['firstName'] !== '') {
+            $initials .= $user['firstName'][0];
+        }
+        if ($user['lastName'] !== '') {
+            $initials .= $user['lastName'][0];
+        }
+        if ($initials === '') {
+            $clean = preg_replace('~[^A-Za-z0-9]~', '', $username) ?? '';
+            $initials = substr($clean, 0, 2);
+        }
+        return strtoupper($initials);
+    }
+
+    private function userAvatarUrl(string $avatar): string
+    {
+        if ($avatar === '') {
+            return '';
+        }
+        if (preg_match('~^https?://~i', $avatar) === 1) {
+            return $avatar;
+        }
+        return $this->mediaUrl($avatar);
     }
 
     private function userFromRequest(ServerRequestInterface $request): string
@@ -915,11 +950,14 @@ final class AdminPlugin extends AbstractPlugin
         ];
     }
 
-    /** @param array{password: string, language: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string} $user */
     private function userFormRow(string $username, array $user): array
     {
         return [
             'user' => $username,
+            'firstName' => $user['firstName'],
+            'lastName' => $user['lastName'],
+            'avatar' => $user['avatar'],
             'language' => $user['language'],
         ];
     }
@@ -940,7 +978,13 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('users/form.twig', $this->userFormContext(
                 $editing
                     ? $this->userFormRow($username, $users[$username])
-                    : ['user' => '', 'language' => $this->session->language()],
+                    : [
+                        'user' => '',
+                        'firstName' => '',
+                        'lastName' => '',
+                        'avatar' => '',
+                        'language' => $this->session->language(),
+                    ],
                 [],
                 $action,
                 $heading,
@@ -967,7 +1011,13 @@ final class AdminPlugin extends AbstractPlugin
             }
         } catch (Throwable $e) {
             return $this->render('users/form.twig', $this->userFormContext(
-                ['user' => (string)($body['user'] ?? ''), 'language' => (string)($body['language'] ?? '')],
+                [
+                    'user' => (string)($body['user'] ?? ''),
+                    'firstName' => (string)($body['firstName'] ?? ''),
+                    'lastName' => (string)($body['lastName'] ?? ''),
+                    'avatar' => (string)($body['avatar'] ?? ''),
+                    'language' => (string)($body['language'] ?? ''),
+                ],
                 $this->userErrors($e),
                 $action,
                 $heading,
@@ -984,6 +1034,7 @@ final class AdminPlugin extends AbstractPlugin
         $key = match ($e->getMessage()) {
             'Invalid user name.', 'User already exists.' => 'user',
             'Unsupported language.' => 'language',
+            'Invalid avatar.' => 'avatar',
             'The new password must not be empty.' => 'password',
             'The new passwords do not match.' => 'confirmPassword',
             default => 'common',
@@ -1054,15 +1105,71 @@ final class AdminPlugin extends AbstractPlugin
     private function dashboard(): ResponseInterface
     {
         $media = $this->media->counts();
-        return $this->render('dashboard.twig', [
+        $recent = [];
+        foreach ($this->pages->recent(5) as $page) {
+            $recent[] = [
+                'label' => $page['title'],
+                'typeKey' => 'navPages',
+                'modified' => $page['modified'],
+                'url' => $this->url('pages/edit') . '?id=' . urlencode($page['id']),
+            ];
+        }
+        foreach ($this->data->recent(5) as $file) {
+            $recent[] = [
+                'label' => $file['name'],
+                'typeKey' => 'navData',
+                'modified' => $file['modified'],
+                'url' => $this->url('data/edit') . '?name=' . urlencode($file['name']),
+            ];
+        }
+        usort($recent, fn(array $a, array $b): int => $b['modified'] <=> $a['modified']);
+
+        return $this->render('dashboard.twig', array_replace([
             'stats' => [
                 'pages' => count($this->pages->all()),
                 'data' => count($this->data->all()),
                 'media' => $media['files'],
                 'folders' => $media['folders'],
             ],
-            'version' => self::VERSION,
-        ]);
+            'recent' => array_slice($recent, 0, 5),
+        ], $this->systemContext()));
+    }
+
+    /**
+     * @return array{
+     *     systemInfo: array<int, array{labelKey: string, value?: string, valueKey?: string}>,
+     *     cacheSizes: array<int, array{labelKey: string, value: string}>,
+     *     activePlugins: string
+     * }
+     */
+    private function systemContext(): array
+    {
+        $systemInfo = $this->tools->systemInfo(Application::VERSION_SEMVER);
+        $systemInfo[0]['labelKey'] = 'herbieVersion';
+        $sizes = $this->tools->cacheSizes();
+        $plugins = array_filter(array_map('trim', explode(',', $this->config->getAsString('enabledPlugins'))));
+
+        return [
+            'systemInfo' => $systemInfo,
+            'cacheSizes' => [
+                ['labelKey' => 'systemCache', 'value' => $this->formatBytes($sizes['system'])],
+                ['labelKey' => 'twigCache', 'value' => $this->formatBytes($sizes['twig'])],
+                ['labelKey' => 'imageCache', 'value' => $this->formatBytes($sizes['images'])],
+                ['labelKey' => 'webAssets', 'value' => $this->formatBytes($sizes['assets'])],
+            ],
+            'activePlugins' => implode(', ', $plugins),
+        ];
+    }
+
+    private function formatBytes(int $bytes): string
+    {
+        if ($bytes < 1024) {
+            return $bytes . ' B';
+        }
+        if ($bytes < 1048576) {
+            return (string)round($bytes / 1024) . ' KB';
+        }
+        return number_format($bytes / 1048576, 1, '.', '') . ' MB';
     }
 
     private function pagesAction(ServerRequestInterface $request, string $action): ResponseInterface
@@ -1255,6 +1362,7 @@ final class AdminPlugin extends AbstractPlugin
                 $values['data'][$key] = $data[$key];
             }
         }
+        $values['data'] = $this->fields->displayValues($configured, $values['data']);
         $known = ['title', 'menu_title', 'layout', 'type', 'date', 'redirect', 'hidden', 'format', 'path', 'modified', 'route', 'parent_route', 'id', 'parent_id', 'created', 'cached', 'twig'];
         foreach ($data as $key => $value) {
             if (!array_key_exists($key, $configured) && !in_array($key, $known, true)) {
@@ -1656,7 +1764,7 @@ final class AdminPlugin extends AbstractPlugin
         $records = [];
         foreach ($parsed as $record) {
             if (is_array($record)) {
-                $records[] = array_replace($empty, $record);
+                $records[] = $this->fields->displayValues($configured, array_replace($empty, $record));
             }
         }
         return $records;
@@ -1768,11 +1876,10 @@ final class AdminPlugin extends AbstractPlugin
     private function toolsAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         if ($action === 'index') {
-            return $this->render('tools/index.twig', [
+            return $this->render('tools/index.twig', array_replace([
                 'files' => $this->tools->yamlFiles(),
                 'allValue' => ToolsService::REFORMAT_ALL,
-                'systemInfo' => $this->tools->systemInfo(self::VERSION),
-            ]);
+            ], $this->systemContext()));
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
@@ -1819,9 +1926,15 @@ final class AdminPlugin extends AbstractPlugin
     private function render(string $template, array $context, int $status = 200): ResponseInterface
     {
         $flashes = $this->session->takeFlashes();
+        $username = $this->session->user();
+        $profile = $this->session->profile();
+        $displayName = trim($profile['firstName'] . ' ' . $profile['lastName']);
         $context = array_replace([
             'urls' => $this->urls(),
-            'user' => $this->session->user(),
+            'user' => $username,
+            'userAvatar' => $this->userAvatarUrl($profile['avatar']),
+            'userInitials' => $this->userInitials($profile, $username),
+            'userDisplayName' => $displayName,
             'csrfToken' => $this->session->csrfToken(),
             'active' => $this->activeSection,
             'adminLanguage' => $this->currentLanguage,

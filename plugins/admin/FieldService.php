@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin;
 
+use DateTimeImmutable;
+use DateTimeInterface;
 use InvalidArgumentException;
 use Symfony\Component\Yaml\Yaml;
 use Throwable;
@@ -17,6 +19,7 @@ final class FieldService
     public const array PAGE_TYPES = [
         'text' => 'Text',
         'textarea' => 'Textarea',
+        'date' => 'Date',
         'checkbox' => 'Checkbox',
         'multitext' => 'Multi text',
         'yaml' => 'YAML',
@@ -152,6 +155,24 @@ final class FieldService
     }
 
     /**
+     * Converts stored values to form values, e.g. YAML timestamps to Y-m-d.
+     *
+     * @param array<string, mixed> $fields
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    public function displayValues(array $fields, array $values): array
+    {
+        foreach ($fields as $key => $field) {
+            if (!is_array($field) || ($field['type'] ?? '') !== 'date' || !array_key_exists($key, $values)) {
+                continue;
+            }
+            $values[$key] = $this->displayDate($values[$key]);
+        }
+        return $values;
+    }
+
+    /**
      * Converts posted form values to their configured types.
      *
      * @param array<string, mixed> $fields
@@ -222,6 +243,8 @@ final class FieldService
                 return $this->yaml($posted, $key);
             case 'label':
                 return $this->decode($posted);
+            case 'date':
+                return $this->dateValue($posted, $key);
             default:
                 return is_scalar($posted) ? (string)$posted : '';
         }
@@ -288,6 +311,32 @@ final class FieldService
             }
         }
         return $rows;
+    }
+
+    private function displayDate(mixed $value): string
+    {
+        if ($value instanceof DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+        if (is_int($value)) {
+            return gmdate('Y-m-d', $value);
+        }
+        $value = is_scalar($value) ? trim((string)$value) : '';
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        return $date !== false && $date->format('Y-m-d') === $value ? $value : '';
+    }
+
+    private function dateValue(mixed $posted, string $key): string
+    {
+        $value = is_scalar($posted) ? trim((string)$posted) : '';
+        if ($value === '') {
+            return '';
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if ($date === false || $date->format('Y-m-d') !== $value) {
+            throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+        }
+        return $value;
     }
 
     private function yaml(mixed $posted, string $key): mixed

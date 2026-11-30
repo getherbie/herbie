@@ -138,6 +138,39 @@ final class AdminToolsServiceTest extends Unit
     }
 
     /**
+     * @covers ::cacheSizes
+     */
+    public function testCacheSizesSumsFileSizes(): void
+    {
+        file_put_contents($this->systemCacheDir . '/page.cache', '1234');
+        file_put_contents($this->twigCacheDir . '/compiled.php', '12345');
+        file_put_contents($this->imageCacheDir . '/thumb.jpg', '123456');
+        file_put_contents($this->assetsDir . '/app.css', '1234567');
+
+        $this->assertSame(
+            ['system' => 4, 'twig' => 5, 'images' => 6, 'assets' => 7],
+            $this->service->cacheSizes(),
+        );
+    }
+
+    /**
+     * @covers ::cacheSizes
+     */
+    public function testCacheSizesIgnoresInvalidImageCachePath(): void
+    {
+        $service = new ToolsService(
+            new Cache(new NullCache()),
+            new DataService($this->alias),
+            $this->alias,
+            new Config(['plugins' => ['imagine' => ['cachePath' => '../outside']]]),
+        );
+
+        $sizes = $service->cacheSizes();
+
+        $this->assertSame(0, $sizes['images']);
+    }
+
+    /**
      * @covers ::clear
      * @covers ::clearCache
      * @covers ::clearImageCache

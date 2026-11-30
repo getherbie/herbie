@@ -43,6 +43,8 @@
                 {% if type == 'mediaimage' and value is not empty %}
                     <img class="img-thumbnail admin-preview" src="{{ admin_media_url(value) }}" alt="{{ value }}" height="100">
                 {% endif %}
+            {% elseif type == 'date' %}
+                <input class="form-control" type="date" name="{{ name }}" value="{{ value|default('') }}">
             {% elseif type in ['textarea', 'yaml'] %}
                 <textarea class="form-control{% if type == 'yaml' %} admin-code{% endif %}" name="{{ name }}" rows="{{ type == 'yaml' ? 6 : 4 }}">{{ (value is iterable ? value|json_encode : value)|default('') }}</textarea>
             {% elseif type == 'multitext' %}

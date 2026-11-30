@@ -49,6 +49,23 @@ final class AdminDataServiceTest extends Unit
     }
 
     /**
+     * @covers ::recent
+     */
+    public function testRecentSortsFilesByModificationDate(): void
+    {
+        file_put_contents($this->dir . '/old.yml', 'old: 1');
+        file_put_contents($this->dir . '/new.yml', 'new: 1');
+        touch($this->dir . '/old.yml', time() - 3600);
+        touch($this->dir . '/new.yml', time());
+        clearstatcache(true);
+
+        $recent = $this->service->recent(5);
+
+        $this->assertSame(['new.yml', 'old.yml'], array_column($recent, 'name'));
+        $this->assertGreaterThan($recent[1]['modified'], $recent[0]['modified']);
+    }
+
+    /**
      * @covers ::create
      * @covers ::read
      */

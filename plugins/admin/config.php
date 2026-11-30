@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 return [
     // Required: map of usernames to password_hash() values or to
-    // ['password' => password_hash(...), 'language' => 'de|en|it|fr'].
+    // ['password' => password_hash(...), 'language' => 'de|en|it|fr',
+    //  'firstName' => ..., 'lastName' => ..., 'avatar' => ...].
+    // avatar is a media path or an absolute http(s) URL.
     'credentials' => [],
     // Admin language (de/en/it/fr). Empty follows the site language.
     'language' => '',
@@ -19,7 +21,7 @@ return [
     'fields' => [
         'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
         'menu_title' => ['label' => 'Menu title', 'type' => 'text', 'group' => 'General'],
-        'date' => ['label' => 'Date', 'type' => 'text', 'group' => 'General', 'placeholder' => 'YYYY-MM-DD'],
+        'date' => ['label' => 'Date', 'type' => 'date', 'group' => 'General'],
         'redirect' => ['label' => 'Redirect', 'type' => 'text', 'group' => 'General'],
         'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'group' => 'General'],
         'hidden' => ['label' => 'Hide in menus', 'type' => 'checkbox', 'group' => 'General'],

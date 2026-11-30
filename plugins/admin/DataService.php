@@ -38,6 +38,17 @@ final class DataService
         return $files;
     }
 
+    /** @return array<int, array{name: string, modified: int}> */
+    public function recent(int $limit): array
+    {
+        $files = array_values(array_filter(
+            $this->all(),
+            static fn(array $file): bool => $file['modified'] > 0,
+        ));
+        usort($files, fn(array $a, array $b): int => $b['modified'] <=> $a['modified']);
+        return array_slice($files, 0, max(0, $limit));
+    }
+
     public function read(string $name): ?string
     {
         $path = $this->path($name);

@@ -27,7 +27,7 @@
                 <table class="table table-hover table-vcenter card-table admin-table admin-users-table">
                     <thead>
                     <tr>
-                        <th class="w-1"></th>
+                        <th>{{ admin_t('avatar') }}</th>
                         <th>{{ admin_t('username') }}</th>
                         <th>{{ admin_t('language') }}</th>
                         <th class="text-end">{{ admin_t('actions') }}</th>
@@ -36,8 +36,13 @@
                     <tbody>
                     {% for user in users %}
                         <tr>
-                            <td class="admin-icon-cell">{{ admin_icon('user') }}</td>
-                            <td><code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge bg-info">{{ admin_t('admin') }}</span>{% endif %}</td>
+                            <td class="admin-avatar-cell">
+                                {{ include('@plugin/admin/templates/_avatar.twig', {avatar: user.avatar, initials: user.initials, label: user.displayName ?: user.user}) }}
+                            </td>
+                            <td>
+                                {% if user.displayName %}<div>{{ user.displayName }}</div>{% endif %}
+                                <code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge text-bg-info">{{ admin_t('admin') }}</span>{% endif %}
+                            </td>
                             <td>{{ user.language ? languages[user.language]|default(user.language) : admin_t('defaultOption') }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">

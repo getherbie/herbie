@@ -22,7 +22,7 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialAcceptsLegacyHash(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => ''],
+            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
             UserService::credential(self::HASH),
         );
     }
@@ -33,9 +33,45 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialAcceptsPasswordAndLanguage(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => 'fr'],
+            ['password' => self::HASH, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
             UserService::credential(['password' => self::HASH, 'language' => 'fr']),
         );
+    }
+
+    /**
+     * @covers ::credential
+     */
+    public function testCredentialNormalizesProfileFields(): void
+    {
+        Assert::assertSame(
+            [
+                'password' => self::HASH,
+                'language' => 'de',
+                'firstName' => 'Ada',
+                'lastName' => 'Lovelace',
+                'avatar' => 'avatars/ada.png',
+            ],
+            UserService::credential([
+                'password' => self::HASH,
+                'language' => 'de',
+                'firstName' => ' Ada ',
+                'lastName' => ' Lovelace ',
+                'avatar' => ' avatars/ada.png ',
+            ]),
+        );
+    }
+
+    /**
+     * @covers ::credential
+     */
+    public function testCredentialDropsInvalidAvatar(): void
+    {
+        $user = UserService::credential([
+            'password' => self::HASH,
+            'language' => 'de',
+            'avatar' => 'javascript:alert(1)',
+        ]);
+        Assert::assertSame('', $user['avatar'] ?? null);
     }
 
     /**
@@ -44,7 +80,7 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialFallsBackForInvalidLanguage(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => ''],
+            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
             UserService::credential(['password' => self::HASH, 'language' => 'es']),
         );
     }
@@ -109,6 +145,26 @@ final class AdminUserServiceTest extends Unit
     /**
      * @covers ::fromForm
      */
+    public function testFromFormKeepsProfileFields(): void
+    {
+        [, $user] = UserService::fromForm([
+            'user' => 'editor',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+            'language' => 'de',
+            'firstName' => ' Ada ',
+            'lastName' => ' Lovelace ',
+            'avatar' => 'https://example.org/ada.png',
+        ]);
+
+        Assert::assertSame('Ada', $user['firstName']);
+        Assert::assertSame('Lovelace', $user['lastName']);
+        Assert::assertSame('https://example.org/ada.png', $user['avatar']);
+    }
+
+    /**
+     * @covers ::fromForm
+     */
     public function testFromFormRejectsInvalidInput(): void
     {
         $base = ['user' => 'admin', 'password' => 'secret', 'confirmPassword' => 'secret', 'language' => 'de'];
@@ -118,6 +174,7 @@ final class AdminUserServiceTest extends Unit
             [['language' => 'es'], 'Unsupported language.'],
             [['password' => '', 'confirmPassword' => ''], 'The new password must not be empty.'],
             [['confirmPassword' => 'other'], 'The new passwords do not match.'],
+            [['avatar' => 'x);background:red'], 'Invalid avatar.'],
         ];
         foreach ($cases as [$override, $message]) {
             try {

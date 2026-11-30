@@ -147,6 +147,38 @@ final class AdminCest
         $I->see('Anmeldung erfolgreich.', '.alert-success');
     }
 
+    public function testDashboardShowsQuickAccessRecentAndSystemInfo(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Übersicht', 'h1.page-title');
+
+        $I->seeElement('.admin-quick-access');
+        $I->seeElement('.admin-quick-access a[href*="/admin/pages/new"]');
+        $I->seeElement('.admin-quick-access a[href*="/admin/media"]');
+        $I->seeElement('.admin-quick-access a[href*="/admin/password"]');
+        $I->seeElement('form.admin-cache-quick input[name="_csrf"]');
+        $I->seeElement('.admin-quick-access svg.admin-icon');
+
+        $I->seeElement('.admin-recent .list-group-item svg.admin-icon');
+        $recent = (string)$I->grabTextFrom('.admin-recent .list-group-item');
+        Assert::assertMatchesRegularExpression('/\d{2}\.\d{2}\.\d{2} \d{2}:\d{2}/', $recent);
+
+        $I->see('Systeminformationen', '.admin-system-card .card-title');
+        $I->see('Herbie-Version', '.admin-system-info');
+        $I->see('PHP-Version', '.admin-system-info');
+        $I->see('Cache-Größen', '.admin-system-info');
+        $I->see('Aktive Plugins', '.admin-system-info');
+        $I->see('Werkzeuge öffnen', '.admin-system-card .card-footer');
+        $I->seeElement('.admin-system-card a[href*="/admin/tools"] svg.admin-icon');
+
+        $I->submitForm('form.admin-cache-quick', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Cache und Assets wurden geleert.', '.alert-success');
+    }
+
     public function testPageFormShowsFieldErrorsInsteadOfDangerToast(AcceptanceTester $I): void
     {
         /** @var Web $I */
@@ -180,6 +212,7 @@ final class AdminCest
         $title = "A: \"B\" # C\nSecond line";
         $I->submitForm('form.admin-form', [
             'data[title]' => $title,
+            'data[date]' => '2026-11-30',
             'data[layout]' => 'default.twig',
             'data[image]' => 'tulpen.jpg',
             'filename' => self::PAGE,
@@ -193,6 +226,7 @@ final class AdminCest
         [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
         $stored = Yaml::parse($yaml);
         Assert::assertSame($title, $stored['title'] ?? null);
+        Assert::assertSame('2026-11-30', $stored['date'] ?? null);
         Assert::assertSame('default.twig', $stored['layout'] ?? null);
         Assert::assertSame('tulpen.jpg', $stored['image'] ?? null);
         Assert::assertSame(false, $stored['hidden'] ?? null);
@@ -205,6 +239,8 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInField('input[name="data[title]"]', $title);
+        $I->seeElement('form.admin-form .admin-field[data-type="date"] input[type="date"][name="data[date]"]');
+        $I->seeInField('input[name="data[date]"]', '2026-11-30');
         $I->seeElement('img.admin-preview');
         $I->seeInField('input[name="unconfigured[custom]"]', '42');
         $I->submitForm('form.admin-form', [
@@ -213,6 +249,7 @@ final class AdminCest
             'filename' => self::PAGE,
             'parent' => '',
             'data[title]' => 'Updated title',
+            'data[date]' => '2026-12-01',
             'data[layout]' => 'default.twig',
             'segments[default][content]' => "Updated content\n",
             'unconfigured[custom]' => '42',
@@ -222,6 +259,7 @@ final class AdminCest
         $I->see('Seite wurde gespeichert.', '.alert-success');
         [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
         Assert::assertSame(42, Yaml::parse($yaml)['custom'] ?? null);
+        Assert::assertSame('2026-12-01', Yaml::parse($yaml)['date'] ?? null);
 
         $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
             '_csrf' => $token,
@@ -263,7 +301,7 @@ final class AdminCest
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE));
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->seeElement('form.admin-form input[name="filename"][readonly]');
+        $I->seeElement('form.admin-form input[name="filename"][readonly].admin-readonly[aria-readonly="true"]');
         $I->dontSeeElement('form.admin-move');
         $I->seeElement('a[href*="/admin/pages/move"]');
 
@@ -304,6 +342,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInField('input[name="records[0][title]"]', 'Test');
+        $I->seeElement('form.admin-form input[name="name"][readonly].admin-readonly[aria-readonly="true"]');
         $token = $I->grabValueFrom('input[name="_csrf"]');
         $I->submitForm('form.admin-form', [
             '_csrf' => $token,
@@ -350,6 +389,7 @@ final class AdminCest
         $I->seeElement('form.admin-form [data-admin-add]');
         $I->seeElement('[data-admin-schema-row] .card-header [data-admin-remove][title]');
         $I->dontSeeElement('[data-admin-schema-row] .card-body [data-admin-remove]');
+        $I->see('Datum', '[data-admin-schema-row] select[name="schema[0][type]"] option[value="date"]');
         $I->submitForm('form.admin-form', [
             'name' => self::SCHEMA_DATA,
             'schema[0][key]' => 'title',
@@ -441,6 +481,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Schemaeintrag bearbeiten', 'h1.page-title');
         $I->seeInField('input[name="name"]', 'orphan.yml');
+        $I->seeElement('form.admin-form input[name="name"][readonly].admin-readonly[aria-readonly="true"]');
         $I->seeInField('input[name="schema[0][label]"]', 'Title');
         $I->submitForm('form.admin-form', [
             'name' => 'orphan.yml',
@@ -605,9 +646,11 @@ final class AdminCest
         $I->see('PHP-Version', '.admin-system-info');
         $I->seeElement('button[data-admin-modal-open="#admin-system-info-modal"]');
         $I->seeElement('#admin-system-info-modal');
-        $I->see('Version', '#admin-system-info-modal');
+        $I->see('Herbie-Version', '#admin-system-info-modal');
         $I->see('PHP-Version', '#admin-system-info-modal');
         $I->see('Site-Pfad', '#admin-system-info-modal');
+        $I->see('Cache-Größen', '#admin-system-info-modal');
+        $I->see('Aktive Plugins', '#admin-system-info-modal');
         $I->see('Alle Dateien', 'form.admin-reformat option[value="__all__"]');
         $I->submitForm('form.admin-reformat', ['name' => self::DATA]);
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -734,6 +777,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld hinzufügen', 'h1.page-title');
         $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->see('Datum', 'select[name="type"] option[value="date"]');
         $I->submitForm('form.admin-form', [
             'key' => 'teaser_text',
             'label' => 'Teaser',
@@ -764,7 +808,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/fields/edit?key=teaser_text');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld bearbeiten', 'h1.page-title');
-        $I->seeElement('form.admin-form input[name="key"][readonly]');
+        $I->seeElement('form.admin-form input[name="key"][readonly].admin-readonly[aria-readonly="true"]');
         $I->see('Der Feldname kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
         $I->seeInField('input[name="label"]', 'Teaser');
         $I->submitForm('form.admin-form', [
@@ -845,12 +889,12 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/layouts');
         $I->see('error.twig', '.admin-layouts-table code');
         $I->see('Sidebar', '.admin-layouts-table');
-        $I->seeElement('.admin-layouts-table .badge.bg-success');
+        $I->seeElement('.admin-layouts-table .badge.text-bg-success');
 
         $I->amOnPage('/index.php/admin/layouts/edit?file=error.twig');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout bearbeiten', 'h1.page-title');
-        $I->seeElement('form.admin-form input[name="file"][readonly]');
+        $I->seeElement('form.admin-form input[name="file"][readonly].admin-readonly[aria-readonly="true"]');
         $I->see('Der Dateiname kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
         $I->seeInField('input[name="file"]', 'error.twig');
         $I->submitForm('form.admin-form', [
@@ -917,8 +961,13 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer', 'h1.page-title');
         $I->seeElement('.admin-menu a.is-active');
+        $I->seeElement('.navbar-footer .avatar-sm');
+        $I->see('AD', '.navbar-footer .avatar-sm');
+        $I->dontSeeElement('.navbar-footer a[href*="/admin/users"]');
+        $I->dontSeeElement('.admin-users-table th.w-1');
         $I->see('admin', '.admin-users-table code');
-        $I->seeElement('.admin-users-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-users-table .avatar');
+        $I->see('AD', '.admin-users-table .avatar');
         $I->seeElement('a[href*="users/new"]');
 
         $I->amOnPage('/index.php/admin/users/new');
@@ -931,6 +980,9 @@ final class AdminCest
             'language' => 'en',
             'password' => 'secret',
             'confirmPassword' => 'secret',
+            'firstName' => 'Ada',
+            'lastName' => 'Lovelace',
+            'avatar' => 'avatars/ada.png',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
@@ -938,29 +990,48 @@ final class AdminCest
         $created = $config['plugins']['admin']['credentials']['acceptance_user'] ?? null;
         Assert::assertIsArray($created);
         Assert::assertSame('en', $created['language'] ?? null);
+        Assert::assertSame('Ada', $created['firstName'] ?? null);
+        Assert::assertSame('Lovelace', $created['lastName'] ?? null);
+        Assert::assertSame('avatars/ada.png', $created['avatar'] ?? null);
         Assert::assertTrue(password_verify('secret', (string)($created['password'] ?? '')));
 
         $I->amOnPage('/index.php/admin/users');
         $I->see('acceptance_user', '.admin-users-table code');
+        $I->see('Ada Lovelace', '.admin-users-table');
         $I->see('English', '.admin-users-table');
+        $I->seeElement('.admin-users-table .avatar[style*="avatars/ada.png"]');
 
         $I->amOnPage('/index.php/admin/users/edit?user=acceptance_user');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer bearbeiten', 'h1.page-title');
-        $I->seeElement('form.admin-form input[name="user"][readonly]');
+        $I->seeElement('form.admin-form input[name="user"][readonly].admin-readonly[aria-readonly="true"]');
         $I->see('Der Benutzername kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
         $I->seeInField('input[name="user"]', 'acceptance_user');
+        $I->seeInField('input[name="firstName"]', 'Ada');
+        $I->seeInField('input[name="lastName"]', 'Lovelace');
+        $I->seeInField('input[name="avatar"]', 'avatars/ada.png');
         $I->submitForm('form.admin-form', [
             'user' => 'acceptance_user',
             'language' => 'fr',
             'password' => '',
             'confirmPassword' => '',
+            'firstName' => 'Grace',
+            'lastName' => 'Hopper',
+            'avatar' => 'https://example.org/grace.png',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame('fr', $config['plugins']['admin']['credentials']['acceptance_user']['language'] ?? null);
-        Assert::assertSame($created['password'], $config['plugins']['admin']['credentials']['acceptance_user']['password'] ?? null);
+        $updated = $config['plugins']['admin']['credentials']['acceptance_user'] ?? [];
+        Assert::assertSame('fr', $updated['language'] ?? null);
+        Assert::assertSame('Grace', $updated['firstName'] ?? null);
+        Assert::assertSame('Hopper', $updated['lastName'] ?? null);
+        Assert::assertSame('https://example.org/grace.png', $updated['avatar'] ?? null);
+        Assert::assertSame($created['password'], $updated['password'] ?? null);
+
+        $I->amOnPage('/index.php/admin/users');
+        $I->see('Grace Hopper', '.admin-users-table');
+        $I->seeElement('.admin-users-table .avatar[style*="https://example.org/grace.png"]');
 
         $I->amOnPage('/index.php/admin/users/new');
         $I->submitForm('form.admin-form', [
@@ -1000,6 +1071,17 @@ final class AdminCest
             'confirmPassword' => 'secret',
         ]);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->submitForm('form.admin-form', [
+            'user' => 'avatar_user',
+            'language' => 'de',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+            'avatar' => 'x);background:red',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Avatar-Pfad.', '.admin-field-error');
 
         $I->amOnPage('/index.php/admin/users/edit?user=missing_user');
         $I->seeResponseCodeIs(HttpCode::NOT_FOUND);

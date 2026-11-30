@@ -30,8 +30,8 @@
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label" for="admin-filename">{{ admin_t('fileName') }}</label>
-                        <input class="form-control" id="admin-filename" type="text" name="filename" value="{{ values.filename }}" required
-                               {% if id %}readonly{% endif %}
+                        <input class="form-control{% if id %} admin-readonly{% endif %}" id="admin-filename" type="text" name="filename" value="{{ values.filename }}" required
+                               {% if id %}readonly aria-readonly="true"{% endif %}
                                pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[.][A-Za-z0-9]+">
                         {% if errors.filename is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.filename }}</div>{% endif %}
                     </div>

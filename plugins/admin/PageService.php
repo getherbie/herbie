@@ -60,6 +60,25 @@ final class PageService
         return $pages;
     }
 
+    /** @return array<int, array{id: string, title: string, modified: int}> */
+    public function recent(int $limit): array
+    {
+        $pages = [];
+        foreach ($this->pageRepository->findAll() as $page) {
+            $modified = strtotime($page->getModified());
+            if ($modified === false || $modified <= 0) {
+                continue;
+            }
+            $pages[] = [
+                'id' => $page->getId(),
+                'title' => $page->getTitle(),
+                'modified' => $modified,
+            ];
+        }
+        usort($pages, fn(array $a, array $b): int => $b['modified'] <=> $a['modified']);
+        return array_slice($pages, 0, max(0, $limit));
+    }
+
     /** @return array{data: array<string, mixed>, segments: array<string, string>}|null */
     public function find(string $id): ?array
     {

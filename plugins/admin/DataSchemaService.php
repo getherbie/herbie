@@ -16,6 +16,7 @@ final class DataSchemaService
     private const array TYPES = [
         'text' => 'Text',
         'textarea' => 'Textarea',
+        'date' => 'Date',
         'checkbox' => 'Checkbox',
         'multitext' => 'Multi text',
         'yaml' => 'YAML',
@@ -92,7 +93,7 @@ final class DataSchemaService
         return $schema;
     }
 
-    /** @return array<string, array{password: string, language: string}> */
+    /** @return array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string}> */
     public function users(): array
     {
         $users = [];
@@ -105,7 +106,7 @@ final class DataSchemaService
         return $users;
     }
 
-    /** @param array{password: string, language: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string} $user */
     public function saveUser(string $username, array $user): void
     {
         UserService::validateUsername($username);
@@ -113,7 +114,7 @@ final class DataSchemaService
         $this->saveSectionEntry('credentials', $username, $user, 'User already exists.');
     }
 
-    /** @param array{password: string, language: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string} $user */
     public function updateUser(string $username, array $user): bool
     {
         UserService::validateUsername($username);
@@ -143,7 +144,7 @@ final class DataSchemaService
         }
     }
 
-    /** @param array{password: string, language: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string} $user */
     private function validateUser(array $user): void
     {
         if (UserService::credential($user) === null) {

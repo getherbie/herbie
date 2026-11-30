@@ -51,6 +51,34 @@ final class AdminPageServiceTest extends Unit
     }
 
     /**
+     * @covers ::recent
+     */
+    public function testRecentSortsDatedPagesByModificationDate(): void
+    {
+        $old = new Page([
+            'id' => '@page/old.md',
+            'title' => 'Old',
+            'modified' => '2020-01-01 10:00:00',
+        ]);
+        $new = new Page([
+            'id' => '@page/new.md',
+            'title' => 'New',
+            'modified' => '2026-01-01 10:00:00',
+        ]);
+        $undated = new Page(['id' => '@page/undated.md', 'title' => 'Undated']);
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([$old, $new, $undated]));
+        $service = new PageService($repository, $this->createMock(PageWriterInterface::class));
+
+        $recent = $service->recent(5);
+
+        $this->assertCount(2, $recent);
+        $this->assertSame('@page/new.md', $recent[0]['id']);
+        $this->assertSame('New', $recent[0]['title']);
+        $this->assertGreaterThan($recent[1]['modified'], $recent[0]['modified']);
+    }
+
+    /**
      * @covers ::move
      */
     public function testMoveUsesPageWriter(): void

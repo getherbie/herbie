@@ -31,7 +31,7 @@ final class Session
 
     private bool $started = false;
     private readonly string $defaultLanguage;
-    /** @var array<string, array{password: string, language: string}> */
+    /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string}> */
     private readonly array $credentials;
 
     /** @param array<string, mixed> $credentials */
@@ -105,6 +105,20 @@ final class Session
     {
         $this->start();
         return is_string($_SESSION['user'] ?? null) ? $_SESSION['user'] : '';
+    }
+
+    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string} */
+    public function profile(): array
+    {
+        $this->start();
+        $username = is_string($_SESSION['user'] ?? null) ? $_SESSION['user'] : '';
+        return $this->credentials[$username] ?? [
+            'password' => '',
+            'language' => $this->language(),
+            'firstName' => '',
+            'lastName' => '',
+            'avatar' => '',
+        ];
     }
 
     public function language(): string

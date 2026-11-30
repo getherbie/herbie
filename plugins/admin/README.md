@@ -24,6 +24,9 @@ return [
                 'admin' => [
                     'password' => password_hash('a-long-random-password', PASSWORD_DEFAULT),
                     'language' => 'de',
+                    'firstName' => 'Ada',
+                    'lastName' => 'Lovelace',
+                    'avatar' => 'avatars/ada.png',
                 ],
             ],
         ],
@@ -33,7 +36,7 @@ return [
 
 | Option | Default | Meaning |
 |---|---|---|
-| `credentials` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr']`. The legacy scalar hash remains valid. |
+| `credentials` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …]`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid. |
 | `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
 | `sessionTimeout` | `1800` | Idle timeout in seconds. |
 | `frontendBar` | `true` | Show a small admin bar on frontend pages while logged in. |
@@ -57,8 +60,9 @@ generic while the site supplies the options: `pagelayout` reads its options
 from `layouts`, `mediaimage` from `@media`, and any field can override the
 plugin defaults with its own `items`. Page fields are keyed by front matter
 name and can be grouped:
-`text`, `textarea`, `checkbox`, `multitext`, `yaml`, `label`, `pagelayout`,
-`pageformat` and `mediaimage`. Data files are lists of records; their fields are
+`text`, `textarea`, `date`, `checkbox`, `multitext`, `yaml`, `label`,
+`pagelayout`, `pageformat` and `mediaimage`. The `date` type renders the native
+date picker and stores `YYYY-MM-DD`. Data files are lists of records; their fields are
 configured under `data.<file name without extension>.config` and additionally
 support `checkboxlist`, `radiolist`, `dropdownlist` and `matrix`. Each field
 accepts `label`, `type`, `group`, `hint` and `placeholder`; selection fields use
@@ -152,6 +156,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
 
 ## Features
 
+- **Dashboard**: counts for pages, data files and media, quick access to common
+  actions, five recently edited pages/data files, and system information with
+  Herbie/PHP version, active plugins, cache sizes and writable paths.
 - **Pages**: tree-aware list with breadcrumbs, typed front matter fields,
   layout-dependent segment editors and child protection on move and delete.
   Moving or renaming a leaf page happens on its own page.
@@ -162,7 +169,7 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   The file must exist in the active theme or its parent, and at least one
   segment must be entered. An empty segment key is the default segment; it is
   added automatically when only named segments were entered.
-- **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`.
+- **Users**: list, add, edit and remove accounts in `plugins.admin.credentials`, including first name, last name and avatar. The list and the sidebar user menu show a Tabler simple avatar or an initials placeholder.
   Each account stores a `password_hash()` value and a UI language; the language
   is applied at login and can still be changed for the current session. The
   user name is read-only when editing, an empty password keeps the stored hash,

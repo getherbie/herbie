@@ -29,6 +29,16 @@
                         {% if errors.user is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.user }}</div>{% endif %}
                     </div>
                     <div class="col-md-4">
+                        <label class="form-label" for="admin-user-first-name">{{ admin_t('firstName') }}</label>
+                        <input class="form-control" id="admin-user-first-name" type="text" name="firstName" value="{{ row.firstName }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-last-name">{{ admin_t('lastName') }}</label>
+                        <input class="form-control" id="admin-user-last-name" type="text" name="lastName" value="{{ row.lastName }}">
+                    </div>
+                </div>
+                <div class="row g-3 mt-3">
+                    <div class="col-md-4">
                         <label class="form-label" for="admin-user-password">{{ admin_t('password') }}</label>
                         <input class="form-control" id="admin-user-password" type="password" name="password" autocomplete="new-password"{% if not editing %} required{% endif %}>
                         {% if editing %}<div class="admin-hint">{{ admin_t('passwordOptional') }}</div>{% endif %}
@@ -39,8 +49,6 @@
                         <input class="form-control" id="admin-user-confirm-password" type="password" name="confirmPassword" autocomplete="new-password"{% if not editing %} required{% endif %}>
                         {% if errors.confirmPassword is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.confirmPassword }}</div>{% endif %}
                     </div>
-                </div>
-                <div class="row g-3 mt-3">
                     <div class="col-md-4">
                         <label class="form-label" for="admin-user-language">{{ admin_t('language') }}</label>
                         <select class="form-select" id="admin-user-language" name="language">
@@ -49,6 +57,14 @@
                             {% endfor %}
                         </select>
                         {% if errors.language is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.language }}</div>{% endif %}
+                    </div>
+                </div>
+                <div class="row g-3 mt-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-user-avatar">{{ admin_t('avatar') }}</label>
+                        <input class="form-control" id="admin-user-avatar" type="text" name="avatar" value="{{ row.avatar }}" placeholder="avatars/user.png">
+                        <div class="admin-hint">{{ admin_t('avatarHint') }}</div>
+                        {% if errors.avatar is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.avatar }}</div>{% endif %}
                     </div>
                 </div>
                 {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}

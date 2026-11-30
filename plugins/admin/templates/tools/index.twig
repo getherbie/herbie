@@ -109,6 +109,17 @@
                                 <td>{% if row.valueKey is defined %}{{ admin_t(row.valueKey) }}{% else %}{{ row.value }}{% endif %}</td>
                             </tr>
                         {% endfor %}
+                        <tr><th colspan="2" class="table-active">{{ admin_t('cacheSizes') }}</th></tr>
+                        {% for row in cacheSizes %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{{ row.value }}</td>
+                            </tr>
+                        {% endfor %}
+                        <tr>
+                            <th scope="row">{{ admin_t('activePlugins') }}</th>
+                            <td class="text-break">{{ activePlugins }}</td>
+                        </tr>
                         </tbody>
                     </table>
                 </div>

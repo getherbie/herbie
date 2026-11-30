@@ -114,6 +114,40 @@ final class ToolsService
         }
     }
 
+    /** @return array{system: int, twig: int, images: int, assets: int} */
+    public function cacheSizes(): array
+    {
+        $systemPath = $this->config->getAsString('components.fileCache.path', '@site/runtime/cache/system');
+        try {
+            $imagePath = $this->imageCachePath();
+        } catch (InvalidArgumentException) {
+            $imagePath = '';
+        }
+        return [
+            'system' => $this->directorySize($this->alias->get($systemPath)),
+            'twig' => $this->directorySize($this->alias->get('@site/runtime/cache/twig')),
+            'images' => $this->directorySize($imagePath),
+            'assets' => $this->directorySize($this->alias->get('@web/assets')),
+        ];
+    }
+
+    private function directorySize(string $path): int
+    {
+        if ($path === '' || !is_dir($path)) {
+            return 0;
+        }
+        $size = 0;
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS),
+        );
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $size += (int)$file->getSize();
+            }
+        }
+        return $size;
+    }
+
     /** @return array<int, string> */
     public function yamlFiles(): array
     {

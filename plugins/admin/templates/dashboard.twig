@@ -59,5 +59,74 @@
             </div>
         </div>
     </div>
+
+    <div class="row row-cards mt-3">
+        <div class="col-md-6">
+            <div class="card h-100 admin-quick-access">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('quickAccess') }}</h2></div>
+                <div class="card-body d-grid gap-2">
+                    <a class="btn btn-outline-primary admin-button text-start" href="{{ urls.pages_new }}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
+                    <a class="btn btn-outline-primary admin-button text-start" href="{{ urls.media_index }}">{{ admin_icon('media') }} {{ admin_t('navMedia') }}</a>
+                    <form method="post" action="{{ urls.tools_clear }}" class="admin-cache-quick">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <input type="hidden" name="target" value="all">
+                        <button type="submit" class="btn btn-outline-primary admin-button w-100 text-start">{{ admin_icon('cache') }} {{ admin_t('clearAllCaches') }}</button>
+                    </form>
+                    <a class="btn btn-outline-primary admin-button text-start" href="{{ urls.password }}">{{ admin_icon('password') }} {{ admin_t('changePassword') }}</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100 admin-recent">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('recentlyEdited') }}</h2></div>
+                <div class="card-body p-0">
+                    {% if recent is empty %}
+                        <p class="text-muted p-3 mb-0">{{ admin_t('noRecentChanges') }}</p>
+                    {% else %}
+                        <div class="list-group list-group-flush">
+                            {% for entry in recent %}
+                                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2" href="{{ entry.url }}">
+                                    <span class="text-truncate d-flex align-items-center gap-2">{{ admin_icon(entry.typeKey == 'navPages' ? 'pages' : 'data') }} {{ entry.label }}</span>
+                                    <span class="text-muted small text-nowrap">{{ admin_t(entry.typeKey) }} · {{ entry.modified|date('d.m.y H:i') }}</span>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card h-100 admin-system-card">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('systemInfo') }}</h2></div>
+                <div class="card-body">
+                    <table class="table table-sm admin-system-info mb-0">
+                        <tbody>
+                        {% for row in systemInfo %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{% if row.valueKey is defined %}{{ admin_t(row.valueKey) }}{% else %}{{ row.value }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        <tr><th colspan="2" class="table-active">{{ admin_t('cacheSizes') }}</th></tr>
+                        {% for row in cacheSizes %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{{ row.value }}</td>
+                            </tr>
+                        {% endfor %}
+                        <tr>
+                            <th scope="row">{{ admin_t('activePlugins') }}</th>
+                            <td class="text-break">{{ activePlugins }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer">
+                    <a class="btn btn-outline-primary btn-sm admin-button" href="{{ urls.tools_index }}">{{ admin_icon('tools') }} {{ admin_t('openTools') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <p class="text-muted mt-3 small">{{ admin_t('version') }} {{ version }}</p>
 {% endblock %}

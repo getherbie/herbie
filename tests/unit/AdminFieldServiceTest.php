@@ -34,6 +34,7 @@ final class AdminFieldServiceTest extends Unit
                 'menu' => ['config' => [
                     'route' => ['type' => 'text'],
                     'label' => ['type' => 'text'],
+                    'published' => ['type' => 'date'],
                     'choice' => ['type' => 'dropdownlist', 'items' => ['a' => 'A', 'b' => 'B']],
                     'flags' => ['type' => 'checkboxlist', 'items' => ['x' => 'X', 'y' => 'Y']],
                     'single' => ['type' => 'radiolist', 'items' => ['a' => 'A', 'b' => 'B']],
@@ -126,6 +127,41 @@ final class AdminFieldServiceTest extends Unit
         $this->assertSame(['count' => 3], $values['extra']);
         $this->assertSame(['id' => 7], $values['id']);
         $this->assertFalse($this->service->values($fields, [])['flags'] === false);
+    }
+
+    /**
+     * @covers ::displayValues
+     */
+    public function testDisplayValuesConvertsYamlTimestampsToDates(): void
+    {
+        $values = $this->service->displayValues($this->service->dataFields('menu.yml'), [
+            'published' => 1705276800,
+            'route' => 'doc',
+        ]);
+
+        $this->assertSame('2024-01-15', $values['published']);
+        $this->assertSame('doc', $values['route']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testDateValuesAreNormalized(): void
+    {
+        $fields = $this->service->dataFields('menu.yml');
+
+        $this->assertSame('2026-11-30', $this->service->values($fields, ['published' => '2026-11-30'])['published']);
+        $this->assertSame('', $this->service->values($fields, ['published' => ''])['published']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testInvalidDateIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for field "published".');
+        $this->service->values($this->service->dataFields('menu.yml'), ['published' => '30.11.2026']);
     }
 
     /**

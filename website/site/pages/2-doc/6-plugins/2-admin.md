@@ -23,6 +23,9 @@ return [
                 'admin' => [
                     'password' => password_hash('a-long-random-password', PASSWORD_DEFAULT),
                     'language' => 'de',
+                    'firstName' => 'Ada',
+                    'lastName' => 'Lovelace',
+                    'avatar' => 'avatars/ada.png',
                 ],
             ],
         ],
@@ -31,8 +34,12 @@ return [
 ~~~
 
 `credentials` maps user names to hashes created with `password_hash()`, either
-directly or as `['password' => …hash…, 'language' => 'de|en|it|fr']`; plain-text
-passwords are rejected. A stored language is applied when that user logs in.
+directly or as `['password' => …hash…, 'language' => 'de|en|it|fr', 'firstName' => …,
+'lastName' => …, 'avatar' => …]`; plain-text passwords are rejected. A stored
+language is applied when that user logs in. `avatar` accepts a path relative to
+the media directory or an absolute `http(s)`
+URL; the user list and the sidebar user menu render it as a Tabler simple avatar
+and fall back to an initials placeholder.
 `sessionTimeout` (default `1800` seconds),
 `frontendBar` (default `true`), `showRawData` (default `false`; the 2.x name
 `show_raw_data` is accepted as an alias), `mediaExtensions` and `mediaMaxSize`
@@ -48,9 +55,10 @@ site-specific fields, concrete layout names/segments and record schemas for
 data files. A plugin field can stay generic while the site supplies its
 options: `pagelayout` uses the configured `layouts`, `mediaimage` uses `@media`,
 and any field can override the defaults with `items`. Field types are
-`text`, `textarea`, `checkbox`, `checkboxlist`, `radiolist`,
+`text`, `textarea`, `date`, `checkbox`, `checkboxlist`, `radiolist`,
 `dropdownlist`, `multitext`, `matrix`, `yaml`, `label`, `pagelayout`,
-`pageformat` and `mediaimage`. Unconfigured keys are kept unchanged and data
+`pageformat` and `mediaimage`. The `date` type uses the native date picker and
+stores `YYYY-MM-DD`. Unconfigured keys are kept unchanged and data
 files without a configuration remain raw YAML editors. Schema entries without
 a data file are listed on the data page; there you can edit the schema, create
 an empty YAML file for it or remove the entry. Site-specific page fields can be
@@ -63,7 +71,10 @@ added automatically when only named segments were entered.
 ## Using the admin area
 
 Open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled)
-and sign in. The dashboard links to seven areas:
+and sign in. The dashboard shows counts for pages, data files and media, quick
+actions for a new page, media, cache clearing and password change, the five most
+recently edited pages or data files, and system information (Herbie/PHP version,
+active plugins, cache sizes and writable paths). It links to seven areas:
 
 - **Pages** lists the page tree with breadcrumbs and lets you create, edit,
   move/rename and delete pages. Front matter fields are rendered according to

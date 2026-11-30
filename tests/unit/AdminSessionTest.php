@@ -49,8 +49,8 @@ final class AdminSessionTest extends Unit
         $property = new ReflectionProperty(Session::class, 'credentials');
 
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => ''],
-            'editor' => ['password' => $hash, 'language' => 'fr'],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
+            'editor' => ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => ''],
         ], $property->getValue($session));
     }
 
