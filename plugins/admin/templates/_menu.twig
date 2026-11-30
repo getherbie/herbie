@@ -1,11 +1,13 @@
 <ul class="navbar-nav admin-menu{% if menuClass is defined and menuClass %} {{ menuClass }}{% endif %}">
     <li class="nav-section-title">{{ admin_t('brand') }}</li>
+    {% if admin_can('pages.view') %}
     <li class="nav-item{% if active == 'pages' %} active{% endif %}">
         <a class="nav-link{% if active == 'pages' %} is-active{% endif %}" href="{{ urls.pages_index }}">
             <span class="nav-link-icon">{{ admin_icon('pages') }}</span>
             <span class="nav-link-title">{{ admin_t('navPages') }}</span>
         </a>
     </li>
+    {% endif %}
     {% if admin_can('fields.view') %}
     <li class="nav-item{% if active == 'fields' %} active{% endif %}">
         <a class="nav-link{% if active == 'fields' %} is-active{% endif %}" href="{{ urls.fields_index }}">
@@ -46,18 +48,22 @@
         </a>
     </li>
     {% endif %}
+    {% if admin_can('data.view') %}
     <li class="nav-item{% if active == 'data' %} active{% endif %}">
         <a class="nav-link{% if active == 'data' %} is-active{% endif %}" href="{{ urls.data_index }}">
             <span class="nav-link-icon">{{ admin_icon('data') }}</span>
             <span class="nav-link-title">{{ admin_t('navData') }}</span>
         </a>
     </li>
+    {% endif %}
+    {% if admin_can('media.view') %}
     <li class="nav-item{% if active == 'media' %} active{% endif %}">
         <a class="nav-link{% if active == 'media' %} is-active{% endif %}" href="{{ urls.media_index }}">
             <span class="nav-link-icon">{{ admin_icon('media') }}</span>
             <span class="nav-link-title">{{ admin_t('navMedia') }}</span>
         </a>
     </li>
+    {% endif %}
     {% if admin_can('tools.view') %}
     <li class="nav-item{% if active == 'tools' %} active{% endif %}">
         <a class="nav-link{% if active == 'tools' %} is-active{% endif %}" href="{{ urls.tools_index }}">

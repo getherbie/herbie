@@ -74,13 +74,16 @@ final class Session
             return;
         }
 
+        $forwarded = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (is_string($forwarded) && strtolower(trim(explode(',', $forwarded)[0])) === 'https');
         session_name(self::NAME);
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
             'httponly' => true,
             'samesite' => 'Lax',
-            'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+            'secure' => $secure,
         ]);
         session_start();
         $this->started = true;
@@ -105,7 +108,15 @@ final class Session
     public function isLoggedIn(): bool
     {
         $this->start();
-        return isset($_SESSION['user']) && is_string($_SESSION['user']);
+        $user = $_SESSION['user'] ?? null;
+        if (!is_string($user) || $user === '' || !isset($this->users[$user])) {
+            if (isset($_SESSION['user'])) {
+                $this->clear();
+                $this->start();
+            }
+            return false;
+        }
+        return true;
     }
 
     public function user(): string
@@ -125,7 +136,7 @@ final class Session
             'firstName' => '',
             'lastName' => '',
             'avatar' => '',
-            'role' => RoleService::LEGACY_ROLE,
+            'role' => '',
         ];
     }
 
@@ -204,6 +215,13 @@ final class Session
             'httponly' => $params['httponly'],
             'samesite' => 'Lax',
         ]);
+    }
+
+    public function regenerate(): void
+    {
+        $this->start();
+        session_regenerate_id(true);
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
     }
 
     private function clear(): void

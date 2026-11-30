@@ -1593,6 +1593,20 @@ final class AdminPlugin extends AbstractPlugin
             );
             if (
                 $editing
+                && $user['role'] !== ($users[$username]['role'] ?? '')
+                && ($username === $this->session->user() || !$this->session->can('*'))
+            ) {
+                throw new InvalidArgumentException('Invalid role.');
+            }
+            if (
+                !$editing
+                && $user['role'] !== $this->defaultRole
+                && !$this->session->can('*')
+            ) {
+                throw new InvalidArgumentException('Invalid role.');
+            }
+            if (
+                $editing
                 && RoleService::can($this->roles, $users[$username]['role'], 'users.update')
                 && !RoleService::can($this->roles, $user['role'], 'users.update')
                 && $this->userManagerCount($users) <= 1
@@ -1708,6 +1722,7 @@ final class AdminPlugin extends AbstractPlugin
             $errors = $this->fieldErrors($e);
             return $this->render('password.twig', ['errors' => $errors], 400);
         }
+        $this->session->regenerate();
         $this->session->flash('success', $this->translate('passwordChanged'));
         return $this->redirect('index');
     }
@@ -2793,7 +2808,7 @@ final class AdminPlugin extends AbstractPlugin
         [$route] = $this->urlManager->parseRequest();
         $page = $this->pageRepository->findAll()->getItem($route);
         $edit = '';
-        if ($page !== null && $page->getId() !== '') {
+        if ($page !== null && $page->getId() !== '' && $this->session->can('pages.update')) {
             $edit = '<a class="admin-icon-label" href="' . htmlspecialchars($this->url('pages/edit') . '?id=' . urlencode($page->getId()), ENT_QUOTES) . '">'
                 . $this->icon('edit') . $this->translate('editPage') . '</a>';
         }
