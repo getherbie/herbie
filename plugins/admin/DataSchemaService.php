@@ -492,15 +492,100 @@ final class DataSchemaService
     private function findArray(string $source, string $key, int $start = 0, int $limit = PHP_INT_MAX): array
     {
         $pattern = '~[\'"]' . preg_quote($key, '~') . '[\'"]\s*=>\s*\[~';
-        if (preg_match($pattern, $source, $match, PREG_OFFSET_CAPTURE, $start) !== 1) {
+        if (preg_match_all($pattern, $source, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER, $start) === 0) {
             throw new RuntimeException('Site config section not found.');
         }
-        $keyOffset = $match[0][1];
-        $open = $keyOffset + strlen($match[0][0]) - 1;
-        if ($open >= $limit) {
+        $candidates = [];
+        foreach ($matches as $match) {
+            $keyOffset = $match[0][1];
+            $open = $keyOffset + strlen($match[0][0]) - 1;
+            if ($open >= $limit) {
+                continue;
+            }
+            $candidates[] = [
+                'depth' => $this->bracketDepth($source, $start, $keyOffset),
+                'key' => $keyOffset,
+                'open' => $open,
+            ];
+        }
+        if ($candidates === []) {
             throw new RuntimeException('Site config section not found.');
         }
-        return ['open' => $open, 'end' => $this->arrayEnd($source, $open), 'key' => $keyOffset];
+        $minDepth = min(array_column($candidates, 'depth'));
+        $chosen = null;
+        foreach ($candidates as $candidate) {
+            if ($candidate['depth'] === $minDepth) {
+                $chosen = $candidate;
+            }
+        }
+        if ($chosen === null) {
+            throw new RuntimeException('Site config section not found.');
+        }
+        return [
+            'open' => $chosen['open'],
+            'end' => $this->arrayEnd($source, $chosen['open']),
+            'key' => $chosen['key'],
+        ];
+    }
+
+    private function bracketDepth(string $source, int $start, int $end): int
+    {
+        $depth = 0;
+        $quote = '';
+        $comment = '';
+        for ($i = $start; $i < $end; $i++) {
+            $char = $source[$i];
+            $next = $source[$i + 1] ?? '';
+            if ($comment === 'line') {
+                if ($char === "\n") {
+                    $comment = '';
+                }
+                continue;
+            }
+            if ($comment === 'block') {
+                if ($char === '*' && $next === '/') {
+                    $comment = '';
+                    $i++;
+                }
+                continue;
+            }
+            if ($quote !== '') {
+                if ($char === '\\') {
+                    $i++;
+                    continue;
+                }
+                if ($char === $quote) {
+                    $quote = '';
+                }
+                continue;
+            }
+            if ($char === '/' && $next === '/') {
+                $comment = 'line';
+                $i++;
+                continue;
+            }
+            if ($char === '#') {
+                $comment = 'line';
+                continue;
+            }
+            if ($char === '/' && $next === '*') {
+                $comment = 'block';
+                $i++;
+                continue;
+            }
+            if ($char === '\'' || $char === '"') {
+                $quote = $char;
+                continue;
+            }
+            if ($char === '[' || $char === '{' || $char === '(') {
+                $depth++;
+                continue;
+            }
+            if ($char === ']' || $char === '}' || $char === ')') {
+                $depth--;
+            }
+        }
+        return $depth;
     }
 
     private function arrayEnd(string $source, int $open): int
@@ -840,6 +925,9 @@ final class DataSchemaService
      */
     private function insertEntry(string $source, array $array, string $key, mixed $value): string
     {
+        if ($this->findKey($source, $array, $key) !== null) {
+            throw new InvalidArgumentException('Duplicate config key.');
+        }
         $prefix = rtrim(substr($source, 0, $array['end']));
         $position = strlen($prefix);
         $last = substr($prefix, -1);

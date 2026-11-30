@@ -528,6 +528,63 @@ PHP);
     }
 
     /**
+     * @covers ::pageTypes
+     * @covers ::removePageType
+     */
+    public function testPageTypesUseLastDuplicateSectionLikePhp(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'types' => [],
+            'types' => [
+                'xxx' => ['label' => 'XXX'],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $this->assertSame(['xxx' => ['label' => 'XXX']], $this->service->pageTypes());
+        $this->assertTrue($this->service->removePageType('xxx'));
+        $this->assertSame([], $this->service->pageTypes());
+    }
+
+    /**
+     * @covers ::savePageType
+     */
+    public function testSavePageTypeDoesNotCreateDuplicateSection(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'types' => [],
+            'types' => [
+                'xxx' => ['label' => 'XXX'],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $this->service->savePageType('recipe', ['label' => 'Recipe']);
+
+        $source = (string)file_get_contents($this->configPath);
+        $this->assertSame(2, substr_count($source, "'types' => ["));
+        $config = require $this->configPath;
+        $this->assertSame(
+            ['xxx' => ['label' => 'XXX'], 'recipe' => ['label' => 'Recipe']],
+            $config['plugins']['admin']['types'],
+        );
+    }
+
+    /**
      * @covers ::updatePageType
      * @covers ::removePageType
      */
