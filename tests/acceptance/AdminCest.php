@@ -172,7 +172,7 @@ final class AdminCest
         $I->see('Systeminformationen', '.admin-system-card .card-title');
         $I->see('Herbie-Version', '.admin-system-info');
         $I->see('PHP-Version', '.admin-system-info');
-        $I->see('Cache-Größen', '.admin-system-info');
+        $I->see('Cache-Grössen', '.admin-system-info');
         $I->see('Aktive Plugins', '.admin-system-info');
         $I->see('Werkzeuge öffnen', '.admin-system-card .card-footer');
         $I->seeElement('.admin-system-card a[href*="/admin/tools"] svg.admin-icon');
@@ -781,7 +781,7 @@ final class AdminCest
         $I->see('Herbie-Version', '#admin-system-info-modal');
         $I->see('PHP-Version', '#admin-system-info-modal');
         $I->see('Site-Pfad', '#admin-system-info-modal');
-        $I->see('Cache-Größen', '#admin-system-info-modal');
+        $I->see('Cache-Grössen', '#admin-system-info-modal');
         $I->see('Aktive Plugins', '#admin-system-info-modal');
         $I->see('Alle Dateien', 'form.admin-reformat option[value="__all__"]');
         $I->submitForm('form.admin-reformat', ['name' => self::DATA]);
