@@ -49,7 +49,6 @@
                 <textarea class="form-control{% if type == 'yaml' %} admin-code{% endif %}" name="{{ name }}" rows="{{ type == 'yaml' ? 6 : 4 }}">{{ (value is iterable ? value|json_encode : value)|default('') }}</textarea>
             {% elseif type == 'multitext' %}
                 {% set values = value is iterable ? value : [] %}
-                {% if values is empty %}{% set values = [''] %}{% endif %}
                 <div class="admin-list" data-admin-list>
                     {% for item in values %}
                         <div class="admin-repeat admin-inline">

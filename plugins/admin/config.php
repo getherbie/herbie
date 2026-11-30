@@ -54,7 +54,6 @@ return [
         'tags' => ['label' => 'Tags', 'type' => 'multitext', 'group' => 'Tags'],
         'categories' => ['label' => 'Categories', 'type' => 'multitext', 'group' => 'Tags'],
         'authors' => ['label' => 'Authors', 'type' => 'multitext', 'group' => 'Tags'],
-        'path' => ['label' => 'Path', 'type' => 'label', 'group' => 'Info'],
     ],
     // Generic fallback; concrete layout names and segments are site knowledge.
     'layouts' => [

@@ -250,6 +250,10 @@ final class AdminCest
         $I->seeInField('input[name="data[date]"]', '2026-11-30');
         $I->seeElement('img.admin-preview');
         $I->seeInField('input[name="unconfigured[custom]"]', '42');
+        $I->dontSeeElement('//input[@name="data[tags][]" and not(ancestor::template)]');
+        $I->seeElement('form.admin-form .admin-field[data-type="multitext"] button[data-admin-add]');
+        $I->dontSeeElement('form.admin-form .admin-field[data-type="label"]');
+        $I->dontSeeElement('input[name="data[path]"]');
         $I->submitForm('form.admin-form', [
             '_csrf' => $token,
             'id' => '@page/' . self::PAGE,

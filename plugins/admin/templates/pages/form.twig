@@ -24,6 +24,20 @@
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
         {% if id %}<input type="hidden" name="id" value="{{ id }}">{% endif %}
 
+        {% for segment in values.segments %}
+            <div class="card mb-3">
+                <div class="card-header"><h2 class="card-title">{{ segment.label }}</h2></div>
+                <div class="card-body">
+                    <textarea class="form-control admin-code admin-page-content" name="segments[{{ segment.key }}][content]" rows="16">{{ segment.content }}</textarea>
+                    {% if errors.segments is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.segments }}</div>{% endif %}
+                    <input type="hidden" name="segments[{{ segment.key }}][label]" value="{{ segment.label }}">
+                    {% if showRawData %}
+                        <pre class="admin-raw mt-3">{{ segment.content|e }}</pre>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+
         <div class="card mb-3">
             <div class="card-header"><h2 class="card-title">{{ admin_t('fileName') }}</h2></div>
             <div class="card-body">
@@ -52,20 +66,6 @@
         {% if values.unconfigured is not empty %}
             <p class="text-muted small">{{ admin_t('unconfiguredFields') }}</p>
         {% endif %}
-
-        {% for segment in values.segments %}
-            <div class="card mb-3">
-                <div class="card-header"><h2 class="card-title">{{ segment.label }}</h2></div>
-                <div class="card-body">
-                    <textarea class="form-control admin-code" name="segments[{{ segment.key }}][content]" rows="8">{{ segment.content }}</textarea>
-                    {% if errors.segments is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.segments }}</div>{% endif %}
-                    <input type="hidden" name="segments[{{ segment.key }}][label]" value="{{ segment.label }}">
-                    {% if showRawData %}
-                        <pre class="admin-raw mt-3">{{ segment.content|e }}</pre>
-                    {% endif %}
-                </div>
-            </div>
-        {% endfor %}
 
         <div class="admin-actions mt-4">
             <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>

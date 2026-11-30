@@ -581,6 +581,10 @@ html.admin-html[data-bs-theme='dark'] .form-control:focus::file-selector-button 
     font-size: 0.875rem;
 }
 
+textarea.admin-page-content {
+    min-height: 22.5rem;
+}
+
 .admin-raw {
     max-width: 48rem;
     overflow: auto;
