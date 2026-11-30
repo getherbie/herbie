@@ -6,7 +6,10 @@
     <div class="page-header d-print-none">
         <div class="container-xl">
             <div class="row g-2 align-items-center">
-                <div class="col"><h1 class="page-title">{{ admin_t('navContentTypes') }}</h1></div>
+                <div class="col d-flex align-items-center gap-2">
+                    <h1 class="page-title">{{ admin_t('navContentTypes') }}</h1>
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'contentTypesHint'}) }}
+                </div>
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.contenttypes_new }}">{{ admin_icon('plus') }} {{ admin_t('addContentType') }}</a>
                 </div>
@@ -16,10 +19,6 @@
 {% endblock %}
 
 {% block content %}
-    <div class="card mb-3">
-        <div class="card-body">{{ admin_t('contentTypesHint') }}</div>
-    </div>
-
     <div class="card">
         <div class="card-header gap-2">
             <h2 class="card-title">{{ admin_t('navContentTypes') }}</h2>

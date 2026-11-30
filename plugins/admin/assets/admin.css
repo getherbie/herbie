@@ -55,6 +55,44 @@ html.admin-html span.avatar {
     pointer-events: none;
 }
 
+.admin-hint-toggle {
+    position: relative;
+}
+
+.admin-hint-toggle > summary {
+    display: inline-flex;
+    align-items: center;
+    color: var(--tblr-muted);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.admin-hint-toggle > summary::-webkit-details-marker {
+    display: none;
+}
+
+.admin-hint-toggle > summary:hover,
+.admin-hint-toggle[open] > summary {
+    color: var(--tblr-body-color);
+}
+
+.admin-hint-panel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    width: min(640px, calc(100vw - 2rem));
+    margin-top: 0.25rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius);
+    background: var(--tblr-bg-surface, var(--tblr-body-bg, #fff));
+    box-shadow: var(--tblr-box-shadow-lg, 0 0.5rem 1rem rgb(0 0 0 / 15%));
+    color: var(--tblr-body-color);
+    font-size: 0.85rem;
+}
+
 /* Tabler sizes .nav-link-icon svg by height only; keep our width in sync. */
 .navbar-vertical .navbar-nav .nav-link-icon .admin-icon {
     width: var(--tblr-icon-size, 1.25rem);

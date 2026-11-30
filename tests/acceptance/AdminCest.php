@@ -1191,7 +1191,10 @@ final class AdminCest
         $I->seeElement('.admin-menu a.is-active');
         $I->see('page', '.admin-types-table code');
         $I->see('Plugin', '.admin-types-table');
-        $I->see('Diese Typen erscheinen im Seitenformular unter Layout › Typ.', '.card-body');
+        $I->seeElement('.admin-hint-toggle');
+        $I->click('.admin-hint-toggle summary');
+        $I->see('Diese Typen erscheinen im Seitenformular unter Layout › Typ.', '.admin-hint-panel');
+        $I->click('.admin-hint-toggle summary');
         $I->see('Alle', '.admin-filters');
         $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
         $I->seeElement('a[href*="types/new"]');
@@ -1349,7 +1352,10 @@ final class AdminCest
         $I->seeElement('.admin-menu a.is-active');
         $I->see('text/html', '.admin-content-types-table code');
         $I->see('Plugin', '.admin-content-types-table');
-        $I->see('Diese Inhaltstypen erscheinen im Seitenformular unter Layout › Inhaltstyp.', '.card-body');
+        $I->seeElement('.admin-hint-toggle');
+        $I->click('.admin-hint-toggle summary');
+        $I->see('Diese Inhaltstypen erscheinen im Seitenformular unter Layout › Inhaltstyp.', '.admin-hint-panel');
+        $I->click('.admin-hint-toggle summary');
         $I->see('Alle', '.admin-filters');
         $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
         $I->seeElement('a[href*="contenttypes/new"]');

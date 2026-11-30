@@ -100,6 +100,12 @@
         });
     }
 
+    function closeHints() {
+        document.querySelectorAll('.admin-hint-toggle[open]').forEach(function (hint) {
+            hint.open = false;
+        });
+    }
+
     document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(function (toggle) {
         const menu = toggle.parentElement.querySelector('.dropdown-menu');
         if (!menu) return;
@@ -114,6 +120,7 @@
 
     document.addEventListener('click', function (event) {
         if (!event.target.closest('.dropdown, .dropup')) closeDropdowns();
+        if (!event.target.closest('.admin-hint-toggle')) closeHints();
     });
 
     document.addEventListener('keydown', function (event) {
