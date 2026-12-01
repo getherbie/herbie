@@ -60,6 +60,21 @@ repository and use HTTPS.
 Logged-in users can change their own password in the user menu; the new hash is
 written to `site/config/main.php` and takes effect on the next request.
 
+### Password hashes
+
+Generate the hash with the same PHP version that serves the site and store only
+the hash:
+
+~~~bash
+php -r "echo password_hash('a-long-random-password', PASSWORD_DEFAULT), PHP_EOL;"
+~~~
+
+Use single quotes in the config, otherwise PHP interprets the `$2y` prefix of
+the hash as a variable. The `password_hash(...)` call inside the config also
+works, but it keeps the plain-text password in `main.php`. When copying
+`main.dist.php` to `main.php`, replace the `<plugin_admin_password_hash>`
+placeholder; without a valid hash the plugin refuses to start.
+
 Page and data forms are schema-driven. `plugins/admin/config.php` holds
 generic defaults and the core front matter fields; `site/config/main.php` adds
 site-specific fields, concrete layout names/segments, page type options and

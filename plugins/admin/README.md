@@ -35,6 +35,41 @@ return [
 ];
 ~~~
 
+### Password hashes
+
+Generate the hash with the PHP binary that serves the site and store only the
+hash:
+
+~~~bash
+php -r "echo password_hash('a-long-random-password', PASSWORD_DEFAULT), PHP_EOL;"
+~~~
+
+Copy the complete output (`$2y$…`, `$argon2id$…`, …) into the config and keep it
+in single quotes; inside double quotes PHP would read `$2y` as a variable:
+
+~~~php
+'admin' => '$2y$12$…',
+~~~
+
+The legacy scalar form `'users' => ['admin' => '$2y$12$…']` grants the `admin`
+role. To keep the password out of the shell history, pipe it from stdin:
+
+~~~bash
+# zsh
+read -s "pw?Password: "; echo
+# bash
+read -rsp "Password: " pw; echo
+
+printf '%s' "$pw" | php -r 'echo password_hash(stream_get_contents(STDIN), PASSWORD_DEFAULT), PHP_EOL;'
+unset pw
+~~~
+
+Putting `password_hash('…', PASSWORD_DEFAULT)` directly in the config also works,
+but the plain-text password then stays in `main.php`. When you copy
+`site/config/main.dist.php` to `site/config/main.php`, replace the
+`<plugin_admin_password_hash>` placeholder; the plugin does not start without a
+valid hash.
+
 | Option | Default | Meaning |
 |---|---|---|
 | `users` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. |
