@@ -57,8 +57,10 @@ and fall back to an initials placeholder.
 are optional. `language` selects the UI language (`de`, `en`, `it` or `fr`);
 when empty, the site language is used. Store real credentials outside the
 repository and use HTTPS.
-Logged-in users can change their own password in the user menu; the new hash is
-written to `site/config/main.php` and takes effect on the next request.
+Logged-in users can edit their own profile in the user menu: first name, last
+name, avatar, language and password. The user name and role stay read-only.
+Changes, including a new password hash, are written to `site/config/main.php`
+and take effect on the next request.
 
 ### Password hashes
 
@@ -108,7 +110,7 @@ types follow the same workflow and populate the `content_type` dropdown.
 
 Open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled)
 and sign in. The dashboard shows counts for pages, data files and media, quick
-actions for a new page, media, cache clearing and password change, the five most
+actions for a new page, media, cache clearing and the profile, the five most
 recently edited pages or data files, and system information (Herbie/PHP version,
 active plugins, cache sizes and writable paths). It links to nine areas:
 
@@ -143,7 +145,9 @@ active plugins, cache sizes and writable paths). It links to nine areas:
 - **Users** manages accounts from `site/config/main.php`. Each user has a
   password hash and a language; the user name is read-only on edit, leaving the
   password empty keeps the stored hash, and the current or last user cannot be
-  deleted.
+  deleted. Logged-in users edit their own first name, last name, avatar,
+  language and password from the user menu; the user name and role stay
+  read-only.
 - **Data** lists YAML files from `@site/data`. Configured files are edited as
   lists of typed records with add/remove controls; other files use a raw YAML
   textarea. Files are normalized on save.

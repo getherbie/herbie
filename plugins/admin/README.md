@@ -324,8 +324,10 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   assets individually or all at once, reformat a single YAML file or all YAML
   files at once, and inspect paths and PHP version.
 - **Session auth**: regenerated session id, idle timeout, per-session CSRF
-  token, hashed passwords only. Logged-in users can change their own password
-  from the user menu; the new hash is written to `site/config/main.php`.
+  token, hashed passwords only. Logged-in users can edit their own profile
+  (first name, last name, avatar, language and password) from the user menu;
+  the user name and role stay read-only, and changes are written to
+  `site/config/main.php`.
 - **Frontend bar**: edit link and logout on rendered frontend pages while
   logged in; can be disabled with `frontendBar: false`.
 - **i18n**: German, English, Italian and French messages in `messages/`; the

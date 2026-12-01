@@ -1740,8 +1740,18 @@ final class AdminPlugin extends AbstractPlugin
 
     private function passwordAction(ServerRequestInterface $request): ResponseInterface
     {
+        $username = $this->session->user();
+        $profile = $this->session->profile();
+        $row = [
+            'user' => $username,
+            'role' => $profile['role'],
+            'language' => $this->session->language(),
+            'firstName' => $profile['firstName'],
+            'lastName' => $profile['lastName'],
+            'avatar' => $profile['avatar'],
+        ];
         if ($request->getMethod() === 'GET') {
-            return $this->render('password.twig', ['errors' => []]);
+            return $this->render('password.twig', $this->profileContext([], $row));
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
@@ -1750,30 +1760,63 @@ final class AdminPlugin extends AbstractPlugin
         $current = (string)($body['currentPassword'] ?? '');
         $new = (string)($body['newPassword'] ?? '');
         $confirm = (string)($body['confirmPassword'] ?? '');
+        $row['firstName'] = trim((string)($body['firstName'] ?? ''));
+        $row['lastName'] = trim((string)($body['lastName'] ?? ''));
+        $row['avatar'] = trim((string)($body['avatar'] ?? ''));
+        $row['language'] = trim((string)($body['language'] ?? ''));
         $errors = [];
         if (!$this->session->verifyPassword($current)) {
             $errors['currentPassword'] = $this->translate('currentPasswordInvalid');
         }
-        if ($new === '') {
-            $errors['newPassword'] = $this->translate('passwordEmpty');
-        } elseif ($confirm !== $new) {
+        if ($new !== '' && $confirm !== $new) {
             $errors['confirmPassword'] = $this->translate('passwordMismatch');
         }
-        if ($errors !== []) {
-            return $this->render('password.twig', ['errors' => $errors], 400);
+        if (!Languages::isSupported($row['language'])) {
+            $errors['language'] = $this->translate('unsupportedLanguage');
         }
         try {
-            $this->dataSchema->savePasswordHash(
-                $this->session->user(),
-                password_hash($new, PASSWORD_DEFAULT),
-            );
+            $row['avatar'] = UserService::validateAvatar($row['avatar']);
+        } catch (Throwable $e) {
+            $errors['avatar'] = $this->fieldErrors($e)['avatar'] ?? $this->translateException($e);
+        }
+        if ($errors !== []) {
+            return $this->render('password.twig', $this->profileContext($errors, $row), 400);
+        }
+        $user = [
+            'password' => $new !== '' ? password_hash($new, PASSWORD_DEFAULT) : $profile['password'],
+            'language' => $row['language'],
+            'firstName' => $row['firstName'],
+            'lastName' => $row['lastName'],
+            'avatar' => $row['avatar'],
+            'role' => $profile['role'],
+        ];
+        try {
+            if (!$this->dataSchema->updateUser($username, $user)) {
+                throw new RuntimeException('Site config could not be written.');
+            }
+            $this->session->setLanguage($row['language']);
         } catch (Throwable $e) {
             $errors = $this->fieldErrors($e);
-            return $this->render('password.twig', ['errors' => $errors], 400);
+            return $this->render('password.twig', $this->profileContext($errors, $row), 400);
         }
         $this->session->regenerate();
-        $this->session->flash('success', $this->translate('passwordChanged'));
+        $this->session->flash('success', $this->translate('profileChanged'));
         return $this->redirect('index');
+    }
+
+    /**
+     * @param array<string, string> $errors
+     * @param array<string, string> $row
+     * @return array<string, mixed>
+     */
+    private function profileContext(array $errors, array $row): array
+    {
+        return [
+            'errors' => $errors,
+            'row' => $row,
+            'languages' => Languages::all(),
+            'roles' => $this->roleOptions(),
+        ];
     }
 
     private function dashboard(): ResponseInterface

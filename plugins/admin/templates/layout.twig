@@ -30,7 +30,7 @@
                             <span class="nav-link-title">{{ user }}<span class="small text-secondary d-block">Herbie Admin {{ version }}</span></span>
                         </a>
                         <div class="dropdown-menu" data-bs-popper="static">
-                            <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.password }}">{{ admin_icon('password') }} {{ admin_t('changePassword') }}</a>
+                            <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.password }}">{{ admin_icon('password') }} {{ admin_t('profile') }}</a>
                             <form method="post" action="{{ urls.logout }}" class="admin-inline admin-logout">
                                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                 <button type="submit" class="dropdown-item admin-link admin-icon-label">{{ admin_icon('logout') }} {{ admin_t('logout') }}</button>

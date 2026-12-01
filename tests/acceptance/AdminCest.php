@@ -98,14 +98,16 @@ final class AdminCest
         Assert::assertFileDoesNotExist($this->pagePath);
     }
 
-    public function testPasswordChange(AcceptanceTester $I): void
+    public function testProfileUpdate(AcceptanceTester $I): void
     {
         /** @var Web $I */
         $this->login($I);
         $I->amOnPage('/index.php/admin/password');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Passwort ändern', 'h1.page-title');
+        $I->see('Profil', 'h1.page-title');
         $I->seeElement('form.admin-form input[name="_csrf"]');
+        $I->seeElement('form.admin-form input[readonly]');
+        $I->dontSeeElement('form.admin-form select[name="role"]');
 
         $before = (string)file_get_contents($this->configPath);
 
@@ -128,15 +130,25 @@ final class AdminCest
         Assert::assertSame($before, file_get_contents($this->configPath));
 
         $I->submitForm('form.admin-form', [
+            'firstName' => 'Ada',
+            'lastName' => 'Lovelace',
+            'avatar' => 'avatars/ada.png',
+            'language' => 'de',
             'currentPassword' => 'secret',
             'newPassword' => 'newsecret',
             'confirmPassword' => 'newsecret',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Passwort wurde geändert.', '.alert-success');
+        $I->see('Profil wurde gespeichert.', '.alert-success');
 
         $config = require $this->configPath;
-        $hash = $config['plugins']['admin']['users']['admin']['password'];
+        $user = $config['plugins']['admin']['users']['admin'];
+        Assert::assertSame('Ada', $user['firstName']);
+        Assert::assertSame('Lovelace', $user['lastName']);
+        Assert::assertSame('avatars/ada.png', $user['avatar']);
+        Assert::assertSame('de', $user['language']);
+        Assert::assertSame('admin', $user['role']);
+        $hash = $user['password'];
         Assert::assertTrue(password_verify('newsecret', $hash));
         Assert::assertFalse(password_verify('secret', $hash));
 
@@ -148,6 +160,59 @@ final class AdminCest
             'password' => 'newsecret',
         ]);
         $I->see('Anmeldung erfolgreich.', '.alert-success');
+    }
+
+    public function testProfileUpdateWithoutPasswordChangeKeepsHash(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/password');
+        $before = (require $this->configPath)['plugins']['admin']['users']['admin'];
+        $hashBefore = is_array($before) ? $before['password'] : $before;
+
+        $I->submitForm('form.admin-form', [
+            'firstName' => 'Grace',
+            'lastName' => 'Hopper',
+            'avatar' => '',
+            'language' => 'de',
+            'currentPassword' => 'secret',
+            'newPassword' => '',
+            'confirmPassword' => '',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Profil wurde gespeichert.', '.alert-success');
+
+        $user = (require $this->configPath)['plugins']['admin']['users']['admin'];
+        Assert::assertSame('Grace', $user['firstName']);
+        Assert::assertSame('Hopper', $user['lastName']);
+        Assert::assertSame($hashBefore, $user['password']);
+    }
+
+    public function testProfileUpdateIgnoresPostedUserNameAndRole(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/password');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+
+        $I->sendAjaxPostRequest('/index.php/admin/password', [
+            '_csrf' => $token,
+            'user' => 'intruder',
+            'role' => 'editor',
+            'firstName' => 'Mallory',
+            'lastName' => 'Test',
+            'avatar' => '',
+            'language' => 'de',
+            'currentPassword' => 'secret',
+            'newPassword' => '',
+            'confirmPassword' => '',
+        ]);
+
+        $users = (require $this->configPath)['plugins']['admin']['users'];
+        Assert::assertArrayHasKey('admin', $users);
+        Assert::assertArrayNotHasKey('intruder', $users);
+        Assert::assertSame('admin', $users['admin']['role']);
+        Assert::assertSame('Mallory', $users['admin']['firstName']);
     }
 
     public function testDashboardShowsQuickAccessRecentAndSystemInfo(AcceptanceTester $I): void
