@@ -28,6 +28,8 @@ use Symfony\Component\Yaml\Yaml;
 use Throwable;
 use Twig\TwigFunction;
 
+use function herbie\str_explode_filtered;
+
 #[Plugin('admin')]
 final class AdminPlugin extends AbstractPlugin
 {
@@ -56,6 +58,7 @@ final class AdminPlugin extends AbstractPlugin
         'Authors' => 'authors',
         'Cached' => 'cached',
         'Created' => 'created',
+        'Exclude from search' => 'noSearch',
         'Path' => 'path',
         'Twig' => 'twig',
         'General' => 'groupGeneral',
@@ -248,8 +251,14 @@ final class AdminPlugin extends AbstractPlugin
         $this->data = new DataService($alias);
         $this->dataSchema = new DataSchemaService($alias, $this->roles);
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
+        $pluginDefaults = is_array($pluginDefaults) ? $pluginDefaults : [];
+        $pluginPageFields = $this->pluginPageFields($config);
+        $pluginDefaults['fields'] = $this->mergePageFields(
+            is_array($pluginDefaults['fields'] ?? null) ? $pluginDefaults['fields'] : [],
+            $pluginPageFields,
+        );
         $this->managedConfig = new ManagedConfigService(
-            is_array($pluginDefaults) ? $pluginDefaults : [],
+            $pluginDefaults,
             [
                 'fields' => $this->dataSchema->pageFields(),
                 'layouts' => $this->dataSchema->layouts(),
@@ -266,7 +275,7 @@ final class AdminPlugin extends AbstractPlugin
         $showRawData = $config->getAsBool('plugins.admin.showRawData')
             || $config->get('plugins.admin.show_raw_data') === true;
         $this->fields = new FieldService(
-            $config->getAsArray('plugins.admin.fields'),
+            $this->mergePageFields($config->getAsArray('plugins.admin.fields'), $pluginPageFields),
             $config->getAsArray('plugins.admin.layouts'),
             $config->getAsArray('plugins.admin.data'),
             $showRawData,
@@ -274,6 +283,46 @@ final class AdminPlugin extends AbstractPlugin
             $config->getAsArray('plugins.admin.contentTypes'),
         );
         $this->frontendBar = $config->getAsBool('plugins.admin.frontendBar', true);
+    }
+
+    /**
+     * Page fields declared by enabled plugins as "pageFields" in their config.
+     * Later plugins override earlier ones; site config in plugins.admin.fields
+     * still overrides every plugin default.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function pluginPageFields(Config $config): array
+    {
+        $fields = [];
+        foreach (str_explode_filtered($config->getAsString('enabledPlugins'), ',') as $pluginKey) {
+            $declared = $config->getAsArray(sprintf('plugins.%s.pageFields', $pluginKey));
+            foreach ($declared as $key => $field) {
+                if (is_string($key) && is_array($field)) {
+                    $fields[$key] = $field;
+                }
+            }
+        }
+        return $fields;
+    }
+
+    /**
+     * Appends plugin fields without moving configured fields. Existing values
+     * win, so site config and admin defaults override plugin declarations.
+     *
+     * @param array<string, array<string, mixed>> $fields
+     * @param array<string, array<string, mixed>> $pluginFields
+     * @return array<string, array<string, mixed>>
+     */
+    private function mergePageFields(array $fields, array $pluginFields): array
+    {
+        foreach ($pluginFields as $key => $field) {
+            $existing = $fields[$key] ?? null;
+            $fields[$key] = is_array($existing)
+                ? array_replace_recursive($field, $existing)
+                : $field;
+        }
+        return $fields;
     }
 
     #[\Override]

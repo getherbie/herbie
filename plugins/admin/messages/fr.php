@@ -322,6 +322,7 @@ return [
     'yamlReformatted' => 'Fichier YAML formaté.',
     'cached' => 'En cache',
     'created' => 'Créé',
+    'noSearch' => 'Exclure de la recherche',
     'twig' => 'Twig',
     'yes' => 'Oui',
     'filter' => 'Filtre',

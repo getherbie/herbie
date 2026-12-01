@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - The integration suite renders all Twig examples from the documentation and checks that their string literals use single quotes; examples that cannot run in the test site are marked with `~~~twig no-test`.
 - The integration suite checks the Twig reference data against the functions, filters and tests registered in the test site.
 - The integration suite checks the syntax of PHP, YAML, JSON and Bash examples in the documentation; `no-test` now applies to any code fence.
+- Plugins can declare page fields for the admin plugin with `pageFields` in their `config.php`. The admin plugin merges the fields of all enabled plugins; entries in `plugins.admin.fields` still take precedence. The search plugin contributes `no_search` this way.
 
 ### Changed
 - Admin config key `plugins.admin.credentials` is now `plugins.admin.users`, matching the `users` routes and permissions. `UserService::credential()` is now `UserService::user()`; `DataSchemaService::saveCredential()` is now `savePasswordHash()`. Existing site configs must rename the key.
