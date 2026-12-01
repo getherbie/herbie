@@ -13,13 +13,11 @@ use function is_string;
 use function password_verify;
 use function random_bytes;
 use function session_destroy;
-use function session_get_cookie_params;
 use function session_name;
 use function session_regenerate_id;
 use function session_set_cookie_params;
 use function session_start;
 use function session_status;
-use function setcookie;
 use function time;
 
 /**
@@ -205,16 +203,14 @@ final class Session
     public function logout(): void
     {
         $this->start();
-        $params = session_get_cookie_params();
         $this->clear();
-        setcookie(self::NAME, '', [
-            'expires' => time() - 3600,
-            'path' => $params['path'],
-            'domain' => $params['domain'],
-            'secure' => $params['secure'],
-            'httponly' => $params['httponly'],
-            'samesite' => 'Lax',
-        ]);
+        // Keep the session alive with a fresh id so the logout flash survives
+        // the redirect. Destroying it here would drop the flash on setups where
+        // PHP does not re-send the session cookie (session.use_strict_mode=0).
+        $this->start();
+        session_regenerate_id(true);
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+        $_SESSION['lastActivity'] = time();
     }
 
     public function regenerate(): void
