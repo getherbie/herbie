@@ -444,11 +444,12 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Child title', '.admin-pages-table');
         $I->dontSee('Parent title', '.admin-pages-table');
-        $I->see('Parent title', '.admin-page-breadcrumb');
-        $I->dontSee('Index', '.admin-page-breadcrumb');
+        $I->see('Parent title', '.admin-title-breadcrumb [aria-current="page"]');
+        $I->see('Seiten', '.admin-title-breadcrumb a');
+        $I->dontSee('Index', '.admin-title-breadcrumb');
 
         // One level up returns to the implicit root, not to the skipped page.
-        $I->click('Eine Ebene hoch', '.admin-page-tree-bar');
+        $I->click('Eine Ebene hoch', '.card > .card-header');
         $I->dontSeeInCurrentUrl('parent=');
         $I->see('Parent title', 'a.admin-page-folder-link');
 

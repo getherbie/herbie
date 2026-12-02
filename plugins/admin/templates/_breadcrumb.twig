@@ -2,9 +2,10 @@
     Visible page title rendered as a breadcrumb.
     Params:
       current: label of the current page (required)
+      heading: optional hidden h1 label, defaults to current
       trail:   optional list of {label, url} entries between home and current
 #}
-<h1 class="page-title visually-hidden">{{ current }}</h1>
+<h1 class="page-title visually-hidden">{{ heading|default(current) }}</h1>
 <nav class="admin-title-breadcrumb" aria-label="{{ admin_t('breadcrumb') }}">
     <a href="{{ urls.index }}" aria-label="{{ admin_t('dashboardTitle') }}">{{ admin_icon('home') }}</a>
     {% for item in trail|default([]) %}
