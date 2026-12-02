@@ -19,7 +19,6 @@
 
 {% block content %}
     <div class="card">
-        <div class="card-header"><h2 class="card-title">{{ heading }}</h2></div>
         <div class="card-body">
             <form method="post" action="{{ formAction }}" class="admin-form">
                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

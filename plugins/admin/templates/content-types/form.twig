@@ -19,7 +19,6 @@
 
 {% block content %}
     <div class="card">
-        <div class="card-header"><h2 class="card-title">{{ heading }}</h2></div>
         <div class="card-body">
             {% if managed is not null and managed.default and not managed.site %}
                 <div class="admin-hint mb-3">{{ admin_t('contentTypeOverrideHint') }}</div>
