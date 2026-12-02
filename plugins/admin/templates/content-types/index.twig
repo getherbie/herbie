@@ -21,7 +21,6 @@
 {% block content %}
     <div class="card">
         <div class="card-header gap-2">
-            <h2 class="card-title">{{ admin_t('navContentTypes') }}</h2>
             <div class="card-actions admin-filters ms-auto" aria-label="{{ admin_t('filter') }}">
                 {% for value, label in filters %}
                     <a class="admin-filter{% if filter == value %} is-active{% endif %}" href="{{ filterUrls[value] }}">{{ label }}</a>

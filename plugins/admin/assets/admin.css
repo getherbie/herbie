@@ -318,14 +318,6 @@ html.admin-html span.avatar {
     color: var(--tblr-muted);
 }
 
-.admin-page-views {
-    margin-bottom: 0.35rem;
-}
-
-.admin-page-hint {
-    margin-bottom: 0.75rem;
-}
-
 .admin-page-tree-bar {
     display: flex;
     align-items: center;

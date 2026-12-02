@@ -6,8 +6,9 @@
     <div class="page-header d-print-none">
         <div class="container-xl">
             <div class="row g-2 align-items-center">
-                <div class="col">
+                <div class="col d-flex align-items-center gap-2">
                     {% include '@plugin/admin/templates/_breadcrumb.twig' with {current: admin_t('navPages')} %}
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageTreeHint'}) }}
                 </div>
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.pages_new }}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
@@ -18,8 +19,6 @@
 {% endblock %}
 
 {% block content %}
-    <p class="text-muted small admin-page-hint">{{ admin_t('pageTreeHint') }}</p>
-
     {% if view == 'tree' %}
         <div class="admin-page-tree-bar">
             {% if parent == '' %}
@@ -44,7 +43,6 @@
     {% if pages %}
         <div class="card">
             <div class="card-header gap-2">
-                <h2 class="card-title">{{ admin_t('navPages') }}</h2>
                 <div class="card-actions admin-filters admin-page-views ms-auto" aria-label="{{ admin_t('filter') }}">
                     <a class="admin-filter{% if view == 'tree' %} is-active{% endif %}" href="{{ treeUrl }}">{{ admin_t('treeView') }}</a>
                     <a class="admin-filter{% if view == 'flat' %} is-active{% endif %}" href="{{ flatUrl }}">{{ admin_t('allPages') }}</a>
