@@ -18,23 +18,23 @@
                             {% set parentItem = ancestors|last %}
                             {% set trail = trail|merge([{
                                 label: parentItem.title,
-                                url: urls.pages_index ~ '?view=tree&parent=' ~ (parentItem.id|url_encode)
+                                url: urls.pages_index ~ '?view=tree&parent=' ~ (parentItem.id|url_encode),
                             }]) %}
                         {% else %}
                             {% for item in ancestors %}
                                 {% set trail = trail|merge([{
                                     label: item.title,
-                                    url: urls.pages_index ~ '?view=tree&parent=' ~ (item.id|url_encode)
+                                    url: urls.pages_index ~ '?view=tree&parent=' ~ (item.id|url_encode),
                                 }]) %}
                             {% endfor %}
                         {% endif %}
                         {% set currentLabel = (breadcrumb|last).title %}
                     {% endif %}
-                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         heading: admin_t('navPages'),
                         current: currentLabel,
-                        trail: trail
-                    } %}
+                        trail: trail,
+                    }) }}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageTreeHint'}) }}
                 </div>
                 <div class="col-auto ms-auto">

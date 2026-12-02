@@ -8,10 +8,10 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: heading,
-                        trail: [{label: admin_t('navLayouts'), url: indexUrl}]
-                    } %}
+                        trail: [{label: admin_t('navLayouts'), url: indexUrl}],
+                    }) }}
                 </div>
             </div>
         </div>

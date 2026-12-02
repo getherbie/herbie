@@ -81,10 +81,10 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: formTitle,
-                        trail: [{label: admin_t('navData'), url: urls.data_index}]
-                    } %}
+                        trail: [{label: admin_t('navData'), url: urls.data_index}],
+                    }) }}
                 </div>
             </div>
         </div>

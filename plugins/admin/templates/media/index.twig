@@ -18,16 +18,16 @@
                             {% set parent = parts|slice(0, -1)|join('/') %}
                             {% set trail = trail|merge([{
                                 label: parts|slice(-2, 1)|first,
-                                url: urls.media_index ~ '?dir=' ~ (parent|url_encode)
+                                url: urls.media_index ~ '?dir=' ~ (parent|url_encode),
                             }]) %}
                         {% elseif parts|length == 2 %}
                             {% set trail = trail|merge([{
                                 label: parts|first,
-                                url: urls.media_index ~ '?dir=' ~ (parts|first|url_encode)
+                                url: urls.media_index ~ '?dir=' ~ (parts|first|url_encode),
                             }]) %}
                         {% endif %}
                     {% endif %}
-                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {current: mediaCurrent, trail: trail} %}
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: mediaCurrent, trail: trail}) }}
                 </div>
             </div>
         </div>

@@ -7,7 +7,7 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {current: admin_t('navTools')} %}
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTools')}) }}
                 </div>
             </div>
         </div>

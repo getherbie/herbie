@@ -8,10 +8,10 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: id ? admin_t('editPage') : admin_t('newPage'),
-                        trail: [{label: admin_t('navPages'), url: urls.pages_index}]
-                    } %}
+                        trail: [{label: admin_t('navPages'), url: urls.pages_index}],
+                    }) }}
                 </div>
                 {% if id %}
                     <div class="col-auto ms-auto">

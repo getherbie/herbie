@@ -7,13 +7,13 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: admin_t('movePage'),
                         trail: [
                             {label: admin_t('navPages'), url: urls.pages_index},
-                            {label: admin_t('editPage'), url: urls.pages_edit ~ '?id=' ~ (id|url_encode)}
-                        ]
-                    } %}
+                            {label: admin_t('editPage'), url: urls.pages_edit ~ '?id=' ~ (id|url_encode)},
+                        ],
+                    }) }}
                 </div>
             </div>
         </div>
