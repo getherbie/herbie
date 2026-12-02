@@ -256,6 +256,7 @@ return [
     'segmentKey' => 'Segment key',
     'segmentLabel' => 'Label',
     'segments' => 'Segments',
+    'segmentsHint' => 'Each segment defines a content section of the layout. An empty segment name denotes the default content.',
     'sidebar' => 'Sidebar',
     'siteConfigNotFound' => 'site/config/main.php was not found.',
     'siteConfigSectionMissing' => 'A section of site/config/main.php is missing.',

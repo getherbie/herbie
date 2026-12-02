@@ -256,6 +256,7 @@ return [
     'segmentKey' => 'Chiave del segmento',
     'segmentLabel' => 'Etichetta',
     'segments' => 'Segmenti',
+    'segmentsHint' => 'Ogni segmento definisce una sezione di contenuto del layout. Un nome di segmento vuoto indica il contenuto predefinito.',
     'sidebar' => 'Barra laterale',
     'siteConfigNotFound' => 'site/config/main.php non trovato.',
     'siteConfigSectionMissing' => 'Manca una sezione di site/config/main.php.',
