@@ -11,14 +11,23 @@
                     {% set currentLabel = admin_t('navPages') %}
                     {% if breadcrumb %}
                         {% set trail = trail|merge([{label: admin_t('navPages'), url: urls.pages_index ~ '?view=tree'}]) %}
-                        {% for item in breadcrumb %}
-                            {% if not loop.last %}
+                        {% set ancestors = breadcrumb|slice(0, -1) %}
+                        {% if ancestors|length > 1 %}
+                            {% set fullPath = [admin_t('navPages')]|merge(ancestors|map(item => item.title))|join(' / ') %}
+                            {% set trail = trail|merge([{label: '…', title: fullPath}]) %}
+                            {% set parentItem = ancestors|last %}
+                            {% set trail = trail|merge([{
+                                label: parentItem.title,
+                                url: urls.pages_index ~ '?view=tree&parent=' ~ (parentItem.id|url_encode)
+                            }]) %}
+                        {% else %}
+                            {% for item in ancestors %}
                                 {% set trail = trail|merge([{
                                     label: item.title,
                                     url: urls.pages_index ~ '?view=tree&parent=' ~ (item.id|url_encode)
                                 }]) %}
-                            {% endif %}
-                        {% endfor %}
+                            {% endfor %}
+                        {% endif %}
                         {% set currentLabel = (breadcrumb|last).title %}
                     {% endif %}
                     {% include '@plugin/admin/templates/_breadcrumb.twig' with {
