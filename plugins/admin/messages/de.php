@@ -273,6 +273,7 @@ return [
     'tempFileFailed' => 'Temporäre Seitendatei konnte nicht angelegt werden.',
     'theme' => 'Design',
     'title' => 'Titel',
+    'toDashboard' => 'Zum Dashboard',
     'toggleTheme' => 'Design wechseln',
     'twigCache' => 'Twig',
     'twigCacheClearFailed' => 'Der Twig-Cache konnte nicht geleert werden.',

@@ -93,7 +93,7 @@ final class AdminCest
             'filename' => self::PAGE,
         ]);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
-        $I->seeInSource('alert alert-danger');
+        $I->seeInSource('Fehler 403');
         $I->seeInSource('Ungültiges CSRF-Token.');
         Assert::assertFileDoesNotExist($this->pagePath);
     }
@@ -1071,6 +1071,9 @@ final class AdminCest
 
         $I->amOnPage('/index.php/admin/fields/edit?key=missing');
         $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
+        $I->see('Fehler 404', 'h1');
+        $I->see('Nicht gefunden.', '.admin-error-message');
+        $I->see('Zum Dashboard', '.admin-login-card .admin-button');
 
         $I->amOnPage('/index.php/admin/fields/new');
         $I->submitForm('form.admin-form', [
@@ -1728,7 +1731,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/users');
         $I->submitForm($this->deleteForm('admin', 'user'), []);
         $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
-        $I->see('Der angemeldete Benutzer kann nicht gelöscht werden.', '.alert-danger');
+        $I->see('Der angemeldete Benutzer kann nicht gelöscht werden.', '.admin-error-message');
 
         $I->amOnPage('/index.php/admin/users');
         $I->submitForm($this->deleteForm('acceptance_user', 'user'), []);
@@ -1799,7 +1802,7 @@ final class AdminCest
             $I->dontSeeElement('.admin-menu a[href*="/admin/' . $area . '"]');
             $I->amOnPage('/index.php/admin/' . $area);
             $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
-            $I->see('Kein Zugriff auf diesen Bereich.', '.alert-danger');
+            $I->see('Kein Zugriff auf diesen Bereich.', '.admin-error-message');
         }
         $I->amOnPage('/index.php/admin/');
         $I->dontSeeElement('.admin-cache-quick');

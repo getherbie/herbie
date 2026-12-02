@@ -273,6 +273,7 @@ return [
     'tempFileFailed' => 'Impossibile creare il file temporaneo della pagina.',
     'theme' => 'Tema',
     'title' => 'Titolo',
+    'toDashboard' => 'Vai alla dashboard',
     'toggleTheme' => 'Cambia tema',
     'twigCache' => 'Twig',
     'twigCacheClearFailed' => 'Impossibile svuotare la cache Twig.',

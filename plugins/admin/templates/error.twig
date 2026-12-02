@@ -5,7 +5,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ admin_t('errorTitle') }} – {{ admin_t('brand') }}</title>
+    <title>{{ admin_t('errorTitle') }} {{ status }} – {{ admin_t('brand') }}</title>
     {{ css_render(null, true) }}
     {{ js_render('admin-theme-head', true) }}
 </head>
@@ -14,8 +14,12 @@
     <div class="container container-tight py-4">
         <div class="card card-md admin-login-card">
             <div class="card-body">
-                {{ include('@plugin/admin/templates/_alerts.twig') }}
-                <a class="btn btn-primary w-100 admin-icon-label" href="{{ urls.index }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                <div class="text-center mb-4">
+                    {{ include('@plugin/admin/templates/_logo.twig', {logoWidth: 64, logoHeight: 64}) }}
+                    <h1 class="h2 mt-3 mb-2">{{ admin_t('errorTitle') }} {{ status }}</h1>
+                    <p class="text-muted mb-0 admin-error-message">{{ message }}</p>
+                </div>
+                <a class="btn btn-primary w-100 admin-button" href="{{ urls.index }}">{{ admin_icon('home') }} {{ admin_t('toDashboard') }}</a>
             </div>
         </div>
     </div>

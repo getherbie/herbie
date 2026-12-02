@@ -2838,7 +2838,7 @@ final class AdminPlugin extends AbstractPlugin
     {
         return $this->render('error.twig', [
             'message' => $message,
-            'alerts' => [['type' => 'danger', 'message' => $message]],
+            'status' => $status,
         ], $status);
     }
 

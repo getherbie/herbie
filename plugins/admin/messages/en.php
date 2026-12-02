@@ -273,6 +273,7 @@ return [
     'tempFileFailed' => 'Temporary page file could not be created.',
     'theme' => 'Theme',
     'title' => 'Title',
+    'toDashboard' => 'Go to dashboard',
     'toggleTheme' => 'Toggle theme',
     'twigCache' => 'Twig',
     'twigCacheClearFailed' => 'The Twig cache could not be cleared.',
