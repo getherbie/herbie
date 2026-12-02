@@ -569,6 +569,7 @@ final class AdminPlugin extends AbstractPlugin
     {
         $paths = [
             'pages' => '<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/>',
+            'home' => '<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
             'fields' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
             'layout' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
             'types' => '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="3"/>',
@@ -600,7 +601,6 @@ final class AdminPlugin extends AbstractPlugin
             'filetype-markdown' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 16V8l3 3 2-3 2 3 3-3v8"/>',
             'filetype-text' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
             'filetype-yaml' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 8L6 12l3 4M15 8l3 4-3 4"/>',
-            'arrow-up' => '<path d="M12 20V4m0 0l-6 6m6-6 6 6"/>',
             'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
             'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
             'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',

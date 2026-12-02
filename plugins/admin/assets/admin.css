@@ -356,6 +356,43 @@ html.admin-html span.avatar {
     color: var(--tblr-muted);
 }
 
+.admin-title-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: var(--tblr-font-size-h2);
+    font-weight: var(--tblr-font-weight-headings);
+    line-height: var(--tblr-line-height-h2);
+    color: inherit;
+}
+
+.admin-title-breadcrumb a {
+    color: var(--tblr-muted);
+    text-decoration: none;
+}
+
+.admin-title-breadcrumb a:hover,
+.admin-title-breadcrumb a:hover .admin-icon {
+    color: var(--tblr-body-color);
+    text-decoration: none;
+}
+
+.admin-title-breadcrumb .admin-icon {
+    width: 0.8em;
+    height: 0.8em;
+    vertical-align: -0.1em;
+}
+
+.admin-title-breadcrumb [aria-hidden='true'] {
+    color: var(--tblr-muted);
+}
+
+.admin-title-breadcrumb [aria-current='page'] {
+    color: var(--tblr-body-color);
+}
+
 .admin-page-folder-link {
     display: inline-flex;
     align-items: center;

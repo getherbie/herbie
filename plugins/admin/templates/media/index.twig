@@ -7,14 +7,28 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    <h1 class="page-title">{{ admin_t('navMedia') }}{% if dir %} / {{ dir }}{% endif %}</h1>
+                    {% set trail = [] %}
+                    {% set mediaCurrent = admin_t('navMedia') %}
+                    {% if dir %}
+                        {% set parts = dir|split('/') %}
+                        {% set trail = trail|merge([{label: admin_t('navMedia'), url: urls.media_index}]) %}
+                        {% set mediaCurrent = parts|last %}
+                        {% if parts|length > 2 %}
+                            {% set trail = trail|merge([{label: '…', title: admin_t('navMedia') ~ ' / ' ~ dir}]) %}
+                            {% set parent = parts|slice(0, -1)|join('/') %}
+                            {% set trail = trail|merge([{
+                                label: parts|slice(-2, 1)|first,
+                                url: urls.media_index ~ '?dir=' ~ (parent|url_encode)
+                            }]) %}
+                        {% elseif parts|length == 2 %}
+                            {% set trail = trail|merge([{
+                                label: parts|first,
+                                url: urls.media_index ~ '?dir=' ~ (parts|first|url_encode)
+                            }]) %}
+                        {% endif %}
+                    {% endif %}
+                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {current: mediaCurrent, trail: trail} %}
                 </div>
-                {% if dir %}
-                    {% set parent = dir|split('/')|slice(0, -1)|join('/') %}
-                    <div class="col-auto ms-auto">
-                        <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.media_index }}{% if parent %}?dir={{ parent|url_encode }}{% endif %}">{{ admin_icon('arrow-up') }} {{ admin_t('back') }}</a>
-                    </div>
-                {% endif %}
             </div>
         </div>
     </div>

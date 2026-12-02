@@ -19,6 +19,7 @@ return [
     'avatarHint' => 'Pfad im Medienverzeichnis oder vollständige http(s)-URL.',
     'back' => 'Zurück',
     'brand' => 'Herbie Admin',
+    'breadcrumb' => 'Navigationspfad',
     'cacheAndAssets' => 'Cache & Assets',
     'cacheAndAssetsHint' => 'Generierte Dateien werden beim nächsten Aufruf neu erstellt.',
     'cacheCleared' => 'System-Cache wurde geleert.',

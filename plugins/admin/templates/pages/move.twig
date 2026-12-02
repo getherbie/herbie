@@ -6,9 +6,14 @@
     <div class="page-header d-print-none">
         <div class="container-xl">
             <div class="row g-2 align-items-center">
-                <div class="col"><h1 class="page-title">{{ admin_t('movePage') }}</h1></div>
-                <div class="col-auto ms-auto">
-                    <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}" data-admin-back>{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                <div class="col">
+                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                        current: admin_t('movePage'),
+                        trail: [
+                            {label: admin_t('navPages'), url: urls.pages_index},
+                            {label: admin_t('editPage'), url: urls.pages_edit ~ '?id=' ~ (id|url_encode)}
+                        ]
+                    } %}
                 </div>
             </div>
         </div>

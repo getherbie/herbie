@@ -7,9 +7,11 @@
     <div class="page-header d-print-none">
         <div class="container-xl">
             <div class="row g-2 align-items-center">
-                <div class="col"><h1 class="page-title">{{ name ? admin_t('editData') : admin_t('newData') }}</h1></div>
-                <div class="col-auto ms-auto">
-                    <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.data_index }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                <div class="col">
+                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                        current: name ? admin_t('editData') : admin_t('newData'),
+                        trail: [{label: admin_t('navData'), url: urls.data_index}]
+                    } %}
                 </div>
             </div>
         </div>

@@ -19,6 +19,7 @@ return [
     'avatarHint' => 'Percorso nella cartella media o URL http(s) completo.',
     'back' => 'Indietro',
     'brand' => 'Herbie Admin',
+    'breadcrumb' => 'Percorso di navigazione',
     'cacheAndAssets' => 'Cache e risorse',
     'cacheAndAssetsHint' => 'I file generati vengono ricreati alla richiesta successiva.',
     'cacheCleared' => 'Cache di sistema svuotata.',

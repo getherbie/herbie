@@ -7,7 +7,7 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col d-flex align-items-center gap-2">
-                    <h1 class="page-title">{{ admin_t('navFields') }}</h1>
+                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {current: admin_t('navFields')} %}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageFieldsHint'}) }}
                 </div>
                 <div class="col-auto ms-auto">

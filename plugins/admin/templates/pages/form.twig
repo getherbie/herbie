@@ -7,13 +7,17 @@
     <div class="page-header d-print-none">
         <div class="container-xl">
             <div class="row g-2 align-items-center">
-                <div class="col"><h1 class="page-title">{{ id ? admin_t('editPage') : admin_t('newPage') }}</h1></div>
-                <div class="col-auto ms-auto">
-                    {% if id %}
-                        <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_move }}?id={{ id|url_encode }}">{{ admin_icon('move') }} {{ admin_t('movePage') }}</a>
-                    {% endif %}
-                    <a class="btn btn-outline-primary admin-icon-label" href="{{ urls.pages_index }}">{{ admin_icon('back') }} {{ admin_t('back') }}</a>
+                <div class="col">
+                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {
+                        current: id ? admin_t('editPage') : admin_t('newPage'),
+                        trail: [{label: admin_t('navPages'), url: urls.pages_index}]
+                    } %}
                 </div>
+                {% if id %}
+                    <div class="col-auto ms-auto">
+                        <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_move }}?id={{ id|url_encode }}">{{ admin_icon('move') }} {{ admin_t('movePage') }}</a>
+                    </div>
+                {% endif %}
             </div>
         </div>
     </div>

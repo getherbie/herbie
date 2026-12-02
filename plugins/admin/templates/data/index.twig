@@ -6,7 +6,9 @@
     <div class="page-header d-print-none">
         <div class="container-xl">
             <div class="row g-2 align-items-center">
-                <div class="col"><h1 class="page-title">{{ admin_t('navData') }}</h1></div>
+                <div class="col">
+                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {current: admin_t('navData')} %}
+                </div>
                 {% if admin_can('data.schema.create') %}
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.data_new }}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>

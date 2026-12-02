@@ -19,6 +19,7 @@ return [
     'avatarHint' => 'Chemin dans le répertoire média ou URL http(s) complète.',
     'back' => 'Retour',
     'brand' => 'Herbie Admin',
+    'breadcrumb' => 'Fil d’Ariane',
     'cacheAndAssets' => 'Cache et ressources',
     'cacheAndAssetsHint' => 'Les fichiers générés sont recréés lors de la prochaine requête.',
     'cacheCleared' => 'Cache système vidé.',

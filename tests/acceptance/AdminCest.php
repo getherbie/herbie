@@ -387,7 +387,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/pages/move?id=' . urlencode('@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE));
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Seite verschieben oder umbenennen', 'h1.page-title');
-        $I->seeNumberOfElements('a[data-admin-back]', 2);
+        $I->seeNumberOfElements('a[data-admin-back]', 1);
         $I->seeInField('form.admin-move input[name="filename"]', self::CHILD_PAGE);
         $I->seeInField('form.admin-move input[name="parent"]', self::PAGE_FOLDER);
         $token = $I->grabValueFrom('form.admin-move input[name="_csrf"]');
@@ -1589,7 +1589,8 @@ final class AdminCest
         $this->login($I);
         $I->amOnPage('/index.php/admin/users');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Benutzer', 'h1.page-title');
+        $I->see('Benutzer', 'h1.visually-hidden');
+        $I->see('Benutzer', '.admin-title-breadcrumb [aria-current="page"]');
         $I->seeElement('.admin-menu a.is-active');
         $I->seeElement('.navbar-footer .avatar-sm');
         $I->see('AD', '.navbar-footer .avatar-sm');
@@ -1604,7 +1605,9 @@ final class AdminCest
 
         $I->amOnPage('/index.php/admin/users/new');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Benutzer hinzufügen', 'h1.page-title');
+        $I->see('Benutzer hinzufügen', 'h1.visually-hidden');
+        $I->see('Benutzer hinzufügen', '.admin-title-breadcrumb [aria-current="page"]');
+        $I->seeElement('.admin-title-breadcrumb a[href*="/admin/users"]');
         $I->seeElement('form.admin-form input[name="_csrf"]');
         $I->seeElement('form.admin-form select[name="role"] option[value="admin"]');
         $I->seeElement('form.admin-form select[name="role"] option[value="editor"][selected]');
@@ -1638,7 +1641,8 @@ final class AdminCest
 
         $I->amOnPage('/index.php/admin/users/edit?user=acceptance_user');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Benutzer bearbeiten', 'h1.page-title');
+        $I->see('Benutzer bearbeiten', 'h1.visually-hidden');
+        $I->see('Benutzer bearbeiten', '.admin-title-breadcrumb [aria-current="page"]');
         $I->seeElement('form.admin-form input[name="user"][readonly].admin-readonly[aria-readonly="true"]');
         $I->see('Der Benutzername kann nach dem Anlegen nicht geändert werden.', '.admin-hint');
         $I->seeInField('input[name="user"]', 'acceptance_user');

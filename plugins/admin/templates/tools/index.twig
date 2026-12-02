@@ -6,7 +6,9 @@
     <div class="page-header d-print-none">
         <div class="container-xl">
             <div class="row g-2 align-items-center">
-                <div class="col"><h1 class="page-title">{{ admin_t('navTools') }}</h1></div>
+                <div class="col">
+                    {% include '@plugin/admin/templates/_breadcrumb.twig' with {current: admin_t('navTools')} %}
+                </div>
             </div>
         </div>
     </div>
