@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Plugin templates in the `plugin` Twig namespace can be overridden by the active theme. Place overrides under `themes/<theme>/plugins/...`, mirroring the `@plugin/...` path (for example `themes/mytheme/plugins/contact/templates/form.twig` overrides `@plugin/contact/templates/form.twig`). The lookup order is active theme, `themeParent`, then the default plugin directory.
 - New system plugin `admin`: session login with idle timeout, per-session CSRF tokens and `password_hash()` credentials (plain text rejected), tree-aware page list with breadcrumbs, page create/edit/move/delete, schema-driven editors with typed front matter fields, layout segments and data records, media management, cache and YAML tools, a frontend edit bar and English/German messages. Configure it under `plugins.admin.*` in `site/config/main.php`.
 - Admin `pages` view: media-style folder navigation (`?view=tree&parent=<id>`) with breadcrumb and a flat "All pages" fallback. Orphaned pages, duplicate routes and hidden/redirect/custom-route pages are marked; move and delete checks follow the full descendant chain.
 - Admin roles `admin` and `editor`: every account has a role, admins keep unrestricted access and editors manage pages, media and existing data records. Design/configuration, user, tool and data-schema areas are denied server-side and hidden in the UI; legacy users without `role` stay admins.

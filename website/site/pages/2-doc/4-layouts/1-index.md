@@ -42,6 +42,8 @@ site/themes/
 ├── default/            # parent: base templates, tokens, icons
 └── my-theme/           # active: only the files that differ
     ├── css/styles.css
+    ├── plugins/
+    │   └── contact/templates/form.twig
     └── default.twig
 ~~~
 
@@ -53,6 +55,11 @@ Assets and icons follow the same order. The `@theme` alias points at the active 
 
 If the file is missing from the active theme, the parent theme supplies it.
 Icons loaded with `icon()` are resolved in the same way.
+
+Templates in the `plugin` Twig namespace can be overridden in the same order by mirroring the `@plugin/...` path below `themes/<theme>/plugins/`.
+For example, `themes/my-theme/plugins/contact/templates/form.twig` overrides `@plugin/contact/templates/form.twig`.
+If a plugin config selects a specific template path (for example `plugins.contact.template` or `plugins.search.formTemplate`), that configured path is rendered; the theme override only applies when the rendered template name resolves through `@plugin/...`.
+
 Published assets keep the active theme in their URL, for example `/assets/themes/<theme>/css/styles.css`.
 
 ## Layout files
