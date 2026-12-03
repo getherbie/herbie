@@ -70,31 +70,31 @@ Output content segments in layout files:
 
 **Event Listeners**
 
-{{ snippet('@site/snippets/simple_data.twig', {type:'events'}) }}
+{{ include_only('@site/partials/simple_data.twig', {type:'events'}) }}
 
 **Twig Filters**
 
-{{ snippet('@site/snippets/simple_data.twig', {type:'twig_filters'}) }}
+{{ include_only('@site/partials/simple_data.twig', {type:'twig_filters'}) }}
 
 **Twig Globals**
 
-{{ snippet('@site/snippets/simple_data.twig', {type:'vars_global'}) }}
+{{ include_only('@site/partials/simple_data.twig', {type:'vars_global'}) }}
 
 **Twig Functions**
 
-{{ snippet('@site/snippets/simple_data.twig', {type:'twig_functions'}) }}
+{{ include_only('@site/partials/simple_data.twig', {type:'twig_functions'}) }}
 
 **Twig Tests**
 
-{{ snippet('@site/snippets/simple_data.twig', {type:'twig_tests'}) }}
+{{ include_only('@site/partials/simple_data.twig', {type:'twig_tests'}) }}
 
 **Console Commands**
 
-{{ snippet('@site/snippets/simple_data.twig', {type:'commands'}) }}
+{{ include_only('@site/partials/simple_data.twig', {type:'commands'}) }}
 
 **Plugins**
 
-{{ snippet('@site/snippets/simple_data.twig', {type:'plugins', enabled:'enabled'}) }}
+{{ include_only('@site/partials/simple_data.twig', {type:'plugins', enabled:'enabled'}) }}
 
 **Routing**
 
@@ -126,7 +126,8 @@ Aliases map shortcut names to filesystem paths:
 @asset     -> site/assets/
 @plugin    -> plugins/
 @vendor    -> vendor/
-@snippet   -> templates/snippets/
+@template  -> templates/
+@snippet   -> templates/   (deprecated)
 ~~~
 
 **Configuration**
@@ -190,13 +191,13 @@ Translation files live in `messages/<language>.php` and are used with the `trans
 ~~~
 {% endverbatim %}
 
-**Snippets**
+**Templates**
 
-Snippets are Twig files in `templates/snippets/` and can be included with `snippet()`.
+Reusable Twig templates are included with Twig's `include_only()`, which renders them without the current context. Herbie's built-in output templates are available as `@template/...`; site-specific templates can live anywhere below `@site`, for example in `site/partials/`.
 
 {% verbatim %}
 ~~~twig
-{{ snippet('@snippet/example.twig') }}
+{{ include_only('@site/partials/example.twig') }}
 ~~~
 {% endverbatim %}
 

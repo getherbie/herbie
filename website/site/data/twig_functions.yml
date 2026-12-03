@@ -131,8 +131,8 @@
       default: 'false'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/link_file.twig'"
+      desc: The Twig template to render.
+      default: "'@template/link_file.twig'"
   return:
     - string
     - The rendered HTML
@@ -167,8 +167,8 @@
       default: 'false'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/link_file.twig'"
+      desc: The Twig template to render.
+      default: "'@template/link_file.twig'"
   return:
     - string
     - The rendered HTML
@@ -187,8 +187,8 @@
       default: '[]'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/image.twig'"
+      desc: The Twig template to render.
+      default: "'@template/image.twig'"
   return:
     - string
     - The HTML image element
@@ -234,7 +234,7 @@
     - The rendered ASCII tree
 - name: menu_breadcrumb
   code: >-
-    {{ menu_breadcrumb(' / ', ['', 'Homepage'], false, '@snippet/menu_breadcrumb.twig') }}
+    {{ menu_breadcrumb(' / ', ['', 'Homepage'], false, '@template/menu_breadcrumb.twig') }}
   desc: Returns a breadcrumb navigation for the current page trail.
   params:
     - name: delimiter
@@ -251,14 +251,14 @@
       default: 'false'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/menu_breadcrumb.twig'"
+      desc: The Twig template to render.
+      default: "'@template/menu_breadcrumb.twig'"
   return:
     - string
     - The rendered HTML
 - name: menu_list
   code: >-
-    {{ menu_list('type=blog', '-title', false, 10, '@snippet/menu_list.twig') }}
+    {{ menu_list('type=blog', '-title', false, 10, '@template/menu_list.twig') }}
   desc: Returns a paginated list of pages. The current page is read from the "page" query parameter by default.
   params:
     - name: where
@@ -279,14 +279,14 @@
       default: '10'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/menu_list.twig'"
+      desc: The Twig template to render.
+      default: "'@template/menu_list.twig'"
   return:
     - string
     - The rendered HTML
 - name: menu_pager
   code: >-
-    {{ menu_pager('doc/contents/', 'Previous', 'Next', '&lt;', '&gt;', 'pager', '@snippet/menu_pager.twig') }}
+    {{ menu_pager('doc/contents/', 'Previous', 'Next', '&lt;', '&gt;', 'pager', '@template/menu_pager.twig') }}
   desc: Returns a pager with links to the previous and next page within the current page branch.
   params:
     - name: prefix
@@ -315,8 +315,8 @@
       default: "'pager'"
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/menu_pager.twig'"
+      desc: The Twig template to render.
+      default: "'@template/menu_pager.twig'"
   return:
     - string
     - The rendered HTML
@@ -458,15 +458,15 @@
       default: 'false'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/link_download.twig'"
+      desc: The Twig template to render.
+      default: "'@template/link_download.twig'"
   return:
     - string
     - The rendered HTML
 - name: link_mail
   visibility: deprecated
   code: >-
-    {{ link_mail('me@example.com', 'John Doe', {class: 'link-page'}, '@snippet/link_mail.twig') }}
+    {{ link_mail('me@example.com', 'John Doe', {class: 'link-page'}, '@template/link_mail.twig') }}
   desc: 'Deprecated since 3.3.0, removed in 4.0: use `mail_link()` instead. Returns an HTML mailto link.'
   params:
     - name: email
@@ -483,14 +483,14 @@
       default: '[]'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/link_mail.twig'"
+      desc: The Twig template to render.
+      default: "'@template/link_mail.twig'"
   return:
     - string
     - The rendered HTML
 - name: mail_link
   code: >-
-    {{ mail_link('me@example.com', 'John Doe', {class: 'link-page'}, '@snippet/link_mail.twig') }}
+    {{ mail_link('me@example.com', 'John Doe', {class: 'link-page'}, '@template/link_mail.twig') }}
   desc: Returns an HTML mailto link.
   params:
     - name: email
@@ -507,8 +507,8 @@
       default: '[]'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/link_mail.twig'"
+      desc: The Twig template to render.
+      default: "'@template/link_mail.twig'"
   return:
     - string
     - The rendered HTML
@@ -532,8 +532,8 @@
       default: '[]'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/link_page.twig'"
+      desc: The Twig template to render.
+      default: "'@template/link_page.twig'"
   return:
     - string
     - The rendered HTML
@@ -560,8 +560,8 @@
       default: 'false'
     - name: template
       type: string
-      desc: The aliased path to the template file.
-      default: "'@snippet/link_page.twig'"
+      desc: The Twig template to render.
+      default: "'@template/link_page.twig'"
   return:
     - string
     - The rendered HTML
@@ -590,21 +590,22 @@
     - string
     - The page title
 - name: snippet
+  visibility: deprecated
   code: >-
-    {{ snippet('@site/custom-snippet.twig', {foo: 'bar'}) }}
-  desc: Renders a Twig snippet template and returns the result. Automatic escaping is disabled for all escaping strategies.
+    {{ snippet('@site/partials/example.twig', {foo: 'bar'}) }}
+  desc: 'Deprecated since 3.3.0, removed in 4.0: use `include_only()` instead. Both render without the current context. Renders a Twig template and returns the result. Automatic escaping is disabled for all escaping strategies.'
   params:
     - name: path
       type: string
-      desc: The aliased or relative path to the snippet template.
+      desc: The path to the Twig template.
       required: true
     - name: context
       type: array
-      desc: The variables passed to the snippet as an associative array.
+      desc: The variables passed to the template as an associative array.
       default: '[]'
   return:
     - string
-    - The rendered snippet
+    - The rendered template
 - name: query
   code: >-
     {{ query(data).where('type=page').where('title*=news').limit(3).order('-date').all() }}
@@ -676,8 +677,8 @@
   params:
     - name: template
       type: string
-      desc: The aliased path to the information template.
-      default: "'@snippet/herbie_info.twig'"
+      desc: The Twig template that renders the system information.
+      default: "'@template/herbie_info.twig'"
   return:
     - string
     - The rendered system information

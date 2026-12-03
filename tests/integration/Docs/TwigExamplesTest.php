@@ -8,11 +8,8 @@ use Codeception\Test\Unit;
 use herbie\TwigRenderer;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
-use RuntimeException;
 use SplFileInfo;
 use Throwable;
-use Twig\Loader\ChainLoader;
-use Twig\Loader\FilesystemLoader;
 use Twig\Source;
 use TwigCsFixer\Environment\StubbedEnvironment;
 use TwigCsFixer\Report\Report;
@@ -67,20 +64,10 @@ final class TwigExamplesTest extends Unit
 
     private function twig(): TwigRenderer
     {
-        $renderer = $this->tester->initTwigRenderer(
+        return $this->tester->initTwigRenderer(
             dirname(__DIR__, 3),
             dirname(__DIR__, 1) . '/Fixtures/site',
         );
-
-        $loader = new FilesystemLoader();
-        $loader->addPath(dirname(__DIR__, 1) . '/Fixtures/site/snippets', 'snippet');
-        $chain = $renderer->getTwigEnvironment()->getLoader();
-        if (!$chain instanceof ChainLoader) {
-            throw new RuntimeException('Unexpected Twig loader in the test site.');
-        }
-        $chain->addLoader($loader);
-
-        return $renderer;
     }
 
     /**

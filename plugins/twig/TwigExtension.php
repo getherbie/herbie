@@ -92,6 +92,7 @@ final class TwigExtension extends AbstractExtension
             new TwigFunction('menu_tree', $this->menuTree(...), ['is_safe' => ['html']]),
             new TwigFunction('page_title', $this->pageTitle(...), ['needs_context' => true]),
             new TwigFunction('query', $this->query(...)),
+            // @deprecated Since 3.3.0, remove in 4.0: use include_only().
             new TwigFunction('snippet', $this->snippet(...), ['is_safe' => ['all']]),
             new TwigFunction('translate', $this->translate(...)),
             new TwigFunction('twigify', $this->filterTwigify(...), ['is_safe' => ['html']]),
@@ -193,7 +194,7 @@ final class TwigExtension extends AbstractExtension
         string $label = '',
         array $attribs = [],
         bool $show_info = false,
-        string $template = '@snippet/link_download.twig',
+        string $template = '@template/link_download.twig',
     ): string {
         $attribs['alt'] ??= '';
         $attribs['class'] ??= 'link__label';
@@ -281,7 +282,7 @@ final class TwigExtension extends AbstractExtension
         string $email,
         ?string $label = null,
         array $attribs = [],
-        string $template = '@snippet/link_mail.twig',
+        string $template = '@template/link_mail.twig',
     ): string {
         return $this->mailLink($email, $label, $attribs, $template);
     }
@@ -295,7 +296,7 @@ final class TwigExtension extends AbstractExtension
         string $email,
         ?string $label = null,
         array $attribs = [],
-        string $template = '@snippet/link_mail.twig',
+        string $template = '@template/link_mail.twig',
     ): string {
         $attribs['href'] = 'mailto:' . $email;
         $attribs['class'] ??= 'link__label';
@@ -339,7 +340,7 @@ final class TwigExtension extends AbstractExtension
         string $delimiter = '',
         array $home = [],
         bool $reverse = false,
-        string $template = '@snippet/menu_breadcrumb.twig',
+        string $template = '@template/menu_breadcrumb.twig',
     ): string {
         $items = [];
 
@@ -384,7 +385,7 @@ final class TwigExtension extends AbstractExtension
         string $order = '',
         bool $shuffle = false,
         int $limit = 10,
-        string $template = '@snippet/menu_list.twig',
+        string $template = '@template/menu_list.twig',
     ): string {
         $pageList = $this->pageRepository->findAll();
 
@@ -426,7 +427,7 @@ final class TwigExtension extends AbstractExtension
         string $prev_icon = '',
         string $next_icon = '',
         string $class = 'pager',
-        string $template = '@snippet/menu_pager.twig',
+        string $template = '@template/menu_pager.twig',
     ): string {
         [$route] = $this->urlManager->parseRequest();
         $pageList = $this->pageRepository->findAll();
@@ -554,6 +555,7 @@ final class TwigExtension extends AbstractExtension
     }
 
     /**
+     * @deprecated Since 3.3.0, remove in 4.0: use include_only().
      * @param array<string, mixed> $context
      * @throws LoaderError
      * @throws RuntimeError
@@ -572,7 +574,7 @@ final class TwigExtension extends AbstractExtension
     public function image(
         string $src,
         array $attribs = [],
-        string $template = '@snippet/image.twig',
+        string $template = '@template/image.twig',
     ): string {
         $attribs['src'] = $this->fileUrl($src);
         $attribs['alt'] ??= '';
@@ -680,7 +682,7 @@ final class TwigExtension extends AbstractExtension
         string $route,
         string $label,
         array $attribs = [],
-        string $template = '@snippet/link_page.twig',
+        string $template = '@template/link_page.twig',
     ): string {
         return $this->pageLink($route, $label, $attribs, template: $template);
     }
@@ -695,7 +697,7 @@ final class TwigExtension extends AbstractExtension
         string $label,
         array $attribs = [],
         bool $absolute = false,
-        string $template = '@snippet/link_page.twig',
+        string $template = '@template/link_page.twig',
     ): string {
         $external = parse_url($route, PHP_URL_SCHEME) !== null;
         if ($external) {
@@ -802,7 +804,7 @@ final class TwigExtension extends AbstractExtension
         string $label = '',
         array $attribs = [],
         bool $show_info = false,
-        string $template = '@snippet/link_file.twig',
+        string $template = '@template/link_file.twig',
     ): string {
         return $this->fileLink($path, $label, $attribs, $show_info, template: $template);
     }
@@ -819,7 +821,7 @@ final class TwigExtension extends AbstractExtension
         bool $show_info = false,
         bool $download = false,
         bool $absolute = false,
-        string $template = '@snippet/link_file.twig',
+        string $template = '@template/link_file.twig',
     ): string {
         $attribs['class'] ??= 'link__label';
         $label = $label === '' ? basename($path) : $label;
