@@ -54,7 +54,9 @@ final readonly class ContainerBuilder
                 '@plugin' => $paths['plugins'],
                 '@vendor' => $this->app->getVendorPath(),
                 '@web' => $paths['web'],
-                '@snippet' => $paths['app'] . '/templates/snippets',
+                '@template' => $paths['app'] . '/templates',
+                // @deprecated Since 3.3.0, remove in 4.0: use the @template alias.
+                '@snippet' => $paths['app'] . '/templates',
             ]);
         });
 

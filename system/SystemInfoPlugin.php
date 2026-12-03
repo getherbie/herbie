@@ -41,7 +41,7 @@ final class SystemInfoPlugin extends AbstractPlugin
      * @throws RuntimeError
      * @throws SyntaxError
      */
-    public function herbieInfo(array $context, string $template = '@snippet/herbie_info.twig'): string
+    public function herbieInfo(array $context, string $template = '@template/herbie_info.twig'): string
     {
         $info = [
             'aliases' => $this->getAlias(),

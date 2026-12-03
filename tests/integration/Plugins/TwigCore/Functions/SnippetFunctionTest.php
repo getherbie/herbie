@@ -15,8 +15,24 @@ final class SnippetFunctionTest extends Unit
     public function testSnippetFunction(): void
     {
         $expected = "Hi there\n";
-        $actual = $this->twig()->renderString('{{ snippet("@site/snippets/test.twig") }}');
+        $actual = $this->twig()->renderString('{{ snippet("@site/partials/test.twig") }}');
         $this->assertEquals($expected, $actual);
+    }
+
+    public function testDeprecatedSnippetNamespaceStillResolves(): void
+    {
+        $actual = $this->twig()->renderString(
+            '{{ snippet("@snippet/link_page.twig", {class: "", href: "/route", attribs: {}, label: "label"}) }}',
+        );
+        $this->assertStringContainsString('href="/route"', $actual);
+    }
+
+    public function testTemplateNamespaceRendersTheDefaultTemplates(): void
+    {
+        $actual = $this->twig()->renderString(
+            '{{ include_only("@template/link_page.twig", {class: "", href: "/route", attribs: {}, label: "label"}) }}',
+        );
+        $this->assertStringContainsString('href="/route"', $actual);
     }
 
     private function twig(): TwigRenderer

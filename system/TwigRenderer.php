@@ -109,7 +109,8 @@ final class TwigRenderer
             'plugin' => $this->config->getAsString('paths.plugins'),
             'page' => $this->config->getAsString('paths.pages'),
             'site' => $this->config->getAsString('paths.site'),
-            'snippet' => Application::getHerbiePath('/templates/snippets'),
+            // @deprecated Since 3.3.0, remove in 4.0: use the "template" namespace.
+            'snippet' => Application::getHerbiePath('/templates'),
             'template' => Application::getHerbiePath('/templates'),
             'vendor' => $this->config->getAsString('paths.app') . '/vendor',
         ];

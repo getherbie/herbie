@@ -57,7 +57,7 @@ final class FrameworkCssPrefixTest extends Unit
     {
         $root = dirname(__DIR__, 2);
         $files = array_merge(
-            glob($root . '/templates/snippets/*.twig') ?: [],
+            glob($root . '/templates/*.twig') ?: [],
             glob($root . '/plugins/*/templates/*.twig') ?: [],
         );
 

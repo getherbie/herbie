@@ -15,7 +15,7 @@ The following terms are used here:
 
 - **Theme** – a directory under `site/themes` that bundles the templates, assets and icons for a site's appearance.
 - **Parent theme** – the theme named in `themeParent`, used when a file is missing from the active theme.
-- **Template** – any Twig file. Layouts are templates, but base templates and snippets are templates too and are not selectable as layouts.
+- **Template** – any Twig file. Layouts are templates, but base templates and partials are templates too and are not selectable as layouts.
 - **Layout** – a Twig template in the theme that a page selects with `layout:`. Its name is the file name without the extension.
 - **Asset** – a CSS, JS or image file referenced through `@theme` and published below `/assets/themes/`.
 - **Token** – a CSS custom property provided by a theme and read by plugins.

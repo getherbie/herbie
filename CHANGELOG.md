@@ -13,13 +13,18 @@ All notable changes to this project will be documented in this file.
 - The integration suite checks the Twig reference data against the functions, filters and tests registered in the test site.
 - The integration suite checks the syntax of PHP, YAML, JSON and Bash examples in the documentation; `no-test` now applies to any code fence.
 
+### Changed
+- The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
+
 ### Deprecated
 - The Twig functions `url_rel()`, `url_abs()`, `link_page()`, `link_file()`, `link_download()` and `link_mail()` are deprecated since 3.3.0 and will be removed in 4.0. They still behave as before. `link_download()` keeps adding `/media/` itself; replace it with `file_link('/media/x.pdf', 'Label', download: true)`. `image()`, `file_url()` and `imagine()` keep their names.
 - The Twig functions `css_out()` and `js_out()` are deprecated since 3.3.0 and will be removed in 4.0: use `css_render()` and `js_render()`. They still behave as before.
+- The Twig function `snippet()` is deprecated since 3.3.0 and will be removed in 4.0: use Twig's `include_only()` instead. Both render without the current context. The Twig namespace `snippet` and the Herbie alias `@snippet` are deprecated as well; use `@template` instead.
 - Contact plugin: `contact()` is deprecated since 3.3.0 and will be removed in 4.0: use `contact_form()`. The `csrf_token()` Twig function is deprecated as well and will be removed in 4.0; `contact_form()` passes the token to its template as the `csrf_token` variable.
 
 ### Documentation
 - Updated the Twig function reference, the images-and-files, cheatsheet, Markdown and special-pages guides to the new function names. The Imagine plugin keeps `imagine()` and `|imagine`.
+- The Twig reference describes the `template` parameter as a Twig template instead of an "aliased path" and uses `@template/...` in defaults and examples. The cheatsheet documents reusable templates with `include_only()` instead of `snippet()`. The website's `site/snippets/` directory is now `site/partials/`.
 - Updated the Contact README, the contact page and the plugin templates to the new function names.
 - Corrected required parameters and defaults in the Twig function reference data. The reference tables now label required parameters as `[required]` and show empty defaults as `''`. String defaults and code examples consistently use single quotes.
 
