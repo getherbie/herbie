@@ -21,8 +21,6 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - Admin config key `plugins.admin.credentials` is now `plugins.admin.users`, matching the `users` routes and permissions. `UserService::credential()` is now `UserService::user()`; `DataSchemaService::saveCredential()` is now `savePasswordHash()`. Existing site configs must rename the key.
-
-### Changed
 - The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
 
 ### Deprecated
