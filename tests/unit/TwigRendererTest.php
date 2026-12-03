@@ -159,17 +159,42 @@ final class TwigRendererTest extends Unit
         $this->assertSame("Hello\n", $renderer->renderTemplate('greeting.twig', ['name' => 'Welt']));
     }
 
-    private function createRenderer(?EventManager $eventManager = null): TwigRenderer
+    public function testPluginTemplateCanBeOverriddenByTheme(): void
+    {
+        $renderer = $this->createRenderer();
+
+        $renderer->init();
+
+        $this->assertSame(
+            "theme widget\n",
+            $renderer->renderTemplate('@plugin/dummy/templates/widget.twig'),
+        );
+    }
+
+    public function testPluginTemplateFallsBackToParentTheme(): void
+    {
+        $renderer = $this->createRenderer(null, 'parent');
+
+        $renderer->init();
+
+        $this->assertSame(
+            "parent widget\n",
+            $renderer->renderTemplate('@plugin/dummy/templates/parent-only.twig'),
+        );
+    }
+
+    private function createRenderer(?EventManager $eventManager = null, string $themeParent = ''): TwigRenderer
     {
         $sitePath = dirname(__DIR__) . '/_data/twigrenderer';
         $config = new Config([
             'language' => 'de',
             'locale' => 'de_DE',
             'theme' => 'theme',
+            'themeParent' => $themeParent,
             'paths' => [
                 'app' => dirname(__DIR__, 2),
                 'pages' => $sitePath . '/pages',
-                'plugins' => dirname(__DIR__, 2) . '/plugins',
+                'plugins' => $sitePath . '/plugins',
                 'site' => $sitePath,
                 'themes' => $sitePath . '/themes',
             ],

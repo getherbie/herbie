@@ -119,6 +119,15 @@ final class TwigRenderer
             if (is_readable($path)) {
                 $loader2->addPath($path, $namespace);
             }
+            if ($namespace === 'plugin') {
+                // Theme overrides: themes/<theme>/plugins/... mirrors @plugin/...
+                foreach (array_reverse($paths) as $themeDir) {
+                    $pluginOverridePath = $themeDir . '/plugins';
+                    if (is_dir($pluginOverridePath)) {
+                        $loader2->prependPath($pluginOverridePath, $namespace);
+                    }
+                }
+            }
         }
 
         return new ChainLoader([$loader1, $loader2]);

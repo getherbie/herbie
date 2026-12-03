@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Plugin templates in the `plugin` Twig namespace can be overridden by the active theme. Place overrides under `themes/<theme>/plugins/...`, mirroring the `@plugin/...` path (for example `themes/mytheme/plugins/contact/templates/form.twig` overrides `@plugin/contact/templates/form.twig`). The lookup order is active theme, `themeParent`, then the default plugin directory.
 - Twig functions `page_url()`, `page_link()`, `file_link()` and `mail_link()` follow the `<object>_<result>` naming scheme. `page_url(route, absolute: true)` replaces `url_abs()`. `page_link()` and `file_link()` accept `absolute: true` for the configured origin; `file_link()` additionally accepts `download: true`, which appends `?download` for media files.
 - Twig functions `css_render()` and `js_render()` output the registered assets and pair with `css_add()` / `js_add()`.
 - Twig function `file_url()` accepts `absolute: true`. `UrlManager::createAbsoluteWebUrl()` creates the absolute URL of a file below the web root.
