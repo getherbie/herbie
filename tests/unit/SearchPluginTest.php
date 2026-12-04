@@ -198,6 +198,49 @@ final class SearchPluginTest extends Unit
         $this->assertCount(2, $store);
     }
 
+    public function testSearchSkipsDraftPages(): void
+    {
+        $pageList = new \herbie\PageList();
+        $pageList->addItem(new \herbie\Page(['route' => 'a', 'title' => 'Public', 'status' => 'published'], ['default' => 'needle']));
+        $pageList->addItem(new \herbie\Page(['route' => 'b', 'title' => 'Draft', 'status' => 'draft'], ['default' => 'needle']));
+
+        $repo = new class ($pageList) implements \herbie\PageRepositoryInterface {
+            public function __construct(private \herbie\PageList $pages) {}
+            public function findAll(): \herbie\PageList
+            {
+                return $this->pages;
+            }
+            public function find(string $path, bool $strict = false): ?\herbie\Page
+            {
+                return $this->pages->getItem($path);
+            }
+        };
+
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $config = new \herbie\Config(['plugins' => ['search' => ['useCache' => false]], 'pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
+        $visibility = new \herbie\PageVisibility($clock, new \herbie\PreviewToken($config, $clock), new \Laminas\Diactoros\ServerRequest(), $repo);
+
+        $plugin = $this->createUninitializedPlugin();
+        (new ReflectionProperty(SearchPlugin::class, 'cache'))->setValue($plugin, new \herbie\Cache(new \herbie\NullCache()));
+        (new ReflectionProperty(SearchPlugin::class, 'config'))->setValue($plugin, $config);
+        (new ReflectionProperty(SearchPlugin::class, 'eventManager'))->setValue($plugin, new \herbie\EventManager());
+        (new ReflectionProperty(SearchPlugin::class, 'pageRepository'))->setValue($plugin, $repo);
+        (new ReflectionProperty(SearchPlugin::class, 'request'))->setValue($plugin, new \Laminas\Diactoros\ServerRequest());
+        (new ReflectionProperty(SearchPlugin::class, 'urlManager'))->setValue($plugin, new \herbie\UrlManager(new \Laminas\Diactoros\ServerRequest()));
+        (new ReflectionProperty(SearchPlugin::class, 'pageVisibility'))->setValue($plugin, $visibility);
+
+        $results = $this->invokePrivate($plugin, 'search', ['needle', false]);
+
+        $this->assertCount(1, $results);
+        $this->assertSame('Public', $results[0]['title']);
+    }
+
     private function createUninitializedPlugin(): SearchPlugin
     {
         return (new ReflectionClass(SearchPlugin::class))->newInstanceWithoutConstructor();

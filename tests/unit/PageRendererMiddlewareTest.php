@@ -6,7 +6,10 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use DateInterval;
+use DateTimeImmutable;
+use DateTimeZone;
 use herbie\Cache;
+use herbie\Config;
 use herbie\EventManager;
 use herbie\events\LayoutRenderedEvent;
 use herbie\events\RenderLayoutEvent;
@@ -16,6 +19,9 @@ use herbie\middlewares\PageRendererMiddleware;
 use herbie\middlewares\PageResolverMiddleware;
 use herbie\NullCache;
 use herbie\Page;
+use herbie\PageVisibility;
+use herbie\PreviewToken;
+use herbie\SystemClock;
 use herbie\UrlManager;
 use Laminas\Diactoros\ResponseFactory;
 use Laminas\Diactoros\ServerRequest;
@@ -189,13 +195,16 @@ final class PageRendererMiddlewareTest extends Unit
         ?Page $page = null,
         ?EventManager $eventManager = null,
         ?Cache $cache = null,
+        ?PageVisibility $pageVisibility = null,
     ): PageRendererMiddleware {
+        $pageVisibility ??= $this->createPageVisibility('2026-06-01T12:00:00+00:00');
         return new PageRendererMiddleware(
             $cache ?? new Cache(new NullCache()),
             $eventManager ?? new EventManager(),
             new ResponseFactory(),
             $this->createUrlManager(),
             ['cache' => $cache !== null],
+            $pageVisibility,
         );
     }
 
@@ -210,6 +219,71 @@ final class PageRendererMiddlewareTest extends Unit
             ->withUri(new Uri('http://example.com/'))
             ->withAttribute(PageResolverMiddleware::HERBIE_REQUEST_ATTRIBUTE_PAGE, $page)
             ->withAttribute(PageResolverMiddleware::HERBIE_REQUEST_ATTRIBUTE_ROUTE, '');
+    }
+
+    public function testDraftPageReturns404(): void
+    {
+        $page = new Page(['layout' => '', 'status' => 'draft'], ['default' => 'secret']);
+        $visibility = $this->createPageVisibility('2026-06-01T12:00:00+00:00');
+        $middleware = $this->createMiddleware($page, null, null, $visibility);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionCode(404);
+        $middleware->process($this->requestFor($page), $this->terminalHandler());
+    }
+
+    public function testScheduledPageReturns404BeforePublishAt(): void
+    {
+        $page = new Page([
+            'layout' => '',
+            'publish_at' => '2026-06-01T13:00:00+00:00',
+        ], ['default' => 'secret']);
+        $visibility = $this->createPageVisibility('2026-06-01T12:59:59+00:00');
+        $middleware = $this->createMiddleware($page, null, null, $visibility);
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionCode(404);
+        $middleware->process($this->requestFor($page), $this->terminalHandler());
+    }
+
+    public function testPreviewTokenAllowsDraftAndSetsHeaders(): void
+    {
+        $page = new Page(['layout' => '', 'status' => 'draft'], ['default' => 'preview']);
+        $clock = new class (new DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+            public function __construct(private DateTimeImmutable $now) {}
+            public function now(): DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $config = new Config(['pages' => ['preview' => ['secret' => 'secret', 'ttl' => 3600]]]);
+        $token = (new PreviewToken($config, $clock))->create(3600);
+        $visibility = new PageVisibility($clock, new PreviewToken($config, $clock), new ServerRequest());
+        $request = $this->requestFor($page)
+            ->withQueryParams(['preview' => $token])
+            ->withAttribute(PageResolverMiddleware::HERBIE_REQUEST_ATTRIBUTE_PREVIEW, true);
+        $middleware = $this->createMiddleware($page, null, null, $visibility);
+
+        $response = $middleware->process($request, $this->terminalHandler());
+
+        $this->assertSame('preview', (string)$response->getBody());
+        $this->assertSame('no-store, no-cache, must-revalidate, max-age=0', $response->getHeaderLine('Cache-Control'));
+        $this->assertSame('noindex, nofollow', $response->getHeaderLine('X-Robots-Tag'));
+        $this->assertSame('no-referrer', $response->getHeaderLine('Referrer-Policy'));
+    }
+
+    private function createPageVisibility(string $now, string $secret = ''): PageVisibility
+    {
+        $clock = new class (new DateTimeImmutable($now)) implements \herbie\ClockInterface {
+            public function __construct(private DateTimeImmutable $now) {}
+            public function now(): DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $config = new Config(['pages' => ['preview' => ['secret' => $secret, 'ttl' => 3600]]]);
+        $previewToken = new PreviewToken($config, $clock);
+        return new PageVisibility($clock, $previewToken, new ServerRequest());
     }
 
     private function terminalHandler(): RequestHandlerInterface

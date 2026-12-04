@@ -17,6 +17,9 @@ use herbie\middlewares\PageRendererMiddleware;
 use herbie\middlewares\PageResolverMiddleware;
 use herbie\Page;
 use herbie\PageFactory;
+use herbie\ClockInterface;
+use herbie\PreviewToken;
+use herbie\PageVisibility;
 use herbie\plugins\search\SearchPlugin;
 use herbie\UrlManager;
 use Laminas\Diactoros\ResponseFactory;
@@ -132,6 +135,7 @@ final class PageCacheInvalidationTest extends Unit
             new ResponseFactory(),
             new UrlManager(new ServerRequest(), ['niceUrls' => false]),
             ['cache' => true, 'cacheTTL' => 3600],
+            $this->createPageVisibility(),
         );
     }
 
@@ -145,7 +149,9 @@ final class PageCacheInvalidationTest extends Unit
         $this->setProperty($plugin, 'config', new Config(['plugins' => ['search' => ['useCache' => true]]]));
         $this->setProperty($plugin, 'eventManager', new EventManager());
         $this->setProperty($plugin, 'pageRepository', $repository);
+        $this->setProperty($plugin, 'request', new ServerRequest());
         $this->setProperty($plugin, 'urlManager', new UrlManager(new ServerRequest(), ['niceUrls' => false]));
+        $this->setProperty($plugin, 'pageVisibility', $this->createPageVisibility($repository));
         return $plugin;
     }
 
@@ -175,6 +181,16 @@ final class PageCacheInvalidationTest extends Unit
                 throw new \LogicException('The terminal handler must not be called.');
             }
         };
+    }
+
+    private function createPageVisibility(?\herbie\PageRepositoryInterface $repository = null): PageVisibility
+    {
+        $clock = new class(new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+            public function now(): \DateTimeImmutable { return $this->now; }
+        };
+        $config = new Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
+        return new PageVisibility($clock, new PreviewToken($config, $clock), new ServerRequest(), $repository);
     }
 
     private function removeDirectory(string $directory): void

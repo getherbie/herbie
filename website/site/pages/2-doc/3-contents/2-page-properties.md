@@ -68,3 +68,32 @@ And in layout files you output the variables the same:
 {% endverbatim %}
 
 This allows page variables to be used and enriched with additional custom variables of your choice.
+
+## Publishing
+
+Pages are public by default. To control visibility, use the publishing properties:
+
+~~~yaml
+---
+title: My page
+status: draft          # draft | published (default)
+publish_at: 2026-12-31 10:00
+unpublish_at: 2027-01-31 18:00
+---
+~~~
+
+- `status: draft` hides the page from the public site.
+- `publish_at` makes a published page public from that time on.
+- `unpublish_at` hides a published page from that time on.
+- Date/time values without an explicit offset are interpreted in `pages.timezone`.
+- `hidden` only controls navigation elements like menus, sitemap or breadcrumb. It does not publish or unpublish a page.
+- If a parent page is not public, its child pages are not public either.
+
+For draft or scheduled pages, generate a signed preview URL:
+
+~~~bash
+php vendor/bin/herbie preview-url my/page --absolute
+~~~
+
+The preview link shows the saved page content and sends no-store/noindex headers.
+

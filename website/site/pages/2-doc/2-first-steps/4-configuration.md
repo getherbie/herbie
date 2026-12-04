@@ -35,6 +35,31 @@ return [
 
 Leave the value empty to keep the request-based behavior. The configured origin is also used by the special pages `sitemap.xml`, `robots.txt` and `atom.xml`, which render their URLs with `page_url(absolute: true)`.
 
+## Publishing and preview
+
+Pages can be saved as drafts or scheduled with `publish_at`/`unpublish_at`. The time values are interpreted in the configured site timezone. Preview URLs are signed, time-limited links that show the saved page even if it is not public.
+
+~~~php
+<?php
+
+return [
+    'pages' => [
+        'timezone' => 'Europe/Zurich',
+        'preview' => [
+            // Required for preview-url and ?preview=... links.
+            'secret' => 'long-random-secret',
+            'ttl' => 3600,
+        ],
+    ],
+];
+~~~
+
+Generate a preview link with the console command:
+
+~~~bash
+php vendor/bin/herbie preview-url my/page --absolute
+~~~
+
 ## Override settings
 
 All default settings can be overridden in a separate configuration file.

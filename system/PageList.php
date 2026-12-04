@@ -6,6 +6,7 @@ namespace herbie;
 
 use ArrayIterator;
 use Countable;
+use DateTimeInterface;
 use IteratorAggregate;
 
 /**
@@ -69,6 +70,45 @@ final class PageList implements IteratorAggregate, Countable
             );
         }
         return new self(array_filter($this->items));
+    }
+
+    /**
+     * Returns the pages that may be shown publicly at the given time.
+     *
+     * A page is only public when all of its ancestors are public too, so a
+     * draft folder cannot expose reachable child pages.
+     */
+    public function publicAt(DateTimeInterface $now): PageList
+    {
+        $status = [];
+        $isPublic = function (string $route) use (&$isPublic, &$status, $now): bool {
+            if (array_key_exists($route, $status)) {
+                return $status[$route];
+            }
+
+            $page = $this->items[$route] ?? null;
+            if ($page === null) {
+                return $status[$route] = true;
+            }
+
+            // Guard against invalid parent loops in custom page data.
+            $status[$route] = false;
+            $public = $page->isPublicAt($now);
+            $parentRoute = $page->getParentRoute();
+            if ($public && $parentRoute !== '' && $parentRoute !== $route) {
+                $public = $isPublic($parentRoute);
+            }
+
+            return $status[$route] = $public;
+        };
+
+        $items = [];
+        foreach ($this->items as $route => $page) {
+            if ($isPublic((string)$route)) {
+                $items[$route] = $page;
+            }
+        }
+        return new self($items);
     }
 
     /**

@@ -13,6 +13,7 @@ use herbie\Page;
 use herbie\PageList;
 use herbie\PageRepositoryInterface;
 use herbie\PageTree;
+use herbie\PageVisibility;
 use herbie\Pagination;
 use herbie\QueryBuilder;
 use herbie\Site;
@@ -38,7 +39,12 @@ final class TwigExtension extends AbstractExtension
     /**
      * TwigExtension constructor.
      */
-    public function __construct(private readonly Alias $alias, private readonly Assets $assets, private readonly Config $config, private readonly Environment $environment, private readonly PageRepositoryInterface $pageRepository, private readonly SlugGenerator $slugGenerator, private readonly Translator $translator, private readonly UrlManager $urlManager) {}
+    public function __construct(private readonly Alias $alias, private readonly Assets $assets, private readonly Config $config, private readonly Environment $environment, private readonly PageRepositoryInterface $pageRepository, private readonly SlugGenerator $slugGenerator, private readonly Translator $translator, private readonly UrlManager $urlManager, private readonly PageVisibility $pageVisibility) {}
+
+    private function getPageList(): PageList
+    {
+        return $this->pageVisibility->filter($this->pageRepository->findAll());
+    }
 
     /**
      * @return TwigFilter[]
@@ -317,13 +323,13 @@ final class TwigExtension extends AbstractExtension
         bool $hidden = false,
     ): string {
         // TODO use $class parameter
-        $branch = $this->pageRepository->findAll()->getPageTree()->findByRoute($route);
+        $branch = $this->getPageList()->getPageTree()->findByRoute($route);
         if ($branch === null) {
             return '';
         }
 
         $treeIterator = new PageTreeIterator($branch);
-        $filterIterator = new PageTreeFilterIterator($treeIterator, !$hidden);
+        $filterIterator = new PageTreeFilterIterator($treeIterator, !$hidden, $this->pageVisibility);
 
         $asciiTree = new PageTreeTextRenderer($filterIterator);
         $asciiTree->setMaxDepth($depth);
@@ -355,7 +361,7 @@ final class TwigExtension extends AbstractExtension
         }
 
         [$route] = $this->urlManager->parseRequest();
-        $pageTrail = $this->pageRepository->findAll()->getPageTrail($route);
+        $pageTrail = $this->getPageList()->getPageTrail($route);
         foreach ($pageTrail as $item) {
             $itemRoute = $item->getRoute();
             $items[] = [
@@ -387,7 +393,7 @@ final class TwigExtension extends AbstractExtension
         int $limit = 10,
         string $template = '@template/menu_list.twig',
     ): string {
-        $pageList = $this->pageRepository->findAll();
+        $pageList = $this->getPageList();
 
         if ($shuffle) {
             $pageList = $pageList->shuffle();
@@ -430,7 +436,7 @@ final class TwigExtension extends AbstractExtension
         string $template = '@template/menu_pager.twig',
     ): string {
         [$route] = $this->urlManager->parseRequest();
-        $pageList = $this->pageRepository->findAll();
+        $pageList = $this->getPageList();
 
         if ($prefix !== '') {
             $pageList = $pageList->filter(fn($page): bool => str_starts_with($page->getRoute(), $prefix));
@@ -507,13 +513,13 @@ final class TwigExtension extends AbstractExtension
         string $class = 'menu',
     ): string {
         // NOTE duplicated code, see function sitemap
-        $branch = $this->pageRepository->findAll()->getPageTree()->findByRoute($route);
+        $branch = $this->getPageList()->getPageTree()->findByRoute($route);
         if ($branch === null) {
             return '';
         }
 
         $treeIterator = new PageTreeIterator($branch);
-        $filterIterator = new PageTreeFilterIterator($treeIterator, !$hidden);
+        $filterIterator = new PageTreeFilterIterator($treeIterator, !$hidden, $this->pageVisibility);
 
         $htmlTree = new PageTreeHtmlRenderer($filterIterator);
         $htmlTree->setMaxDepth($depth);

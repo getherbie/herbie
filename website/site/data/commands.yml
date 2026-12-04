@@ -1,3 +1,5 @@
 ---
 - name: clear-files
   desc: The clear-files command deletes asset, cache and log files from several directories.
+- name: preview-url
+  desc: Generates a time-limited signed preview URL for a draft or scheduled page.

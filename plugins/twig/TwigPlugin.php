@@ -11,6 +11,7 @@ use herbie\Assets;
 use herbie\Config;
 use herbie\events\TwigInitializedEvent;
 use herbie\PageRepositoryInterface;
+use herbie\PageVisibility;
 use herbie\Plugin;
 use herbie\Translator;
 use herbie\UrlManager;
@@ -26,6 +27,7 @@ final class TwigPlugin extends AbstractPlugin
         private readonly SlugGenerator $slugGenerator,
         private readonly Translator $translator,
         private readonly UrlManager $urlManager,
+        private readonly PageVisibility $pageVisibility,
     ) {}
 
     #[\Override]
@@ -48,6 +50,7 @@ final class TwigPlugin extends AbstractPlugin
                 $this->slugGenerator,
                 $this->translator,
                 $this->urlManager,
+                $this->pageVisibility,
             ),
         );
     }

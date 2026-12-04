@@ -52,6 +52,15 @@ $settings['fileExtensions']['layouts'] = 'twig';
 $settings['fileExtensions']['pages'] = 'htm,html,markdown,md,rss,rst,textile,txt,xml';
 
 /**
+ * Pages
+ */
+$settings['pages'] = [];
+$settings['pages']['timezone'] = date_default_timezone_get();
+$settings['pages']['preview'] = [];
+$settings['pages']['preview']['secret'] = '';
+$settings['pages']['preview']['ttl'] = 60 * 60;
+
+/**
  * Components
  */
 $settings['components'] = [];

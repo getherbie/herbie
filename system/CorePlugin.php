@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace herbie;
 
 use herbie\commands\ClearFilesCommand;
+use herbie\commands\PreviewUrlCommand;
 use herbie\events\RenderLayoutEvent;
 use herbie\events\RenderPageEvent;
 use herbie\events\RenderSegmentEvent;
@@ -32,6 +33,7 @@ final class CorePlugin extends AbstractPlugin
     {
         return [
             ClearFilesCommand::class,
+            PreviewUrlCommand::class,
         ];
     }
 

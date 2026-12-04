@@ -32,7 +32,7 @@ final class PageLinkFunctionTest extends Unit
     public function testPageLinkAbsoluteIncludesSchemeAndHost(): void
     {
         $this->assertSame(
-            '<span class="link link--page"><a href="http:/route" class="link__label">label</a></span>',
+            '<span class="link link--page"><a href="https://example.com/route" class="link__label">label</a></span>',
             $this->twig()->renderString('{{ page_link("route", "label", absolute: true) }}'),
         );
     }
