@@ -36,8 +36,8 @@ final readonly class PageRendererMiddleware implements MiddlewareInterface
         private EventManager $eventManager,
         private ResponseFactoryInterface $responseFactory,
         private UrlManager $urlManager,
-        array $options = [],
         private PageVisibility $pageVisibility,
+        array $options = [],
     ) {
         $this->cacheEnable = (bool)($options['cache'] ?? false);
         $this->cacheTTL = (int)($options['cacheTTL'] ?? 0);
@@ -60,9 +60,6 @@ final readonly class PageRendererMiddleware implements MiddlewareInterface
         }
 
         $isPreview = (bool)$request->getAttribute(PageResolverMiddleware::HERBIE_REQUEST_ATTRIBUTE_PREVIEW, false);
-        if (!$isPreview) {
-            $isPreview = $this->pageVisibility->isPreview($request);
-        }
 
         if (!$isPreview && !$this->pageVisibility->isPagePublic($page)) {
             throw HttpException::notFound($route);

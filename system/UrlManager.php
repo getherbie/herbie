@@ -50,7 +50,7 @@ final class UrlManager
         $uri = $this->serverRequest->getUri();
         if ($uri->getHost() === '') {
             throw new InvalidArgumentException(
-                'Unable to create an absolute URL without request host. Set urls.origin or pass a relative URL.'
+                'Unable to create an absolute URL without request host. Set urls.origin or pass a relative URL.',
             );
         }
 

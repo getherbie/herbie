@@ -16,7 +16,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class PreviewUrlCommand extends Command
 {
     protected static $defaultName = 'preview-url';
-    protected static $defaultDescription = 'Generates a signed preview URL for a page';
+    protected static $defaultDescription = 'Generates a signed preview URL valid for any non-public page';
 
     public function __construct(
         private readonly PreviewToken $previewToken,
@@ -29,7 +29,11 @@ final class PreviewUrlCommand extends Command
     protected function configure(): void
     {
         $this
-            ->setHelp('Creates a time-limited signed preview URL for a draft or scheduled page.')
+            ->setHelp(
+                'Creates a time-limited signed preview URL for a draft or scheduled page. '
+                . 'The token is not bound to the given route: while it is valid, it grants access '
+                . 'to any non-public page of the site.',
+            )
             ->addArgument('route', InputArgument::REQUIRED, 'Page route')
             ->addOption('ttl', null, InputOption::VALUE_REQUIRED, 'Token lifetime in seconds', '3600')
             ->addOption('absolute', null, InputOption::VALUE_NONE, 'Generate an absolute URL');

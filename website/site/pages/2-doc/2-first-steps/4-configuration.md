@@ -39,6 +39,8 @@ Leave the value empty to keep the request-based behavior. The configured origin 
 
 Pages can be saved as drafts or scheduled with `publish_at`/`unpublish_at`. The time values are interpreted in the configured site timezone. Preview URLs are signed, time-limited links that show the saved page even if it is not public.
 
+A preview token is not bound to a single page or route: while it is valid, it grants access to every non-public page of the site. Treat the generated link like a temporary password and keep the secret private.
+
 ~~~php
 <?php
 

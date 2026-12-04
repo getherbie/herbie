@@ -761,6 +761,27 @@ final class PageTest extends Unit
         $this->assertSame('2026-06-01T10:00:00+02:00', $page->getPublishAt());
     }
 
+    public function testPublishDatesResolveDstGapsAndOverlaps(): void
+    {
+        $tz = new DateTimeZone('Europe/Zurich');
+
+        // Clocks jump from 02:00 to 03:00, so 02:30 does not exist and moves forward.
+        $spring = new Page(['publish_at' => '2026-03-29 02:30'], null, null, $tz);
+        $this->assertSame('2026-03-29T03:30:00+02:00', $spring->getPublishAt());
+
+        // 02:30 occurs twice in autumn; PHP resolves it to the second occurrence.
+        $autumn = new Page(['publish_at' => '2026-10-25 02:30'], null, null, $tz);
+        $this->assertSame('2026-10-25T02:30:00+01:00', $autumn->getPublishAt());
+    }
+
+    public function testInvalidPublishDateIsIgnored(): void
+    {
+        $page = new Page(['publish_at' => 'not a date'], null, null, new DateTimeZone('Europe/Zurich'));
+
+        $this->assertSame('', $page->getPublishAt());
+        $this->assertTrue($page->isPublicAt(new DateTimeImmutable('2026-01-01T00:00:00+00:00')));
+    }
+
     protected function _before(): void
     {
         $this->repository = new FlatFilePageRepository(

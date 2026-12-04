@@ -241,6 +241,100 @@ final class SearchPluginTest extends Unit
         $this->assertSame('Public', $results[0]['title']);
     }
 
+    public function testPreviewSearchCacheDoesNotLeakDraftsIntoPublicSearch(): void
+    {
+        $pageList = new \herbie\PageList();
+        $pageList->addItem(new \herbie\Page(
+            ['route' => 'public', 'title' => 'Public', 'status' => 'published'],
+            ['default' => 'needle public'],
+        ));
+        $pageList->addItem(new \herbie\Page(
+            ['route' => 'draft', 'title' => 'Draft', 'status' => 'draft'],
+            ['default' => 'needle secret'],
+        ));
+
+        $repository = new class ($pageList) implements \herbie\PageRepositoryInterface {
+            public function __construct(private \herbie\PageList $pages) {}
+            public function findAll(): \herbie\PageList
+            {
+                return $this->pages;
+            }
+            public function find(string $path, bool $strict = false): ?\herbie\Page
+            {
+                return $this->pages->getItem($path);
+            }
+        };
+
+        $store = [];
+        $storage = $this->createMock(\Psr\SimpleCache\CacheInterface::class);
+        $storage->method('get')->willReturnCallback(
+            static fn(string $key, mixed $default = null): mixed => $store[$key] ?? $default,
+        );
+        $storage->method('set')->willReturnCallback(static function (string $key, mixed $value) use (&$store): bool {
+            $store[$key] = $value;
+            return true;
+        });
+        $storage->method('delete')->willReturnCallback(static function (string $key) use (&$store): bool {
+            unset($store[$key]);
+            return true;
+        });
+        $cache = new \herbie\Cache($storage);
+
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $config = new \herbie\Config([
+            'plugins' => ['search' => ['useCache' => true]],
+            'pages' => ['preview' => ['secret' => 'secret', 'ttl' => 3600]],
+        ]);
+        $previewToken = new \herbie\PreviewToken($config, $clock);
+        $token = $previewToken->create(3600);
+
+        $previewVisibility = new \herbie\PageVisibility(
+            $clock,
+            $previewToken,
+            (new \Laminas\Diactoros\ServerRequest())->withQueryParams(['preview' => $token]),
+            $repository,
+        );
+        $publicVisibility = new \herbie\PageVisibility(
+            $clock,
+            $previewToken,
+            new \Laminas\Diactoros\ServerRequest(),
+            $repository,
+        );
+
+        $previewPlugin = $this->createSearchPlugin($cache, $config, $repository, $previewVisibility);
+        $previewResults = $this->invokePrivate($previewPlugin, 'search', ['needle', false]);
+        $this->assertSame(['Public', 'Draft'], array_column($previewResults, 'title'));
+
+        // The preview request populated the shared search cache with the draft page.
+        // A public request must still only see public pages.
+        $publicPlugin = $this->createSearchPlugin($cache, $config, $repository, $publicVisibility);
+        $publicResults = $this->invokePrivate($publicPlugin, 'search', ['needle', false]);
+        $this->assertSame(['Public'], array_column($publicResults, 'title'));
+    }
+
+    private function createSearchPlugin(
+        \herbie\Cache $cache,
+        \herbie\Config $config,
+        \herbie\PageRepositoryInterface $repository,
+        \herbie\PageVisibility $visibility,
+    ): SearchPlugin {
+        $plugin = $this->createUninitializedPlugin();
+        $this->setPrivateProperty($plugin, 'cache', $cache);
+        $this->setPrivateProperty($plugin, 'config', $config);
+        $this->setPrivateProperty($plugin, 'eventManager', new \herbie\EventManager());
+        $this->setPrivateProperty($plugin, 'pageRepository', $repository);
+        $this->setPrivateProperty($plugin, 'request', new \Laminas\Diactoros\ServerRequest());
+        $this->setPrivateProperty($plugin, 'urlManager', new \herbie\UrlManager(new \Laminas\Diactoros\ServerRequest(), ['niceUrls' => false]));
+        $this->setPrivateProperty($plugin, 'pageVisibility', $visibility);
+        return $plugin;
+    }
+
     private function createUninitializedPlugin(): SearchPlugin
     {
         return (new ReflectionClass(SearchPlugin::class))->newInstanceWithoutConstructor();

@@ -12,10 +12,10 @@ use herbie\PageList;
 use herbie\PageRepositoryInterface;
 use herbie\PageTrail;
 use herbie\PageTree;
-use herbie\Site;
-use herbie\UrlManager;
 use herbie\PageVisibility;
 use herbie\PreviewToken;
+use herbie\Site;
+use herbie\UrlManager;
 use InvalidArgumentException;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Uri;
@@ -197,9 +197,12 @@ final class SiteTest extends Unit
         };
 
         $urlManager = new UrlManager((new ServerRequest())->withUri(new Uri('http://example.com' . $path)));
-        $clock = new class(new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
             public function __construct(private \DateTimeImmutable $now) {}
-            public function now(): \DateTimeImmutable { return $this->now; }
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
         };
         $pvConfig = new Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
         $pageVisibility = new PageVisibility($clock, new PreviewToken($pvConfig, $clock), new ServerRequest(), $pageRepository);
