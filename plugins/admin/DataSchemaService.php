@@ -137,7 +137,7 @@ final class DataSchemaService
     public function savePasswordHash(string $username, string $hash): void
     {
         UserService::validateUsername($username);
-        if (password_get_info($hash)['algo'] === null) {
+        if (!UserService::isValidPasswordHash($hash)) {
             throw new InvalidArgumentException('Invalid password hash.');
         }
         $users = $this->users();

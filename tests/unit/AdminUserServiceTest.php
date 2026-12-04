@@ -29,6 +29,22 @@ final class AdminUserServiceTest extends Unit
 
     /**
      * @covers ::user
+     * @covers ::isValidPasswordHash
+     */
+    public function testCredentialAcceptsPortableBcryptHashes(): void
+    {
+        foreach (['2a', '2b'] as $prefix) {
+            $hash = '$' . $prefix . substr(self::HASH, 3);
+            Assert::assertSame(
+                ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+                UserService::user($hash),
+            );
+        }
+        Assert::assertFalse(UserService::isValidPasswordHash('$2c' . substr(self::HASH, 3)));
+    }
+
+    /**
+     * @covers ::user
      */
     public function testCredentialAcceptsPasswordAndLanguage(): void
     {

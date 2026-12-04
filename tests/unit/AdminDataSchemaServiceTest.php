@@ -272,6 +272,18 @@ PHP);
     /**
      * @covers ::savePasswordHash
      */
+    public function testSaveCredentialAcceptsPortableBcryptHash(): void
+    {
+        $hash = '$2b' . substr(password_hash('newsecret', PASSWORD_DEFAULT), 3);
+        $this->service->savePasswordHash('admin', $hash);
+        $config = require $this->configPath;
+
+        $this->assertSame($hash, $config['plugins']['admin']['users']['admin']['password']);
+    }
+
+    /**
+     * @covers ::savePasswordHash
+     */
     public function testSaveCredentialRejectsPlainTextAndUnknownUser(): void
     {
         $before = (string)file_get_contents($this->configPath);
