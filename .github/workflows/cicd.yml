@@ -53,6 +53,7 @@ jobs:
               -e "s|<plugin_contact_recipient>|test@example.com|g" \
               -e "s|<plugin_contact_csrf_secret>|test-csrf-secret|g" \
               -e "s|<plugin_contact_captcha_secret>|test-captcha-secret|g" \
+              -e "s|<pages_preview_secret>|test-preview-secret|g" \
               website/site/config/main.dist.php > website/site/config/main.php
 
       - name: Run tests
@@ -100,6 +101,7 @@ jobs:
           sed -i "s|<plugin_contact_recipient>|${{ secrets.SMTP_RECIPIENT }}|g" website/site/config/main.dist.php
           sed -i "s|<plugin_contact_csrf_secret>|$(openssl rand -hex 32)|g" website/site/config/main.dist.php
           sed -i "s|<plugin_contact_captcha_secret>|$(openssl rand -hex 32)|g" website/site/config/main.dist.php
+          sed -i "s|<pages_preview_secret>|$(openssl rand -hex 32)|g" website/site/config/main.dist.php
 
       - name: Deploy main.php to site config
         run: cp website/site/config/main.dist.php website/site/config/main.php

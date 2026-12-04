@@ -46,7 +46,15 @@ final class UrlManager
         if ($this->absoluteBaseUrl !== '') {
             return rtrim($this->absoluteBaseUrl, '/') . '/' . ltrim($path, '/');
         }
-        return (string)$this->serverRequest->getUri()->withPath($path);
+
+        $uri = $this->serverRequest->getUri();
+        if ($uri->getHost() === '') {
+            throw new InvalidArgumentException(
+                'Unable to create an absolute URL without request host. Set urls.origin or pass a relative URL.',
+            );
+        }
+
+        return (string)$uri->withPath($path);
     }
 
     private function normalizeOrigin(string $origin): string

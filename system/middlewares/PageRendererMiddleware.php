@@ -13,6 +13,7 @@ use herbie\events\RenderPageEvent;
 use herbie\events\RenderSegmentEvent;
 use herbie\HttpException;
 use herbie\Page;
+use herbie\PageVisibility;
 use herbie\UrlManager;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -35,6 +36,7 @@ final readonly class PageRendererMiddleware implements MiddlewareInterface
         private EventManager $eventManager,
         private ResponseFactoryInterface $responseFactory,
         private UrlManager $urlManager,
+        private PageVisibility $pageVisibility,
         array $options = [],
     ) {
         $this->cacheEnable = (bool)($options['cache'] ?? false);
@@ -57,29 +59,54 @@ final readonly class PageRendererMiddleware implements MiddlewareInterface
             throw HttpException::notFound($route);
         }
 
-        return $this->renderPage($page, $route, $routeParams);
+        $isPreview = (bool)$request->getAttribute(PageResolverMiddleware::HERBIE_REQUEST_ATTRIBUTE_PREVIEW, false);
+
+        if (!$isPreview && !$this->pageVisibility->isPagePublic($page)) {
+            throw HttpException::notFound($route);
+        }
+
+        return $this->renderPage($page, $route, $routeParams, $isPreview);
     }
 
-    private function renderPage(Page $page, string $route, array $routeParams): ResponseInterface
+    private function renderPage(Page $page, string $route, array $routeParams, bool $isPreview = false): ResponseInterface
     {
         $redirect = $page->getRedirect();
 
         if (!empty($redirect)) {
-            return $this->createRedirectResponse(...$redirect);
+            $response = $this->createRedirectResponse(...$redirect);
+            return $this->withPreviewHeaders($response, $isPreview);
         }
 
         $path = $page->getPath();
-        $content = $this->cache->remember(
-            'page_' . md5($page->getCacheId()),
-            is_file($path) ? file_mtime($path) : 0,
-            fn(): string => $this->renderContent($page, $route, $routeParams),
-            $this->cacheTTL,
-            enabled: $this->cacheEnable && !empty($page->getCached()),
-        );
+        $cacheEnabled = !$isPreview && $this->cacheEnable && !empty($page->getCached());
+
+        if ($cacheEnabled) {
+            $content = $this->cache->remember(
+                'page_' . md5($page->getCacheId()),
+                is_file($path) ? file_mtime($path) : 0,
+                fn(): string => $this->renderContent($page, $route, $routeParams),
+                $this->cacheTTL,
+            );
+        } else {
+            $content = $this->renderContent($page, $route, $routeParams);
+        }
 
         $response = $this->responseFactory->createResponse();
         $response->getBody()->write($content);
-        return $response->withHeader('Content-Type', $page->getContentType());
+        $response = $response->withHeader('Content-Type', $page->getContentType());
+        return $this->withPreviewHeaders($response, $isPreview);
+    }
+
+    private function withPreviewHeaders(ResponseInterface $response, bool $isPreview): ResponseInterface
+    {
+        if (!$isPreview) {
+            return $response;
+        }
+        return $response
+            ->withHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->withHeader('Pragma', 'no-cache')
+            ->withHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->withHeader('Referrer-Policy', 'no-referrer');
     }
 
     private function renderContent(Page $page, string $route, array $routeParams): string

@@ -12,6 +12,13 @@ return [
     'urls' => [
         'origin' => $isProduction ? 'https://herbie.tebe.ch' : '',
     ],
+    'pages' => [
+        'timezone' => 'Europe/Zurich',
+        'preview' => [
+            'secret' => '<pages_preview_secret>',
+            'ttl' => 3600,
+        ],
+    ],
     'enabledPlugins' => 'twig,imagine,markdown,search,contact,admin',
     'components' => [
         'dataRepository' => [

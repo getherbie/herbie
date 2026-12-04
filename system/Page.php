@@ -7,6 +7,10 @@ namespace herbie;
 use ArrayAccess;
 use Ausi\SlugGenerator\SlugGenerator;
 use BadMethodCallException;
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
+use Exception;
 use InvalidArgumentException;
 use ReturnTypeWillChange;
 
@@ -30,13 +34,16 @@ use ReturnTypeWillChange;
  * @property string $parent_id
  * @property string $parent_route
  * @property string $path
+ * @property string $publish_at
  * @property array $redirect
  * @property string $route
  * @property null|string[] $segments
+ * @property string $status
  * @property string[] $tags
  * @property string $title
  * @property bool $twig
  * @property string $type
+ * @property string $unpublish_at
  */
 /** @implements \ArrayAccess<string, mixed> */
 final class Page implements ArrayAccess, \Stringable
@@ -62,18 +69,26 @@ final class Page implements ArrayAccess, \Stringable
     private string $parent_id;
     private string $parent_route;
     private string $path;
+    private string $publish_at;
     private array $redirect;
     private string $route;
     /** @var null|string[] */
     private ?array $segments;
+    private string $status;
     /** @var string[] */
     private array $tags;
     private string $title;
     private bool $twig;
     private string $type;
+    private DateTimeZone $timezone;
+    private string $unpublish_at;
 
-    public function __construct(array $data = [], ?array $segments = null, private readonly ?SlugGenerator $slugGenerator = null)
-    {
+    public function __construct(
+        array $data = [],
+        ?array $segments = null,
+        private readonly ?SlugGenerator $slugGenerator = null,
+        ?DateTimeZone $timezone = null,
+    ) {
         // set defaults
         $this->authors = [];
         $this->cached = true;
@@ -93,13 +108,17 @@ final class Page implements ArrayAccess, \Stringable
         $this->parent_id = '';
         $this->parent_route = '';
         $this->path = '';
+        $this->publish_at = '';
         $this->redirect = [];
         $this->route = '';
         $this->segments = null;
+        $this->status = 'published';
         $this->tags = [];
         $this->title = '';
+        $this->timezone = $timezone ?? new DateTimeZone(date_default_timezone_get());
         $this->twig = true;
         $this->type = 'page';
+        $this->unpublish_at = '';
 
         $this->setData($data);
         if ($segments !== null) {
@@ -318,11 +337,14 @@ final class Page implements ArrayAccess, \Stringable
             $date = trim($date);
         }
         if (is_natural($date, true)) {
-            return date_format('c', (int)$date);
-        } elseif (is_string($date)) {
-            $time = time_from_string($date);
-            if ($time > 0) {
-                return date_format('c', $time);
+            return (new DateTimeImmutable('@' . (int)$date))
+                ->setTimezone($this->timezone)
+                ->format('c');
+        } elseif (is_string($date) && $date !== '') {
+            try {
+                return (new DateTimeImmutable($date, $this->timezone))->format('c');
+            } catch (Exception) {
+                return '';
             }
         }
         return '';
@@ -339,6 +361,61 @@ final class Page implements ArrayAccess, \Stringable
     public function setDate($date): void
     {
         $this->date = $this->formatDate($date);
+    }
+
+    public function getStatus(): string
+    {
+        return $this->status;
+    }
+
+    /**
+     * @param mixed $status
+     */
+    public function setStatus($status): void
+    {
+        $this->status = strtolower(trim((string)$status)) === 'draft' ? 'draft' : 'published';
+    }
+
+    public function getPublishAt(): string
+    {
+        return $this->publish_at;
+    }
+
+    /**
+     * @param int|string $publishAt
+     */
+    public function setPublishAt($publishAt): void
+    {
+        $this->publish_at = $this->formatDate($publishAt);
+    }
+
+    public function getUnpublishAt(): string
+    {
+        return $this->unpublish_at;
+    }
+
+    /**
+     * @param int|string $unpublishAt
+     */
+    public function setUnpublishAt($unpublishAt): void
+    {
+        $this->unpublish_at = $this->formatDate($unpublishAt);
+    }
+
+    public function isPublicAt(DateTimeInterface $now): bool
+    {
+        if ($this->status === 'draft') {
+            return false;
+        }
+
+        $timestamp = $now->getTimestamp();
+        $publishAt = $this->publish_at === '' ? 0 : time_from_string($this->publish_at);
+        if ($publishAt > 0 && $timestamp < $publishAt) {
+            return false;
+        }
+
+        $unpublishAt = $this->unpublish_at === '' ? 0 : time_from_string($this->unpublish_at);
+        return $unpublishAt <= 0 || $timestamp < $unpublishAt;
     }
 
     public function getAuthor(string $author): string

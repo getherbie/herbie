@@ -4,6 +4,7 @@ namespace herbie\tests\unit;
 
 use Ausi\SlugGenerator\SlugGenerator;
 use Codeception\Test\Unit;
+use DateTimeImmutable;
 use herbie\Page;
 use herbie\PageFactory;
 use herbie\PageList;
@@ -312,6 +313,60 @@ final class PageListTest extends Unit
             $list->addItem(new Page($item, null, new SlugGenerator()));
         }
         return $list;
+    }
+
+    public function testPublicAtFiltersDraftsAndSchedule(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $list = $this->createList([
+            ['route' => 'published', 'title' => 'Published'],
+            ['route' => 'draft', 'title' => 'Draft', 'status' => 'draft'],
+            ['route' => 'future', 'title' => 'Future', 'publish_at' => '2026-06-01T12:00:01+00:00'],
+            ['route' => 'expired', 'title' => 'Expired', 'unpublish_at' => '2026-06-01T12:00:00+00:00'],
+            ['route' => 'live', 'title' => 'Live', 'publish_at' => '2026-06-01T11:00:00+00:00', 'unpublish_at' => '2026-06-01T13:00:00+00:00'],
+        ]);
+
+        $public = $list->publicAt($now);
+
+        $this->assertNotNull($public->getItem('published'));
+        $this->assertNotNull($public->getItem('live'));
+        $this->assertNull($public->getItem('draft'));
+        $this->assertNull($public->getItem('future'));
+        $this->assertNull($public->getItem('expired'));
+    }
+
+    public function testPublicAtAppliesAncestorCascade(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $list = $this->createList([
+            ['route' => 'folder', 'title' => 'Folder', 'status' => 'draft'],
+            ['route' => 'folder/child', 'title' => 'Child', 'parent_route' => 'folder'],
+            ['route' => 'folder/child/grandchild', 'title' => 'Grandchild', 'parent_route' => 'folder/child'],
+        ]);
+
+        $public = $list->publicAt($now);
+
+        $this->assertNull($public->getItem('folder'));
+        $this->assertNull($public->getItem('folder/child'));
+        $this->assertNull($public->getItem('folder/child/grandchild'));
+    }
+
+    public function testPublicAtAppliesAncestorCascadeForScheduledParents(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $list = $this->createList([
+            ['route' => 'future', 'title' => 'Future', 'publish_at' => '2026-06-01T13:00:00+00:00'],
+            ['route' => 'future/child', 'title' => 'Child', 'parent_route' => 'future'],
+            ['route' => 'expired', 'title' => 'Expired', 'unpublish_at' => '2026-06-01T11:00:00+00:00'],
+            ['route' => 'expired/child', 'title' => 'Child', 'parent_route' => 'expired'],
+        ]);
+
+        $public = $list->publicAt($now);
+
+        $this->assertNull($public->getItem('future'));
+        $this->assertNull($public->getItem('future/child'));
+        $this->assertNull($public->getItem('expired'));
+        $this->assertNull($public->getItem('expired/child'));
     }
 
     protected function _before(): void

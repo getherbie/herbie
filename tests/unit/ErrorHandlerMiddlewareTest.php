@@ -229,7 +229,16 @@ final class ErrorHandlerMiddlewareTest extends Unit
                 return [];
             }
         };
-        $site = new Site($config, $dataRepository, $pageRepository, $urlManager);
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $pvConfig = new \herbie\Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
+        $pageVisibility = new \herbie\PageVisibility($clock, new \herbie\PreviewToken($pvConfig, $clock), new ServerRequest(), $pageRepository);
+        $site = new Site($config, $dataRepository, $pageRepository, $urlManager, $pageVisibility);
 
         $twigRenderer = new TwigRenderer($config, new \herbie\EventManager(), new NullLogger(), $site);
 

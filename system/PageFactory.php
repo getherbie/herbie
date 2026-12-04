@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace herbie;
 
 use Ausi\SlugGenerator\SlugGenerator;
+use DateTimeZone;
 
 final readonly class PageFactory
 {
-    public function __construct(private ?SlugGenerator $slugGenerator = null) {}
+    public function __construct(
+        private ?SlugGenerator $slugGenerator = null,
+        private ?DateTimeZone $timezone = null,
+    ) {}
 
     public function newPage(array $data, array $segments): Page
     {
-        return new Page($data, $segments, $this->slugGenerator);
+        return new Page($data, $segments, $this->slugGenerator, $this->timezone);
     }
 
     public function newPageItem(array $data = []): Page
     {
-        return new Page($data, null, $this->slugGenerator);
+        return new Page($data, null, $this->slugGenerator, $this->timezone);
     }
 
     public function newPageList(array $items = []): PageList

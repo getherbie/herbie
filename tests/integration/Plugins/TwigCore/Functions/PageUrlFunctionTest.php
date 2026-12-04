@@ -24,8 +24,8 @@ final class PageUrlFunctionTest extends Unit
     public function testUrlAbsWithoutRoute(): void
     {
         $tests = [
-            ['http:/', '{{ url_abs() }}'],
-            ['http:/', '{{ url_abs("") }}'],
+            ['https://example.com/', '{{ url_abs() }}'],
+            ['https://example.com/', '{{ url_abs("") }}'],
         ];
         foreach ($tests as $test) {
             $this->assertSame($test[0], $this->twig()->renderString($test[1]));
@@ -39,8 +39,8 @@ final class PageUrlFunctionTest extends Unit
 
     public function testPageUrlAbsoluteWithoutRoute(): void
     {
-        $this->assertSame('http:/', $this->twig()->renderString('{{ page_url(absolute: true) }}'));
-        $this->assertSame('http:/', $this->twig()->renderString('{{ page_url("", absolute: true) }}'));
+        $this->assertSame('https://example.com/', $this->twig()->renderString('{{ page_url(absolute: true) }}'));
+        $this->assertSame('https://example.com/', $this->twig()->renderString('{{ page_url("", absolute: true) }}'));
     }
 
     private function twig(): TwigRenderer
@@ -63,9 +63,9 @@ final class PageUrlFunctionTest extends Unit
     public function testUrlAbsWithValidRoutes(): void
     {
         $tests = [
-            ['http:/one', '{{ url_abs("one") }}'],
-            ['http:/one/two', '{{ url_abs("one/two") }}'],
-            ['http:/one/two/three', '{{ url_abs("one/two/three") }}'],
+            ['https://example.com/one', '{{ url_abs("one") }}'],
+            ['https://example.com/one/two', '{{ url_abs("one/two") }}'],
+            ['https://example.com/one/two/three', '{{ url_abs("one/two/three") }}'],
         ];
         foreach ($tests as $test) {
             $this->assertSame($test[0], $this->twig()->renderString($test[1]));
@@ -82,9 +82,9 @@ final class PageUrlFunctionTest extends Unit
     public function testPageUrlAbsoluteWithValidRoutes(): void
     {
         $tests = [
-            ['http:/one', '{{ page_url("one", absolute: true) }}'],
-            ['http:/one/two', '{{ page_url("one/two", absolute: true) }}'],
-            ['http:/one/two/three', '{{ page_url("one/two/three", absolute: true) }}'],
+            ['https://example.com/one', '{{ page_url("one", absolute: true) }}'],
+            ['https://example.com/one/two', '{{ page_url("one/two", absolute: true) }}'],
+            ['https://example.com/one/two/three', '{{ page_url("one/two/three", absolute: true) }}'],
         ];
         foreach ($tests as $test) {
             $this->assertSame($test[0], $this->twig()->renderString($test[1]));

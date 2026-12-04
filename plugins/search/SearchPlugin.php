@@ -11,6 +11,7 @@ use herbie\EventManager;
 use herbie\events\RenderSegmentEvent;
 use herbie\Page;
 use herbie\PageRepositoryInterface;
+use herbie\PageVisibility;
 use herbie\Plugin;
 use herbie\TwigRenderer;
 use herbie\UrlManager;
@@ -22,7 +23,7 @@ final class SearchPlugin extends AbstractPlugin
 {
     private const int CACHE_TTL = 60 * 60 * 24;
 
-    public function __construct(private readonly Cache $cache, private readonly Config $config, private readonly EventManager $eventManager, private readonly PageRepositoryInterface $pageRepository, private readonly ServerRequestInterface $request, private readonly TwigRenderer $twigRenderer, private readonly UrlManager $urlManager) {}
+    public function __construct(private readonly Cache $cache, private readonly Config $config, private readonly EventManager $eventManager, private readonly PageRepositoryInterface $pageRepository, private readonly ServerRequestInterface $request, private readonly TwigRenderer $twigRenderer, private readonly UrlManager $urlManager, private readonly PageVisibility $pageVisibility) {}
 
     #[\Override]
     public function twigFunctions(): array
@@ -140,12 +141,15 @@ final class SearchPlugin extends AbstractPlugin
             return [];
         }
 
+        $allPages = $this->pageRepository->findAll();
+        $pages = $this->pageVisibility->filter($allPages);
+
         // Use the page files' mtime published by the persistence, not the (cached) page list.
         $cacheToken = $this->cache->get('herbie_pages_modified');
         if (!is_int($cacheToken)) {
             clearstatcache(true);
             $cacheToken = 0;
-            foreach ($this->pageRepository->findAll() as $page) {
+            foreach ($allPages as $page) {
                 $path = $page->getPath();
                 if (is_file($path)) {
                     $cacheToken = max($cacheToken, filemtime($path) ?: 0);
@@ -157,7 +161,7 @@ final class SearchPlugin extends AbstractPlugin
         $max = 100;
         $results = [];
 
-        foreach ($this->pageRepository->findAll() as $item) {
+        foreach ($pages as $item) {
             if (($i > $max) || empty($item->getTitle()) || !empty($item->no_search) || $this->isSearchPage($item)) {
                 continue;
             }

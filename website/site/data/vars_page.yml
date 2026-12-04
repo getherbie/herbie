@@ -70,6 +70,10 @@
   desc: Path to the page file. Set automatically when loading from file if not provided.
   type: string
   default: ""
+- name: page.publish_at
+  desc: Time from which the page is public. Interpreted in the configured site timezone. Use an ISO 8601 date/time string. An empty value means no start restriction.
+  type: string
+  default: ""
 - name: page.redirect
   desc: Redirect target. Can be set as a route string or as `[url, status]`; strings are normalized to `[url, 302]`. Stored/read value is an array (`[]` or `[url, status]`) with status code 300-308.
   type: string|array
@@ -81,6 +85,10 @@
 - name: page.segments
   desc: Page content as an associative array of segments (including `default`). Lazy-loaded from the page file on first access if not already provided.
   type: array
+- name: page.status
+  desc: Publication status. `draft` hides the page from the public site. `published` is the default and makes the page public unless `publish_at`/`unpublish_at` restrict it.
+  type: string
+  default: published
 - name: page.tags
   desc: One or more tags that belong to the page.
   type: string[]
@@ -97,6 +105,10 @@
   desc: Page type.
   type: string
   default: page
+- name: page.unpublish_at
+  desc: Time from which the page is no longer public. Interpreted in the configured site timezone. Use an ISO 8601 date/time string. An empty value means no end restriction.
+  type: string
+  default: ""
 - name: page.<name>
   desc: Any number of custom variables defined in front matter or set programmatically.
   type: mixed
