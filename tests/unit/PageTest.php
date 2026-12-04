@@ -5,6 +5,8 @@ namespace herbie\tests\unit;
 use Ausi\SlugGenerator\SlugGenerator;
 use BadMethodCallException;
 use Codeception\Test\Unit;
+use DateTimeImmutable;
+use DateTimeZone;
 use herbie\Alias;
 use herbie\Cache;
 use herbie\Finder;
@@ -436,12 +438,15 @@ final class PageTest extends Unit
             'parent_id' => '',
             'parent_route' => '',
             'path' => dirname(__DIR__) . '/_data/site/pages/herbie-info.html',
+            'publish_at' => '',
             'redirect' => ['test', 302],
             'route' => '',
+            'status' => 'published',
             'tags' => [],
             'title' => '',
             'twig' => true,
             'type' => 'page',
+            'unpublish_at' => '',
             // custom data
             'aaa' => 'a',
             'bbb' => [],
@@ -449,9 +454,14 @@ final class PageTest extends Unit
             'ddd' => 42,
             'eee' => 23.375,
         ];
+        $expected = $data;
+        $expected = array_merge(
+            array_slice($expected, 0, array_search('status', array_keys($expected), true), true),
+            ['segments' => ['default' => "\n{{ herbie_info() }}\n"]],
+            array_slice($expected, array_search('status', array_keys($expected), true), null, true),
+        );
         $page = new Page($data);
-        $data['segments']['default'] = "\n{{ herbie_info() }}\n";
-        $this->assertEquals($data, $page->toArray());
+        $this->assertEquals($expected, $page->toArray());
     }
 
     public function testMagicMethods(): void
@@ -618,12 +628,15 @@ final class PageTest extends Unit
             'parent_id' => '@page/index.md',
             'parent_route' => '',
             'path' => '@page/pagedata.md',
+            'publish_at' => '',
             'redirect' => ['test', 301],
             'route' => 'pagedata',
+            'status' => 'published',
             'tags' => [],
             'title' => 'Page Data',
             'twig' => true,
             'type' => 'my_type',
+            'unpublish_at' => '',
             'a' => 'A',
             'b' => 2,
             'c' => true,
@@ -631,8 +644,14 @@ final class PageTest extends Unit
             'e' => 5.74,
         ];
 
-        $expected = array_merge($data, ['segments' => []]);
+        $expected = $data;
         $expected['menu_title'] = $expected['title'];
+        // segments is an object property in declaration order (after route, before status)
+        $expected = array_merge(
+            array_slice($expected, 0, array_search('status', array_keys($expected), true), true),
+            ['segments' => []],
+            array_slice($expected, array_search('status', array_keys($expected), true), null, true),
+        );
 
         $page = (new PageFactory())->newPage($data, []);
         $this->assertEquals($expected, $page->toArray());
@@ -693,6 +712,74 @@ final class PageTest extends Unit
     public function testToString2(Page $page): void
     {
         $this->assertSame('Page Data', (string)$page);
+    }
+
+    public function testPublishDefaults(): void
+    {
+        $page = new Page();
+        $this->assertSame('published', $page->getStatus());
+        $this->assertSame('', $page->getPublishAt());
+        $this->assertSame('', $page->getUnpublishAt());
+        $this->assertTrue($page->isPublicAt(new DateTimeImmutable('2026-01-01T12:00:00+00:00')));
+    }
+
+    public function testDraftIsNotPublic(): void
+    {
+        $page = new Page(['status' => 'draft']);
+        $this->assertSame('draft', $page->getStatus());
+        $this->assertFalse($page->isPublicAt(new DateTimeImmutable('2026-01-01T12:00:00+00:00')));
+    }
+
+    public function testInvalidStatusFallsBackToPublished(): void
+    {
+        $page = new Page(['status' => 'something-else']);
+        $this->assertSame('published', $page->getStatus());
+    }
+
+    public function testPublishAtAndUnpublishAtBoundaries(): void
+    {
+        $tz = new DateTimeZone('Europe/Zurich');
+        $page = new Page([
+            'status' => 'published',
+            'publish_at' => '2026-06-01T10:00:00+02:00',
+            'unpublish_at' => '2026-06-01T12:00:00+02:00',
+        ], null, null, $tz);
+
+        $this->assertFalse($page->isPublicAt(new DateTimeImmutable('2026-06-01T09:59:59+02:00')));
+        $this->assertTrue($page->isPublicAt(new DateTimeImmutable('2026-06-01T10:00:00+02:00')));
+        $this->assertTrue($page->isPublicAt(new DateTimeImmutable('2026-06-01T11:59:59+02:00')));
+        $this->assertFalse($page->isPublicAt(new DateTimeImmutable('2026-06-01T12:00:00+02:00')));
+    }
+
+    public function testPublishDatesAreParsedInPageTimezone(): void
+    {
+        $tz = new DateTimeZone('Europe/Zurich');
+        $page = new Page([
+            'publish_at' => '2026-06-01 10:00',
+        ], null, null, $tz);
+
+        $this->assertSame('2026-06-01T10:00:00+02:00', $page->getPublishAt());
+    }
+
+    public function testPublishDatesResolveDstGapsAndOverlaps(): void
+    {
+        $tz = new DateTimeZone('Europe/Zurich');
+
+        // Clocks jump from 02:00 to 03:00, so 02:30 does not exist and moves forward.
+        $spring = new Page(['publish_at' => '2026-03-29 02:30'], null, null, $tz);
+        $this->assertSame('2026-03-29T03:30:00+02:00', $spring->getPublishAt());
+
+        // 02:30 occurs twice in autumn; PHP resolves it to the second occurrence.
+        $autumn = new Page(['publish_at' => '2026-10-25 02:30'], null, null, $tz);
+        $this->assertSame('2026-10-25T02:30:00+01:00', $autumn->getPublishAt());
+    }
+
+    public function testInvalidPublishDateIsIgnored(): void
+    {
+        $page = new Page(['publish_at' => 'not a date'], null, null, new DateTimeZone('Europe/Zurich'));
+
+        $this->assertSame('', $page->getPublishAt());
+        $this->assertTrue($page->isPublicAt(new DateTimeImmutable('2026-01-01T00:00:00+00:00')));
     }
 
     protected function _before(): void

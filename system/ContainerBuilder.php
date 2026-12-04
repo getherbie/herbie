@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace herbie;
 
 use Ausi\SlugGenerator\SlugGenerator;
+use DateTimeZone;
 use Exception;
 use herbie\middlewares\ErrorHandlerMiddleware;
 use herbie\middlewares\MediaMiddleware;
@@ -171,6 +172,23 @@ final readonly class ContainerBuilder
 
         $c->set(EventManager::class, fn(): \herbie\EventManager => new EventManager());
 
+        $c->set(ClockInterface::class, function (ContainerInterface $c): \herbie\SystemClock {
+            $timezone = $c->get(Config::class)->getAsString('pages.timezone', date_default_timezone_get());
+            return new SystemClock(new DateTimeZone($timezone));
+        });
+
+        $c->set(PreviewToken::class, fn(ContainerInterface $c): \herbie\PreviewToken => new PreviewToken(
+            $c->get(Config::class),
+            $c->get(ClockInterface::class),
+        ));
+
+        $c->set(PageVisibility::class, fn(ContainerInterface $c): \herbie\PageVisibility => new PageVisibility(
+            $c->get(ClockInterface::class),
+            $c->get(PreviewToken::class),
+            $c->get(ServerRequestInterface::class),
+            $c->get(PageRepositoryInterface::class),
+        ));
+
         $c->set(Finder::class, function (ContainerInterface $c): \herbie\Finder {
             $config = $c->get(Config::class);
             return new Finder([
@@ -209,7 +227,13 @@ final readonly class ContainerBuilder
             $c->get(UrlManager::class)->parseRequest()[0],
         ));
 
-        $c->set(PageFactory::class, fn(ContainerInterface $c): \herbie\PageFactory => new PageFactory($c->get(SlugGenerator::class)));
+        $c->set(PageFactory::class, function (ContainerInterface $c): \herbie\PageFactory {
+            $timezone = $c->get(Config::class)->getAsString('pages.timezone', date_default_timezone_get());
+            return new PageFactory(
+                $c->get(SlugGenerator::class),
+                new DateTimeZone($timezone),
+            );
+        });
 
         $c->set(PagePersistenceInterface::class, function (ContainerInterface $c): \herbie\FlatFilePagePersistence {
             $options = $c->get(Config::class)->getAsArray('components.flatFilePagePersistence');
@@ -228,6 +252,7 @@ final readonly class ContainerBuilder
                 $c->get(EventManager::class),
                 $c->get(ResponseFactoryInterface::class),
                 $c->get(UrlManager::class),
+                $c->get(PageVisibility::class),
                 $options,
             );
         });
@@ -240,6 +265,7 @@ final readonly class ContainerBuilder
         $c->set(PageResolverMiddleware::class, fn(ContainerInterface $c): \herbie\middlewares\PageResolverMiddleware => new PageResolverMiddleware(
             $c->get(PageRepositoryInterface::class),
             $c->get(UrlManager::class),
+            $c->get(PageVisibility::class),
         ));
 
         $c->set(PluginManager::class, fn(ContainerInterface $c): \herbie\PluginManager => new PluginManager(
@@ -327,6 +353,7 @@ final readonly class ContainerBuilder
             $c->get(DataRepositoryInterface::class),
             $c->get(PageRepositoryInterface::class),
             $c->get(UrlManager::class),
+            $c->get(PageVisibility::class),
         ));
 
         $c->set(SlugGenerator::class, function (ContainerInterface $c): \Ausi\SlugGenerator\SlugGenerator {

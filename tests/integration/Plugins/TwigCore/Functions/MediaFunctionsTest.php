@@ -70,7 +70,7 @@ final class MediaFunctionsTest extends Unit
     public function testFileUrlReturnsAnAbsoluteMediaUrl(): void
     {
         $this->assertSame(
-            'http:/media/dummy.pdf',
+            'https://example.com/media/dummy.pdf',
             $this->twig()->renderString('{{ file_url("/media/dummy.pdf", absolute: true) }}'),
         );
     }
@@ -78,7 +78,7 @@ final class MediaFunctionsTest extends Unit
     public function testFileUrlReturnsAnAbsoluteWebRootUrl(): void
     {
         $this->assertSame(
-            'http:/logo.png',
+            'https://example.com/logo.png',
             $this->twig()->renderString('{{ file_url("/logo.png", absolute: true) }}'),
         );
     }
@@ -86,7 +86,7 @@ final class MediaFunctionsTest extends Unit
     public function testFileUrlCombinesAbsoluteAndDownload(): void
     {
         $this->assertSame(
-            'http:/media/dummy.pdf?download',
+            'https://example.com/media/dummy.pdf?download',
             $this->twig()->renderString(
                 '{{ file_url("/media/dummy.pdf", download: true, absolute: true) }}',
             ),

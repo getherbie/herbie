@@ -12,6 +12,8 @@ use herbie\events\TwigInitializedEvent;
 use herbie\Page;
 use herbie\PageList;
 use herbie\PageRepositoryInterface;
+use herbie\PageVisibility;
+use herbie\PreviewToken;
 use herbie\Site;
 use herbie\TwigRenderer;
 use herbie\UrlManager;
@@ -227,7 +229,16 @@ final class TwigRendererTest extends Unit
             }
         };
 
-        $site = new Site($config, $dataRepository, $pageRepository, new UrlManager(new ServerRequest()));
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $pvConfig = new \herbie\Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
+        $pageVisibility = new PageVisibility($clock, new PreviewToken($pvConfig, $clock), new ServerRequest(), $pageRepository);
+        $site = new Site($config, $dataRepository, $pageRepository, new UrlManager(new ServerRequest()), $pageVisibility);
 
         return new TwigRenderer($config, $eventManager ?? new EventManager(), new NullLogger(), $site);
     }

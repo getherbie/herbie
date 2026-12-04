@@ -83,7 +83,7 @@ final class FileLinkFunctionTest extends Unit
     public function testFileLinkAbsoluteIncludesSchemeAndHost(): void
     {
         $this->assertSame(
-            '<span class="link link--file"><a href="http:/media/dummy.pdf" class="link__label">dummy.pdf</a></span>',
+            '<span class="link link--file"><a href="https://example.com/media/dummy.pdf" class="link__label">dummy.pdf</a></span>',
             $this->twig()->renderString('{{ file_link("/media/dummy.pdf", absolute: true) }}'),
         );
     }
@@ -91,7 +91,7 @@ final class FileLinkFunctionTest extends Unit
     public function testFileLinkCombinesAbsoluteAndDownload(): void
     {
         $this->assertSame(
-            '<span class="link link--file"><a href="http:/media/dummy.pdf?download" class="link__label">dummy.pdf</a></span>',
+            '<span class="link link--file"><a href="https://example.com/media/dummy.pdf?download" class="link__label">dummy.pdf</a></span>',
             $this->twig()->renderString('{{ file_link("/media/dummy.pdf", download: true, absolute: true) }}'),
         );
     }

@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use herbie\Config;
 use herbie\Page;
 use herbie\PageTree;
+use herbie\PageVisibility;
 use herbie\plugins\twig\PageTreeFilterIterator;
 use herbie\plugins\twig\PageTreeHtmlRenderer;
 use herbie\plugins\twig\PageTreeIterator;
 use herbie\plugins\twig\PageTreeTextRenderer;
+use herbie\PreviewToken;
+use Laminas\Diactoros\ServerRequest;
 
 /**
  * The renderers turn a page tree into a nested list or an ASCII tree. They are used by the
@@ -55,7 +59,7 @@ final class PageTreeRendererTest extends Unit
     public function testFilterRemovesHiddenPages(): void
     {
         $iterator = new PageTreeIterator($this->createTree());
-        $filter = new PageTreeFilterIterator($iterator, true);
+        $filter = new PageTreeFilterIterator($iterator, $this->createPageVisibility(), true);
 
         $titles = [];
         foreach ($filter as $node) {
@@ -68,7 +72,7 @@ final class PageTreeRendererTest extends Unit
     public function testFilterKeepsHiddenPagesWhenDisabled(): void
     {
         $iterator = new PageTreeIterator($this->createTree());
-        $filter = new PageTreeFilterIterator($iterator, false);
+        $filter = new PageTreeFilterIterator($iterator, $this->createPageVisibility(), false);
 
         $titles = [];
         foreach ($filter as $node) {
@@ -81,7 +85,7 @@ final class PageTreeRendererTest extends Unit
     public function testFilterAppliesToNestedChildren(): void
     {
         $iterator = new PageTreeIterator($this->createTree());
-        $filter = new PageTreeFilterIterator($iterator, true);
+        $filter = new PageTreeFilterIterator($iterator, $this->createPageVisibility(), true);
 
         $titles = [];
         foreach (new \RecursiveIteratorIterator($filter, \RecursiveIteratorIterator::SELF_FIRST) as $node) {
@@ -158,7 +162,7 @@ final class PageTreeRendererTest extends Unit
     public function testTextRendererCreatesAnAsciiTree(): void
     {
         $iterator = new PageTreeIterator($this->createTree());
-        $renderer = new PageTreeTextRenderer(new PageTreeFilterIterator($iterator, true));
+        $renderer = new PageTreeTextRenderer(new PageTreeFilterIterator($iterator, $this->createPageVisibility(), true));
 
         $output = $renderer->render();
 
@@ -174,7 +178,7 @@ final class PageTreeRendererTest extends Unit
         $tree->addChild(new PageTree($this->createPage('home', 'Home', '/', 'Home')));
         $tree->addChild(new PageTree($this->createPage('untitled', '', '/untitled', '')));
 
-        $renderer = new PageTreeTextRenderer(new PageTreeFilterIterator(new PageTreeIterator($tree), true));
+        $renderer = new PageTreeTextRenderer(new PageTreeFilterIterator(new PageTreeIterator($tree), $this->createPageVisibility(), true));
         $renderer->emptyTitle = '---';
 
         $this->assertStringContainsString('---', $renderer->render());
@@ -183,11 +187,24 @@ final class PageTreeRendererTest extends Unit
     private function createHtmlRenderer(string $class): PageTreeHtmlRenderer
     {
         $iterator = new PageTreeIterator($this->createTree());
-        $renderer = new PageTreeHtmlRenderer(new PageTreeFilterIterator($iterator, true));
+        $renderer = new PageTreeHtmlRenderer(new PageTreeFilterIterator($iterator, $this->createPageVisibility(), true));
         $renderer->setClass($class);
         $renderer->setItemCallback(fn(PageTree $node): string => $node->getMenuItem()->getTitle());
 
         return $renderer;
+    }
+
+    private function createPageVisibility(): PageVisibility
+    {
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $config = new Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
+        return new PageVisibility($clock, new PreviewToken($config, $clock), new ServerRequest());
     }
 
     private function createTree(): PageTree

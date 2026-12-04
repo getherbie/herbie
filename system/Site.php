@@ -19,6 +19,7 @@ final readonly class Site
         private DataRepositoryInterface $dataRepository,
         private PageRepositoryInterface $pageRepository,
         private UrlManager $urlManager,
+        private PageVisibility $pageVisibility,
     ) {}
 
     public function getTime(): string
@@ -41,7 +42,7 @@ final readonly class Site
 
     public function getPageList(): PageList
     {
-        return $this->pageRepository->findAll();
+        return $this->pageVisibility->filter($this->pageRepository->findAll());
     }
 
     public function getPageTrail(): PageTrail
@@ -53,7 +54,7 @@ final readonly class Site
     public function getModified(): string
     {
         $lastModified = 0;
-        foreach ($this->pageRepository->findAll() as $item) {
+        foreach ($this->getPageList() as $item) {
             $modified = time_from_string($item->getModified());
             if ($modified > $lastModified) {
                 $lastModified = $modified;
@@ -65,7 +66,7 @@ final readonly class Site
     public function getCreated(): string
     {
         $lastCreated = 0;
-        foreach ($this->pageRepository->findAll() as $item) {
+        foreach ($this->getPageList() as $item) {
             $created = time_from_string($item->getCreated());
             if ($created > $lastCreated) {
                 $lastCreated = $created;

@@ -143,6 +143,17 @@ final class UrlManagerTest extends Unit
         $this->assertSame('http://example.com/', $um->createAbsoluteUrl(''));
     }
 
+    public function testCreateAbsoluteUrlWithoutHostOrOriginIsRejected(): void
+    {
+        $request = (new ServerRequest())->withUri(new Uri('/'));
+        $um = new UrlManager($request, ['niceUrls' => true]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unable to create an absolute URL without request host');
+
+        $um->createAbsoluteUrl('news');
+    }
+
     public function testCreateAbsoluteWebUrlUsesTheRequestHost(): void
     {
         $um = new UrlManager($this->makeRequest('/'), ['niceUrls' => true, 'baseUrl' => '/base']);
