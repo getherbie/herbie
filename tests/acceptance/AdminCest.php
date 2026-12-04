@@ -281,6 +281,9 @@ final class AdminCest
         $I->submitForm('form.admin-form', [
             'data[title]' => $title,
             'data[date]' => '2026-11-30',
+            'data[status]' => 'draft',
+            'data[publish_at]' => '2026-12-05T09:30',
+            'data[unpublish_at]' => '2026-12-31T18:00',
             'data[layout]' => 'default.twig',
             'data[type]' => 'page',
             'data[image]' => 'tulpen.jpg',
@@ -296,6 +299,9 @@ final class AdminCest
         $stored = Yaml::parse($yaml);
         Assert::assertSame($title, $stored['title'] ?? null);
         Assert::assertSame('2026-11-30', $stored['date'] ?? null);
+        Assert::assertSame('draft', $stored['status'] ?? null);
+        Assert::assertSame('2026-12-05T09:30', $stored['publish_at'] ?? null);
+        Assert::assertSame('2026-12-31T18:00', $stored['unpublish_at'] ?? null);
         Assert::assertSame('default.twig', $stored['layout'] ?? null);
         Assert::assertSame('page', $stored['type'] ?? null);
         Assert::assertSame('tulpen.jpg', $stored['image'] ?? null);
@@ -313,6 +319,11 @@ final class AdminCest
         $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
         $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
         $I->seeInField('input[name="data[date]"]', '2026-11-30');
+        $I->seeElement('select[name="data[status]"] option[value="draft"][selected]');
+        $I->seeElement('input[name="data[publish_at]"][type="datetime-local"]');
+        $I->seeElement('input[name="data[unpublish_at]"][type="datetime-local"]');
+        $I->seeInField('input[name="data[publish_at]"]', '2026-12-05T09:30');
+        $I->seeInField('input[name="data[unpublish_at]"]', '2026-12-31T18:00');
         $I->seeElement('img.admin-preview');
         $I->seeInField('input[name="unconfigured[custom]"]', '42');
         $I->dontSeeElement('//input[@name="data[tags][]" and not(ancestor::template)]');
@@ -326,6 +337,9 @@ final class AdminCest
             'parent' => '',
             'data[title]' => 'Updated title',
             'data[date]' => '2026-12-01',
+            'data[status]' => 'published',
+            'data[publish_at]' => '2026-12-02T08:15',
+            'data[unpublish_at]' => '2027-01-01T23:59',
             'data[layout]' => 'default.twig',
             'data[type]' => 'page',
             'segments[default][content]' => "Updated content\n",
@@ -336,8 +350,12 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->see('Updated title');
         [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
-        Assert::assertSame(42, Yaml::parse($yaml)['custom'] ?? null);
-        Assert::assertSame('2026-12-01', Yaml::parse($yaml)['date'] ?? null);
+        $stored = Yaml::parse($yaml);
+        Assert::assertSame(42, $stored['custom'] ?? null);
+        Assert::assertSame('2026-12-01', $stored['date'] ?? null);
+        Assert::assertSame('published', $stored['status'] ?? null);
+        Assert::assertSame('2026-12-02T08:15', $stored['publish_at'] ?? null);
+        Assert::assertSame('2027-01-01T23:59', $stored['unpublish_at'] ?? null);
 
         $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
             '_csrf' => $token,

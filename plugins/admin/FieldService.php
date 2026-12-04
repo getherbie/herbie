@@ -20,6 +20,7 @@ final class FieldService
         'text' => 'Text',
         'textarea' => 'Textarea',
         'date' => 'Date',
+        'datetime' => 'Date and time',
         'checkbox' => 'Checkbox',
         'multitext' => 'Multi text',
         'yaml' => 'YAML',
@@ -173,7 +174,7 @@ final class FieldService
     }
 
     /**
-     * Converts stored values to form values, e.g. YAML timestamps to Y-m-d.
+     * Converts stored values to form values, e.g. YAML timestamps to date or datetime strings.
      *
      * @param array<string, mixed> $fields
      * @param array<string, mixed> $values
@@ -182,10 +183,15 @@ final class FieldService
     public function displayValues(array $fields, array $values): array
     {
         foreach ($fields as $key => $field) {
-            if (!is_array($field) || ($field['type'] ?? '') !== 'date' || !array_key_exists($key, $values)) {
+            if (!is_array($field) || !array_key_exists($key, $values)) {
                 continue;
             }
-            $values[$key] = $this->displayDate($values[$key]);
+            $type = (string)($field['type'] ?? '');
+            if ($type === 'date') {
+                $values[$key] = $this->displayDate($values[$key]);
+            } elseif ($type === 'datetime') {
+                $values[$key] = $this->displayDateTime($values[$key]);
+            }
         }
         return $values;
     }
@@ -281,6 +287,8 @@ final class FieldService
                 return $this->decode($posted);
             case 'date':
                 return $this->dateValue($posted, $key);
+            case 'datetime':
+                return $this->datetimeValue($posted, $key);
             default:
                 return is_scalar($posted) ? (string)$posted : '';
         }
@@ -373,6 +381,49 @@ final class FieldService
             throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
         }
         return $value;
+    }
+
+    private function displayDateTime(mixed $value): string
+    {
+        if ($value instanceof DateTimeInterface) {
+            return $value->format('Y-m-d\TH:i');
+        }
+        if (is_int($value)) {
+            return gmdate('Y-m-d\TH:i', $value);
+        }
+        $value = is_scalar($value) ? trim((string)$value) : '';
+        if ($value === '') {
+            return '';
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
+            return $value . 'T00:00';
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(?:[+-]\d{2}:\d{2}|Z)?$/', $value) !== 1) {
+            return '';
+        }
+        try {
+            return (new DateTimeImmutable($value))->format('Y-m-d\TH:i');
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    private function datetimeValue(mixed $posted, string $key): string
+    {
+        $value = is_scalar($posted) ? trim((string)$posted) : '';
+        if ($value === '') {
+            return '';
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
+            $value .= 'T00:00';
+        }
+        foreach (['!Y-m-d\TH:i', '!Y-m-d\TH:i:s'] as $format) {
+            $date = DateTimeImmutable::createFromFormat($format, $value);
+            if ($date !== false && $date->format(substr($format, 1)) === $value) {
+                return $date->format('Y-m-d\TH:i');
+            }
+        }
+        throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
     }
 
     private function yaml(mixed $posted, string $key): mixed

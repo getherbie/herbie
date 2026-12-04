@@ -264,6 +264,63 @@ final class AdminFieldServiceTest extends Unit
     }
 
     /**
+     * @covers ::values
+     * @covers ::displayValues
+     */
+    public function testPublishingFieldsAcceptTimestampsAndStatus(): void
+    {
+        $service = new FieldService([
+            'status' => ['type' => 'dropdownlist', 'items' => ['published' => 'Published', 'draft' => 'Draft']],
+            'publish_at' => ['type' => 'datetime'],
+            'unpublish_at' => ['type' => 'datetime'],
+        ], [], [], false);
+
+        $values = $service->values($service->fields(), [
+            'status' => 'draft',
+            'publish_at' => '2026-12-05T09:30',
+            'unpublish_at' => '2026-12-31T18:00:00',
+        ]);
+
+        $this->assertSame('draft', $values['status']);
+        $this->assertSame('2026-12-05T09:30', $values['publish_at']);
+        $this->assertSame('2026-12-31T18:00', $values['unpublish_at']);
+        $this->assertSame(
+            '2026-12-05T09:30',
+            $service->displayValues($service->fields(), [
+                'publish_at' => '2026-12-05T09:30:00+01:00',
+            ])['publish_at'],
+        );
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testInvalidPublishingStatusIsRejected(): void
+    {
+        $service = new FieldService([
+            'status' => ['type' => 'dropdownlist', 'items' => ['published' => 'Published', 'draft' => 'Draft']],
+        ], [], [], false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for field "status".');
+        $service->values($service->fields(), ['status' => 'archived']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testInvalidPublishingTimestampIsRejected(): void
+    {
+        $service = new FieldService([
+            'publish_at' => ['type' => 'datetime'],
+        ], [], [], false);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for field "publish_at".');
+        $service->values($service->fields(), ['publish_at' => '2026-12-05T25:00']);
+    }
+
+    /**
      * @covers ::pageField
      */
     public function testPageFieldBuildsGenericPageField(): void
