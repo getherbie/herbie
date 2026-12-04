@@ -80,31 +80,9 @@ final class PageList implements IteratorAggregate, Countable
      */
     public function publicAt(DateTimeInterface $now): PageList
     {
-        $status = [];
-        $isPublic = function (string $route) use (&$isPublic, &$status, $now): bool {
-            if (array_key_exists($route, $status)) {
-                return $status[$route];
-            }
-
-            $page = $this->items[$route] ?? null;
-            if ($page === null) {
-                return $status[$route] = true;
-            }
-
-            // Guard against invalid parent loops in custom page data.
-            $status[$route] = false;
-            $public = $page->isPublicAt($now);
-            $parentRoute = $page->getParentRoute();
-            if ($public && $parentRoute !== '' && $parentRoute !== $route) {
-                $public = $isPublic($parentRoute);
-            }
-
-            return $status[$route] = $public;
-        };
-
         $items = [];
         foreach ($this->items as $route => $page) {
-            if ($isPublic((string)$route)) {
+            if (PageVisibility::isPublicConsideringAncestors($page, $now, fn(string $parentRoute) => $this->items[$parentRoute] ?? null)) {
                 $items[$route] = $page;
             }
         }
