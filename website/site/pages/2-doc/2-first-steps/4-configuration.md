@@ -41,6 +41,8 @@ Pages can be saved as drafts or scheduled with `publish_at`/`unpublish_at`. The 
 
 A preview token is not bound to a single page or route: while it is valid, it grants access to every non-public page of the site. Treat the generated link like a temporary password and keep the secret private.
 
+The token is intentionally lightweight (short HMAC, no per-page binding, no one-time use). It is meant for editorial preview links, not as a high-security protection mechanism. Keep the TTL short and rotate the secret to invalidate issued links.
+
 ~~~php
 <?php
 
