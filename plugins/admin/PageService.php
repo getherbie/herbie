@@ -190,6 +190,34 @@ final class PageService
         return false;
     }
 
+    /** @return string[] */
+    public function parentOptions(string $excludeId = ''): array
+    {
+        $options = [''];
+        $parents = $excludeId !== '' ? $this->parentMap() : null;
+        foreach ($this->pageRepository->findAll() as $page) {
+            $id = $page->getId();
+            if (!str_starts_with($id, '@page/')) {
+                continue;
+            }
+            if ($excludeId !== '' && ($id === $excludeId || $this->isDescendant($id, $excludeId, $parents))) {
+                continue;
+            }
+            $relative = substr($id, 6);
+            $dir = dirname($relative);
+            if ($dir === '.' || $dir === '/') {
+                continue;
+            }
+            $options[] = $dir;
+            while (($dir = dirname($dir)) !== '.' && $dir !== '/' && $dir !== '') {
+                $options[] = $dir;
+            }
+        }
+        $options = array_values(array_unique($options));
+        sort($options);
+        return $options;
+    }
+
     /**
      * @param array<string, string>|null $parents
      * @param array<string, bool> $seen

@@ -2065,6 +2065,7 @@ final class AdminPlugin extends AbstractPlugin
         return [
             'values' => $values,
             'id' => $id,
+            'isNew' => $isNew,
             'errors' => $errors,
             'action' => $this->url($isNew ? 'pages/new' : 'pages/edit'),
             'fields' => $this->fieldDefinitions(
@@ -2073,6 +2074,7 @@ final class AdminPlugin extends AbstractPlugin
             ),
             'fieldGroups' => $this->groupLabels(),
             'showRawData' => $this->fields->showRawData(),
+            'parentOptions' => $this->pages->parentOptions($isNew ? '' : $id),
         ];
     }
 
@@ -2104,6 +2106,7 @@ final class AdminPlugin extends AbstractPlugin
                 'parent' => $location['parent'],
                 'action' => $this->url('pages/move'),
                 'hasDescendants' => $this->pages->hasDescendants($id),
+                'parentOptions' => $this->pages->parentOptions($id),
             ]);
         }
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {

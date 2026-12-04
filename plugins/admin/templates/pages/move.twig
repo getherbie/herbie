@@ -41,7 +41,15 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="admin-move-parent">{{ admin_t('parent') }}</label>
-                        <input class="form-control" id="admin-move-parent" type="text" name="parent" value="{{ parent }}" placeholder="{{ admin_t('parentPathPlaceholder') }}">
+                        <input class="form-control" id="admin-move-parent" type="text" name="parent" value="{{ parent }}" list="admin-move-parent-options" placeholder="{{ admin_t('parentPathPlaceholder') }}">
+                        <datalist id="admin-move-parent-options">
+                            <option value=""></option>
+                            {% for option in parentOptions|default([]) %}
+                                {% if option != '' %}
+                                    <option value="{{ option }}"></option>
+                                {% endif %}
+                            {% endfor %}
+                        </datalist>
                     </div>
                 </div>
             </div>

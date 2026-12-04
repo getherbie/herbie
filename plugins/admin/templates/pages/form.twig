@@ -56,7 +56,17 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="admin-parent">{{ admin_t('parent') }}</label>
-                        <input class="form-control" id="admin-parent" type="text" name="parent" value="{{ values.parent }}" placeholder="{{ admin_t('parentPathPlaceholder') }}">
+                        <input class="form-control{% if not isNew %} admin-readonly{% endif %}" id="admin-parent" type="text" name="parent" value="{{ values.parent }}"{% if isNew %} list="admin-parent-options"{% endif %} placeholder="{{ admin_t('parentPathPlaceholder') }}"{% if not isNew %} readonly aria-readonly="true"{% endif %}>
+                        {% if isNew %}
+                            <datalist id="admin-parent-options">
+                                <option value=""></option>
+                                {% for option in parentOptions|default([]) %}
+                                    {% if option != '' %}
+                                        <option value="{{ option }}"></option>
+                                    {% endif %}
+                                {% endfor %}
+                            </datalist>
+                        {% endif %}
                         {% if errors.parent is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.parent }}</div>{% endif %}
                     </div>
                 </div>
