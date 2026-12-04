@@ -131,6 +131,48 @@ final class PageRendererMiddlewareTest extends Unit
         $this->assertSame('https://example.com/target', $response->getHeaderLine('Location'));
     }
 
+    public function testPreviewOnRedirectPageKeepsRedirectAndAddsPreviewHeaders(): void
+    {
+        $page = new Page(['redirect' => ['https://example.com/target', 302]]);
+        $middleware = $this->createMiddleware($page);
+        $request = $this->requestFor($page)
+            ->withAttribute(PageResolverMiddleware::HERBIE_REQUEST_ATTRIBUTE_PREVIEW, true);
+
+        $response = $middleware->process($request, $this->terminalHandler());
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('https://example.com/target', $response->getHeaderLine('Location'));
+        $this->assertStringContainsString('no-store', $response->getHeaderLine('Cache-Control'));
+        $this->assertSame('noindex, nofollow', $response->getHeaderLine('X-Robots-Tag'));
+    }
+
+    public function testPreviewBypassesCache(): void
+    {
+        $page = new Page(['layout' => ''], ['a' => 'fresh']);
+        $storage = $this->createMock(CacheInterface::class);
+        $storage->expects($this->never())->method('get');
+        $storage->expects($this->never())->method('set');
+        $middleware = $this->createMiddleware($page, null, new Cache($storage));
+        $request = $this->requestFor($page)
+            ->withAttribute(PageResolverMiddleware::HERBIE_REQUEST_ATTRIBUTE_PREVIEW, true);
+
+        $response = $middleware->process($request, $this->terminalHandler());
+
+        $this->assertSame('fresh', (string)$response->getBody());
+    }
+
+    public function testPublicationStateIsCheckedBeforeCache(): void
+    {
+        $page = new Page(['layout' => '', 'status' => 'draft'], ['a' => 'secret']);
+        $storage = $this->createMock(CacheInterface::class);
+        $storage->expects($this->never())->method('get');
+        $middleware = $this->createMiddleware($page, null, new Cache($storage));
+
+        $this->expectException(HttpException::class);
+        $this->expectExceptionCode(404);
+        $middleware->process($this->requestFor($page), $this->terminalHandler());
+    }
+
     public function testCachedContentIsUsedInsteadOfRendering(): void
     {
         $page = new Page(['layout' => ''], ['a' => 'fresh']);
@@ -203,8 +245,8 @@ final class PageRendererMiddlewareTest extends Unit
             $eventManager ?? new EventManager(),
             new ResponseFactory(),
             $this->createUrlManager(),
-            ['cache' => $cache !== null],
             $pageVisibility,
+            ['cache' => $cache !== null],
         );
     }
 

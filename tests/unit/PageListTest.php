@@ -351,6 +351,24 @@ final class PageListTest extends Unit
         $this->assertNull($public->getItem('folder/child/grandchild'));
     }
 
+    public function testPublicAtAppliesAncestorCascadeForScheduledParents(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $list = $this->createList([
+            ['route' => 'future', 'title' => 'Future', 'publish_at' => '2026-06-01T13:00:00+00:00'],
+            ['route' => 'future/child', 'title' => 'Child', 'parent_route' => 'future'],
+            ['route' => 'expired', 'title' => 'Expired', 'unpublish_at' => '2026-06-01T11:00:00+00:00'],
+            ['route' => 'expired/child', 'title' => 'Child', 'parent_route' => 'expired'],
+        ]);
+
+        $public = $list->publicAt($now);
+
+        $this->assertNull($public->getItem('future'));
+        $this->assertNull($public->getItem('future/child'));
+        $this->assertNull($public->getItem('expired'));
+        $this->assertNull($public->getItem('expired/child'));
+    }
+
     protected function _before(): void
     {
         $this->pageFactory = new PageFactory();

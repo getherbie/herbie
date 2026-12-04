@@ -252,8 +252,8 @@ final readonly class ContainerBuilder
                 $c->get(EventManager::class),
                 $c->get(ResponseFactoryInterface::class),
                 $c->get(UrlManager::class),
-                $options,
                 $c->get(PageVisibility::class),
+                $options,
             );
         });
 

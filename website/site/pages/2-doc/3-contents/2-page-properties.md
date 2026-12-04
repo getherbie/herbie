@@ -97,3 +97,5 @@ php vendor/bin/herbie preview-url my/page --absolute
 
 The preview link shows the saved page content and sends no-store/noindex headers.
 
+A preview token is not bound to the route it was generated for. While the token is valid, it can be used to preview any non-public page of the site, so share preview links only with people who may see all unpublished content.
+

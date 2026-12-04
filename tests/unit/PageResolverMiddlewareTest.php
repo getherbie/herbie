@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use herbie\Config;
 use herbie\middlewares\PageResolverMiddleware;
 use herbie\Page;
 use herbie\PageList;
 use herbie\PageRepositoryInterface;
 use herbie\PageVisibility;
 use herbie\PreviewToken;
-use herbie\Config;
 use herbie\UrlManager;
 use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
@@ -128,9 +128,12 @@ final class PageResolverMiddlewareTest extends Unit
 
     private function createPageVisibility(): PageVisibility
     {
-        $clock = new class(new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
             public function __construct(private \DateTimeImmutable $now) {}
-            public function now(): \DateTimeImmutable { return $this->now; }
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
         };
         $config = new Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
         return new PageVisibility($clock, new PreviewToken($config, $clock), new ServerRequest());

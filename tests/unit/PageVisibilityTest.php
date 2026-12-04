@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\tests\unit;
+
+use Codeception\Test\Unit;
+use DateTimeImmutable;
+use herbie\ClockInterface;
+use herbie\Config;
+use herbie\Page;
+use herbie\PageList;
+use herbie\PageRepositoryInterface;
+use herbie\PageVisibility;
+use herbie\PreviewToken;
+use Laminas\Diactoros\ServerRequest;
+use Psr\Http\Message\ServerRequestInterface;
+
+final class PageVisibilityTest extends Unit
+{
+    private ClockInterface $clock;
+    private Config $config;
+    private PreviewToken $previewToken;
+
+    public function testDraftParentHidesPublishedChildren(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'folder', 'status' => 'draft'],
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+            ['route' => 'folder/child/grandchild', 'parent_route' => 'folder/child'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'folder')));
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'folder/child')));
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'folder/child/grandchild')));
+    }
+
+    public function testScheduledParentHidesPublishedChildBeforePublishAt(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'folder', 'publish_at' => '2026-06-01T13:00:00+00:00'],
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'folder')));
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'folder/child')));
+    }
+
+    public function testExpiredParentHidesPublishedChild(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'folder', 'unpublish_at' => '2026-06-01T11:00:00+00:00'],
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'folder/child')));
+    }
+
+    public function testPublishedChildWithPublishedParentIsPublic(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'folder'],
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertTrue($visibility->isPagePublic($this->page($pages, 'folder/child')));
+    }
+
+    public function testMissingParentDoesNotHideChild(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertTrue($visibility->isPagePublic($this->page($pages, 'folder/child')));
+    }
+
+    public function testParentLoopIsNotPublic(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'a', 'parent_route' => 'b'],
+            ['route' => 'b', 'parent_route' => 'a'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'a')));
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'b')));
+    }
+
+    public function testFilterHidesUnpublishedPagesForPublicRequests(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'public'],
+            ['route' => 'draft', 'status' => 'draft'],
+            ['route' => 'future', 'publish_at' => '2026-06-01T13:00:00+00:00'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $filtered = $visibility->filter($pages);
+
+        $this->assertNotNull($filtered->getItem('public'));
+        $this->assertNull($filtered->getItem('draft'));
+        $this->assertNull($filtered->getItem('future'));
+    }
+
+    public function testFilterKeepsUnpublishedPagesForPreviewRequests(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'public'],
+            ['route' => 'draft', 'status' => 'draft'],
+            ['route' => 'future', 'publish_at' => '2026-06-01T13:00:00+00:00'],
+        ]);
+        $request = (new ServerRequest())->withQueryParams([
+            'preview' => $this->previewToken->create(3600),
+        ]);
+        $visibility = $this->createVisibility($pages, $request);
+
+        $filtered = $visibility->filter($pages);
+
+        $this->assertSame(3, $filtered->count());
+    }
+
+    private function createVisibility(PageList $pages, ?ServerRequestInterface $request = null): PageVisibility
+    {
+        $repository = new class ($pages) implements PageRepositoryInterface {
+            public function __construct(private PageList $pages) {}
+
+            public function findAll(): PageList
+            {
+                return $this->pages;
+            }
+
+            public function find(string $path, bool $strict = false): ?Page
+            {
+                return $this->pages->getItem($path);
+            }
+        };
+
+        return new PageVisibility(
+            $this->clock,
+            $this->previewToken,
+            $request ?? new ServerRequest(),
+            $repository,
+        );
+    }
+
+    private function page(PageList $pages, string $route): Page
+    {
+        $page = $pages->getItem($route);
+        $this->assertInstanceOf(Page::class, $page);
+        return $page;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $data
+     */
+    private function createList(array $data): PageList
+    {
+        $list = new PageList();
+        foreach ($data as $item) {
+            $list->addItem(new Page($item));
+        }
+        return $list;
+    }
+
+    protected function _before(): void
+    {
+        $this->clock = new class (new DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements ClockInterface {
+            public function __construct(private DateTimeImmutable $now) {}
+
+            public function now(): DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $this->config = new Config(['pages' => ['preview' => ['secret' => 'secret', 'ttl' => 3600]]]);
+        $this->previewToken = new PreviewToken($this->config, $this->clock);
+    }
+}

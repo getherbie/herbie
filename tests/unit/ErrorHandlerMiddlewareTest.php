@@ -229,9 +229,12 @@ final class ErrorHandlerMiddlewareTest extends Unit
                 return [];
             }
         };
-        $clock = new class(new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
             public function __construct(private \DateTimeImmutable $now) {}
-            public function now(): \DateTimeImmutable { return $this->now; }
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
         };
         $pvConfig = new \herbie\Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
         $pageVisibility = new \herbie\PageVisibility($clock, new \herbie\PreviewToken($pvConfig, $clock), new ServerRequest(), $pageRepository);

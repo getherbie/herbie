@@ -12,11 +12,11 @@ use herbie\events\TwigInitializedEvent;
 use herbie\Page;
 use herbie\PageList;
 use herbie\PageRepositoryInterface;
+use herbie\PageVisibility;
+use herbie\PreviewToken;
 use herbie\Site;
 use herbie\TwigRenderer;
 use herbie\UrlManager;
-use herbie\PageVisibility;
-use herbie\PreviewToken;
 use Laminas\Diactoros\ServerRequest;
 use Psr\Log\NullLogger;
 use Twig\TwigFilter;
@@ -229,9 +229,12 @@ final class TwigRendererTest extends Unit
             }
         };
 
-        $clock = new class(new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
             public function __construct(private \DateTimeImmutable $now) {}
-            public function now(): \DateTimeImmutable { return $this->now; }
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
         };
         $pvConfig = new \herbie\Config(['pages' => ['preview' => ['secret' => '', 'ttl' => 3600]]]);
         $pageVisibility = new PageVisibility($clock, new PreviewToken($pvConfig, $clock), new ServerRequest(), $pageRepository);

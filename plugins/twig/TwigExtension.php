@@ -329,7 +329,7 @@ final class TwigExtension extends AbstractExtension
         }
 
         $treeIterator = new PageTreeIterator($branch);
-        $filterIterator = new PageTreeFilterIterator($treeIterator, !$hidden, $this->pageVisibility);
+        $filterIterator = new PageTreeFilterIterator($treeIterator, $this->pageVisibility, !$hidden);
 
         $asciiTree = new PageTreeTextRenderer($filterIterator);
         $asciiTree->setMaxDepth($depth);
@@ -519,7 +519,7 @@ final class TwigExtension extends AbstractExtension
         }
 
         $treeIterator = new PageTreeIterator($branch);
-        $filterIterator = new PageTreeFilterIterator($treeIterator, !$hidden, $this->pageVisibility);
+        $filterIterator = new PageTreeFilterIterator($treeIterator, $this->pageVisibility, !$hidden);
 
         $htmlTree = new PageTreeHtmlRenderer($filterIterator);
         $htmlTree->setMaxDepth($depth);
