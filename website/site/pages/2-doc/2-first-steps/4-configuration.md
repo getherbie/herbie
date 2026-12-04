@@ -21,7 +21,7 @@ These constant strings are parsed at runtime.
 
 ## Absolute URLs
 
-The Twig helpers `page_url()`, `page_link()`, `file_url()` and `file_link()` create absolute URLs with `absolute: true`. By default they use the scheme and host of the current request. To use a fixed origin, set `urls.origin` to `scheme://host` without a path:
+The Twig helpers `page_url()`, `page_link()`, `file_url()` and `file_link()` create absolute URLs with `absolute: true`. By default they use the scheme and host of the current request. In contexts without a request host (for example CLI), set `urls.origin` to `scheme://host` without a path; otherwise absolute URL generation fails with an error:
 
 ~~~php
 <?php
