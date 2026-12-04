@@ -1955,6 +1955,11 @@ final class AdminPlugin extends AbstractPlugin
         $visibleIds = $parent === ''
             ? ($implicitRoot !== '' ? ($children[$implicitRoot] ?? []) : $roots)
             : ($children[$parent] ?? []);
+        // The implicit root is still a real page, so keep it reachable in tree
+        // view as a normal row above its children.
+        if ($view === 'tree' && $parent === '' && $implicitRoot !== '') {
+            array_unshift($visibleIds, $implicitRoot);
+        }
         $visible = $view === 'flat'
             ? $pages
             : array_map(static function (string $id) use ($byId): array {
@@ -1974,6 +1979,7 @@ final class AdminPlugin extends AbstractPlugin
             'view' => $view,
             'parent' => $parent,
             'parentTitle' => $parent === '' ? '' : $byId[$parent]['title'],
+            'homepageId' => $view === 'tree' ? $implicitRoot : '',
             'breadcrumb' => $trail,
             'flatUrl' => $listUrl . '?view=flat',
             'treeUrl' => $listUrl . '?view=tree' . ($parent === '' ? '' : '&parent=' . rawurlencode($parent)),

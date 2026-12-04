@@ -308,6 +308,13 @@ html.admin-html span.avatar {
     padding-left: calc(0.75rem + var(--admin-depth, 0) * var(--admin-indent));
 }
 
+.admin-page-title-inner {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+}
+
 .admin-page-label {
     white-space: nowrap;
 }
@@ -415,7 +422,6 @@ html.admin-html span.avatar {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.25rem;
-    margin-left: 0.35rem;
 }
 
 .admin-page-badge {

@@ -433,7 +433,10 @@ final class AdminCest
         $I->seeElement('.admin-page-views .admin-filter.is-active');
         $I->see('Eine Ebene hoch');
         $I->seeElement('a.admin-page-folder-link');
-        // The implicit homepage root is skipped; its children are the first level.
+        // The implicit homepage root stays reachable as a normal row.
+        $I->see('Index', '.admin-pages-table');
+        $I->see('Startseite', '.admin-pages-table .admin-page-badge');
+        $I->dontSee('Index', 'a.admin-page-folder-link');
         $I->see('Parent title', 'a.admin-page-folder-link');
         $I->see('1', '.admin-page-child-count');
         $I->dontSee('Child title', '.admin-pages-table');
@@ -448,7 +451,7 @@ final class AdminCest
         $I->see('Seiten', '.admin-title-breadcrumb a');
         $I->dontSee('Index', '.admin-title-breadcrumb');
 
-        // One level up returns to the implicit root, not to the skipped page.
+        // One level up returns to the implicit root, not to the selected page.
         $I->click('Eine Ebene hoch', '.card > .card-header');
         $I->dontSeeInCurrentUrl('parent=');
         $I->see('Parent title', 'a.admin-page-folder-link');

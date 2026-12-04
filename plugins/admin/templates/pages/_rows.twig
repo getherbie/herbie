@@ -2,27 +2,30 @@
 {% for page in pages %}
     <tr>
         <td class="admin-page-title" style="--admin-depth: {{ page.depth }}"{% if page.breadcrumb %} title="{{ page.breadcrumb }}"{% endif %}>
-            <span class="admin-page-label">
-                {% if page.hasChildren %}
-                    {% if view == 'flat' %}
-                        <span class="admin-page-folder-link admin-page-folder-static" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
-                            {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
-                        </span>
+            <span class="admin-page-title-inner">
+                <span class="admin-page-label">
+                    {% if page.hasChildren and page.id != homepageId %}
+                        {% if view == 'flat' %}
+                            <span class="admin-page-folder-link admin-page-folder-static" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
+                                {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
+                            </span>
+                        {% else %}
+                            <a class="admin-page-folder-link" href="{{ urls.pages_index }}?view=tree&parent={{ page.id|url_encode }}" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
+                                {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
+                            </a>
+                        {% endif %}
                     {% else %}
-                        <a class="admin-page-folder-link" href="{{ urls.pages_index }}?view=tree&parent={{ page.id|url_encode }}" title="{{ admin_t('subPages') }} ({{ page.childCount }})">
-                            {{ admin_icon('folder') }}<span class="admin-page-folder-title">{{ page.title }}</span><span class="admin-page-child-count">{{ page.childCount }}</span>
-                        </a>
+                        {{ admin_file_icon(page.id) }}{{ page.title }}
                     {% endif %}
-                {% else %}
-                    {{ admin_file_icon(page.id) }}{{ page.title }}
-                {% endif %}
-            </span>
-            <span class="admin-page-badges">
-                {% if page.hidden %}<span class="admin-page-badge" title="{{ admin_t('hidden') }}">{{ admin_t('hidden') }}</span>{% endif %}
-                {% if page.redirect %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.redirect }}">{{ admin_t('redirect') }}</span>{% endif %}
-                {% if page.routeOverridden %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.route }}">{{ admin_t('routeOverride') }}</span>{% endif %}
-                {% if page.orphan %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('orphanPage') }}</span>{% endif %}
-                {% if page.duplicateRoute %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('duplicateRoute') }}</span>{% endif %}
+                </span>
+                <span class="admin-page-badges">
+                    {% if page.id == homepageId %}<span class="admin-page-badge admin-page-badge-info">{{ admin_t('startPage') }}</span>{% endif %}
+                    {% if page.hidden %}<span class="admin-page-badge" title="{{ admin_t('hidden') }}">{{ admin_t('hidden') }}</span>{% endif %}
+                    {% if page.redirect %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.redirect }}">{{ admin_t('redirect') }}</span>{% endif %}
+                    {% if page.routeOverridden %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.route }}">{{ admin_t('routeOverride') }}</span>{% endif %}
+                    {% if page.orphan %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('orphanPage') }}</span>{% endif %}
+                    {% if page.duplicateRoute %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('duplicateRoute') }}</span>{% endif %}
+                </span>
             </span>
         </td>
         <td title="{{ page.route }}">{{ page.route }}</td>
