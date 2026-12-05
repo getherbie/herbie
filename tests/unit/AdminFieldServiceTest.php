@@ -77,11 +77,18 @@ final class AdminFieldServiceTest extends Unit
     public function testSegmentLabels(): void
     {
         $this->assertSame(['default' => 'Content'], $this->service->segmentLabels('default.twig'));
+        $this->assertSame(['default' => 'Content'], $this->service->segmentLabels('default'));
         $this->assertSame(
             ['default' => 'Content', 'boxes' => 'Boxes'],
             $this->service->segmentLabels('home.twig'),
         );
+        $this->assertSame(
+            ['default' => 'Content', 'boxes' => 'Boxes'],
+            $this->service->segmentLabels('home'),
+        );
         $this->assertSame(['default' => 'Content'], $this->service->segmentLabels('unknown.twig'));
+        $this->assertSame(['default' => 'Content'], $this->service->segmentLabels('unknown'));
+        $this->assertSame(['default' => 'Content'], $this->service->segmentLabels(''));
     }
 
     /**

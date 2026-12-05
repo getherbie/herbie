@@ -116,13 +116,28 @@ final class FieldService
     /** @return array<string, string> */
     public function segmentLabels(string $layout): array
     {
-        $segments = $this->layouts[$layout]['segments'] ?? [];
+        $segments = $this->layoutDefinition($layout)['segments'] ?? [];
         $labels = [];
         foreach (is_array($segments) ? $segments : [] as $name => $label) {
             $key = (string)$name === '' ? 'default' : (string)$name;
             $labels[$key] = is_scalar($label) ? (string)$label : $key;
         }
         return $labels === [] ? ['default' => 'Content'] : $labels;
+    }
+
+    /** @return array<string, mixed> */
+    private function layoutDefinition(string $layout): array
+    {
+        if (isset($this->layouts[$layout]) && is_array($this->layouts[$layout])) {
+            return $this->layouts[$layout];
+        }
+        $name = pathinfo($layout, PATHINFO_FILENAME);
+        foreach ($this->layouts as $key => $definition) {
+            if (is_array($definition) && pathinfo((string)$key, PATHINFO_FILENAME) === $name) {
+                return $definition;
+            }
+        }
+        return [];
     }
 
     /** @return array<string, mixed> */
