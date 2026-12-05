@@ -74,21 +74,6 @@ class YamlDataRepository implements DataRepositoryInterface
         return $this->names ?? [];
     }
 
-    /**
-     * @deprecated Use load() or loadAll() instead. Kept for compatibility;
-     *             reads every data file eagerly, unlike the lazy load path.
-     * @return array<string, string>
-     */
-    protected function scanDir(): array
-    {
-        $files = [];
-        $paths = $this->scanPaths();
-        foreach ($this->scanNames() as $key => $basename) {
-            $files[$basename] = (string)file_get_contents($paths[$key]);
-        }
-        return $files;
-    }
-
     /** @return array<mixed, mixed> */
     protected function parseData(string $contents): array
     {
