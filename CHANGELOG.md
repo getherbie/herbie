@@ -3,8 +3,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-05
+
 ### Added
 - Plugin templates in the `plugin` Twig namespace can be overridden by the active theme. Place overrides under `themes/<theme>/plugins/...`, mirroring the `@plugin/...` path (for example `themes/mytheme/plugins/contact/templates/form.twig` overrides `@plugin/contact/templates/form.twig`). The lookup order is active theme, `themeParent`, then the default plugin directory.
+- Page publishing workflow: pages can be drafts (`status: draft`) or published (the default when `status` is missing), with optional `publish_at`/`unpublish_at` windows evaluated in `pages.timezone`. Invalid timestamps fail closed, so the page stays unpublished; a page is only public when all its ancestors are public at the same time, and `hidden` remains a navigation-only flag.
+- Signed preview URLs for non-public pages: appending `?preview=<token>` renders a draft, scheduled or expired page without cache and with `no-store`, `noindex` and `no-referrer` headers. Tokens are derived from `pages.preview.secret` with a lifetime of `pages.preview.ttl` seconds (default 3600) and are site-wide while valid; no token is valid without a secret. The `preview-url` console command prints such a URL.
+
+### Changed
+- Data repositories load and parse data files lazily and cache the parsed result per request; page lists now parse only front matter instead of full page segments. **Breaking:** `FlatFilePagePersistence::findAll()` no longer returns a `segments` key (use `findById()` for segments), and `YamlDataRepository::scanDir()` was removed.
+- Page file scans, the filtered page list, page tree data and site data are memoized per request, and the search cache is tokenized per page (file mtime) instead of by the newest page globally, so editing one page no longer invalidates all search results. The website template config now enables the Twig cache in production.
+- The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
+
+### Deprecated
+- The Twig function `snippet()` is deprecated since 3.3.0 and will be removed in 4.0: use Twig's `include_only()` instead. Both render without the current context. The Twig namespace `snippet` and the Herbie alias `@snippet` are deprecated as well; use `@template` instead.
+
+### Documentation
+- The Twig reference describes the `template` parameter as a Twig template instead of an "aliased path" and uses `@template/...` in defaults and examples. The cheatsheet documents reusable templates with `include_only()` instead of `snippet()`. The website's `site/snippets/` directory is now `site/partials/`.
+
+## [3.3.0] - 2026-11-28
+
+### Added
 - Twig functions `page_url()`, `page_link()`, `file_link()` and `mail_link()` follow the `<object>_<result>` naming scheme. `page_url(route, absolute: true)` replaces `url_abs()`. `page_link()` and `file_link()` accept `absolute: true` for the configured origin; `file_link()` additionally accepts `download: true`, which appends `?download` for media files.
 - Twig functions `css_render()` and `js_render()` output the registered assets and pair with `css_add()` / `js_add()`.
 - Twig function `file_url()` accepts `absolute: true`. `UrlManager::createAbsoluteWebUrl()` creates the absolute URL of a file below the web root.
@@ -14,20 +33,13 @@ All notable changes to this project will be documented in this file.
 - The integration suite checks the Twig reference data against the functions, filters and tests registered in the test site.
 - The integration suite checks the syntax of PHP, YAML, JSON and Bash examples in the documentation; `no-test` now applies to any code fence.
 
-### Changed
-- Data repositories load and parse data files lazily and cache the parsed result per request; page lists now parse only front matter instead of full page segments. **Breaking:** `FlatFilePagePersistence::findAll()` no longer returns a `segments` key (use `findById()` for segments), and `YamlDataRepository::scanDir()` was removed.
-- Page file scans, the filtered page list, page tree data and site data are memoized per request, and the search cache is tokenized per page (file mtime) instead of by the newest page globally, so editing one page no longer invalidates all search results. The website template config now enables the Twig cache in production.
-- The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
-
 ### Deprecated
 - The Twig functions `url_rel()`, `url_abs()`, `link_page()`, `link_file()`, `link_download()` and `link_mail()` are deprecated since 3.3.0 and will be removed in 4.0. They still behave as before. `link_download()` keeps adding `/media/` itself; replace it with `file_link('/media/x.pdf', 'Label', download: true)`. `image()`, `file_url()` and `imagine()` keep their names.
 - The Twig functions `css_out()` and `js_out()` are deprecated since 3.3.0 and will be removed in 4.0: use `css_render()` and `js_render()`. They still behave as before.
-- The Twig function `snippet()` is deprecated since 3.3.0 and will be removed in 4.0: use Twig's `include_only()` instead. Both render without the current context. The Twig namespace `snippet` and the Herbie alias `@snippet` are deprecated as well; use `@template` instead.
 - Contact plugin: `contact()` is deprecated since 3.3.0 and will be removed in 4.0: use `contact_form()`. The `csrf_token()` Twig function is deprecated as well and will be removed in 4.0; `contact_form()` passes the token to its template as the `csrf_token` variable.
 
 ### Documentation
 - Updated the Twig function reference, the images-and-files, cheatsheet, Markdown and special-pages guides to the new function names. The Imagine plugin keeps `imagine()` and `|imagine`.
-- The Twig reference describes the `template` parameter as a Twig template instead of an "aliased path" and uses `@template/...` in defaults and examples. The cheatsheet documents reusable templates with `include_only()` instead of `snippet()`. The website's `site/snippets/` directory is now `site/partials/`.
 - Updated the Contact README, the contact page and the plugin templates to the new function names.
 - Corrected required parameters and defaults in the Twig function reference data. The reference tables now label required parameters as `[required]` and show empty defaults as `''`. String defaults and code examples consistently use single quotes.
 
