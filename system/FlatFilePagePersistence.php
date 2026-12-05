@@ -288,7 +288,7 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
             return $this->parentsCache;
         }
         $parents = [];
-        foreach ($this->finder->pageFiles() as $file) {
+        foreach ($this->finder->pageFileList() as $file) {
             $filename = $file->getFilenameWithoutExtension();
             $filename = preg_replace('/^([0-9]+[-]+)?(.+)$/', '\\2', $filename);
             if ($filename === 'index') {
@@ -340,7 +340,7 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
     private function loadPages(): array
     {
         $items = [];
-        foreach ($this->finder->pageFiles() as $page) {
+        foreach ($this->finder->pageFileList() as $page) {
             $items[] = $this->readFileMeta($page);
         }
         return $items;

@@ -136,7 +136,7 @@ final class SearchPluginTest extends Unit
         $plugin = $this->createPluginWithCache($cache, true);
         $page = new \herbie\Page(['title' => 'Test'], ['default' => 'hello']);
 
-        $result = $this->invokePrivate($plugin, 'loadPageData', [$page, 'token1']);
+        $result = $this->invokePrivate($plugin, 'loadPageData', [$page]);
         $this->assertSame(['Test', 'cached content'], $result);
     }
 
@@ -149,7 +149,7 @@ final class SearchPluginTest extends Unit
         $plugin = $this->createPluginWithCache($cache, true);
         $page = new \herbie\Page(['title' => 'Test'], ['default' => 'hello']);
 
-        $result = $this->invokePrivate($plugin, 'loadPageData', [$page, 'token1']);
+        $result = $this->invokePrivate($plugin, 'loadPageData', [$page]);
         $this->assertSame(['Test', 'hello'], $result);
     }
 
@@ -162,11 +162,11 @@ final class SearchPluginTest extends Unit
         $plugin = $this->createPluginWithCache($cache, false);
         $page = new \herbie\Page(['title' => 'Test'], ['default' => 'hello']);
 
-        $result = $this->invokePrivate($plugin, 'loadPageData', [$page, 'token1']);
+        $result = $this->invokePrivate($plugin, 'loadPageData', [$page]);
         $this->assertSame(['Test', 'hello'], $result);
     }
 
-    public function testCacheInvalidatesOnTokenChange(): void
+    public function testCacheInvalidatesOnModifiedChange(): void
     {
         $cache = $this->createMock(\Psr\SimpleCache\CacheInterface::class);
         $store = [];
@@ -185,16 +185,18 @@ final class SearchPluginTest extends Unit
         $plugin = $this->createPluginWithCache($cache, true);
         $page = new \herbie\Page(['title' => 'Test'], ['default' => 'hello']);
 
-        // First call with token A -> miss, renders, caches.
-        $this->invokePrivate($plugin, 'loadPageData', [$page, 'tokenA']);
-        // Second call with same token -> hit, no re-render.
-        $r2 = $this->invokePrivate($plugin, 'loadPageData', [$page, 'tokenA']);
+        // First call -> miss, renders, caches.
+        $page->setModified('2026-01-01T00:00:00+00:00');
+        $this->invokePrivate($plugin, 'loadPageData', [$page]);
+        // Second call with same modified time -> hit, no re-render.
+        $r2 = $this->invokePrivate($plugin, 'loadPageData', [$page]);
         $this->assertSame('hello', $r2[1]);
-        // Third call with different token -> miss (new key), re-renders.
-        $r3 = $this->invokePrivate($plugin, 'loadPageData', [$page, 'tokenB']);
+        // Modified time changed -> miss (new key), re-renders.
+        $page->setModified('2026-01-02T00:00:00+00:00');
+        $r3 = $this->invokePrivate($plugin, 'loadPageData', [$page]);
         $this->assertSame('hello', $r3[1]);
 
-        // Two distinct cache keys were used (invalidation via token change).
+        // Two distinct cache keys were used (invalidation via modified change).
         $this->assertCount(2, $store);
     }
 

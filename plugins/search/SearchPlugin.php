@@ -18,6 +18,8 @@ use herbie\UrlManager;
 use Psr\Http\Message\ServerRequestInterface;
 use Twig\TwigFunction;
 
+use function herbie\time_from_string;
+
 #[Plugin('search')]
 final class SearchPlugin extends AbstractPlugin
 {
@@ -78,12 +80,13 @@ final class SearchPlugin extends AbstractPlugin
 
     /**
      * Render page segments to plain text (for search matching).
-     * Uses an internal search cache that is invalidated when any page changes.
-     *
-     * @param int|string $cacheToken Global cache token (most recent modified timestamp).
+     * Uses an internal search cache that is invalidated when this page changes
+     * (its own modified timestamp is the cache token).
      */
-    private function loadPageData(Page $item, int|string $cacheToken): array
+    private function loadPageData(Page $item): array
     {
+        $path = $item->getPath();
+        $cacheToken = is_file($path) ? (filemtime($path) ?: 0) : time_from_string($item->getModified());
         $content = $this->cache->remember(
             'search_' . md5($item->getRoute()),
             $cacheToken,
@@ -144,19 +147,6 @@ final class SearchPlugin extends AbstractPlugin
         $allPages = $this->pageRepository->findAll();
         $pages = $this->pageVisibility->filter($allPages);
 
-        // Use the page files' mtime published by the persistence, not the (cached) page list.
-        $cacheToken = $this->cache->get('herbie_pages_modified');
-        if (!is_int($cacheToken)) {
-            clearstatcache(true);
-            $cacheToken = 0;
-            foreach ($allPages as $page) {
-                $path = $page->getPath();
-                if (is_file($path)) {
-                    $cacheToken = max($cacheToken, filemtime($path) ?: 0);
-                }
-            }
-        }
-
         $i = 1;
         $max = 100;
         $results = [];
@@ -165,7 +155,7 @@ final class SearchPlugin extends AbstractPlugin
             if (($i > $max) || empty($item->getTitle()) || !empty($item->no_search) || $this->isSearchPage($item)) {
                 continue;
             }
-            $data = $this->loadPageData($item, $cacheToken);
+            $data = $this->loadPageData($item);
             if ($this->match($query, $terms, $data, $exact)) {
                 $content = $data[1] ?? '';
                 $results[] = [
