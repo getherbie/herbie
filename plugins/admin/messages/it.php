@@ -233,7 +233,7 @@ return [
     'pageUpdated' => 'Pagina salvata.',
     'pageWriteFailed' => 'Impossibile scrivere la pagina.',
     'parent' => 'Percorso padre',
-    'parentPathPlaceholder' => '(top level)',
+    'parentPathPlaceholder' => '(livello superiore)',
     'password' => 'Password',
     'passwordChanged' => 'Password modificata.',
     'profile' => 'Profilo',
