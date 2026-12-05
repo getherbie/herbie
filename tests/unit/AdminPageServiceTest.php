@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use DateTimeImmutable;
+use herbie\ClockInterface;
 use herbie\Page;
 use herbie\PageList;
 use herbie\PagePersistenceInterface;
@@ -37,7 +39,7 @@ final class AdminPageServiceTest extends Unit
         ]);
         $repository = $this->createMock(PageRepositoryInterface::class);
         $repository->method('findAll')->willReturn(new PageList([$parent, $child]));
-        $service = new PageService($repository, $this->createMock(PageWriterInterface::class));
+        $service = $this->service($repository);
 
         $pages = $service->all();
 
@@ -69,7 +71,7 @@ final class AdminPageServiceTest extends Unit
         $undated = new Page(['id' => '@page/undated.md', 'title' => 'Undated']);
         $repository = $this->createMock(PageRepositoryInterface::class);
         $repository->method('findAll')->willReturn(new PageList([$old, $new, $undated]));
-        $service = new PageService($repository, $this->createMock(PageWriterInterface::class));
+        $service = $this->service($repository);
 
         $recent = $service->recent(5);
 
@@ -90,7 +92,7 @@ final class AdminPageServiceTest extends Unit
             ->method('move')
             ->with('@page/team.md', '1-about', 'new.md')
             ->willReturn('@page/1-about/new.md');
-        $service = new PageService($repository, $writer);
+        $service = $this->service($repository, $writer);
 
         $this->assertSame('@page/1-about/new.md', $service->move('@page/team.md', '1-about', 'new.md'));
     }
@@ -112,7 +114,7 @@ final class AdminPageServiceTest extends Unit
             ->method('update')
             ->with('@page/1-about/team.md', ['title' => 'New'], ['default' => 'Updated'], true);
         $writer->expects($this->once())->method('delete')->with('@page/1-about/team.md');
-        $service = new PageService($repository, $writer);
+        $service = $this->service($repository, $writer);
 
         $this->assertSame('@page/1-about/team.md', $service->create('1-about', 'team.md', ['title' => 'Team'], 'Hello'));
         $service->update('@page/1-about/team.md', ['title' => 'New'], ['default' => 'Updated']);
@@ -158,7 +160,7 @@ final class AdminPageServiceTest extends Unit
         ]);
         $repository = $this->createMock(PageRepositoryInterface::class);
         $repository->method('findAll')->willReturn(new PageList([$plain, $override, $orphan, $first, $second]));
-        $service = new PageService($repository, $this->createMock(PageWriterInterface::class));
+        $service = $this->service($repository);
 
         $byId = [];
         foreach ($service->all() as $page) {
@@ -196,7 +198,7 @@ final class AdminPageServiceTest extends Unit
             ['data' => ['id' => '@page/1-news.md', 'title' => 'News one', 'route' => 'news']],
             ['data' => ['id' => '@page/2-news.md', 'title' => 'News two', 'route' => 'news']],
         ]);
-        $service = new PageService($repository, $this->createMock(PageWriterInterface::class), $persistence);
+        $service = $this->service($repository, null, $persistence);
 
         $duplicates = $service->duplicateRoutes();
 
@@ -204,6 +206,30 @@ final class AdminPageServiceTest extends Unit
         $this->assertSame('news', $duplicates[0]['route']);
         $this->assertSame('@page/2-news.md', $duplicates[0]['pages'][1]['id']);
         $this->assertTrue($service->all()[0]['duplicateRoute']);
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testAllExposesPublicationState(): void
+    {
+        $draft = new Page(['id' => '@page/draft.md', 'status' => 'draft']);
+        $scheduled = new Page(['id' => '@page/scheduled.md', 'publish_at' => '2026-06-01T12:00:00+00:00']);
+        $expired = new Page(['id' => '@page/expired.md', 'unpublish_at' => '2026-06-01T10:00:00+00:00']);
+        $published = new Page(['id' => '@page/published.md']);
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([$draft, $scheduled, $expired, $published]));
+        $service = $this->service($repository, null, null, new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+
+        $states = [];
+        foreach ($service->all() as $page) {
+            $states[$page['id']] = $page['publicationState'];
+        }
+
+        $this->assertSame('draft', $states['@page/draft.md']);
+        $this->assertSame('scheduled', $states['@page/scheduled.md']);
+        $this->assertSame('expired', $states['@page/expired.md']);
+        $this->assertSame('published', $states['@page/published.md']);
     }
 
     /**
@@ -217,12 +243,33 @@ final class AdminPageServiceTest extends Unit
         $grandchild = new Page(['id' => '@page/1-about/2-team/3-member.md', 'parent_id' => '@page/1-about/2-team/index.md']);
         $repository = $this->createMock(PageRepositoryInterface::class);
         $repository->method('findAll')->willReturn(new PageList([$root, $child, $grandchild]));
-        $service = new PageService($repository, $this->createMock(PageWriterInterface::class));
+        $service = $this->service($repository);
 
         $this->assertTrue($service->hasChildren('@page/1-about/index.md'));
         $this->assertTrue($service->hasDescendants('@page/1-about/index.md'));
         $this->assertTrue($service->isDescendant('@page/1-about/2-team/3-member.md', '@page/1-about/index.md'));
         $this->assertFalse($service->isDescendant('@page/1-about/index.md', '@page/1-about/2-team/3-member.md'));
         $this->assertFalse($service->hasDescendants('@page/1-about/2-team/3-member.md'));
+    }
+
+    private function service(
+        PageRepositoryInterface $repository,
+        ?PageWriterInterface $writer = null,
+        ?PagePersistenceInterface $persistence = null,
+        ?DateTimeImmutable $now = null,
+    ): PageService {
+        if ($persistence === null) {
+            $persistence = $this->createMock(PagePersistenceInterface::class);
+            $persistence->method('findAll')->willReturn([]);
+        }
+        $clock = $this->createMock(ClockInterface::class);
+        $clock->method('now')->willReturn($now ?? new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+
+        return new PageService(
+            $repository,
+            $writer ?? $this->createMock(PageWriterInterface::class),
+            $persistence,
+            $clock,
+        );
     }
 }

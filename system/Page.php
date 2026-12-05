@@ -408,17 +408,33 @@ final class Page implements ArrayAccess, \Stringable
 
     public function isPublicAt(DateTimeInterface $now): bool
     {
+        return $this->publicationStateAt($now) === 'published';
+    }
+
+    /**
+     * Returns one of "published", "draft", "scheduled", "expired" or "invalid".
+     */
+    public function publicationStateAt(DateTimeInterface $now): string
+    {
         if ($this->status === 'draft') {
-            return false;
+            return 'draft';
         }
 
         $publishAt = $this->parsePublishTimestamp($this->publish_at);
-        if ($publishAt === false || ($publishAt > 0 && $now->getTimestamp() < $publishAt)) {
-            return false;
+        $unpublishAt = $this->parsePublishTimestamp($this->unpublish_at);
+        if ($publishAt === false || $unpublishAt === false) {
+            return 'invalid';
         }
 
-        $unpublishAt = $this->parsePublishTimestamp($this->unpublish_at);
-        return $unpublishAt !== false && ($unpublishAt <= 0 || $now->getTimestamp() < $unpublishAt);
+        $timestamp = $now->getTimestamp();
+        if ($unpublishAt !== null && $unpublishAt > 0 && $timestamp >= $unpublishAt) {
+            return 'expired';
+        }
+        if ($publishAt !== null && $publishAt > 0 && $timestamp < $publishAt) {
+            return 'scheduled';
+        }
+
+        return 'published';
     }
 
     /**

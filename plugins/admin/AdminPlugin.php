@@ -8,6 +8,7 @@ use herbie\AbstractPlugin;
 use herbie\Alias;
 use herbie\Application;
 use herbie\Cache;
+use herbie\ClockInterface;
 use herbie\Config;
 use herbie\events\LayoutRenderedEvent;
 use herbie\PagePersistenceInterface;
@@ -233,6 +234,7 @@ final class AdminPlugin extends AbstractPlugin
         private readonly ResponseFactoryInterface $responseFactory,
         private readonly TwigRenderer $twigRenderer,
         private readonly UrlManager $urlManager,
+        private readonly ClockInterface $clock,
     ) {
         $this->pageRepository = $pageRepository;
         $defaultLanguage = $config->getAsString('plugins.admin.language')
@@ -253,7 +255,7 @@ final class AdminPlugin extends AbstractPlugin
         );
         $this->translator = $this->createTranslator($defaultLanguage);
         $this->currentLanguage = $defaultLanguage;
-        $this->pages = new PageService($pageRepository, $pageWriter, $pagePersistence);
+        $this->pages = new PageService($pageRepository, $pageWriter, $pagePersistence, $this->clock);
         $this->data = new DataService($alias);
         $this->dataSchema = new DataSchemaService($alias, $this->roles);
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
@@ -2002,6 +2004,9 @@ final class AdminPlugin extends AbstractPlugin
             $values = $isNew ? $this->emptyPageValues() : $this->pageValues($id);
             if ($values === null) {
                 return $this->error($this->translate('pageNotFound'), 404);
+            }
+            if ($isNew && array_key_exists('status', $values['data'])) {
+                $values['data']['status'] = 'draft';
             }
             return $this->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
         }

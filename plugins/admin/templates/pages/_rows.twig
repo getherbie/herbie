@@ -20,6 +20,10 @@
                 </span>
                 <span class="admin-page-badges">
                     {% if page.id == homepageId %}<span class="admin-page-badge admin-page-badge-info">{{ admin_t('startPage') }}</span>{% endif %}
+                    {% if page.publicationState == 'draft' %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('draft') }}</span>{% endif %}
+                    {% if page.publicationState == 'scheduled' %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.publishAt }}{% if page.publishAt and page.unpublishAt %} → {% endif %}{{ page.unpublishAt }}">{{ admin_t('scheduled') }}</span>{% endif %}
+                    {% if page.publicationState == 'expired' %}<span class="admin-page-badge admin-page-badge-warning" title="{{ page.unpublishAt }}">{{ admin_t('expired') }}</span>{% endif %}
+                    {% if page.publicationState == 'invalid' %}<span class="admin-page-badge admin-page-badge-warning">{{ admin_t('invalidSchedule') }}</span>{% endif %}
                     {% if page.hidden %}<span class="admin-page-badge" title="{{ admin_t('hidden') }}">{{ admin_t('hidden') }}</span>{% endif %}
                     {% if page.redirect %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.redirect }}">{{ admin_t('redirect') }}</span>{% endif %}
                     {% if page.routeOverridden %}<span class="admin-page-badge admin-page-badge-info" title="{{ page.route }}">{{ admin_t('routeOverride') }}</span>{% endif %}

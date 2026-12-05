@@ -751,6 +751,29 @@ final class PageTest extends Unit
         $this->assertFalse($page->isPublicAt(new DateTimeImmutable('2026-06-01T12:00:00+02:00')));
     }
 
+    public function testPublicationStateAt(): void
+    {
+        $tz = new DateTimeZone('Europe/Zurich');
+        $page = new Page([
+            'status' => 'published',
+            'publish_at' => '2026-06-01T10:00:00+02:00',
+            'unpublish_at' => '2026-06-01T12:00:00+02:00',
+        ], null, null, $tz);
+
+        $this->assertSame('scheduled', $page->publicationStateAt(new DateTimeImmutable('2026-06-01T09:00:00+02:00')));
+        $this->assertSame('published', $page->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+        $this->assertSame('expired', $page->publicationStateAt(new DateTimeImmutable('2026-06-01T12:00:00+02:00')));
+
+        $draft = new Page(['status' => 'draft']);
+        $this->assertSame('draft', $draft->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+
+        $invalid = new Page(['publish_at' => 'not-a-date']);
+        $this->assertSame('invalid', $invalid->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+
+        $plain = new Page();
+        $this->assertSame('published', $plain->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+    }
+
     public function testPublishDatesAreParsedInPageTimezone(): void
     {
         $tz = new DateTimeZone('Europe/Zurich');

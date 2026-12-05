@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin;
 
+use herbie\ClockInterface;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
@@ -13,7 +14,8 @@ final class PageService
     public function __construct(
         private readonly PageRepositoryInterface $pageRepository,
         private readonly PageWriterInterface $pageWriter,
-        private readonly ?PagePersistenceInterface $pagePersistence = null,
+        private readonly PagePersistenceInterface $pagePersistence,
+        private readonly ClockInterface $clock,
     ) {}
 
     /**
@@ -21,11 +23,14 @@ final class PageService
      *     id: string, title: string, route: string, parentId: string,
      *     depth: int, breadcrumb: string, hasChildren: bool, childCount: int,
      *     hidden: bool, redirect: string, routeOverridden: bool,
+     *     status: string, publicationState: string,
+     *     publishAt: string, unpublishAt: string,
      *     orphan: bool, duplicateRoute: bool
      * }>
      */
     public function all(): array
     {
+        $now = $this->clock->now();
         $pages = [];
         $duplicateRoutes = [];
         foreach ($this->duplicateRoutes() as $entry) {
@@ -46,6 +51,10 @@ final class PageService
                 'hidden' => $page->getHidden(),
                 'redirect' => (string)($redirect[0] ?? ''),
                 'routeOverridden' => $route !== $this->expectedRoute($page->getId(), !$page->getKeepExtension()),
+                'status' => $page->getStatus(),
+                'publicationState' => $page->publicationStateAt($now),
+                'publishAt' => $page->getPublishAt(),
+                'unpublishAt' => $page->getUnpublishAt(),
                 'orphan' => false,
                 'duplicateRoute' => false,
             ];
@@ -89,9 +98,7 @@ final class PageService
     public function duplicateRoutes(): array
     {
         $groups = [];
-        $items = $this->pagePersistence !== null
-            ? $this->pagePersistence->findAll()
-            : [];
+        $items = $this->pagePersistence->findAll();
         if ($items !== []) {
             foreach ($items as $item) {
                 /** @var array<string, mixed> $data */

@@ -255,6 +255,7 @@ function di_class_whitelist(): array
         Cache::class,
         // @deprecated Inject Cache::class in new plugins.
         CacheInterface::class,
+        ClockInterface::class,
         Config::class,
         DataRepositoryInterface::class,
         EventManager::class,
