@@ -120,9 +120,15 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   pages, duplicate routes and hidden/redirect/custom-route pages are marked
   instead of being hidden. You can create, edit, move/rename and delete pages.
   Front matter fields are rendered according to their configured types, and the
-  layout decides which content segments are edited. Moving or renaming a page is
-  a separate form reachable
-  from the edit view.
+  layout decides which content segments are edited. New pages start as drafts;
+  `status`, `publish_at` and `unpublish_at` are edited in the Publishing group
+  of the page form. The list marks draft, scheduled, expired and
+  invalid-schedule pages and, like the page form, offers a preview link for
+  them when `pages.preview.secret` is configured (see
+  [Configuration](doc/first-steps/configuration#publishing-and-preview));
+  without a secret no preview link is shown. The parent path is chosen from a
+  combobox when creating a page and is read-only afterwards. Moving or renaming
+  a page is a separate form reachable from the edit view.
 - **Page fields**, **Layouts**, **Types** and **Content types** list plugin
   defaults together with site entries. Source badges distinguish `Plugin`,
   `Site` and overridden rows, and filters show all entries, site entries,
@@ -134,8 +140,11 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   edit form warns when an override may affect existing front matter. The key of
   a site field is editable on creation and read-only afterwards.
 - **Layouts** need a file in the active theme and at least one segment; the list
-  also marks a missing theme file. An empty segment key denotes the default
-  content. The file name is read-only when editing.
+  also marks a missing theme file. It shows the file name and, next to it, the
+  layout name without the file extension (the value stored in a page's
+  `layout` property); the edit form shows the same name below the file field.
+  An empty segment key denotes the default content and is shown as `default`.
+  The file name is read-only when editing.
 - **Types** have a lowercase, read-only value and a label. The effective values
   populate the `type` dropdown in the page form, and legacy values remain
   selectable until the page is saved with a different type.

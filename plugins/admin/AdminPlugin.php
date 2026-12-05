@@ -35,8 +35,6 @@ use function herbie\str_explode_filtered;
 #[Plugin('admin')]
 final class AdminPlugin extends AbstractPlugin
 {
-    public const string VERSION = '0.1.0';
-
     private const array FIELD_GROUPS = ['General', 'Publishing', 'Visibility', 'Media', 'Tags', 'Info', 'Layout'];
 
     private const array GROUP_LABEL_KEYS = [
@@ -2903,7 +2901,7 @@ final class AdminPlugin extends AbstractPlugin
             'active' => $this->activeSection,
             'adminLanguage' => $this->currentLanguage,
             'adminLanguages' => Languages::all(),
-            'version' => self::VERSION,
+            'version' => Application::VERSION_SEMVER,
         ], $context);
         $inlineAlerts = $context['alerts'] ?? [];
         $context['alerts'] = array_merge(array_reverse($flashes), is_array($inlineAlerts) ? $inlineAlerts : []);

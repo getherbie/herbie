@@ -190,7 +190,9 @@ happens automatically.
 ],
 ~~~
 
-`layouts` also controls the segment editors of a page. An empty segment key is
+`layouts` also controls the segment editors of a page. Pages reference a
+layout by name without extension (`default` for `default.twig`); segment
+resolution accepts both forms. An empty segment key is
 the default segment; segments found in a page but not in the layout remain
 editable. The `label` field type shows a read-only value, `yaml` accepts any
 YAML value and `mediaimage` offers the images found in `@media` with a preview.
@@ -289,7 +291,11 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   duplicate routes and hidden/redirect/custom-route pages are marked instead
   of being hidden. Typed front matter fields and layout-dependent segment
   editors are unchanged; move and delete reject pages with any descendant.
-  Moving or renaming a leaf page happens on its own page.
+  Moving or renaming a leaf page happens on its own page. New pages are
+  created as drafts; draft, scheduled, expired and invalid-schedule pages carry
+  badges and, when `pages.preview.secret` is configured, a preview link in the
+  list and in the page form. The parent path is a combobox on creation and
+  read-only afterwards.
 - **Managed config overviews**: Page fields, Layouts, Types and Content types
   list plugin defaults plus site entries with source badges and filters.
   Plugin entries can be overridden but not deleted; deleting a site override
@@ -299,7 +305,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   `site/config/main.php` and apply to every page.
 - **Layouts**: list, add, edit and remove the layouts in `plugins.admin.layouts`.
   The file must exist in the active theme or its parent, and at least one
-  segment must be entered. An empty segment key is the default segment; it is
+  segment must be entered. The list shows the layout name (without extension)
+  next to the file name, and the page form's layout dropdown uses the same
+  names. An empty segment key is the default segment; it is
   added automatically when only named segments were entered.
 - **Types**: list, add, edit and remove page types in `plugins.admin.types`.
   Each value is lowercase and read-only after creation; the label can be changed.
@@ -350,6 +358,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   written.
 - Uploaded file names are sanitized before they reach the media directory.
 - Moving or deleting a page with subpages is rejected with HTTP 409.
+- Preview links use signed, time-limited, site-wide tokens (`pages.preview.*`);
+  the admin issues them only when a secret is configured, and they always show
+  the saved page content, never unsaved form values.
 
 ## Scope
 

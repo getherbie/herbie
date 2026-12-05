@@ -43,6 +43,8 @@ A preview token is not bound to a single page or route: while it is valid, it gr
 
 The token is intentionally lightweight (short HMAC, no per-page binding, no one-time use). It is meant for editorial preview links, not as a high-security protection mechanism. Keep the TTL short and rotate the secret to invalidate issued links.
 
+The admin panel shows preview links for non-public pages in the page list and the page form, but only when `pages.preview.secret` is set; without a secret it shows no preview link. The links always show the saved page content, not unsaved form values.
+
 ~~~php
 <?php
 
