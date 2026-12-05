@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use herbie\Alias;
+use herbie\Cache;
+use herbie\Finder;
 use herbie\FlatFilePagePersistence;
+use herbie\NullCache;
 
 /**
  * @coversDefaultClass \herbie\FlatFilePagePersistence
@@ -159,5 +163,37 @@ MD;
         $this->assertStringContainsString('title: Imprint', $yaml);
         $this->assertStringContainsString('## Contact', $segments['default']);
         $this->assertStringContainsString('## Disclaimer', $segments['default']);
+    }
+
+    /**
+     * @covers ::findAll
+     */
+    public function testFindAllReturnsOnlyFrontMatterData(): void
+    {
+        $dir = sys_get_temp_dir() . '/herbie-persistence-' . bin2hex(random_bytes(8));
+        mkdir($dir, 0755, true);
+        $file = $dir . '/about.md';
+        file_put_contents($file, "---\ntitle: About\n---\nBody text\n--- sidebar ---\nSide\n");
+
+        try {
+            $persistence = new FlatFilePagePersistence(
+                new Alias(['@page' => $dir]),
+                new Cache(new NullCache()),
+                new Finder(['path' => $dir, 'extensions' => ['md']]),
+            );
+
+            $items = $persistence->findAll();
+
+            $this->assertCount(1, $items);
+            $this->assertSame('About', $items[0]['data']['title'] ?? null);
+            $this->assertArrayNotHasKey('segments', $items[0]);
+
+            $full = $persistence->findById($file);
+            $this->assertNotNull($full);
+            $this->assertStringContainsString('Side', $full['segments']['sidebar'] ?? '');
+        } finally {
+            unlink($file);
+            rmdir($dir);
+        }
     }
 }

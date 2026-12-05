@@ -64,14 +64,36 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
      */
     private function readFile(SplFileInfo $fileInfo): array
     {
+        [$yaml, $segments] = self::parseFileContent($fileInfo->getContents());
+
+        return [
+            'data' => $this->buildData($fileInfo, $yaml),
+            'segments' => $segments,
+        ];
+    }
+
+    /**
+     * Reads only the front matter, without parsing the content segments.
+     * Used for page lists, where segments are not needed.
+     *
+     * @return array<string, mixed>
+     */
+    private function readFileMeta(SplFileInfo $fileInfo): array
+    {
+        $split = self::splitFrontMatter($fileInfo->getContents());
+
+        return [
+            'data' => $this->buildData($fileInfo, $split[0] ?? ''),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function buildData(SplFileInfo $fileInfo, string $yaml): array
+    {
         $basename = basename($fileInfo->getBasename('.' . $fileInfo->getExtension()));
         $path = $fileInfo->getPathname();
         $relativePath = $fileInfo->getRelativePathname();
         $alias = '@page/' . $relativePath;
-
-        $content = $fileInfo->getContents();
-
-        [$yaml, $segments] = self::parseFileContent($content);
 
         $data = Yaml::parse($yaml);
 
@@ -102,10 +124,19 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
 
         $data['parent_id'] ??= $this->determineParentId($alias);
 
-        return [
-            'data' => $data,
-            'segments' => $segments,
-        ];
+        return $data;
+    }
+
+    /**
+     * Splits the front matter block from the page body.
+     *
+     * @return array{0: string, 1: string}|null [yaml, body] or null without front matter
+     */
+    private static function splitFrontMatter(string $content): ?array
+    {
+        $matched = preg_match('/^[' . UTF8_BOM . ']*-{3}\r?\n(.*?)\r?\n-{3}\R(.*)/s', $content, $matches);
+
+        return ($matched === 1 && count($matches) === 3) ? [$matches[1], $matches[2]] : null;
     }
 
     public static function parseFileContent(string $content): array
@@ -113,12 +144,10 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
         $yaml = '';
         $segments = [];
 
-        $matched = preg_match('/^[' . UTF8_BOM . ']*-{3}\r?\n(.*?)\r?\n-{3}\R(.*)/s', $content, $matches);
+        $split = self::splitFrontMatter($content);
 
-        if ($matched === 1 && count($matches) === 3) {
-            $yaml = $matches[1];
-
-            $content = $matches[2];
+        if ($split !== null) {
+            [$yaml, $content] = $split;
 
             // Protect fenced code blocks so that segment separators (--- name ---)
             // inside them are not interpreted as content segment boundaries.
@@ -312,7 +341,7 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
     {
         $items = [];
         foreach ($this->finder->pageFiles() as $page) {
-            $items[] = $this->readFile($page);
+            $items[] = $this->readFileMeta($page);
         }
         return $items;
     }
