@@ -232,7 +232,7 @@ return [
     'pageUpdated' => 'Seite wurde gespeichert.',
     'pageWriteFailed' => 'Seite konnte nicht geschrieben werden.',
     'parent' => 'Übergeordneter Pfad',
-    'parentPathPlaceholder' => '1-about/2-team',
+    'parentPathPlaceholder' => '(oberste Ebene)',
     'password' => 'Passwort',
     'passwordChanged' => 'Passwort wurde geändert.',
     'profile' => 'Profil',

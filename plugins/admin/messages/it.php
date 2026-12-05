@@ -232,7 +232,7 @@ return [
     'pageUpdated' => 'Pagina salvata.',
     'pageWriteFailed' => 'Impossibile scrivere la pagina.',
     'parent' => 'Percorso padre',
-    'parentPathPlaceholder' => '1-about/2-team',
+    'parentPathPlaceholder' => '(top level)',
     'password' => 'Password',
     'passwordChanged' => 'Password modificata.',
     'profile' => 'Profilo',
