@@ -262,6 +262,8 @@ return [
     'segmentLabel' => 'Libellé',
     'segments' => 'Segments',
     'segmentsHint' => 'Chaque segment définit une section de contenu du modèle. Un nom de segment vide désigne le contenu par défaut.',
+    'segmentNotInLayout' => 'hors layout',
+    'segmentNotInLayoutHint' => 'Non rendu par le layout.',
     'sidebar' => 'Barre latérale',
     'siteConfigNotFound' => 'site/config/main.php est introuvable.',
     'siteConfigSectionMissing' => 'Une section de site/config/main.php est manquante.',

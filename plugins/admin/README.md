@@ -194,7 +194,7 @@ happens automatically.
 layout by name without extension (`default` for `default.twig`); segment
 resolution accepts both forms. An empty segment key is
 the default segment; segments found in a page but not in the layout remain
-editable. The `label` field type shows a read-only value, `yaml` accepts any
+editable and are marked as not in the layout (not rendered by it). The `label` field type shows a read-only value, `yaml` accepts any
 YAML value and `mediaimage` offers the images found in `@media` with a preview.
 The managed overviews for **Page fields**, **Layouts**, **Types** and
 **Content types** show the effective entries: plugin defaults from
@@ -290,7 +290,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   "All pages" view. Orphaned pages,
   duplicate routes and hidden/redirect/custom-route pages are marked instead
   of being hidden. Typed front matter fields and layout-dependent segment
-  editors are unchanged; move and delete reject pages with any descendant.
+  editors are unchanged; changing the layout in the page form re-renders the
+  segment editors server-side without saving (posted values are kept). Move
+  and delete reject pages with any descendant.
   Moving or renaming a leaf page happens on its own page. New pages are
   created as drafts; draft, scheduled, expired and invalid-schedule pages carry
   badges and, when `pages.preview.secret` is configured, a preview link in the

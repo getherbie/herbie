@@ -56,6 +56,24 @@
         });
     });
 
+    // Re-render the page form server-side for the newly selected layout.
+    // submit() bypasses required-field validation: previewing the segment
+    // set must also work before the form is filled in completely.
+    document.addEventListener('change', function (event) {
+        if (!event.target.matches('select[name="data[layout]"]')) {
+            return;
+        }
+        const form = event.target.form;
+        if (!form) {
+            return;
+        }
+        const flag = form.querySelector('input[name="layout_preview"]');
+        if (flag) {
+            flag.value = '1';
+        }
+        form.submit();
+    });
+
     document.querySelectorAll('[data-admin-back]').forEach(function (link) {
         link.addEventListener('click', function (event) {
             const referrer = document.referrer;

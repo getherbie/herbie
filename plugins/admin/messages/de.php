@@ -262,6 +262,8 @@ return [
     'segmentLabel' => 'Bezeichnung',
     'segments' => 'Segmente',
     'segmentsHint' => 'Jedes Segment definiert einen Inhaltabschnitt des Layouts. Ein leerer Segmentname bezeichnet den Standardinhalt.',
+    'segmentNotInLayout' => 'nicht im Layout',
+    'segmentNotInLayoutHint' => 'Wird vom Layout nicht gerendert.',
     'sidebar' => 'Seitenleiste',
     'siteConfigNotFound' => 'site/config/main.php wurde nicht gefunden.',
     'siteConfigSectionMissing' => 'Ein Abschnitt von site/config/main.php fehlt.',

@@ -120,7 +120,9 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   pages, duplicate routes and hidden/redirect/custom-route pages are marked
   instead of being hidden. You can create, edit, move/rename and delete pages.
   Front matter fields are rendered according to their configured types, and the
-  layout decides which content segments are edited. New pages start as drafts;
+  layout decides which content segments are edited; changing the layout in the
+  form re-renders the segment editors server-side (entered values are kept,
+  nothing is saved yet). New pages start as drafts;
   `status`, `publish_at` and `unpublish_at` are edited in the Publishing group
   of the page form. The list marks draft, scheduled, expired and
   invalid-schedule pages and, like the page form, offers a preview link for

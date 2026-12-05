@@ -309,7 +309,7 @@ final class AdminCest
 
         // An unconfigured front matter value must survive an edit.
         $stored['custom'] = 42;
-        file_put_contents($this->pagePath, "---\n" . Yaml::dump($stored) . "---\nHello\n");
+        file_put_contents($this->pagePath, "---\n" . Yaml::dump($stored) . "---\nHello\n--- sidebar ---\nSide\n");
 
         $token = $I->grabValueFrom('input[name="_csrf"]');
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
@@ -326,10 +326,25 @@ final class AdminCest
         $I->seeInField('input[name="data[unpublish_at]"]', '2026-12-31T18:00');
         $I->seeElement('img.admin-preview');
         $I->seeInField('input[name="unconfigured[custom]"]', '42');
+        $I->see('nicht im Layout');
+        $I->see('Wird vom Layout nicht gerendert.');
+        $I->see('Side', 'textarea[name="segments[sidebar][content]"]');
         $I->dontSeeElement('//input[@name="data[tags][]" and not(ancestor::template)]');
         $I->seeElement('form.admin-form .admin-field[data-type="multitext"] button[data-admin-add]');
         $I->dontSeeElement('form.admin-form .admin-field[data-type="label"]');
         $I->dontSeeElement('input[name="data[path]"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'layout_preview' => '1',
+            'data[title]' => 'Preview title',
+            'data[layout]' => 'default',
+            'segments[default][content]' => "Preview content\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="data[title]"]', 'Preview title');
+        $I->seeInField('textarea[name="segments[default][content]"]', "Preview content\n");
+        [$previewYaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
+        Assert::assertSame($title, Yaml::parse($previewYaml)['title'] ?? null);
         $I->seeElement('a[href*="preview="]');
         $previewUrl = $I->grabAttributeFrom('a[href*="preview="]', 'href');
         $I->amOnPage($previewUrl);

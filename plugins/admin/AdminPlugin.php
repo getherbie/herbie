@@ -2058,6 +2058,15 @@ final class AdminPlugin extends AbstractPlugin
         if (!$isNew && $this->pages->find($id) === null) {
             return $this->error($this->translate('pageNotFound'), 404);
         }
+        if (($body['layout_preview'] ?? '') === '1') {
+            $values['segments'] = $this->segmentsForLayout($values);
+            foreach ($values['segments'] as $segment) {
+                if ($segment['key'] === 'default') {
+                    $values['content'] = $segment['content'];
+                }
+            }
+            return $this->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
+        }
         $title = $values['data']['title'] ?? '';
         $errors = [];
         $required = $this->translate('requiredFields');
@@ -2104,6 +2113,12 @@ final class AdminPlugin extends AbstractPlugin
     {
         $type = $values['data']['type'] ?? null;
         $contentType = $values['data']['content_type'] ?? null;
+        $layout = is_string($values['data']['layout'] ?? null) ? $values['data']['layout'] : '';
+        $labels = $this->fields->segmentLabels($layout);
+        foreach ($values['segments'] as &$segment) {
+            $segment['orphan'] = !array_key_exists((string)($segment['key'] ?? ''), $labels);
+        }
+        unset($segment);
         return [
             'values' => $values,
             'id' => $id,
@@ -2388,6 +2403,46 @@ final class AdminPlugin extends AbstractPlugin
         }
         if (!isset($segments['default'])) {
             $segments['default'] = $values['content'];
+        }
+        return $segments;
+    }
+
+    /**
+     * Rebuilds the segment editors for the posted layout, keeping posted
+     * contents by segment key. Segments not defined by the layout are kept.
+     *
+     * @param array<string, mixed> $values
+     * @return array<int, array{key: string, label: string, content: string}>
+     */
+    private function segmentsForLayout(array $values): array
+    {
+        $posted = [];
+        foreach ($values['segments'] as $segment) {
+            $key = trim((string)($segment['key'] ?? ''));
+            if ($key === '') {
+                $key = 'default';
+            }
+            $posted[$key] = [
+                'label' => (string)($segment['label'] ?? $key),
+                'content' => (string)($segment['content'] ?? ''),
+            ];
+        }
+        $layout = is_string($values['data']['layout'] ?? null) ? $values['data']['layout'] : '';
+        $segments = [];
+        foreach ($this->fields->segmentLabels($layout) as $key => $label) {
+            $segments[] = [
+                'key' => $key,
+                'label' => $this->translateLabel($label),
+                'content' => $posted[$key]['content'] ?? '',
+            ];
+            unset($posted[$key]);
+        }
+        foreach ($posted as $key => $segment) {
+            $segments[] = [
+                'key' => $key,
+                'label' => $segment['label'],
+                'content' => $segment['content'],
+            ];
         }
         return $segments;
     }
