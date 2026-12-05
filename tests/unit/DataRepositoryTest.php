@@ -43,6 +43,34 @@ final class DataRepositoryTest extends Unit
         $this->assertSame(['name' => 'Home', 'route' => ''], $data);
     }
 
+    public function testLoadParsesOnlyRequestedFileAndCachesTheResult(): void
+    {
+        $repo = new class ($this->fixturePath) extends YamlDataRepository {
+            public int $parseCount = 0;
+
+            protected function parseData(string $contents): array
+            {
+                $this->parseCount++;
+                return parent::parseData($contents);
+            }
+        };
+
+        $repo->load('media');
+        $this->assertSame(1, $repo->parseCount);
+
+        $repo->load('media');
+        $this->assertSame(1, $repo->parseCount);
+
+        $repo->load('not-existing');
+        $this->assertSame(1, $repo->parseCount);
+
+        $repo->loadAll();
+        $this->assertSame(2, $repo->parseCount);
+
+        $repo->loadAll();
+        $this->assertSame(2, $repo->parseCount);
+    }
+
     public function testLoadAll(): void
     {
         $repository = new YamlDataRepository($this->fixturePath);

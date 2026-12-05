@@ -11,8 +11,11 @@ class YamlDataRepository implements DataRepositoryInterface
     /** @var string[] */
     protected array $extensions;
 
-    /** @var null|array<string, string> */
-    private ?array $files = null;
+    /** @var null|array<string, string> basename (lowercase) => pathname */
+    private ?array $paths = null;
+
+    /** @var array<string, array<string, mixed>> */
+    private array $parsed = [];
 
     /**
      * YamlDataRepository constructor.
@@ -34,25 +37,38 @@ class YamlDataRepository implements DataRepositoryInterface
     /** @return array<string, mixed> */
     public function load(string $name): array
     {
-        $files = $this->scanDir();
-        $name = strtolower($name);
-        if (!isset($files[$name])) {
+        $key = strtolower($name);
+        if (array_key_exists($key, $this->parsed)) {
+            return $this->parsed[$key];
+        }
+        $paths = $this->scanPaths();
+        if (!isset($paths[$key])) {
             return [];
         }
-        return $this->parseData($files[$name]);
+        return $this->parsed[$key] = $this->parseData((string)file_get_contents($paths[$key]));
+    }
+
+    /** @return array<string, string> basename (lowercase) => pathname */
+    protected function scanPaths(): array
+    {
+        if ($this->paths === null) {
+            $this->paths = [];
+            foreach ($this->getFinder() as $file) {
+                $basename = $file->getBasename('.' . $file->getExtension()); // kind of weird
+                $this->paths[strtolower($basename)] = $file->getPathname();
+            }
+        }
+        return $this->paths;
     }
 
     /** @return array<string, string> */
     protected function scanDir(): array
     {
-        if ($this->files === null) {
-            $this->files = [];
-            foreach ($this->getFinder() as $file) {
-                $basename = $file->getBasename('.' . $file->getExtension()); // kind of weird
-                $this->files[$basename] = $file->getContents();
-            }
+        $files = [];
+        foreach ($this->scanPaths() as $basename => $path) {
+            $files[$basename] = (string)file_get_contents($path);
         }
-        return $this->files;
+        return $files;
     }
 
     /** @return array<mixed, mixed> */
@@ -66,8 +82,8 @@ class YamlDataRepository implements DataRepositoryInterface
     public function loadAll(): array
     {
         $data = [];
-        foreach ($this->scanDir() as $basename => $contents) {
-            $data[$basename] = $this->parseData($contents);
+        foreach (array_keys($this->scanPaths()) as $basename) {
+            $data[$basename] = $this->load($basename);
         }
         return $data;
     }
