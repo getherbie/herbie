@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 - The integration suite checks the syntax of PHP, YAML, JSON and Bash examples in the documentation; `no-test` now applies to any code fence.
 
 ### Changed
+- Data repositories load and parse data files lazily and cache the parsed result per request; page lists now parse only front matter instead of full page segments. **Breaking:** `FlatFilePagePersistence::findAll()` no longer returns a `segments` key (use `findById()` for segments), and `YamlDataRepository::scanDir()` was removed.
 - The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
 
 ### Deprecated
