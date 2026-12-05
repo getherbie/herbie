@@ -22,7 +22,7 @@ return [
     'enabledPlugins' => 'twig,imagine,markdown,search,contact,admin',
     'components' => [
         'dataRepository' => [
-            'adapter' => 'yaml',
+            'adapter' => 'json',
         ],
         'fileLogger' => [
             'level' => $isProduction ? 'error' : 'debug',
