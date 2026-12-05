@@ -333,6 +333,8 @@ final class AdminCest
         $I->seeElement('form.admin-form .admin-field[data-type="multitext"] button[data-admin-add]');
         $I->dontSeeElement('form.admin-form .admin-field[data-type="label"]');
         $I->dontSeeElement('input[name="data[path]"]');
+        $I->seeElement('.admin-fieldset .card-body > .admin-field:last-child:not(.mb-3)');
+        $I->dontSeeElement('.admin-fieldset .card-body > .admin-field:last-child.mb-3');
         $I->submitForm('form.admin-form', [
             '_csrf' => $token,
             'layout_preview' => '1',

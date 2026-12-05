@@ -10,10 +10,10 @@
     <button type="button" class="btn btn-sm btn-outline-danger admin-danger admin-small admin-icon-label" data-admin-remove aria-label="{{ label ?: admin_t('remove') }}" title="{{ label ?: admin_t('remove') }}">{{ admin_icon('dash-circle-fill') }}{% if label %} <span class="admin-action-label">{{ label }}</span>{% endif %}</button>
 {% endmacro %}
 
-{% macro element(field, key, value, name, errors = {}) %}
+{% macro element(field, key, value, name, errors = {}, last = false) %}
     {% set type = field.type|default('text') %}
     {% set error = errors[name]|default(errors[key]|default('')) %}
-    <div class="admin-field row g-2 mb-3" data-type="{{ type }}">
+    <div class="admin-field row g-2{{ last ? '' : ' mb-3' }}" data-type="{{ type }}">
         {% set controlId = 'admin-field-' ~ name|replace({'[': '-', ']': '', ' ': '-'})|trim('-') %}
         <label class="col-md-3 col-form-label admin-field-label" for="{{ controlId }}">{% if field.label is defined and field.label != '' %}{{ field.label }}{% else %}{{ key }}{% endif %}</label>
         <div class="col admin-field-control">
@@ -119,7 +119,7 @@
                 <div class="card-header"><h2 class="card-title">{{ group }}</h2></div>
                 <div class="card-body">
                     {% for key, field in members %}
-                        {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors) }}
+                        {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors, loop.last) }}
                     {% endfor %}
                 </div>
             </fieldset>
@@ -133,7 +133,7 @@
         <div class="card mb-3">
             <div class="card-body">
                 {% for key, field in others %}
-                    {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors) }}
+                    {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors, loop.last) }}
                 {% endfor %}
             </div>
         </div>
