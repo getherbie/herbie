@@ -71,6 +71,29 @@ final class DataRepositoryTest extends Unit
         $this->assertSame(2, $repo->parseCount);
     }
 
+    public function testLoadAllPreservesOriginalCasingAndCachesMissingNames(): void
+    {
+        $dir = sys_get_temp_dir() . '/herbie-data-repo-' . bin2hex(random_bytes(8));
+        mkdir($dir, 0755, true);
+
+        try {
+            file_put_contents($dir . '/MiXeD.yml', "name: Mixed\n");
+            $repo = new YamlDataRepository($dir);
+
+            $this->assertSame(['name' => 'Mixed'], $repo->load('mixed'));
+            $this->assertArrayHasKey('MiXeD', $repo->loadAll());
+
+            $this->assertSame([], $repo->load('missing'));
+            file_put_contents($dir . '/missing.yml', "name: Late\n");
+            $this->assertSame([], $repo->load('missing'));
+        } finally {
+            foreach (glob($dir . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($dir);
+        }
+    }
+
     public function testLoadAll(): void
     {
         $repository = new YamlDataRepository($this->fixturePath);

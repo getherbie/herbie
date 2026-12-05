@@ -14,6 +14,9 @@ class YamlDataRepository implements DataRepositoryInterface
     /** @var null|array<string, string> basename (lowercase) => pathname */
     private ?array $paths = null;
 
+    /** @var null|array<string, string> basename (lowercase) => basename (original casing) */
+    private ?array $names = null;
+
     /** @var array<string, array<string, mixed>> */
     private array $parsed = [];
 
@@ -43,7 +46,7 @@ class YamlDataRepository implements DataRepositoryInterface
         }
         $paths = $this->scanPaths();
         if (!isset($paths[$key])) {
-            return [];
+            return $this->parsed[$key] = [];
         }
         return $this->parsed[$key] = $this->parseData((string)file_get_contents($paths[$key]));
     }
@@ -53,20 +56,35 @@ class YamlDataRepository implements DataRepositoryInterface
     {
         if ($this->paths === null) {
             $this->paths = [];
+            $this->names = [];
             foreach ($this->getFinder() as $file) {
                 $basename = $file->getBasename('.' . $file->getExtension()); // kind of weird
-                $this->paths[strtolower($basename)] = $file->getPathname();
+                $key = strtolower($basename);
+                $this->paths[$key] = $file->getPathname();
+                $this->names[$key] = $basename;
             }
         }
         return $this->paths;
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, string> basename (lowercase) => basename (original casing) */
+    protected function scanNames(): array
+    {
+        $this->scanPaths();
+        return $this->names ?? [];
+    }
+
+    /**
+     * @deprecated Use load() or loadAll() instead. Kept for compatibility;
+     *             reads every data file eagerly, unlike the lazy load path.
+     * @return array<string, string>
+     */
     protected function scanDir(): array
     {
         $files = [];
-        foreach ($this->scanPaths() as $basename => $path) {
-            $files[$basename] = (string)file_get_contents($path);
+        $paths = $this->scanPaths();
+        foreach ($this->scanNames() as $key => $basename) {
+            $files[$basename] = (string)file_get_contents($paths[$key]);
         }
         return $files;
     }
@@ -82,8 +100,8 @@ class YamlDataRepository implements DataRepositoryInterface
     public function loadAll(): array
     {
         $data = [];
-        foreach (array_keys($this->scanPaths()) as $basename) {
-            $data[$basename] = $this->load($basename);
+        foreach ($this->scanNames() as $key => $basename) {
+            $data[$basename] = $this->load($key);
         }
         return $data;
     }
