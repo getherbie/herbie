@@ -43,7 +43,7 @@
                             {% for index, segment in segments %}
                                 <div class="admin-repeat admin-inline row g-2">
                                     <div class="col-md-3">
-                                        <input class="form-control" type="text" name="segments[{{ index }}][key]" value="{{ segment.key }}" aria-label="{{ admin_t('segmentKey') }}" placeholder="{{ admin_t('defaultSegment') }}">
+                                        <input class="form-control" type="text" name="segments[{{ index }}][key]" value="{{ segment.key }}" aria-label="{{ admin_t('segmentKey') }}" placeholder="default">
                                     </div>
                                     <div class="col">
                                         <input class="form-control" type="text" name="segments[{{ index }}][label]" value="{{ segment.label }}" aria-label="{{ admin_t('segmentLabel') }}" required>
@@ -54,7 +54,7 @@
                             <template data-admin-template>
                                 <div class="admin-repeat admin-inline row g-2">
                                     <div class="col-md-3">
-                                        <input class="form-control" type="text" name="segments[__INDEX__][key]" value="" aria-label="{{ admin_t('segmentKey') }}" placeholder="{{ admin_t('defaultSegment') }}">
+                                        <input class="form-control" type="text" name="segments[__INDEX__][key]" value="" aria-label="{{ admin_t('segmentKey') }}" placeholder="default">
                                     </div>
                                     <div class="col">
                                         <input class="form-control" type="text" name="segments[__INDEX__][label]" value="" aria-label="{{ admin_t('segmentLabel') }}" required>

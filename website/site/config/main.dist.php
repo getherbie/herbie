@@ -65,7 +65,7 @@ return [
                 'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
             ],
             'layouts' => [
-                'default.twig' => ['segments' => ['' => 'Content']],
+                'default.twig' => ['segments' => ['' => 'Content', 'sidebar' => 'Sidebar']],
                 'doc.twig' => ['segments' => ['' => 'Content']],
             ],
             // Page types managed in the admin panel; entries override plugin defaults with the same value.

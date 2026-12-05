@@ -48,7 +48,7 @@
                             <td><span class="admin-source admin-source--{{ layout.managed.status }}">{{ layout.sourceLabel }}</span></td>
                             <td>
                                 {% for segment in layout.segments %}
-                                    <div><code>{{ segment.key|default('') == '' ? admin_t('defaultSegment') : segment.key }}</code> {{ segment.label }}</div>
+                                    <div><code>{{ segment.key|default('') == '' ? 'default' : segment.key }}</code> {{ segment.label }}</div>
                                 {% endfor %}
                             </td>
                             <td>
