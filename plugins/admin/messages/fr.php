@@ -161,6 +161,7 @@ return [
     'layoutDeleted' => 'Layout supprimé.',
     'layoutExists' => 'Un layout avec ce nom de fichier existe déjà.',
     'layoutFile' => 'Fichier du layout',
+    'layoutName' => 'Nom du layout',
     'layoutFileExists' => 'Fichier présent',
     'layoutFileMissing' => 'Fichier introuvable.',
     'layoutFileReadonly' => 'Le nom du fichier ne peut pas être modifié après la création.',

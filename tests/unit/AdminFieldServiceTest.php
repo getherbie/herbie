@@ -91,7 +91,10 @@ final class AdminFieldServiceTest extends Unit
     {
         $fields = $this->service->withItems($this->service->fields(), ['hero.png']);
 
-        $this->assertSame('default.twig', (string)array_keys($fields['layout']['resolvedItems'])[1]);
+        $this->assertSame(
+            ['' => '[Default]', 'default' => 'default', 'home' => 'home'],
+            $fields['layout']['resolvedItems'],
+        );
         $this->assertArrayHasKey('markdown', $fields['format']['resolvedItems']);
         $this->assertArrayHasKey('rst', $fields['format']['resolvedItems']);
         $this->assertSame(['', 'hero.png'], array_values($fields['image']['resolvedItems']));

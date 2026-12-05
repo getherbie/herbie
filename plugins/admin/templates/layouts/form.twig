@@ -30,6 +30,7 @@
                     <div class="col-md-6">
                         <label class="form-label" for="admin-layout-file">{{ admin_t('layoutFile') }}</label>
                         <input class="form-control{% if editing %} admin-readonly{% endif %}" id="admin-layout-file" type="text" name="file" value="{{ file }}" required{% if editing %} readonly aria-readonly="true"{% endif %}>
+                        {% if layoutName != '' %}<div class="admin-hint">{{ admin_t('layoutName') }}: <code>{{ layoutName }}</code></div>{% endif %}
                         {% if editing %}<div class="admin-hint">{{ admin_t('layoutFileReadonly') }}</div>{% endif %}
                         {% if errors.file is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.file }}</div>{% endif %}
                     </div>

@@ -284,7 +284,7 @@ final class AdminCest
             'data[status]' => 'draft',
             'data[publish_at]' => '2026-12-05T09:30',
             'data[unpublish_at]' => '2026-12-31T18:00',
-            'data[layout]' => 'default.twig',
+            'data[layout]' => 'default',
             'data[type]' => 'page',
             'data[image]' => 'tulpen.jpg',
             'filename' => self::PAGE,
@@ -302,7 +302,7 @@ final class AdminCest
         Assert::assertSame('draft', $stored['status'] ?? null);
         Assert::assertSame('2026-12-05T09:30', $stored['publish_at'] ?? null);
         Assert::assertSame('2026-12-31T18:00', $stored['unpublish_at'] ?? null);
-        Assert::assertSame('default.twig', $stored['layout'] ?? null);
+        Assert::assertSame('default', $stored['layout'] ?? null);
         Assert::assertSame('page', $stored['type'] ?? null);
         Assert::assertSame('tulpen.jpg', $stored['image'] ?? null);
         Assert::assertSame(false, $stored['hidden'] ?? null);
@@ -340,7 +340,7 @@ final class AdminCest
             'data[status]' => 'published',
             'data[publish_at]' => '2026-12-02T08:15',
             'data[unpublish_at]' => '2027-01-01T23:59',
-            'data[layout]' => 'default.twig',
+            'data[layout]' => 'default',
             'data[type]' => 'page',
             'segments[default][content]' => "Updated content\n",
             'unconfigured[custom]' => '42',
@@ -1842,7 +1842,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/pages/new');
         $I->submitForm('form.admin-form', [
             'data[title]' => 'Editor page',
-            'data[layout]' => 'default.twig',
+            'data[layout]' => 'default',
             'data[type]' => 'page',
             'filename' => self::PAGE,
             'parent' => '',

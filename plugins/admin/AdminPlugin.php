@@ -1002,6 +1002,7 @@ final class AdminPlugin extends AbstractPlugin
         foreach ($this->managedConfig->entries('layouts', $filter) as $file => $managed) {
             $layouts[] = array_replace([
                 'file' => (string)$file,
+                'name' => pathinfo((string)$file, PATHINFO_FILENAME),
                 'segments' => $this->layoutSegments($managed['definition']),
                 'exists' => $this->layoutService->exists((string)$file),
                 'managed' => $managed,
@@ -1040,6 +1041,7 @@ final class AdminPlugin extends AbstractPlugin
     ): array {
         return [
             'file' => $file,
+            'layoutName' => $file !== '' ? pathinfo($file, PATHINFO_FILENAME) : '',
             'segments' => $segments,
             'errors' => $errors,
             'formAction' => $action,

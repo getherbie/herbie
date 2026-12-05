@@ -223,7 +223,8 @@ final class FieldService
         if ($type === 'pagelayout') {
             $items = ['' => '[Default]'];
             foreach (array_keys($this->layouts) as $layout) {
-                $items[(string)$layout] = (string)$layout;
+                $name = pathinfo((string)$layout, PATHINFO_FILENAME);
+                $items[$name] = $name;
             }
             return $items;
         }

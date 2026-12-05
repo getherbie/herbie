@@ -44,7 +44,7 @@
                     {% for layout in layouts %}
                         <tr>
                             <td class="admin-icon-cell">{{ admin_icon('layout') }}</td>
-                            <td><code>{{ layout.file }}</code></td>
+                            <td><code>{{ layout.file }}</code> <span class="text-muted small ms-1">{{ layout.name }}</span></td>
                             <td><span class="admin-source admin-source--{{ layout.managed.status }}">{{ layout.sourceLabel }}</span></td>
                             <td>
                                 {% for segment in layout.segments %}
