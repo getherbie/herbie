@@ -627,6 +627,33 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Datendatei wurde gelöscht.', '.alert-success');
         Assert::assertFileDoesNotExist($this->dataPath);
+
+        $jsonPath = substr($this->dataPath, 0, -3) . 'json';
+        $jsonName = substr((string)self::DATA, 0, -3) . 'json';
+        file_put_contents($jsonPath, '[{"title": "JsonTitle"}]');
+        $I->amOnPage('/index.php/admin/data');
+        $I->see($jsonName, 'code');
+        $I->amOnPage('/index.php/admin/data/edit?name=' . $jsonName);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="records[0][title]"]', 'JsonTitle');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'name' => $jsonName,
+            'records[0][title]' => 'ChangedJson',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde gespeichert.', '.alert-success');
+        $jsonContent = (string)file_get_contents($jsonPath);
+        Assert::assertStringStartsWith('[', ltrim($jsonContent));
+        Assert::assertSame('ChangedJson', json_decode($jsonContent, true)[0]['title'] ?? null);
+
+        $I->amOnPage('/index.php/admin/data');
+        $I->submitForm($this->deleteForm($jsonName), [
+            '_csrf' => $token,
+            'name' => $jsonName,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileDoesNotExist($jsonPath);
     }
 
     public function testDataCreateDefinesSchema(AcceptanceTester $I): void
@@ -638,8 +665,13 @@ final class AdminCest
         $I->seeElement('[data-admin-schema-row] .card-header [data-admin-remove][title]');
         $I->dontSeeElement('[data-admin-schema-row] .card-body [data-admin-remove]');
         $I->see('Datum', '[data-admin-schema-row] select[name="schema[0][type]"] option[value="date"]');
+        $schemaConfig = require $this->configPath;
+        $schemaAdapter = $schemaConfig['components']['dataRepository']['adapter'] ?? 'json';
+        $schemaExtension = $schemaAdapter === 'json' ? 'json' : 'yml';
+        $schemaFileName = 'admin-schema.' . $schemaExtension;
+        $schemaPath = dirname($this->schemaDataPath) . '/' . $schemaFileName;
         $I->submitForm('form.admin-form', [
-            'name' => self::SCHEMA_DATA,
+            'name' => 'admin-schema',
             'schema[0][key]' => 'title',
             'schema[0][label]' => 'Title',
             'schema[0][type]' => 'text',
@@ -654,8 +686,8 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Datendatei wurde angelegt.', '.alert-success');
-        Assert::assertFileExists($this->schemaDataPath);
-        Assert::assertSame([], Yaml::parse((string)file_get_contents($this->schemaDataPath)));
+        Assert::assertFileExists($schemaPath);
+        Assert::assertSame([], Yaml::parse((string)file_get_contents($schemaPath)));
 
         $config = require $this->configPath;
         $schema = $config['plugins']['admin']['data']['admin-schema']['config'] ?? null;
@@ -666,7 +698,7 @@ final class AdminCest
             $schema['params']['config'] ?? null,
         );
 
-        $I->amOnPage('/index.php/admin/data/edit?name=' . self::SCHEMA_DATA);
+        $I->amOnPage('/index.php/admin/data/edit?name=' . $schemaFileName);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeElement('input[name="records[0][title]"]');
         $I->seeElement('select[name="records[0][format]"]');
@@ -674,13 +706,13 @@ final class AdminCest
         $token = $I->grabValueFrom('input[name="_csrf"]');
         $I->submitForm('form.admin-form', [
             '_csrf' => $token,
-            'name' => self::SCHEMA_DATA,
+            'name' => $schemaFileName,
             'records[0][title]' => 'Created',
             'records[0][format]' => 'markdown',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Datendatei wurde gespeichert.', '.alert-success');
-        $records = Yaml::parse((string)file_get_contents($this->schemaDataPath));
+        $records = Yaml::parse((string)file_get_contents($schemaPath));
         Assert::assertSame('Created', $records[0]['title'] ?? null);
         Assert::assertSame('markdown', $records[0]['format'] ?? null);
     }
@@ -725,14 +757,19 @@ final class AdminCest
         $I->see('orphan', '.card code');
         $I->seeElement('a[href*="/data/edit_orphan?name=orphan"]');
 
+        $adapter = $debugConfig['components']['dataRepository']['adapter'] ?? 'json';
+        $extension = $adapter === 'json' ? 'json' : 'yml';
+        $orphanFileName = 'orphan.' . $extension;
+        $orphanPath = dirname($this->orphanDataPath) . '/' . $orphanFileName;
+
         $I->amOnPage('/index.php/admin/data/edit_orphan?name=orphan');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Schemaeintrag bearbeiten', 'h1.page-title');
-        $I->seeInField('input[name="name"]', 'orphan.yml');
+        $I->seeInField('input[name="name"]', $orphanFileName);
         $I->seeElement('form.admin-form input[name="name"][readonly].admin-readonly[aria-readonly="true"]');
         $I->seeInField('input[name="schema[0][label]"]', 'Title');
         $I->submitForm('form.admin-form', [
-            'name' => 'orphan.yml',
+            'name' => $orphanFileName,
             'schema[0][key]' => 'title',
             'schema[0][label]' => 'Changed',
             'schema[0][type]' => 'text',
@@ -743,12 +780,12 @@ final class AdminCest
 
         $I->amOnPage('/index.php/admin/data');
         $I->submitForm($createForm, []);
-        $I->see('Leere Datendatei "orphan.yml" wurde angelegt.', '.alert-success');
-        Assert::assertFileExists($this->orphanDataPath);
+        $I->see('Leere Datendatei "' . $orphanFileName . '" wurde angelegt.', '.alert-success');
+        Assert::assertFileExists($orphanPath);
         $config = require $this->configPath;
         Assert::assertArrayHasKey('orphan', $config['plugins']['admin']['data']);
 
-        unlink($this->orphanDataPath);
+        unlink($orphanPath);
         $I->amOnPage('/index.php/admin/data');
         $I->submitForm($removeForm, []);
         $I->see('Schemaeintrag entfernt: "orphan".', '.alert-success');
@@ -767,7 +804,7 @@ final class AdminCest
 
         $I->sendAjaxPostRequest('/index.php/admin/data/new', [
             '_csrf' => $token,
-            'name' => self::SCHEMA_DATA,
+            'name' => 'admin-schema',
             'schema[0][key]' => 'title',
             'schema[0][type]' => 'unknown',
         ]);
@@ -789,6 +826,16 @@ final class AdminCest
         $I->seeInSource('Ungültiger Datendateiname.');
         $I->dontSeeInSource('alert alert-danger');
         Assert::assertFileDoesNotExist(codecept_data_dir() . '/site/data/Bad.yml');
+        Assert::assertSame($before, (string)file_get_contents($this->configPath));
+
+        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+            '_csrf' => $token,
+            'name' => 'admin-schema.yml',
+            'schema[0][key]' => 'title',
+            'schema[0][type]' => 'text',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Ungültiger Datendateiname.');
         Assert::assertSame($before, (string)file_get_contents($this->configPath));
     }
 
@@ -1965,7 +2012,9 @@ final class AdminCest
             $this->pagePath ?? '',
             $this->dataPath ?? '',
             $this->schemaDataPath ?? '',
+            ($this->schemaDataPath ?? '') !== '' ? dirname($this->schemaDataPath) . '/admin-schema.json' : '',
             $this->orphanDataPath ?? '',
+            ($this->orphanDataPath ?? '') !== '' ? dirname($this->orphanDataPath) . '/orphan.json' : '',
             $this->uploadPath ?? '',
             $this->twigCachePath ?? '',
             $this->parentPath ?? '',

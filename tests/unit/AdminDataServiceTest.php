@@ -39,13 +39,29 @@ final class AdminDataServiceTest extends Unit
     /**
      * @covers ::all
      */
-    public function testAllListsYamlFilesOnly(): void
+    public function testAllListsYamlAndJsonFiles(): void
     {
         file_put_contents($this->dir . '/b.yaml', 'b: 1');
         file_put_contents($this->dir . '/a.yml', 'a: 1');
         file_put_contents($this->dir . '/c.json', '{}');
+        file_put_contents($this->dir . '/d.php', '<?php');
 
-        $this->assertSame(['a.yml', 'b.yaml'], array_column($this->service->all(), 'name'));
+        $this->assertSame(['a.yml', 'b.yaml', 'c.json'], array_column($this->service->all(), 'name'));
+    }
+
+    /**
+     * @covers ::__construct
+     * @covers ::defaultExtension
+     */
+    public function testDefaultExtension(): void
+    {
+        $this->assertSame('yml', $this->service->defaultExtension());
+
+        $jsonService = new DataService(new Alias(['@site' => $this->root]), 'json');
+        $this->assertSame('json', $jsonService->defaultExtension());
+
+        $jsonService->create('empty.' . $jsonService->defaultExtension());
+        $this->assertFileExists($this->dir . '/empty.json');
     }
 
     /**
@@ -112,6 +128,37 @@ final class AdminDataServiceTest extends Unit
             [['name' => 'one'], ['name' => 'two']],
             Yaml::parse((string)$this->service->read('new.yml')),
         );
+    }
+
+    /**
+     * @covers ::create
+     * @covers ::write
+     * @covers ::writeRecords
+     * @covers ::parse
+     */
+    public function testJsonFilesAreCreatedParsedAndWrittenAsJson(): void
+    {
+        $this->service->create('new.json');
+        $this->assertSame([], json_decode((string)$this->service->read('new.json'), true));
+
+        $this->service->write('new.json', '[{"name": "one"}]');
+        $this->assertSame([['name' => 'one']], json_decode((string)$this->service->read('new.json'), true));
+
+        $this->service->writeRecords('new.json', [['name' => 'two']]);
+        $content = (string)$this->service->read('new.json');
+        $this->assertSame([['name' => 'two']], json_decode($content, true));
+        $this->assertStringStartsWith('[', ltrim($content));
+    }
+
+    /**
+     * @covers ::write
+     */
+    public function testWriteRejectsInvalidJson(): void
+    {
+        $this->service->create('new.json');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Data file is not valid JSON.');
+        $this->service->write('new.json', '{invalid');
     }
 
     /**

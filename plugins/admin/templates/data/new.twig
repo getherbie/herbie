@@ -101,7 +101,8 @@
             <div class="card-body">
                 <label class="form-label" for="admin-data-name">{{ admin_t('fileName') }}</label>
                 <input class="form-control{% if nameReadOnly %} admin-readonly{% endif %}" id="admin-data-name" type="text" name="name" value="{{ name }}" required
-                       pattern="[a-z0-9][a-z0-9_\-]*[.](yml|yaml)"{% if nameReadOnly %} readonly aria-readonly="true"{% endif %}>
+                       pattern="{% if nameReadOnly %}[a-z0-9][a-z0-9_\-]*[.](yml|yaml|json){% else %}[a-z0-9][a-z0-9_\-]*{% endif %}"{% if nameReadOnly %} readonly aria-readonly="true"{% endif %}>
+                {% if not nameReadOnly %}<div class="form-text admin-hint">{{ admin_t('dataFileNameHint', {extension: '.' ~ defaultExtension}) }}</div>{% endif %}
                 {% if errors.name is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.name }}</div>{% endif %}
             </div>
         </div>

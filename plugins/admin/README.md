@@ -325,9 +325,12 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   language is applied at login and can still be changed for the current session.
   The user name is read-only when editing, an empty password keeps the stored
   hash, and the signed-in, last remaining or last admin user cannot be deleted.
-- **Data**: create, edit and delete YAML files in `@site/data` as lists of typed
-  records. Records can be added and removed in the browser; unconfigured files
-  stay editable as raw YAML. Files are normalized with `Yaml::dump()` on save.
+- **Data**: create, edit and delete YAML and JSON files in `@site/data` as lists
+  of typed records. Records can be added and removed in the browser; unconfigured
+  files stay editable as raw YAML or JSON text. Files are normalized on save
+  in their own format (`Yaml::dump()` or pretty-printed JSON). Empty files
+  created for orphan schemas use the configured data repository adapter's
+  format (JSON by default).
 - **Media**: browse folders, create folders, upload with extension and size
   whitelist, delete files and empty folders.
 - **Tools**: clear the system cache, Twig cache, image cache or published web

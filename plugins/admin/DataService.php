@@ -6,24 +6,38 @@ namespace herbie\plugins\admin;
 
 use herbie\Alias;
 use InvalidArgumentException;
+use JsonException;
 use RuntimeException;
 use Symfony\Component\Yaml\Yaml;
 
 final class DataService
 {
     private string $root;
+    private readonly string $defaultExtension;
 
-    public function __construct(Alias $alias)
+    public function __construct(Alias $alias, string $defaultExtension = 'yml')
     {
         $root = realpath($alias->get('@site/data')) ?: $alias->get('@site/data');
         $this->root = rtrim($root, '/');
+        $extension = strtolower(ltrim($defaultExtension, '.'));
+        $this->defaultExtension = in_array($extension, ['yml', 'yaml', 'json'], true) ? $extension : 'yml';
+    }
+
+    public function defaultExtension(): string
+    {
+        return $this->defaultExtension;
     }
 
     /** @return array<int, array{name: string, size: int, modified: int}> */
     public function all(): array
     {
         $files = [];
-        foreach (glob($this->root . '/*.y*ml') ?: [] as $path) {
+        $paths = array_merge(
+            glob($this->root . '/*.yml') ?: [],
+            glob($this->root . '/*.yaml') ?: [],
+            glob($this->root . '/*.json') ?: [],
+        );
+        foreach ($paths as $path) {
             $name = basename($path);
             if ($this->isValidName($name) !== true) {
                 continue;
@@ -61,20 +75,58 @@ final class DataService
         if (is_file($path)) {
             throw new InvalidArgumentException('A data file with this name already exists.');
         }
-        $this->writeFile($path, Yaml::dump([]));
+        $this->writeFile($path, $this->encode($name, []));
     }
 
-    public function write(string $name, string $yaml): void
+    public function write(string $name, string $content): void
+    {
+        $parsed = $this->parse($name, $content);
+        if (!is_array($parsed)) {
+            throw new InvalidArgumentException('A data file must contain a YAML mapping or list.');
+        }
+        $this->writeParsed($name, $parsed);
+    }
+
+    /** @param array<string, mixed>|array<int, mixed> $data */
+    public function writeRecords(string $name, array $data): void
+    {
+        $this->writeParsed($name, $data);
+    }
+
+    public function parse(string $name, string $content): mixed
+    {
+        $this->path($name);
+        if (str_ends_with(strtolower($name), '.json')) {
+            try {
+                return json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                throw new InvalidArgumentException('Data file is not valid JSON.');
+            }
+        }
+        return Yaml::parse($content);
+    }
+
+    /** @param array<string, mixed>|array<int, mixed> $data */
+    private function writeParsed(string $name, array $data): void
     {
         $path = $this->path($name);
         if (!is_file($path)) {
             throw new InvalidArgumentException('Data file not found.');
         }
-        $parsed = Yaml::parse($yaml);
-        if (!is_array($parsed)) {
-            throw new InvalidArgumentException('A data file must contain a YAML mapping or list.');
+        $this->writeFile($path, $this->encode($name, $data));
+    }
+
+    /** @param array<string, mixed>|array<int, mixed> $data */
+    private function encode(string $name, array $data): string
+    {
+        if (str_ends_with(strtolower($name), '.json')) {
+            $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            if ($json === false) {
+                throw new RuntimeException('Data file could not be written.');
+            }
+            return $json . "\n";
         }
-        $this->writeFile($path, Yaml::dump($parsed, 100, 2));
+        return Yaml::dump($data, 100, 2);
     }
 
     public function reformat(string $name): void
@@ -123,6 +175,6 @@ final class DataService
 
     private function isValidName(string $name): bool
     {
-        return preg_match('/^[a-z0-9][a-z0-9_-]*\.(yml|yaml)$/', $name) === 1;
+        return preg_match('/^[a-z0-9][a-z0-9_-]*\.(yml|yaml|json)$/', $name) === 1;
     }
 }

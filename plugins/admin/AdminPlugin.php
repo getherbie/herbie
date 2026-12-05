@@ -112,6 +112,7 @@ final class AdminPlugin extends AbstractPlugin
         'Page not found.' => 'pageNotFound',
         'Data file not found.' => 'dataNotFound',
         'Data file is not valid YAML.' => 'invalidYaml',
+        'Data file is not valid JSON.' => 'invalidJson',
         'Data file is not a list of records.' => 'notRecordList',
         'No file uploaded.' => 'noUpload',
         'Unsupported language.' => 'unsupportedLanguage',
@@ -261,7 +262,10 @@ final class AdminPlugin extends AbstractPlugin
         $this->translator = $this->createTranslator($defaultLanguage);
         $this->currentLanguage = $defaultLanguage;
         $this->pages = new PageService($pageRepository, $pageWriter, $pagePersistence, $this->clock);
-        $this->data = new DataService($alias);
+        $this->data = new DataService(
+            $alias,
+            $config->getAsString('components.dataRepository.adapter') === 'json' ? 'json' : 'yml',
+        );
         $this->dataSchema = new DataSchemaService($alias, $this->roles);
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
         $pluginDefaults = is_array($pluginDefaults) ? $pluginDefaults : [];
@@ -2547,12 +2551,13 @@ final class AdminPlugin extends AbstractPlugin
         if (!in_array($name, $orphans, true)) {
             return $this->error($this->translate('notFound'), 400);
         }
+        $fileName = $name . '.' . $this->data->defaultExtension();
         try {
-            $this->data->create($name . '.yml');
+            $this->data->create($fileName);
         } catch (Throwable $e) {
             return $this->error($this->translateException($e), 400);
         }
-        $this->session->flash('success', $this->translate('orphanFileCreated', ['name' => $name . '.yml']));
+        $this->session->flash('success', $this->translate('orphanFileCreated', ['name' => $fileName]));
         return $this->redirect('data/index');
     }
 
@@ -2615,7 +2620,8 @@ final class AdminPlugin extends AbstractPlugin
         ?array $rows = null,
     ): array {
         return [
-            'name' => $name === '' ? '' : $name . '.yml',
+            'name' => $name === '' ? '' : ($editing ? $name . '.' . $this->data->defaultExtension() : $name),
+            'defaultExtension' => $this->data->defaultExtension(),
             'types' => $types,
             'schemaRows' => $rows ?? $this->schemaRows($schema),
             'errors' => $errors,
@@ -2669,10 +2675,15 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
-        $name = is_string($body['name'] ?? null) ? $body['name'] : '';
+        $rawName = trim(is_string($body['name'] ?? null) ? $body['name'] : '');
+        $baseName = pathinfo($rawName, PATHINFO_FILENAME);
+        $name = $baseName . '.' . $this->data->defaultExtension();
         $posted = is_array($body['schema'] ?? null) ? array_values($body['schema']) : [];
         $rows = array_map(static fn(mixed $row): array => is_array($row) ? $row : [], $posted);
         try {
+            if (preg_match('/^[a-z0-9][a-z0-9_-]*$/', $rawName) !== 1) {
+                throw new InvalidArgumentException('Invalid data file name.');
+            }
             $schema = $this->dataSchema->schema($rows);
             if ($this->data->read($name) !== null) {
                 throw new InvalidArgumentException('A data file with this name already exists.');
@@ -2686,7 +2697,7 @@ final class AdminPlugin extends AbstractPlugin
             if ($rowKey !== '') {
                 $errors = [$rowKey => $errors['schema'] ?? ''];
             }
-            return $this->render('data/new.twig', $this->schemaFormContext($name, [], $types, $errors, false, $rows), 400);
+            return $this->render('data/new.twig', $this->schemaFormContext($baseName, [], $types, $errors, false, $rows), 400);
         }
         $this->session->flash('success', $this->translate('dataCreated'));
         return $this->redirect('data/edit', ['name' => $name]);
@@ -2702,9 +2713,10 @@ final class AdminPlugin extends AbstractPlugin
                 return $this->error($this->translate('dataNotFound'), 404);
             }
             try {
-                $parsed = Yaml::parse($yaml);
+                $parsed = $this->data->parse($name, $yaml);
             } catch (Throwable) {
-                return $this->error($this->translate('invalidYaml'), 400);
+                $key = str_ends_with(strtolower($name), '.json') ? 'invalidJson' : 'invalidYaml';
+                return $this->error($this->translate($key), 400);
             }
             if ($fields === []) {
                 return $this->render('data/form.twig', $this->dataContext($name, [], $yaml, $fields, $configured));
@@ -2730,11 +2742,15 @@ final class AdminPlugin extends AbstractPlugin
                 $this->data->write($name, (string)($body['raw'] ?? ''));
             } else {
                 $posted = is_array($body['records'] ?? null) ? $body['records'] : [];
-                $this->data->write($name, Yaml::dump($this->postedRecords($posted, $configured, $fields), 100, 2));
+                $this->data->writeRecords($name, $this->postedRecords($posted, $configured, $fields));
             }
         } catch (Throwable $e) {
             $yaml = $this->data->read($name) ?? '';
-            $parsed = Yaml::parse($yaml);
+            try {
+                $parsed = $this->data->parse($name, $yaml);
+            } catch (Throwable) {
+                $parsed = null;
+            }
             $records = is_array($parsed) && array_is_list($parsed) ? $this->recordsFromYaml($parsed, $configured) : [];
             return $this->render('data/form.twig', $this->dataContext($name, $records, $yaml, $fields, $configured, $this->fieldErrors($e)), 400);
         }

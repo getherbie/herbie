@@ -159,9 +159,9 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   deleted. Logged-in users edit their own first name, last name, avatar,
   language and password from the user menu; the user name and role stay
   read-only.
-- **Data** lists YAML files from `@site/data`. Configured files are edited as
-  lists of typed records with add/remove controls; other files use a raw YAML
-  textarea. Files are normalized on save.
+- **Data** lists YAML and JSON files from `@site/data`. Configured files are
+  edited as lists of typed records with add/remove controls; other files use a
+  raw YAML or JSON textarea. Files are normalized on save in their own format.
 - **Media** browses `@media`, creates folders, uploads files and deletes files
   or empty folders. Extensions and file size are configurable.
 - **Tools** clears the system cache, Twig cache, image cache or published web
