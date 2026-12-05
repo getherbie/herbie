@@ -968,30 +968,31 @@ html.admin-html[data-bs-theme='dark'] {
     gap: 0.35rem;
 }
 
-.admin-filter {
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.75rem;
-    padding: 0.2rem 0.55rem;
-    border: 1px solid var(--tblr-border-color);
-    border-radius: 0.375rem;
-    color: var(--tblr-muted);
-    font-size: 0.8125rem;
-    line-height: 1.2;
-    text-decoration: none;
+.admin-filters .btn-group .btn {
+    border-color: var(--ab-quiet-border);
+    background: linear-gradient(to bottom, var(--ab-quiet-top), var(--ab-quiet-bottom));
+    box-shadow: var(--ab-shadow);
+    color: var(--ab-quiet-color);
 }
 
-.admin-filter:hover {
+.admin-filters .btn-group .btn:hover {
     border-color: var(--ab-quiet-border-hover);
-    color: var(--tblr-body-color);
-    text-decoration: none;
+    background: var(--ab-quiet-hover);
+    color: var(--ab-quiet-color);
 }
 
-.admin-filter.is-active {
-    border-color: var(--ab-quiet-border-hover);
-    background: var(--ab-quiet-top);
-    color: var(--tblr-body-color);
+.admin-filters .btn-group .btn.active {
+    border-color: var(--ab-accent-border);
+    background: linear-gradient(to bottom, var(--ab-accent-top), var(--ab-accent-bottom));
+    box-shadow: var(--ab-shadow);
+    color: var(--ab-accent-color);
     font-weight: 600;
+}
+
+.admin-filters .btn-group .btn.active:hover {
+    border-color: var(--ab-accent-border-hover);
+    background: var(--ab-accent-hover);
+    color: var(--ab-accent-color);
 }
 
 .admin-source {

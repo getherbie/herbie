@@ -471,7 +471,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Baum', '.admin-page-views');
         $I->see('Alle Seiten', '.admin-page-views');
-        $I->seeElement('.admin-page-views .admin-filter.is-active');
+        $I->seeElement('.admin-page-views .btn-group .btn.active');
         $I->see('Eine Ebene hoch');
         $I->seeElement('a.admin-page-folder-link');
         // The implicit homepage root stays reachable as a normal row.
