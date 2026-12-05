@@ -33,7 +33,7 @@ final class FieldService
     ];
 
     /** @var array<int, string> */
-    public const array PAGE_GROUPS = ['General', 'Layout', 'Tags', 'Media', 'Info'];
+    public const array PAGE_GROUPS = ['General', 'Publishing', 'Visibility', 'Media', 'Tags', 'Info', 'Layout'];
 
     /**
      * @param array<string, mixed> $fields

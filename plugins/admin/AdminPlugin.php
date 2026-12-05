@@ -36,7 +36,11 @@ final class AdminPlugin extends AbstractPlugin
 {
     public const string VERSION = '0.1.0';
 
-    private const array FIELD_GROUPS = ['General', 'Layout', 'Tags', 'Media', 'Info'];
+    private const array FIELD_GROUPS = ['General', 'Publishing', 'Visibility', 'Media', 'Tags', 'Info', 'Layout'];
+
+    private const array GROUP_LABEL_KEYS = [
+        'Tags' => 'groupTags',
+    ];
 
     private const array LABEL_KEYS = [
         'Title' => 'title',
@@ -68,6 +72,8 @@ final class AdminPlugin extends AbstractPlugin
         'Path' => 'path',
         'Twig' => 'twig',
         'General' => 'groupGeneral',
+        'Publishing' => 'groupPublishing',
+        'Visibility' => 'groupVisibility',
         'Media' => 'navMedia',
         'Info' => 'groupInfo',
         'Content' => 'content',
@@ -392,10 +398,13 @@ final class AdminPlugin extends AbstractPlugin
             if (!is_array($field)) {
                 continue;
             }
-            foreach (['label', 'placeholder', 'hint', 'group'] as $property) {
+            foreach (['label', 'placeholder', 'hint'] as $property) {
                 if (isset($field[$property]) && is_string($field[$property])) {
                     $field[$property] = $this->translateLabel($field[$property]);
                 }
+            }
+            if (isset($field['group']) && is_string($field['group'])) {
+                $field['group'] = $this->translateGroup($field['group']);
             }
             foreach (['items', 'resolvedItems'] as $list) {
                 if (!is_array($field[$list] ?? null)) {
@@ -413,10 +422,29 @@ final class AdminPlugin extends AbstractPlugin
         return $fields;
     }
 
-    /** @return array<int, string> */
+    /** @return array<string, string> */
     private function groupLabels(): array
     {
-        return array_map(fn(string $group): string => $this->translateLabel($group), self::FIELD_GROUPS);
+        return $this->groupLabelsFor(self::FIELD_GROUPS);
+    }
+
+    /**
+     * @param array<int, string> $groups
+     * @return array<string, string>
+     */
+    private function groupLabelsFor(array $groups): array
+    {
+        $labels = [];
+        foreach ($groups as $group) {
+            $labels[$group] = $this->translateGroup($group);
+        }
+        return $labels;
+    }
+
+    private function translateGroup(string $value): string
+    {
+        $key = self::GROUP_LABEL_KEYS[$value] ?? '';
+        return $key === '' ? $this->translateLabel($value) : $this->translate($key);
     }
 
     private function translateException(Throwable $e): string
@@ -824,7 +852,7 @@ final class AdminPlugin extends AbstractPlugin
             'managed' => $managed,
             'indexUrl' => $this->withFilter($this->url('fields/index'), $filter),
             'types' => $this->translateMap(FieldService::PAGE_TYPES),
-            'groups' => $this->translateMap(array_combine(FieldService::PAGE_GROUPS, FieldService::PAGE_GROUPS)),
+            'groups' => $this->groupLabelsFor(FieldService::PAGE_GROUPS),
         ];
     }
 

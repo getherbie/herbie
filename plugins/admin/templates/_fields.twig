@@ -106,7 +106,8 @@
     </div>
 {% endmacro %}
 
-{% macro fieldsets(fields, values, prefix, groups, showRaw, errors = {}) %}
+{% macro fieldsets(fields, values, prefix, groups, showRaw, errors = {}, includeOthers = true, knownGroups = null) %}
+    {% set excluded = knownGroups is null ? groups : knownGroups %}
     {% for group in groups %}
         {% set members = {} %}
         {% for key, field in fields %}
@@ -126,7 +127,7 @@
     {% endfor %}
     {% set others = {} %}
     {% for key, field in fields %}
-        {% if field.group|default('') not in groups %}{% set others = others|merge({(key): field}) %}{% endif %}
+        {% if includeOthers and field.group|default('') not in excluded %}{% set others = others|merge({(key): field}) %}{% endif %}
     {% endfor %}
     {% if others is not empty %}
         <div class="card mb-3">

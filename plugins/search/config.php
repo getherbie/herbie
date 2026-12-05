@@ -11,7 +11,7 @@ return [
         'no_search' => [
             'label' => 'Exclude from search',
             'type' => 'checkbox',
-            'group' => 'General',
+            'group' => 'Visibility',
         ],
     ],
 ];

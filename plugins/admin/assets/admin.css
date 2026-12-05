@@ -466,6 +466,16 @@ html.admin-html span.avatar {
     gap: 0.35rem;
 }
 
+/* Keep the primary actions reachable on long page forms. */
+.admin-actions-sticky {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    padding: 0.75rem 0;
+    background: var(--tblr-body-bg);
+    border-top: 1px solid var(--tblr-border-color);
+}
+
 .admin-table .admin-actions,
 .admin-orphan-table .admin-actions {
     justify-content: flex-end;
@@ -484,6 +494,29 @@ html.admin-html span.avatar {
 
 .admin-field-control {
     min-width: 0;
+}
+
+/* Narrow sidebar cards: put labels above their controls instead of beside them. */
+@media (min-width: 768px) {
+    .admin-fields-stacked .admin-field > .admin-field-label,
+    .admin-fields-stacked .admin-field > .admin-field-control {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+
+    .admin-fields-stacked .admin-field-label {
+        padding-top: 0;
+        padding-bottom: 0.15rem;
+    }
+}
+
+/* Let the publication sidebar follow the scroll on wide screens. */
+@media (min-width: 1200px) {
+    .admin-page-side {
+        align-self: flex-start;
+        position: sticky;
+        top: 1rem;
+    }
 }
 
 .admin-field-error {
