@@ -1,0 +1,52 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+{% import '@plugin/admin/templates/_fields.twig' as form %}
+
+{% block title %}{{ name ? admin_t('editData') : admin_t('newData') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: name ? admin_t('editData') : admin_t('newData'),
+                        trail: [{label: admin_t('navData'), url: urls.data_index}],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ action }}" class="admin-form">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <label class="form-label" for="admin-data-name">{{ admin_t('fileName') }}</label>
+                <input class="form-control{% if name %} admin-readonly{% endif %}" id="admin-data-name" type="text" name="name" value="{{ name }}" required
+                       {% if name %}readonly aria-readonly="true"{% endif %}
+                       pattern="[a-z0-9][a-z0-9_\-]*[.](yml|yaml|json)">
+                {% if errors.name is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.name }}</div>{% endif %}
+            </div>
+        </div>
+
+        {% if name != '' and fields is not empty %}
+            {{ form.records(fields, records, emptyRecord, fieldGroups, admin_t('addEntry'), admin_t('removeEntry'), errors) }}
+        {% else %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <label class="form-label" for="admin-raw">{{ admin_t('typeYaml') }}</label>
+                    <textarea class="form-control admin-code" id="admin-raw" name="raw" rows="16">{{ raw }}</textarea>
+                    {% if errors.raw is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.raw }}</div>{% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="admin-actions mt-4">
+            <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+        </div>
+    </form>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navUsers') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col d-flex align-items-center gap-2">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navUsers')}) }}
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'usersHint'}) }}
+                </div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.users_new }}">{{ admin_icon('plus') }} {{ admin_t('addUser') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        {% if users %}
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-users-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">{{ admin_t('avatar') }}</th>
+                        <th scope="col">{{ admin_t('username') }}</th>
+                        <th scope="col">{{ admin_t('role') }}</th>
+                        <th scope="col">{{ admin_t('language') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for user in users %}
+                        <tr>
+                            <td class="admin-avatar-cell">
+                                {{ include('@plugin/admin/templates/_avatar.twig', {avatar: user.avatar, initials: user.initials, label: user.displayName ?: user.user}) }}
+                            </td>
+                            <td>
+                                {% if user.displayName %}<div>{{ user.displayName }}</div>{% endif %}
+                                <code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge text-bg-info">{{ roleLabels[user.role]|default(user.role) }}</span>{% endif %}
+                            </td>
+                            <td>{{ roleLabels[user.role]|default(user.role) }}</td>
+                            <td>{{ user.language ? languages[user.language]|default(user.language) : admin_t('defaultOption') }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.users_edit }}?user={{ user.user|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <form method="post" action="{{ urls.users_delete }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="user" value="{{ user.user }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="card-body"><p class="empty-title">{{ admin_t('noUsers') }}</p></div>
+        {% endif %}
+    </div>
+{% endblock %}

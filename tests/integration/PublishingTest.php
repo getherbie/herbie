@@ -43,6 +43,13 @@ final class PublishingTest extends Unit
         $this->assertSame('no-referrer', $response->getHeaderLine('Referrer-Policy'));
     }
 
+    public function testInvalidPreviewTokenKeepsDraftAs404(): void
+    {
+        $response = $this->dispatch('/index.php/draft', ['preview' => '9999999999.deadbeef']);
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
     private function dispatch(string $uri, array $query = []): ResponseInterface
     {
         $queryString = http_build_query($query);

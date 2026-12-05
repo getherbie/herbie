@@ -1,0 +1,62 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('movePage') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: admin_t('movePage'),
+                        trail: [
+                            {label: admin_t('navPages'), url: urls.pages_index},
+                            {label: admin_t('editPage'), url: urls.pages_edit ~ '?id=' ~ (id|url_encode)},
+                        ],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ action }}" class="admin-form admin-move">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <input type="hidden" name="id" value="{{ id }}">
+
+        <div class="card">
+            <div class="card-body">
+                {% if hasDescendants %}
+                    <div class="alert alert-warning">{{ admin_t('pageHasChildrenMove') }}</div>
+                {% endif %}
+                <div class="mb-3">
+                    <span class="text-muted">{{ admin_t('path') }}:</span>
+                    <code>{{ id }}</code>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-move-filename">{{ admin_t('fileName') }}</label>
+                        <input class="form-control" id="admin-move-filename" type="text" name="filename" value="{{ filename }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[.][A-Za-z0-9]+">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-move-parent">{{ admin_t('parent') }}</label>
+                        <input class="form-control" id="admin-move-parent" type="text" name="parent" value="{{ parent }}" list="admin-move-parent-options" placeholder="{{ admin_t('parentPathPlaceholder') }}">
+                        <datalist id="admin-move-parent-options">
+                            <option value=""></option>
+                            {% for option in parentOptions|default([]) %}
+                                {% if option != '' %}
+                                    <option value="{{ option }}"></option>
+                                {% endif %}
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer admin-actions">
+                <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('move') }} {{ admin_t('move') }}</button>
+                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            </div>
+        </div>
+    </form>
+{% endblock %}

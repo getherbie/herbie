@@ -1,0 +1,12 @@
+{% set messages = alerts|default([]) %}
+{% if messages is not empty %}
+    <div class="admin-alerts admin-toasts" aria-live="polite">
+        {% for alert in messages %}
+            {% set iconName = alert.type == 'danger' ? 'alert-circle' : 'circle-check' %}
+            <div class="alert alert-{{ alert.type }}" role="alert">
+                <span class="alert-icon">{{ admin_icon(iconName) }}</span>
+                <div>{{ alert.message }}</div>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}

@@ -87,7 +87,9 @@ unpublish_at: 2027-01-31 18:00
 - `unpublish_at` hides a published page from that time on.
 - Date/time values without an explicit offset are interpreted in `pages.timezone`.
 - `hidden` only controls navigation elements like menus, sitemap or breadcrumb. It does not publish or unpublish a page.
+- Invalid `publish_at`/`unpublish_at` values fail closed: the page stays unpublished.
 - If a parent page is not public, its child pages are not public either.
+- In the admin panel, new pages start as drafts. For non-public pages the admin offers a preview link in the page list and the page form when `pages.preview.secret` is configured (see [Configuration](doc/first-steps/configuration#publishing-and-preview)).
 
 For draft or scheduled pages, generate a signed preview URL:
 
@@ -95,7 +97,7 @@ For draft or scheduled pages, generate a signed preview URL:
 php vendor/bin/herbie preview-url my/page --absolute
 ~~~
 
-The preview link shows the saved page content and sends no-store/noindex headers.
+The preview link shows the saved page content and sends no-store/noindex/no-referrer headers.
 
 A preview token is not bound to the route it was generated for. While the token is valid, it can be used to preview any non-public page of the site, so share preview links only with people who may see all unpublished content.
 

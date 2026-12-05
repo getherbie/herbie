@@ -1,0 +1,269 @@
+(function () {
+    let nextIndex = 0;
+    document.querySelectorAll('[name]').forEach(function (element) {
+        for (const match of (element.getAttribute('name') || '').matchAll(/\[(\d+)\]/g)) {
+            nextIndex = Math.max(nextIndex, Number(match[1]) + 1);
+        }
+    });
+
+    // Template contents are document fragments. Walk them recursively for the record
+    // index, but leave row placeholders of nested templates untouched: each added row
+    // needs a fresh index of its own.
+    function replacePlaceholders(root, placeholder, value, recurse = true) {
+        const elements = root.querySelectorAll
+            ? [root, ...root.querySelectorAll('*')]
+            : [root];
+        for (const element of elements) {
+            for (const attribute of [...(element.attributes || [])]) {
+                if (attribute.value.includes(placeholder)) {
+                    element.setAttribute(attribute.name, attribute.value.replaceAll(placeholder, value));
+                }
+            }
+            if (recurse && element.content instanceof DocumentFragment) {
+                replacePlaceholders(element.content, placeholder, value, recurse);
+            }
+        }
+        for (const node of [...root.childNodes]) {
+            if (node.nodeType === Node.TEXT_NODE && node.nodeValue.includes(placeholder)) {
+                node.nodeValue = node.nodeValue.replaceAll(placeholder, value);
+            }
+        }
+    }
+
+    function syncSchemaRows(root) {
+        root.querySelectorAll('[data-admin-schema-row]').forEach(function (row) {
+            const select = row.querySelector('[data-admin-field-type]');
+            if (!select) return;
+            const type = select.value;
+            const options = row.querySelector('[data-admin-options]');
+            const matrix = row.querySelector('[data-admin-matrix]');
+            if (options) options.hidden = !['dropdownlist', 'radiolist', 'checkboxlist'].includes(type);
+            if (matrix) matrix.hidden = type !== 'matrix';
+        });
+    }
+
+    syncSchemaRows(document);
+
+    document.addEventListener('change', function (event) {
+        if (event.target.matches('[data-admin-field-type]')) {
+            syncSchemaRows(event.target.closest('[data-admin-schema-row]') || document);
+        }
+    });
+
+    document.querySelectorAll('[data-admin-language-select]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            select.form?.requestSubmit();
+        });
+    });
+
+    // Re-render the page form server-side for the newly selected layout.
+    // submit() bypasses required-field validation: previewing the segment
+    // set must also work before the form is filled in completely.
+    document.addEventListener('change', function (event) {
+        if (!event.target.matches('select[name="data[layout]"]')) {
+            return;
+        }
+        const form = event.target.form;
+        if (!form) {
+            return;
+        }
+        const flag = form.querySelector('input[name="layout_preview"]');
+        if (flag) {
+            flag.value = '1';
+        }
+        form.submit();
+    });
+
+    document.querySelectorAll('[data-admin-back]').forEach(function (link) {
+        link.addEventListener('click', function (event) {
+            const referrer = document.referrer;
+            try {
+                if (!referrer || new URL(referrer).origin !== location.origin || !referrer.includes('/admin/')) return;
+            } catch (error) {
+                return;
+            }
+            event.preventDefault();
+            history.back();
+        });
+    });
+
+    document.querySelectorAll('[data-admin-theme-toggle]').forEach(function (themeToggle) {
+        themeToggle.addEventListener('click', function () {
+            const theme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-bs-theme', theme);
+            try {
+                localStorage.setItem('herbie-admin-theme', theme);
+            } catch (error) {
+                // Storage can be unavailable; the theme still changes for this page.
+            }
+        });
+    });
+
+    // Tabler's collapse and dropdown behavior without loading Bootstrap's JS.
+    document.querySelectorAll('[data-bs-toggle="collapse"][data-bs-target]').forEach(function (button) {
+        const target = document.querySelector(button.getAttribute('data-bs-target'));
+        if (!target) return;
+        button.addEventListener('click', function () {
+            const shown = target.classList.toggle('show');
+            button.setAttribute('aria-expanded', String(shown));
+        });
+    });
+
+    function closeDropdowns(except) {
+        document.querySelectorAll('.dropdown-menu.show').forEach(function (menu) {
+            if (menu === except) return;
+            menu.classList.remove('show');
+            const toggle = menu.parentElement.querySelector('[data-bs-toggle="dropdown"]');
+            if (toggle) toggle.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    function closeHints() {
+        document.querySelectorAll('.admin-hint-toggle[open]').forEach(function (hint) {
+            hint.open = false;
+        });
+    }
+
+    document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(function (toggle) {
+        const menu = toggle.parentElement.querySelector('.dropdown-menu');
+        if (!menu) return;
+        toggle.addEventListener('click', function (event) {
+            event.preventDefault();
+            const shown = !menu.classList.contains('show');
+            closeDropdowns(menu);
+            menu.classList.toggle('show', shown);
+            toggle.setAttribute('aria-expanded', String(shown));
+        });
+    });
+
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest('.dropdown, .dropup')) closeDropdowns();
+        if (!event.target.closest('.admin-hint-toggle')) closeHints();
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') closeDropdowns();
+    });
+
+    const adminContent = document.getElementById('admin-content');
+    function syncToasts() {
+        const root = document.documentElement;
+        if (adminContent) {
+            const rect = adminContent.getBoundingClientRect();
+            const style = getComputedStyle(adminContent);
+            const paddingLeft = parseFloat(style.paddingLeft) || 0;
+            const paddingRight = parseFloat(style.paddingRight) || 0;
+            const width = rect.width - paddingLeft - paddingRight;
+            root.style.setProperty('--admin-toast-width', `${width}px`);
+            root.style.setProperty('--admin-toast-left', `${rect.left + paddingLeft + width / 2}px`);
+        }
+    }
+    syncToasts();
+    window.addEventListener('resize', syncToasts);
+
+    const toastKey = 'herbie-admin-toasts';
+    const toastContainer = document.querySelector('.admin-toasts');
+    function toastDelay(alert) {
+        return alert.classList.contains('alert-danger') ? 5000 : 3000;
+    }
+    function readToasts() {
+        try {
+            const stored = JSON.parse(sessionStorage.getItem(toastKey) || '[]');
+            return Array.isArray(stored) ? stored : [];
+        } catch (error) {
+            return [];
+        }
+    }
+    function writeToasts() {
+        const now = Date.now();
+        const alerts = toastContainer ? [...toastContainer.querySelectorAll('.alert')] : [];
+        const items = alerts.map(function (alert) {
+            return {
+                html: alert.outerHTML.replace(' is-closing', ''),
+                createdAt: Number(alert.dataset.adminCreated) || now,
+            };
+        });
+        try {
+            sessionStorage.setItem(toastKey, JSON.stringify(items));
+        } catch (error) {
+            // Storage can be unavailable; the current page still shows the toasts.
+        }
+    }
+    function dismissToast(alert) {
+        alert.classList.add('is-closing');
+        setTimeout(function () {
+            alert.remove();
+            writeToasts();
+            if (toastContainer && !toastContainer.querySelector('.alert')) {
+                toastContainer.remove();
+            }
+        }, 200);
+    }
+    function scheduleToast(alert) {
+        const createdAt = Number(alert.dataset.adminCreated) || Date.now();
+        const remaining = toastDelay(alert) - (Date.now() - createdAt);
+        setTimeout(function () {
+            dismissToast(alert);
+        }, Math.max(remaining, 0));
+    }
+
+    if (toastContainer) {
+        readToasts().filter(function (item) {
+            return typeof item.html === 'string' && Date.now() - Number(item.createdAt || 0) < 5000;
+        }).forEach(function (item) {
+            toastContainer.insertAdjacentHTML('beforeend', item.html);
+            toastContainer.lastElementChild.dataset.adminCreated = String(item.createdAt);
+        });
+        toastContainer.querySelectorAll('.alert').forEach(function (alert) {
+            if (!alert.dataset.adminCreated) {
+                alert.dataset.adminCreated = String(Date.now());
+            }
+            scheduleToast(alert);
+        });
+    }
+    writeToasts();
+
+    document.querySelectorAll('[data-admin-modal-open]').forEach(function (button) {
+        const modal = document.querySelector(button.getAttribute('data-admin-modal-open'));
+        if (!modal) return;
+        const closeButton = modal.querySelector('[data-admin-modal-close]');
+        function closeModal() {
+            modal.hidden = true;
+            button.focus();
+        }
+        button.addEventListener('click', function () {
+            modal.hidden = false;
+            closeButton?.focus();
+        });
+        modal.addEventListener('click', function (event) {
+            if (event.target === modal || event.target.closest('[data-admin-modal-close]')) {
+                closeModal();
+            }
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !modal.hidden) {
+                closeModal();
+            }
+        });
+    });
+
+    document.addEventListener('click', function (event) {
+        const add = event.target.closest('[data-admin-add]');
+        if (add) {
+            const list = add.closest('[data-admin-list]') ?? add.closest('form')?.querySelector('[data-admin-list]');
+            const template = list?.querySelector(':scope > template[data-admin-template]');
+            if (!template) return;
+            const index = String(nextIndex++);
+            const fragment = template.content.cloneNode(true);
+            replacePlaceholders(fragment, '__INDEX__', index);
+            replacePlaceholders(fragment, '__ROW_INDEX__', index, false);
+            template.parentNode.insertBefore(fragment, template);
+            syncSchemaRows(template.parentNode);
+            return;
+        }
+        const remove = event.target.closest('[data-admin-remove]');
+        if (remove) {
+            remove.closest('.admin-repeat')?.remove();
+        }
+    });
+})();

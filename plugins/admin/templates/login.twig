@@ -1,0 +1,45 @@
+{{ css_add(['@plugin/admin/assets/vendor/tabler.min.css', '@plugin/admin/assets/admin.css']) }}
+{{ js_add('@plugin/admin/assets/theme-init.js', {}, 'admin-theme-head') }}
+{{ js_add('@plugin/admin/assets/admin.js') }}
+<!doctype html>
+<html lang="{{ adminLanguage }}" class="admin-html">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ admin_t('loginTitle') }} – {{ admin_t('brand') }}</title>
+    {{ css_render(null, true) }}
+    {{ js_render('admin-theme-head', true) }}
+</head>
+<body class="admin">
+<div class="page page-center admin-login">
+    <div class="container container-tight py-4">
+        <div class="card card-md admin-login-card">
+            <div class="card-body">
+                {# Temporarily hidden; remove d-none to show the language switcher here again. #}
+                <div class="admin-login-language d-flex justify-content-end mb-2 d-none">
+                    {{ include('@plugin/admin/templates/_language.twig') }}
+                </div>
+                <div class="text-center mb-4">
+                    {{ include('@plugin/admin/templates/_logo.twig', {logoWidth: 64, logoHeight: 64}) }}
+                    <h1 class="h2 mt-3 mb-0">{{ admin_t('brand') }}</h1>
+                </div>
+                {{ include('@plugin/admin/templates/_alerts.twig') }}
+                <form method="post" action="{{ urls.login }}" class="admin-form">
+                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                    <div class="mb-3">
+                        <label class="form-label" for="admin-username">{{ admin_t('username') }}</label>
+                        <input class="form-control" id="admin-username" type="text" name="username" autocomplete="username" required autofocus>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="admin-password">{{ admin_t('password') }}</label>
+                        <input class="form-control" id="admin-password" type="password" name="password" autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 admin-button">{{ admin_icon('login') }} {{ admin_t('loginSubmit') }}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{{ js_render(null, true) }}
+</body>
+</html>
