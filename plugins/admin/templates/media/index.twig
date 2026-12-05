@@ -35,36 +35,23 @@
 {% endblock %}
 
 {% block content %}
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="row g-3 align-items-end admin-toolbar">
-                <div class="col-md-6">
-                    <form method="post" action="{{ urls.media_folder }}" class="admin-inline admin-folder">
-                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                        <input type="hidden" name="dir" value="{{ dir }}">
-                        <label class="form-label" for="admin-folder-name">{{ admin_t('folderName') }}</label>
-                        <div class="input-group">
-                            <input class="form-control" id="admin-folder-name" type="text" name="name" placeholder="{{ admin_t('folderName') }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*">
-                            <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('folder') }} {{ admin_t('createFolder') }}</button>
-                        </div>
-                    </form>
-                </div>
-                <div class="col-md-6">
-                    <form method="post" action="{{ urls.media_upload }}" enctype="multipart/form-data" class="admin-inline admin-upload">
-                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                        <input type="hidden" name="dir" value="{{ dir }}">
-                        <label class="form-label" for="admin-upload">{{ admin_t('upload') }}</label>
-                        <div class="input-group">
-                            <input class="form-control" id="admin-upload" type="file" name="files[]" multiple required>
-                            <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <div class="card">
+        <div class="card-header gap-2 admin-media-toolbar">
+            <form method="post" action="{{ urls.media_folder }}" class="admin-folder admin-media-folder">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="{{ dir }}">
+                <label class="visually-hidden" for="admin-folder-name">{{ admin_t('folderName') }}</label>
+                <input class="form-control form-control-sm" id="admin-folder-name" type="text" name="name" placeholder="{{ admin_t('folderName') }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*">
+                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('folder') }} {{ admin_t('createFolder') }}</button>
+            </form>
+            <form method="post" action="{{ urls.media_upload }}" enctype="multipart/form-data" class="admin-upload admin-media-upload">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="{{ dir }}">
+                <label class="visually-hidden" for="admin-upload">{{ admin_t('upload') }}</label>
+                <input class="form-control form-control-sm" id="admin-upload" type="file" name="files[]" multiple required>
+                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
+            </form>
+        </div>
         <div class="table-responsive admin-table-wrap">
             <table class="table table-hover table-vcenter card-table admin-table admin-files-table">
                 <thead>

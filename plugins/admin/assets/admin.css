@@ -968,6 +968,45 @@ html.admin-html[data-bs-theme='dark'] {
     gap: 0.35rem;
 }
 
+.admin-media-toolbar {
+    flex-wrap: wrap;
+}
+
+.admin-media-toolbar form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.admin-media-toolbar .form-control {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.admin-media-folder {
+    flex: 1 1 260px;
+}
+
+.admin-media-upload {
+    flex: 1 1 300px;
+    margin-left: auto;
+}
+
+.admin-media-toolbar form .btn {
+    flex: none;
+}
+
+@media (max-width: 767.98px) {
+    .admin-media-folder,
+    .admin-media-upload {
+        flex-basis: 100%;
+        max-width: none;
+        margin-left: 0;
+    }
+}
+
 .admin-filters .btn-group .btn {
     border-color: var(--ab-quiet-border);
     background: linear-gradient(to bottom, var(--ab-quiet-top), var(--ab-quiet-bottom));
