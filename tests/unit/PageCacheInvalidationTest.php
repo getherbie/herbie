@@ -61,13 +61,15 @@ final class PageCacheInvalidationTest extends Unit
         $this->writePage('Old page list content', 1700000000);
 
         $first = $persistence->findAll();
-        $this->assertStringContainsString('Old page list content', $first[0]['segments']['default']);
+        $firstFull = $persistence->findById((string)$first[0]['data']['path']);
+        $this->assertStringContainsString('Old page list content', $firstFull['segments']['default']);
         $this->assertSame(1700000000, $this->cache->get('herbie_pages_modified'));
 
         $this->writePage('New page list content', 1700000001);
 
         $second = $persistence->findAll();
-        $this->assertStringContainsString('New page list content', $second[0]['segments']['default']);
+        $secondFull = $persistence->findById((string)$second[0]['data']['path']);
+        $this->assertStringContainsString('New page list content', $secondFull['segments']['default']);
         $this->assertSame(1700000001, $this->cache->get('herbie_pages_modified'));
         $this->assertFalse($this->cache->has('pagelist_' . md5('herbie\FlatFilePagePersistence::findAll') . '_1700000000'));
     }
@@ -123,8 +125,10 @@ final class PageCacheInvalidationTest extends Unit
 
     private function loadPage(): Page
     {
-        $data = $this->createPersistence()->findAll()[0];
-        return (new PageFactory())->newPage($data['data'], $data['segments']);
+        $item = $this->createPersistence()->findAll()[0];
+        $data = $item['data'];
+        $full = $this->createPersistence()->findById((string)$data['path']);
+        return (new PageFactory())->newPage($data, $full['segments'] ?? []);
     }
 
     private function createMiddleware(): PageRendererMiddleware

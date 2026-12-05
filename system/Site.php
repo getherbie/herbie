@@ -9,17 +9,21 @@ use InvalidArgumentException;
 /**
  * Stores the site.
  */
-final readonly class Site
+final class Site
 {
+    /** @var null|array<string, mixed> */
+    private ?array $data = null;
+    private ?PageList $pageList = null;
+
     /**
      * Site constructor.
      */
     public function __construct(
-        private Config $config,
-        private DataRepositoryInterface $dataRepository,
-        private PageRepositoryInterface $pageRepository,
-        private UrlManager $urlManager,
-        private PageVisibility $pageVisibility,
+        private readonly Config $config,
+        private readonly DataRepositoryInterface $dataRepository,
+        private readonly PageRepositoryInterface $pageRepository,
+        private readonly UrlManager $urlManager,
+        private readonly PageVisibility $pageVisibility,
     ) {}
 
     public function getTime(): string
@@ -32,7 +36,7 @@ final readonly class Site
      */
     public function getData(): array
     {
-        return $this->dataRepository->loadAll();
+        return $this->data ??= $this->dataRepository->loadAll();
     }
 
     public function getPageTree(): PageTree
@@ -42,7 +46,7 @@ final readonly class Site
 
     public function getPageList(): PageList
     {
-        return $this->pageVisibility->filter($this->pageRepository->findAll());
+        return $this->pageList ??= $this->pageVisibility->filter($this->pageRepository->findAll());
     }
 
     public function getPageTrail(): PageTrail

@@ -35,6 +35,7 @@ return [
         ],
         'twigRenderer' => [
             'debug' => !$isProduction,
+            'cache' => $isProduction,
         ],
         'urlManager' => [
             'niceUrls' => $isProduction,

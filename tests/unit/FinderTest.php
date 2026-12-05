@@ -83,6 +83,17 @@ final class FinderTest extends Unit
         $this->assertCount(0, $finder->pageFiles());
     }
 
+    public function testPageFileListIsMemoizedPerInstance(): void
+    {
+        $finder = new Finder(['path' => $this->fixturePath, 'extensions' => ['md']]);
+
+        $first = $finder->pageFileList();
+        $second = $finder->pageFileList();
+
+        $this->assertNotEmpty($first);
+        $this->assertSame($first, $second);
+    }
+
     /**
      * @return array<string>
      */

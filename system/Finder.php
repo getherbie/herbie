@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace herbie;
 
-final readonly class Finder
+final class Finder
 {
     /** @var string[]  */
-    private array $extensions;
-    private string $path;
+    private readonly array $extensions;
+    private readonly string $path;
+
+    /** @var null|array<int, \Symfony\Component\Finder\SplFileInfo> */
+    private ?array $fileList = null;
 
     public function __construct(array $options = [])
     {
@@ -34,13 +37,27 @@ final readonly class Finder
     }
 
     /**
+     * The page files as a list, collected once per Finder instance.
+     * Avoids repeated directory traversals within the same request.
+     *
+     * @return array<int, \Symfony\Component\Finder\SplFileInfo>
+     */
+    public function pageFileList(): array
+    {
+        if ($this->fileList === null) {
+            $this->fileList = array_values(iterator_to_array($this->pageFiles()));
+        }
+        return $this->fileList;
+    }
+
+    /**
      * Most recent modification time across all page files.
      */
     public function pagesModified(): int
     {
         clearstatcache(true);
         $modified = 0;
-        foreach ($this->pageFiles() as $file) {
+        foreach ($this->pageFileList() as $file) {
             $modified = max($modified, $file->getMTime());
         }
         return $modified;

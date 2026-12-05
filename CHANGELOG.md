@@ -26,6 +26,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - Admin config key `plugins.admin.credentials` is now `plugins.admin.users`, matching the `users` routes and permissions. `UserService::credential()` is now `UserService::user()`; `DataSchemaService::saveCredential()` is now `savePasswordHash()`. Existing site configs must rename the key.
+- Data repositories load and parse data files lazily and cache the parsed result per request; page lists now parse only front matter instead of full page segments. **Breaking:** `FlatFilePagePersistence::findAll()` no longer returns a `segments` key (use `findById()` for segments), and `YamlDataRepository::scanDir()` was removed.
+- Page file scans, the filtered page list, page tree data and site data are memoized per request, and the search cache is tokenized per page (file mtime) instead of by the newest page globally, so editing one page no longer invalidates all search results. The website template config now enables the Twig cache in production.
 - The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
 
 ### Deprecated
