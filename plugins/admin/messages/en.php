@@ -243,6 +243,7 @@ return [
     'passwordMismatch' => 'The new passwords do not match.',
     'passwordOptional' => 'Leave empty to keep the current password.',
     'path' => 'Path',
+    'preview' => 'Preview',
     'placeholder' => 'Placeholder',
     'phpVersion' => 'PHP version',
     'quickAccess' => 'Quick access',

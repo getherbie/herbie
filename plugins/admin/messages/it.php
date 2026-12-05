@@ -243,6 +243,7 @@ return [
     'passwordMismatch' => 'Le nuove password non corrispondono.',
     'passwordOptional' => 'Lasciare vuoto per mantenere la password attuale.',
     'path' => 'Percorso',
+    'preview' => 'Anteprima',
     'placeholder' => 'Segnaposto',
     'phpVersion' => 'Versione di PHP',
     'quickAccess' => 'Accesso rapido',

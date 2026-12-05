@@ -330,6 +330,12 @@ final class AdminCest
         $I->seeElement('form.admin-form .admin-field[data-type="multitext"] button[data-admin-add]');
         $I->dontSeeElement('form.admin-form .admin-field[data-type="label"]');
         $I->dontSeeElement('input[name="data[path]"]');
+        $I->seeElement('a[href*="preview="]');
+        $previewUrl = $I->grabAttributeFrom('a[href*="preview="]', 'href');
+        $I->amOnPage($previewUrl);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Hello');
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
         $I->submitForm('form.admin-form', [
             '_csrf' => $token,
             'id' => '@page/' . self::PAGE,

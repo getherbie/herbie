@@ -110,6 +110,7 @@
         <div class="admin-actions admin-actions-sticky mt-4">
             <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
             <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            {% if previewUrl|default('') != '' %}<a class="btn btn-outline-secondary admin-icon-label ms-auto" href="{{ previewUrl }}" target="_blank" rel="noopener">{{ admin_icon('eye') }} {{ admin_t('preview') }}</a>{% endif %}
         </div>
     </form>
 {% endblock %}

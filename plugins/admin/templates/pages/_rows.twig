@@ -37,6 +37,7 @@
         <td class="text-end">
             <div class="admin-actions">
                 <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                {% if page.previewUrl|default('') != '' %}<a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ page.previewUrl }}" target="_blank" rel="noopener" aria-label="{{ admin_t('preview') }}" title="{{ admin_t('preview') }}">{{ admin_icon('eye') }} <span class="admin-action-label">{{ admin_t('preview') }}</span></a>{% endif %}
                 <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_move }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('move') }}" title="{{ admin_t('move') }}">{{ admin_icon('move') }} <span class="admin-action-label">{{ admin_t('move') }}</span></a>
                 <form method="post" action="{{ urls.pages_delete }}" class="admin-inline admin-delete">
                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">

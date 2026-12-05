@@ -243,6 +243,7 @@ return [
     'passwordMismatch' => 'Die neuen Passwörter stimmen nicht überein.',
     'passwordOptional' => 'Leer lassen, um das aktuelle Passwort zu behalten.',
     'path' => 'Pfad',
+    'preview' => 'Vorschau',
     'placeholder' => 'Platzhalter',
     'phpVersion' => 'PHP-Version',
     'quickAccess' => 'Schnellzugriff',

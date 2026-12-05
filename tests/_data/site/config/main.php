@@ -7,6 +7,11 @@ return [
     'fileExtensions' => [
         'layouts' => 'twig',
     ],
+    'pages' => [
+        'preview' => [
+            'secret' => 'test-preview-secret',
+        ],
+    ],
     'components' => [
         'fileCache' => null,
         'fileLogger' => null,
