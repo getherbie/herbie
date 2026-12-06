@@ -1,4 +1,5 @@
 .idea
+.openidea
 .deptrac.cache
 .php-cs-fixer.cache
 .twig-cs-fixer.cache
