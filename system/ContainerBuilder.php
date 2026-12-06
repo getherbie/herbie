@@ -30,7 +30,7 @@ final readonly class ContainerBuilder
     private const string PACKAGE_NYHOLM_PSR7_SERVER = 'nyholm/psr7-server';
     private const string PACKAGE_SLIM_PSR7 = 'slim/psr7';
 
-    public function __construct(private Application $app, private ?CacheInterface $cache = null, private ?LoggerInterface $logger = null) {}
+    public function __construct(private Application $app, private ?CacheInterface $cache = null, private ?LoggerInterface $logger = null, private ?ClockInterface $clock = null) {}
 
     public function build(): ContainerInterface
     {
@@ -173,10 +173,14 @@ final readonly class ContainerBuilder
 
         $c->set(EventManager::class, fn(): \herbie\EventManager => new EventManager());
 
-        $c->set(ClockInterface::class, function (ContainerInterface $c): \herbie\SystemClock {
-            $timezone = $c->get(Config::class)->getAsString('pages.timezone', date_default_timezone_get());
-            return new SystemClock(new DateTimeZone($timezone));
-        });
+        if ($this->clock) {
+            $c->set(ClockInterface::class, $this->clock);
+        } else {
+            $c->set(ClockInterface::class, function (ContainerInterface $c): \herbie\SystemClock {
+                $timezone = $c->get(Config::class)->getAsString('pages.timezone', date_default_timezone_get());
+                return new SystemClock(new DateTimeZone($timezone));
+            });
+        }
 
         $c->set(PreviewToken::class, fn(ContainerInterface $c): \herbie\PreviewToken => new PreviewToken(
             $c->get(Config::class),

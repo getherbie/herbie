@@ -7,6 +7,7 @@ namespace herbie;
 use herbie\events\ResponseEmittedEvent;
 use herbie\events\ResponseGeneratedEvent;
 use herbie\events\TranslatorInitializedEvent;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -51,6 +52,7 @@ final class Application
         private readonly ApplicationPaths $applicationPaths,
         ?CacheInterface $cache = null,
         ?LoggerInterface $logger = null,
+        ?ClockInterface $clock = null,
     ) {
         #register_shutdown_function(new FatalErrorHandler());
         set_exception_handler(new UncaughtExceptionHandler());
@@ -67,14 +69,14 @@ final class Application
         $this->twigFunctions = [];
         $this->twigTests = [];
 
-        $this->init($cache, $logger);
+        $this->init($cache, $logger, $clock);
     }
 
     /**
      * Initialize the application.
      * @throws SystemException
      */
-    private function init(?CacheInterface $cache = null, ?LoggerInterface $logger = null): void
+    private function init(?CacheInterface $cache = null, ?LoggerInterface $logger = null, ?ClockInterface $clock = null): void
     {
         $logDir = $this->applicationPaths->getSite('/runtime/log');
 
@@ -84,7 +86,7 @@ final class Application
         ini_set('log_errors', '1');
         ini_set('error_log', sprintf('%s/%s-error.log', $logDir, date_format('Y-m')));
 
-        $this->container = (new ContainerBuilder($this, $cache, $logger))->build();
+        $this->container = (new ContainerBuilder($this, $cache, $logger, $clock))->build();
 
         if (!is_dir($logDir)) {
             $this->getLogger()->error(sprintf('Directory "%s" does not exist', $logDir));

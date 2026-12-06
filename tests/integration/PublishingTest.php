@@ -24,6 +24,22 @@ final class PublishingTest extends Unit
         $this->assertSame(404, $response->getStatusCode());
     }
 
+    public function testCustomClockMakesScheduledPagePublic(): void
+    {
+        $clock = new class (new \DateTimeImmutable('2099-01-02T12:00:00+00:00')) implements \Psr\Clock\ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+
+        $response = $this->dispatch('/index.php/scheduled', [], $clock);
+
+        $this->assertSame(200, $response->getStatusCode());
+    }
+
     public function testPublishedPageIsRendered(): void
     {
         $response = $this->dispatch('/index.php/');
@@ -43,7 +59,7 @@ final class PublishingTest extends Unit
         $this->assertSame('no-referrer', $response->getHeaderLine('Referrer-Policy'));
     }
 
-    private function dispatch(string $uri, array $query = []): ResponseInterface
+    private function dispatch(string $uri, array $query = [], ?\Psr\Clock\ClockInterface $clock = null): ResponseInterface
     {
         $queryString = http_build_query($query);
         $server = $_SERVER;
@@ -57,12 +73,15 @@ final class PublishingTest extends Unit
         $_GET = $query;
 
         try {
-            $app = new \herbie\Application(new \herbie\ApplicationPaths(
-                dirname(__DIR__, 2),
-                __DIR__ . '/Fixtures/publishing-site/site',
-                null,
-                dirname(__DIR__) . '/_data/web',
-            ));
+            $app = new \herbie\Application(
+                new \herbie\ApplicationPaths(
+                    dirname(__DIR__, 2),
+                    __DIR__ . '/Fixtures/publishing-site/site',
+                    null,
+                    dirname(__DIR__) . '/_data/web',
+                ),
+                clock: $clock,
+            );
             $app->setScriptFile('index.php');
             $app->setScriptUrl('/index.php');
             $app->setBaseUrl('');
