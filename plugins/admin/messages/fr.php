@@ -67,6 +67,7 @@ return [
     'dataFileNameHint' => 'L\'extension de fichier « {extension} » est ajoutée automatiquement.',
     'dataDeleteFailed' => 'Impossible de supprimer le fichier de données.',
     'dataDeleted' => 'Fichier de données supprimé.',
+    'dataFormatMismatch' => 'Les fichiers de données suivants utilisent un format différent de l’adaptateur de dépôt de données configuré et ne sont pas chargés sur le site web :',
     'dataNameExists' => 'Un fichier de données portant ce nom existe déjà.',
     'dataNotFound' => 'Fichier de données introuvable.',
     'dataPath' => 'Chemin des données',

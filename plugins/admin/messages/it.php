@@ -67,6 +67,7 @@ return [
     'dataFileNameHint' => 'L\'estensione del file «{extension}» viene aggiunta automaticamente.',
     'dataDeleteFailed' => 'Impossibile eliminare il file dati.',
     'dataDeleted' => 'File dati eliminato.',
+    'dataFormatMismatch' => 'I seguenti file di dati utilizzano un formato diverso dall\'adattatore di repository dati configurato e non vengono caricati sul sito web:',
     'dataNameExists' => 'Esiste già un file dati con questo nome.',
     'dataNotFound' => 'File dati non trovato.',
     'dataPath' => 'Percorso dati',

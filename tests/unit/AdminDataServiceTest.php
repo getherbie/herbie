@@ -50,6 +50,21 @@ final class AdminDataServiceTest extends Unit
     }
 
     /**
+     * @covers ::mismatchedFiles
+     */
+    public function testMismatchedFilesComparesAgainstDefaultExtension(): void
+    {
+        file_put_contents($this->dir . '/a.yml', 'a: 1');
+        file_put_contents($this->dir . '/b.yaml', 'b: 1');
+        file_put_contents($this->dir . '/c.json', '{}');
+
+        $this->assertSame(['c.json'], $this->service->mismatchedFiles());
+
+        $jsonService = new DataService(new Alias(['@site' => $this->root]), 'json');
+        $this->assertSame(['a.yml', 'b.yaml'], $jsonService->mismatchedFiles());
+    }
+
+    /**
      * @covers ::__construct
      * @covers ::defaultExtension
      */

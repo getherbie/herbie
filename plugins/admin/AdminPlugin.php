@@ -2572,6 +2572,7 @@ final class AdminPlugin extends AbstractPlugin
         return $this->render('data/index.twig', [
             'files' => $files,
             'orphans' => $this->dataSchema->orphans(array_column($files, 'name')),
+            'mismatchedFiles' => $this->data->mismatchedFiles(),
         ]);
     }
 

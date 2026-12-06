@@ -67,6 +67,7 @@ return [
     'dataFileNameHint' => 'Die Dateiendung „{extension}“ wird automatisch ergänzt.',
     'dataDeleteFailed' => 'Datendatei konnte nicht gelöscht werden.',
     'dataDeleted' => 'Datendatei wurde gelöscht.',
+    'dataFormatMismatch' => 'Die folgenden Datendateien verwenden ein anderes Format als der konfigurierte Daten-Repository-Adapter und werden auf der Website nicht geladen:',
     'dataNameExists' => 'Eine Datendatei mit diesem Namen existiert bereits.',
     'dataNotFound' => 'Datendatei nicht gefunden.',
     'dataPath' => 'Datenpfad',

@@ -52,6 +52,25 @@ final class DataService
         return $files;
     }
 
+    /**
+     * Files whose format differs from the configured data repository
+     * adapter; the website only loads files in the configured format.
+     *
+     * @return string[]
+     */
+    public function mismatchedFiles(): array
+    {
+        $isJson = $this->defaultExtension === 'json';
+        $names = [];
+        foreach ($this->all() as $file) {
+            $isJsonFile = str_ends_with(strtolower($file['name']), '.json');
+            if ($isJsonFile !== $isJson) {
+                $names[] = $file['name'];
+            }
+        }
+        return $names;
+    }
+
     /** @return array<int, array{name: string, modified: int}> */
     public function recent(int $limit): array
     {
