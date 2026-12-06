@@ -376,10 +376,49 @@ final class AdminMediaServiceTest extends Unit
     /**
      * @covers ::upload
      */
+    public function testUploadReplacesExistingFileWhenOverwriteEnabled(): void
+    {
+        $source = $this->dir . '/upload-source.txt';
+        file_put_contents($source, 'new');
+        $file = new UploadedFile($source, 3, UPLOAD_ERR_OK, 'note.txt', 'text/plain');
+
+        $this->service->upload('', $file, true);
+
+        $this->assertSame('new', file_get_contents($this->dir . '/note.txt'));
+    }
+
+    /**
+     * @covers ::upload
+     */
+    public function testUploadRejectsExistingFileWithoutOverwrite(): void
+    {
+        $source = $this->dir . '/upload-source.txt';
+        file_put_contents($source, 'new');
+        $file = new UploadedFile($source, 3, UPLOAD_ERR_OK, 'note.txt', 'text/plain');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A file with this name already exists.');
+        $this->service->upload('', $file);
+    }
+
+    /**
+     * @covers ::upload
+     */
     public function testUploadRejectsDisallowedExtension(): void
     {
         $file = new UploadedFile('content', 7, UPLOAD_ERR_OK, 'evil.php', 'text/plain');
         $this->expectException(InvalidArgumentException::class);
+        $this->service->upload('', $file);
+    }
+
+    /**
+     * @covers ::upload
+     */
+    public function testUploadMapsIniSizeErrorToTooLarge(): void
+    {
+        $file = new UploadedFile('x', 1, UPLOAD_ERR_INI_SIZE, 'big.txt', 'text/plain');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The file is too large.');
         $this->service->upload('', $file);
     }
 

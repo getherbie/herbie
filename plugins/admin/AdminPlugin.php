@@ -2923,7 +2923,14 @@ final class AdminPlugin extends AbstractPlugin
 
     private function mediaAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
-        if ($action !== 'index' && !($action === 'rename' && $request->getMethod() === 'GET')) {
+        // An oversized POST body is discarded by PHP including the CSRF token;
+        // the upload case below then reports the size problem instead of a 403.
+        $postTooLarge = $action === 'upload' && $this->exceedsPostSizeLimit($request);
+        if (
+            $action !== 'index'
+            && !($action === 'rename' && $request->getMethod() === 'GET')
+            && !$postTooLarge
+        ) {
             if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
                 return $this->error($this->translate('invalidCsrf'), 403);
             }
@@ -2941,8 +2948,20 @@ final class AdminPlugin extends AbstractPlugin
                     $this->session->flash('success', $this->translate('folderCreated'));
                     return $this->redirect('media/index', ['dir' => $dir]);
                 case 'upload':
-                    $this->upload($dir, $request);
-                    $this->session->flash('success', $this->translate('uploadSuccess'));
+                    if ($postTooLarge) {
+                        $this->session->flash('danger', $this->translate('fileTooLarge'));
+                        return $this->redirect('media/index', ['dir' => $dir]);
+                    }
+                    $uploadResult = $this->upload($dir, $request);
+                    if ($uploadResult['uploaded'] > 0) {
+                        $this->session->flash('success', $this->translate('uploadSuccess'));
+                    }
+                    if ($uploadResult['errors'] !== []) {
+                        $this->session->flash(
+                            'danger',
+                            $this->translate('uploadErrors') . ' ' . implode(', ', $uploadResult['errors']),
+                        );
+                    }
                     return $this->redirect('media/index', ['dir' => $dir]);
                 case 'delete':
                     $this->media->delete($dir, (string)($this->body($request)['name'] ?? ''));
@@ -3009,7 +3028,36 @@ final class AdminPlugin extends AbstractPlugin
         }
     }
 
-    private function upload(string $dir, ServerRequestInterface $request): void
+    private function exceedsPostSizeLimit(ServerRequestInterface $request): bool
+    {
+        $length = $request->getHeaderLine('Content-Length');
+        if ($length === '' || !ctype_digit($length)) {
+            return false;
+        }
+        return (int)$length > $this->parseIniSize((string)ini_get('post_max_size'));
+    }
+
+    private function parseIniSize(string $value): int
+    {
+        $value = trim($value);
+        $bytes = (int)$value;
+        if ($bytes <= 0) {
+            return PHP_INT_MAX;
+        }
+        $factor = match (strtolower(substr($value, -1))) {
+            'g' => 1024 * 1024 * 1024,
+            'm' => 1024 * 1024,
+            'k' => 1024,
+            default => 1,
+        };
+        if ($bytes > intdiv(PHP_INT_MAX, $factor)) {
+            return PHP_INT_MAX;
+        }
+        return $bytes * $factor;
+    }
+
+    /** @return array{uploaded: int, errors: array<int, string>} */
+    private function upload(string $dir, ServerRequestInterface $request): array
     {
         $uploaded = $request->getUploadedFiles()['files'] ?? null;
         if ($uploaded instanceof UploadedFileInterface) {
@@ -3018,11 +3066,22 @@ final class AdminPlugin extends AbstractPlugin
         if (!is_array($uploaded) || $uploaded === []) {
             throw new \InvalidArgumentException('No file uploaded.');
         }
+        $overwrite = ($this->body($request)['overwrite'] ?? '') === '1';
+        $result = ['uploaded' => 0, 'errors' => []];
         foreach ($uploaded as $file) {
-            if ($file instanceof UploadedFileInterface) {
-                $this->media->upload($dir, $file);
+            if (!$file instanceof UploadedFileInterface) {
+                continue;
+            }
+            try {
+                $this->media->upload($dir, $file, $overwrite);
+                $result['uploaded']++;
+            } catch (Throwable $exception) {
+                $clientName = (string)$file->getClientFilename();
+                $result['errors'][] = ($clientName === '' ? 'file' : $clientName)
+                    . ' (' . $this->translateException($exception) . ')';
             }
         }
+        return $result;
     }
 
     private function toolsAction(ServerRequestInterface $request, string $action): ResponseInterface

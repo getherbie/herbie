@@ -326,8 +326,11 @@ final class MediaService
         return @rmdir($dir) && $removed;
     }
 
-    public function upload(string $dir, UploadedFileInterface $file): void
+    public function upload(string $dir, UploadedFileInterface $file, bool $overwrite = false): void
     {
+        if ($file->getError() === UPLOAD_ERR_INI_SIZE) {
+            throw new InvalidArgumentException('The file is too large.');
+        }
         if ($file->getError() !== UPLOAD_ERR_OK) {
             throw new InvalidArgumentException('The upload failed.');
         }
@@ -343,7 +346,7 @@ final class MediaService
         $base = preg_replace('/[^A-Za-z0-9_-]/', '-', pathinfo($clientName, PATHINFO_FILENAME)) ?: 'file';
         $name = trim($base, '-') . '.' . $extension;
         $target = $this->directory($dir) . '/' . $this->fileName($name);
-        if (is_file($target)) {
+        if (is_file($target) && !$overwrite) {
             throw new InvalidArgumentException('A file with this name already exists.');
         }
         $file->moveTo($target);

@@ -1072,6 +1072,10 @@ html.admin-html[data-bs-theme='dark'] {
     width: 14rem;
 }
 
+.admin-upload .admin-inline-checkbox {
+    white-space: nowrap;
+}
+
 .admin-clipboard-badge {
     border: 1px solid var(--ab-accent-border);
     background-color: var(--ab-accent-top);

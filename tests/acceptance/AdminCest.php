@@ -953,6 +953,55 @@ final class AdminCest
         Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
     }
 
+    public function testMediaUploadCollisionAndOverwrite(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media');
+        $I->submitForm('form.admin-folder', ['name' => self::FOLDER]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $uploaded = $this->mediaDir . '/' . self::FOLDER . '/' . self::UPLOAD;
+        $I->amOnPage('/index.php/admin/media?dir=' . self::FOLDER);
+        $I->attachFile('input[name="files[]"]', self::UPLOAD);
+        $I->submitForm('form.admin-upload', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei(en) wurden hochgeladen.', '.alert-success');
+        Assert::assertFileExists($uploaded);
+
+        // Same name without the overwrite option is reported as a per-file error.
+        file_put_contents($this->uploadPath, "Version 2\n");
+        $I->attachFile('input[name="files[]"]', self::UPLOAD);
+        $I->submitForm('form.admin-upload', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('.alert-danger');
+        $I->see(self::UPLOAD);
+        $I->dontSeeElement('.alert-success');
+        $this->assertUploadContent($uploaded, "Upload content\n");
+
+        // With the overwrite option the existing file is replaced.
+        $I->attachFile('input[name="files[]"]', self::UPLOAD);
+        $I->submitForm('form.admin-upload', ['overwrite' => '1']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei(en) wurden hochgeladen.', '.alert-success');
+        $I->dontSeeElement('.alert-danger');
+        $this->assertUploadContent($uploaded, "Version 2\n");
+
+        $I->amOnPage('/index.php/admin/media');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm(self::FOLDER), [
+            '_csrf' => $token,
+            'name' => self::FOLDER,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
+    }
+
+    private function assertUploadContent(string $path, string $expected): void
+    {
+        Assert::assertSame($expected, (string)file_get_contents($path));
+    }
+
     public function testMediaRename(AcceptanceTester $I): void
     {
         /** @var Web $I */

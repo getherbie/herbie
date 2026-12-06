@@ -352,6 +352,8 @@ return [
     'unsupportedLanguage' => 'Questa lingua non è supportata.',
     'upload' => 'Carica',
     'uploadFailed' => 'Caricamento non riuscito.',
+    'uploadErrors' => 'Errore nel caricamento per:',
+    'overwriteExisting' => 'Sostituire',
     'uploadSuccess' => 'File caricati.',
     'userNotFound' => 'Utente non trovato.',
     'userDeleted' => 'Utente rimosso.',

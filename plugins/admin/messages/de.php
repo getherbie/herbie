@@ -352,6 +352,8 @@ return [
     'unsupportedLanguage' => 'Diese Sprache wird nicht unterstützt.',
     'upload' => 'Hochladen',
     'uploadFailed' => 'Der Upload ist fehlgeschlagen.',
+    'uploadErrors' => 'Fehler beim Hochladen:',
+    'overwriteExisting' => 'Ersetzen',
     'uploadSuccess' => 'Datei(en) wurden hochgeladen.',
     'userNotFound' => 'Benutzer wurde nicht gefunden.',
     'userDeleted' => 'Benutzer wurde entfernt.',

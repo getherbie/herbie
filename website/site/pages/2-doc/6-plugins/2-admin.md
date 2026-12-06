@@ -54,7 +54,9 @@ and fall back to an initials placeholder.
 `sessionTimeout` (default `1800` seconds),
 `frontendBar` (default `true`), `showRawData` (default `false`; the 2.x name
 `show_raw_data` is accepted as an alias), `mediaExtensions` and `mediaMaxSize`
-are optional. `language` selects the UI language (`de`, `en`, `it` or `fr`);
+are optional. PHP `post_max_size` must cover `mediaMaxSize` multiplied by
+the number of files uploaded at once, otherwise PHP rejects the upload before
+it reaches the application. `language` selects the UI language (`de`, `en`, `it` or `fr`);
 when empty, the site language is used. Store real credentials outside the
 repository and use HTTPS.
 Logged-in users can edit their own profile in the user menu: first name, last
@@ -162,7 +164,8 @@ active plugins, cache sizes and writable paths). It links to nine areas:
 - **Data** lists YAML and JSON files from `@site/data`. Configured files are
   edited as lists of typed records with add/remove controls; other files use a
   raw YAML or JSON textarea. Files are normalized on save in their own format.
-- **Media** browses `@media`, creates folders, uploads files, renames files
+- **Media** browses `@media`, creates folders, uploads files (optionally
+  replacing existing files), renames files
   and folders in place, cuts, copies and pastes files and folders, shows
   cached image thumbnails with a lightbox preview and file-type-specific
   icons for other files, opens and downloads files, copies public media

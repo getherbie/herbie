@@ -87,7 +87,7 @@ valid hash.
 | `contentTypes` | `application/json`, `text/html`, `text/plain`, `text/xml` | Built-in content types; site config entries can add or override them. |
 | `data` | `[]` | Site-specific record fields per data file name. |
 | `mediaExtensions` | `png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip` | Comma separated upload whitelist. |
-| `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. |
+| `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. PHP `post_max_size` must be at least this value times the number of files uploaded at once. |
 
 Never commit real credentials; store only hashes and read them from the
 environment in your site config. Deploy with HTTPS: sessions and passwords
@@ -334,8 +334,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   created for orphan schemas use the configured data repository adapter's
   format (JSON by default).
 - **Media**: browse folders, create folders, upload with extension and size
-  whitelist, rename files and folders in place, cut, copy and paste files and
-  folders, preview images in a lightbox, open and download files, copy public
+  whitelist (optionally replacing existing files), rename files and folders
+  in place, cut, copy and paste files and folders, preview images in a
+  lightbox, open and download files, copy public
   media URLs, delete files and folders including their contents. Non-image
   files show file-type specific icons. Image thumbnails are generated
   server-side into the image cache when `imagine/imagine` is installed;

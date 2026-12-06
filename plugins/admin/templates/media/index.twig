@@ -49,6 +49,10 @@
                 <input type="hidden" name="dir" value="{{ dir }}">
                 <label class="visually-hidden" for="admin-upload">{{ admin_t('upload') }}</label>
                 <input class="form-control form-control-sm" id="admin-upload" type="file" name="files[]" multiple required>
+                <label class="admin-inline-checkbox">
+                    <input class="form-check-input" type="checkbox" id="admin-upload-overwrite" name="overwrite" value="1">
+                    <span class="form-check-label">{{ admin_t('overwriteExisting') }}</span>
+                </label>
                 <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
             </form>
         </div>

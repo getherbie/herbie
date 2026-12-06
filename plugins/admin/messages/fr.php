@@ -352,6 +352,8 @@ return [
     'unsupportedLanguage' => 'Cette langue n\'est pas prise en charge.',
     'upload' => 'Téléverser',
     'uploadFailed' => 'Le téléversement a échoué.',
+    'uploadErrors' => 'Échec du téléversement pour :',
+    'overwriteExisting' => 'Remplacer',
     'uploadSuccess' => 'Fichier(s) téléversé(s).',
     'userNotFound' => 'Utilisateur introuvable.',
     'userDeleted' => 'Utilisateur supprimé.',
