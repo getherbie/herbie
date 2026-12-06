@@ -1,0 +1,118 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+{% import '@plugin/admin/templates/_fields.twig' as form %}
+
+{% block title %}{{ id ? admin_t('editPage') : admin_t('newPage') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: id ? admin_t('editPage') : admin_t('newPage'),
+                        trail: [{label: admin_t('navPages'), url: urls.pages_index}],
+                    }) }}
+                </div>
+                {% if id %}
+                    <div class="col-auto ms-auto">
+                        <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_move }}?id={{ id|url_encode }}">{{ admin_icon('move') }} {{ admin_t('movePage') }}</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% set generalGroup = fieldGroups['General']|default('') %}
+    {% set allGroups = [] %}
+    {% set sideGroups = [] %}
+    {% set mainGroups = [] %}
+    {% for key, label in fieldGroups %}
+        {% set allGroups = allGroups|merge([label]) %}
+        {% if key == 'Publishing' or key == 'Visibility' %}
+            {% set sideGroups = sideGroups|merge([label]) %}
+        {% elseif key != 'General' %}
+            {% set mainGroups = mainGroups|merge([label]) %}
+        {% endif %}
+    {% endfor %}
+
+    <form method="post" action="{{ action }}" class="admin-form">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <input type="hidden" name="layout_preview" value="">
+        {% if id %}<input type="hidden" name="id" value="{{ id }}">{% endif %}
+
+        {% if generalGroup != '' %}
+            {{ form.fieldsets(fields, values.data, 'data', [generalGroup], false, errors, false) }}
+        {% endif %}
+
+        <div class="row g-3">
+            <div class="col-xl-4 order-2 order-xl-2 admin-page-side">
+                <div class="admin-fields-stacked">
+                    {{ form.fieldsets(fields, values.data, 'data', sideGroups, false, errors, false) }}
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-header"><h2 class="card-title">{{ admin_t('fileName') }}</h2></div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label" for="admin-filename">{{ admin_t('fileName') }}</label>
+                            <input class="form-control{% if id %} admin-readonly{% endif %}" id="admin-filename" type="text" name="filename" value="{{ values.filename }}" required
+                                   {% if id %}readonly aria-readonly="true"{% endif %}
+                                   pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[.][A-Za-z0-9]+">
+                            {% if errors.filename is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.filename }}</div>{% endif %}
+                        </div>
+                        <div>
+                            <label class="form-label" for="admin-parent">{{ admin_t('parent') }}</label>
+                            <input class="form-control{% if not isNew %} admin-readonly{% endif %}" id="admin-parent" type="text" name="parent" value="{{ values.parent }}"{% if isNew %} list="admin-parent-options"{% endif %} placeholder="{{ admin_t('parentPathPlaceholder') }}"{% if not isNew %} readonly aria-readonly="true"{% endif %}>
+                            {% if isNew %}
+                                <datalist id="admin-parent-options">
+                                    <option value=""></option>
+                                    {% for option in parentOptions|default([]) %}
+                                        {% if option != '' %}
+                                            <option value="{{ option }}"></option>
+                                        {% endif %}
+                                    {% endfor %}
+                                </datalist>
+                            {% endif %}
+                            {% if errors.parent is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.parent }}</div>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-8 order-1 order-xl-1">
+                {% for segment in values.segments %}
+                    <div class="card mb-3">
+                        <div class="card-header"><h2 class="card-title">{{ segment.label }}{% if segment.orphan|default(false) %} <span class="text-muted small fw-normal">({{ admin_t('segmentNotInLayout') }})</span>{% endif %}</h2></div>
+                        <div class="card-body">
+                            {% if segment.orphan|default(false) %}<div class="admin-hint mb-2">{{ admin_t('segmentNotInLayoutHint') }}</div>{% endif %}
+                            <label class="visually-hidden" for="admin-segment-{{ loop.index }}">{{ segment.label }}</label>
+                            <textarea class="form-control admin-code admin-page-content{% if errors.segments is defined %} is-invalid{% endif %}" id="admin-segment-{{ loop.index }}" name="segments[{{ segment.key }}][content]" rows="16" {% if errors.segments is defined %}aria-invalid="true" aria-describedby="admin-segment-{{ loop.index }}-error"{% endif %}>{{ segment.content }}</textarea>
+                            {% if errors.segments is defined %}<div class="invalid-feedback d-block admin-field-error" id="admin-segment-{{ loop.index }}-error">{{ errors.segments }}</div>{% endif %}
+                            <input type="hidden" name="segments[{{ segment.key }}][label]" value="{{ segment.label }}">
+                            {% if showRawData %}
+                                <pre class="admin-raw mt-3">{{ segment.content|e }}</pre>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+
+                {{ form.fieldsets(fields, values.data, 'data', mainGroups, showRawData, errors, true, allGroups) }}
+            </div>
+        </div>
+
+        {% for key, value in values.unconfigured %}
+            {{ form.hidden('unconfigured[' ~ key ~ ']', value) }}
+        {% endfor %}
+        {% if values.unconfigured is not empty %}
+            <p class="text-muted small">{{ admin_t('unconfiguredFields') }}</p>
+        {% endif %}
+
+        <div class="admin-actions admin-actions-sticky mt-4">
+            <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            {% if previewUrl|default('') != '' %}<a class="btn btn-outline-secondary admin-icon-label ms-auto" href="{{ previewUrl }}" target="_blank" rel="noopener">{{ admin_icon('eye') }} {{ admin_t('preview') }}</a>{% endif %}
+        </div>
+    </form>
+{% endblock %}

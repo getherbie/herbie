@@ -7,6 +7,11 @@ return [
     'fileExtensions' => [
         'layouts' => 'twig',
     ],
+    'pages' => [
+        'preview' => [
+            'secret' => 'test-preview-secret',
+        ],
+    ],
     'components' => [
         'fileCache' => null,
         'fileLogger' => null,
@@ -17,8 +22,49 @@ return [
             'niceUrls' => false,
         ],
     ],
-    'enabledPlugins' => 'twig,markdown,rst,textile,imagine,dummy',
+    'enabledPlugins' => 'twig,markdown,rst,textile,imagine,dummy,admin',
     'plugins' => [
+        'admin' => [
+            // Cost 4 keeps the many per-test login checks fast; still a real password_hash() value.
+            'users' => ['admin' => '$2y$04$76pBw.AG4DYlMumq99Wkd.FXbRHeRcbhfjMWFuWYQnZ6Flh8XgH8y'],
+            'fields' => [
+                'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
+            ],
+            'layouts' => [
+                'default.twig' => ['segments' => ['' => 'Content']],
+            ],
+            'data' => [
+                'admin-acceptance' => ['config' => [
+                    'title' => ['label' => 'Title', 'type' => 'text'],
+                    'enabled' => ['label' => 'Enabled', 'type' => 'checkbox'],
+                    'tags' => ['label' => 'Tags', 'type' => 'multitext'],
+                    'params' => [
+                        'label' => 'Parameters',
+                        'type' => 'matrix',
+                        'config' => [
+                            'name' => ['type' => 'text'],
+                            'value' => ['type' => 'text'],
+                        ],
+                    ],
+                    'format' => [
+                        'label' => 'Format',
+                        'type' => 'dropdownlist',
+                        'items' => ['markdown' => 'Markdown', 'raw' => 'Raw'],
+                    ],
+                    'radios' => [
+                        'label' => 'Radios',
+                        'type' => 'radiolist',
+                        'items' => ['a' => 'A', 'b' => 'B'],
+                    ],
+                    'choices' => [
+                        'label' => 'Choices',
+                        'type' => 'checkboxlist',
+                        'items' => ['a' => 'A', 'b' => 'B'],
+                    ],
+                    'extra' => ['label' => 'Extra', 'type' => 'yaml'],
+                ]],
+            ],
+        ],
         'imagine' => [
             'collections' => [
                 'bsp1' => [

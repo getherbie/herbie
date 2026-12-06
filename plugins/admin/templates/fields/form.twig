@@ -1,0 +1,75 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ heading }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: heading,
+                        trail: [{label: admin_t('navFields'), url: indexUrl}],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-body">
+            {% if managed is not null and managed.default and not managed.site %}
+                <div class="admin-hint mb-3">{{ admin_t('fieldOverrideHint') }}</div>
+            {% endif %}
+            <form method="post" action="{{ formAction }}" class="admin-form">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-field-key">{{ admin_t('fieldKey') }}</label>
+                        <input class="form-control{% if editing %} admin-readonly{% endif %}" id="admin-field-key" type="text" name="key" value="{{ row.key }}" required pattern="[a-z][a-z0-9_]*"{% if editing %} readonly aria-readonly="true"{% endif %}>
+                        {% if editing %}<div class="admin-hint">{{ admin_t('fieldKeyReadonly') }}</div>{% endif %}
+                        {% if errors.key is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.key }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-field-label">{{ admin_t('fieldLabel') }}</label>
+                        <input class="form-control" id="admin-field-label" type="text" name="label" value="{{ row.label }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-field-type">{{ admin_t('fieldType') }}</label>
+                        <select class="form-select" id="admin-field-type" name="type">
+                            {% for type, label in types %}
+                                <option value="{{ type }}"{% if row.type == type %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.type is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.type }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-field-group">{{ admin_t('group') }}</label>
+                        <select class="form-select" id="admin-field-group" name="group">
+                            <option value="">{{ admin_t('group') }}</option>
+                            {% for group, label in groups %}
+                                <option value="{{ group }}"{% if row.group == group %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.group is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.group }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-field-placeholder">{{ admin_t('placeholder') }}</label>
+                        <input class="form-control" id="admin-field-placeholder" type="text" name="placeholder" value="{{ row.placeholder }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-field-hint">{{ admin_t('hint') }}</label>
+                        <input class="form-control" id="admin-field-hint" type="text" name="hint" value="{{ row.hint }}">
+                    </div>
+                </div>
+                {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
+                <div class="admin-actions mt-4">
+                    <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ indexUrl }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

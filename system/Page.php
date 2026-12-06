@@ -386,7 +386,9 @@ final class Page implements ArrayAccess, \Stringable
      */
     public function setPublishAt($publishAt): void
     {
-        $this->publish_at = $this->formatDate($publishAt);
+        $formatted = $this->formatDate($publishAt);
+        $isEmpty = $publishAt === null || $publishAt === '' || (is_string($publishAt) && trim($publishAt) === '');
+        $this->publish_at = (!$isEmpty && $formatted === '') ? trim((string)$publishAt) : $formatted;
     }
 
     public function getUnpublishAt(): string
@@ -399,23 +401,52 @@ final class Page implements ArrayAccess, \Stringable
      */
     public function setUnpublishAt($unpublishAt): void
     {
-        $this->unpublish_at = $this->formatDate($unpublishAt);
+        $formatted = $this->formatDate($unpublishAt);
+        $isEmpty = $unpublishAt === null || $unpublishAt === '' || (is_string($unpublishAt) && trim($unpublishAt) === '');
+        $this->unpublish_at = (!$isEmpty && $formatted === '') ? trim((string)$unpublishAt) : $formatted;
     }
 
     public function isPublicAt(DateTimeInterface $now): bool
     {
+        return $this->publicationStateAt($now) === 'published';
+    }
+
+    /**
+     * Returns one of "published", "draft", "scheduled", "expired" or "invalid".
+     */
+    public function publicationStateAt(DateTimeInterface $now): string
+    {
         if ($this->status === 'draft') {
-            return false;
+            return 'draft';
+        }
+
+        $publishAt = $this->parsePublishTimestamp($this->publish_at);
+        $unpublishAt = $this->parsePublishTimestamp($this->unpublish_at);
+        if ($publishAt === false || $unpublishAt === false) {
+            return 'invalid';
         }
 
         $timestamp = $now->getTimestamp();
-        $publishAt = $this->publish_at === '' ? 0 : time_from_string($this->publish_at);
-        if ($publishAt > 0 && $timestamp < $publishAt) {
-            return false;
+        if ($unpublishAt !== null && $unpublishAt > 0 && $timestamp >= $unpublishAt) {
+            return 'expired';
+        }
+        if ($publishAt !== null && $publishAt > 0 && $timestamp < $publishAt) {
+            return 'scheduled';
         }
 
-        $unpublishAt = $this->unpublish_at === '' ? 0 : time_from_string($this->unpublish_at);
-        return $unpublishAt <= 0 || $timestamp < $unpublishAt;
+        return 'published';
+    }
+
+    /**
+     * Returns null when not set, an int timestamp when valid, or false when invalid.
+     */
+    private function parsePublishTimestamp(string $value): int|false|null
+    {
+        if ($value === '') {
+            return null;
+        }
+        $timestamp = strtotime($value);
+        return $timestamp === false ? false : $timestamp;
     }
 
     public function getAuthor(string $author): string

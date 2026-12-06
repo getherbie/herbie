@@ -101,6 +101,7 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
 
         $data['path'] ??= $path;
 
+        $data['created'] ??= date_format('c', file_mtime($path));
         $data['modified'] ??= date_format('c', file_mtime($path));
 
         if (!isset($data['date'])) {

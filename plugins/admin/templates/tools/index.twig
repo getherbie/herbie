@@ -1,0 +1,135 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navTools') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTools')}) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="row row-cards admin-tools">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('cacheAndAssets') }}</h2></div>
+                <div class="card-body">
+                    <p class="text-muted">{{ admin_t('cacheAndAssetsHint') }}</p>
+                    <form method="post" action="{{ urls.tools_clear }}" class="admin-clear-all mb-3">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <input type="hidden" name="target" value="all">
+                        <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('cache') }} {{ admin_t('clearAllCaches') }}</button>
+                    </form>
+                    <div class="d-flex flex-wrap gap-2">
+                        <form method="post" action="{{ urls.tools_clear }}" class="admin-cache d-inline">
+                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                            <input type="hidden" name="target" value="system">
+                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearCache') }}" title="{{ admin_t('clearCache') }}">{{ admin_icon('cache') }} <span class="admin-action-label">{{ admin_t('clearCache') }}</span></button>
+                        </form>
+                        <form method="post" action="{{ urls.tools_clear }}" class="admin-twig-cache d-inline">
+                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                            <input type="hidden" name="target" value="twig">
+                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearTwigCache') }}" title="{{ admin_t('clearTwigCache') }}">{{ admin_icon('code') }} <span class="admin-action-label">{{ admin_t('clearTwigCache') }}</span></button>
+                        </form>
+                        <form method="post" action="{{ urls.tools_clear }}" class="admin-image-cache d-inline">
+                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                            <input type="hidden" name="target" value="images">
+                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearImageCache') }}" title="{{ admin_t('clearImageCache') }}">{{ admin_icon('media') }} <span class="admin-action-label">{{ admin_t('clearImageCache') }}</span></button>
+                        </form>
+                        <form method="post" action="{{ urls.tools_clear }}" class="admin-web-assets d-inline">
+                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                            <input type="hidden" name="target" value="assets">
+                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearWebAssets') }}" title="{{ admin_t('clearWebAssets') }}">{{ admin_icon('file') }} <span class="admin-action-label">{{ admin_t('clearWebAssets') }}</span></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('reformatYaml') }}</h2></div>
+                <div class="card-body">
+                    <form method="post" action="{{ urls.tools_reformat }}" class="admin-reformat">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <label class="form-label" for="admin-yaml-file">{{ admin_t('fileName') }}</label>
+                        <div class="row g-2 align-items-end">
+                            <div class="col">
+                                <select class="form-select" id="admin-yaml-file" name="name">
+                                    <option value="{{ allValue }}">{{ admin_t('allFiles') }}</option>
+                                    {% for file in files %}<option value="{{ file }}">{{ file }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-primary admin-button" {% if files is empty %}disabled{% endif %}>{{ admin_icon('reformat') }} {{ admin_t('reformatYaml') }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100 admin-system-card">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('systemInfo') }}</h2></div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm admin-system-info mb-0">
+                        <tbody>
+                        {% for row in systemInfo|slice(0, 2) %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{% if row.valueKey is defined %}{{ admin_t(row.valueKey) }}{% else %}{{ row.value }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="button" class="btn btn-outline-primary admin-button" data-admin-modal-open="#admin-system-info-modal">{{ admin_icon('info') }} {{ admin_t('systemInfoDetails') }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal admin-modal" id="admin-system-info-modal" role="dialog" aria-modal="true" aria-labelledby="admin-system-info-modal-title" tabindex="-1" hidden>
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="admin-system-info-modal-title">{{ admin_t('systemInfo') }}</h2>
+                    <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm admin-system-info mb-0">
+                        <tbody>
+                        {% for row in systemInfo %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{% if row.valueKey is defined %}{{ admin_t(row.valueKey) }}{% else %}{{ row.value }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        <tr><th colspan="2" class="table-active">{{ admin_t('cacheSizes') }}</th></tr>
+                        {% for row in cacheSizes %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{{ row.value }}</td>
+                            </tr>
+                        {% endfor %}
+                        <tr>
+                            <th scope="row">{{ admin_t('activePlugins') }}</th>
+                            <td class="text-break">{{ activePlugins }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

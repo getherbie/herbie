@@ -1,0 +1,217 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navMedia') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {% set trail = [] %}
+                    {% set mediaCurrent = admin_t('navMedia') %}
+                    {% if dir %}
+                        {% set parts = dir|split('/') %}
+                        {% set trail = trail|merge([{label: admin_t('navMedia'), url: urls.media_index}]) %}
+                        {% set mediaCurrent = parts|last %}
+                        {% if parts|length > 2 %}
+                            {% set trail = trail|merge([{label: '…', title: admin_t('navMedia') ~ ' / ' ~ dir}]) %}
+                            {% set parent = parts|slice(0, -1)|join('/') %}
+                            {% set trail = trail|merge([{
+                                label: parts|slice(-2, 1)|first,
+                                url: urls.media_index ~ '?dir=' ~ (parent|url_encode),
+                            }]) %}
+                        {% elseif parts|length == 2 %}
+                            {% set trail = trail|merge([{
+                                label: parts|first,
+                                url: urls.media_index ~ '?dir=' ~ (parts|first|url_encode),
+                            }]) %}
+                        {% endif %}
+                    {% endif %}
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: mediaCurrent, trail: trail}) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-header gap-2 admin-media-toolbar">
+            <form method="post" action="{{ urls.media_folder }}" class="admin-folder admin-media-folder">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="{{ dir }}">
+                <label class="visually-hidden" for="admin-folder-name">{{ admin_t('folderName') }}</label>
+                <input class="form-control form-control-sm" id="admin-folder-name" type="text" name="name" placeholder="{{ admin_t('folderName') }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*">
+                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('folder') }} {{ admin_t('createFolder') }}</button>
+            </form>
+            <form method="post" action="{{ urls.media_upload }}" enctype="multipart/form-data" class="admin-upload admin-media-upload">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="{{ dir }}">
+                <label class="visually-hidden" for="admin-upload">{{ admin_t('upload') }}</label>
+                <input class="form-control form-control-sm" id="admin-upload" type="file" name="files[]" multiple required>
+                <label class="admin-inline-checkbox">
+                    <input class="form-check-input" type="checkbox" id="admin-upload-overwrite" name="overwrite" value="1">
+                    <span class="form-check-label">{{ admin_t('overwriteExisting') }}</span>
+                </label>
+                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
+            </form>
+        </div>
+        {% if clipboard %}
+            <form method="post" action="{{ urls.media_paste }}" class="admin-paste admin-clipboard-bar">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="{{ dir }}">
+                <span class="admin-clipboard-text">{{ admin_t('clipboard') }}: {% if clipboard.isDir %}{{ admin_icon('folder') }} {{ admin_t('folder') }}{% else %}{{ admin_file_icon(clipboard.name) }} {{ admin_t('file') }}{% endif %}: <code>{{ (clipboard.dir ? clipboard.dir ~ '/' : '') ~ clipboard.name }}</code> <span class="badge admin-clipboard-badge">{{ clipboard.mode == 'cut' ? admin_t('cut') : admin_t('copy') }}</span></span>
+                <label class="visually-hidden" for="admin-paste-name">{{ clipboard.isDir ? admin_t('folderName') : admin_t('fileName') }}</label>
+                <input class="form-control form-control-sm admin-paste-name" id="admin-paste-name" type="text" name="targetName" value="{{ clipboard.name }}" required>
+                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('paste') }} {{ admin_t('paste') }}</button>
+                <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" formaction="{{ urls.media_clipboard }}" name="mode" value="clear">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+            </form>
+        {% endif %}
+        <div class="table-responsive admin-table-wrap">
+            <table class="table table-hover table-vcenter card-table admin-table admin-files-table">
+                <thead>
+                <tr>
+                    <th scope="col" class="admin-media-thumb-col"></th>
+                    <th scope="col">{{ admin_t('fileName') }}</th>
+                    <th scope="col">{{ admin_t('size') }}</th>
+                    <th scope="col">{{ admin_t('modified') }}</th>
+                    <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for folder in dirs %}
+                    <tr>
+                        <td class="admin-icon-cell">{{ admin_icon('folder') }}</td>
+                        <td><a href="{{ urls.media_index }}?dir={{ (dir ? dir ~ '/' : '') ~ folder|url_encode }}">{{ folder }}/</a></td>
+                        <td></td>
+                        <td></td>
+                        <td class="text-end">
+                            <div class="admin-actions">
+                                <form method="post" action="{{ urls.media_clipboard }}" class="admin-inline admin-clipboard-action">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ folder }}">
+                                    <input type="hidden" name="mode" value="cut">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('cut') }}" title="{{ admin_t('cut') }}">{{ admin_icon('cut') }}<span class="visually-hidden"> {{ admin_t('cut') }}</span></button>
+                                </form>
+                                <form method="post" action="{{ urls.media_clipboard }}" class="admin-inline admin-clipboard-action">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ folder }}">
+                                    <input type="hidden" name="mode" value="copy">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('copy') }}" title="{{ admin_t('copy') }}">{{ admin_icon('copy-file') }}<span class="visually-hidden"> {{ admin_t('copy') }}</span></button>
+                                </form>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ folder }}" data-admin-rename-path="{{ (dir ? dir ~ '/' : '') ~ folder }}" data-admin-rename-label="{{ admin_t('folderName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('edit') }}<span class="visually-hidden"> {{ admin_t('rename') }}</span></a>
+                                <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ folder }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDeleteFolder') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                {% for file in files %}
+                    {% set path = dir ? dir ~ '/' ~ file.name : file.name %}
+                    {% set fileUrl = admin_media_url(path) %}
+                    {% set extension = file.name|split('.')|last|lower %}
+                    {% set isImage = extension in ['avif', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'] %}
+                    {% set thumbUrl = isImage ? admin_media_thumbnail(path) : '' %}
+                    <tr>
+                        <td class="admin-icon-cell admin-media-thumb-col">
+                            {% if isImage %}
+                                <a class="admin-media-thumb" href="{{ fileUrl }}" target="_blank" rel="noopener" title="{{ admin_t('preview') }}" data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"><img src="{{ thumbUrl ?: fileUrl }}" alt="" loading="lazy"></a>
+                            {% else %}
+                                {{ admin_file_icon(file.name) }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if isImage %}
+                                <a href="{{ fileUrl }}" target="_blank" rel="noopener" data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"><code>{{ file.name }}</code></a>
+                            {% else %}
+                                <a href="{{ fileUrl }}" target="_blank" rel="noopener"><code>{{ file.name }}</code></a>
+                            {% endif %}
+                        </td>
+                        <td>{{ file.size|format_bytes }}</td>
+                        <td>{{ file.modified|date('d.m.y H:i') }}</td>
+                        <td class="text-end">
+                            <div class="admin-actions">
+                                <form method="post" action="{{ urls.media_clipboard }}" class="admin-inline admin-clipboard-action">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ file.name }}">
+                                    <input type="hidden" name="mode" value="cut">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('cut') }}" title="{{ admin_t('cut') }}">{{ admin_icon('cut') }}<span class="visually-hidden"> {{ admin_t('cut') }}</span></button>
+                                </form>
+                                <form method="post" action="{{ urls.media_clipboard }}" class="admin-inline admin-clipboard-action">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ file.name }}">
+                                    <input type="hidden" name="mode" value="copy">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('copy') }}" title="{{ admin_t('copy') }}">{{ admin_icon('copy-file') }}<span class="visually-hidden"> {{ admin_t('copy') }}</span></button>
+                                </form>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ file.name }}" data-admin-rename-path="{{ path }}" data-admin-rename-label="{{ admin_t('fileName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('edit') }}<span class="visually-hidden"> {{ admin_t('rename') }}</span></a>
+                                <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label admin-copy" data-admin-copy="{{ fileUrl }}" data-admin-copy-label="{{ admin_t('copiedUrl') }}" aria-label="{{ admin_t('copyUrl') }}" title="{{ admin_t('copyUrl') }}">{{ admin_icon('copy') }}<span class="visually-hidden"> {{ admin_t('copyUrl') }}</span></button>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ fileUrl }}?download" aria-label="{{ admin_t('download') }}" title="{{ admin_t('download') }}">{{ admin_icon('download') }}<span class="visually-hidden"> {{ admin_t('download') }}</span></a>
+                                <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
+                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                    <input type="hidden" name="dir" value="{{ dir }}">
+                                    <input type="hidden" name="name" value="{{ file.name }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal admin-modal admin-lightbox" id="admin-media-lightbox" role="dialog" aria-modal="true" aria-labelledby="admin-media-lightbox-title" tabindex="-1" hidden>
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="admin-media-lightbox-title" data-admin-lightbox-title></h2>
+                    <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                </div>
+                <div class="modal-body admin-lightbox-body">
+                    <img class="admin-lightbox-image" data-admin-lightbox-image alt="">
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-outline-secondary admin-button" href="#" target="_blank" rel="noopener" data-admin-lightbox-open>{{ admin_icon('external') }} {{ admin_t('openOriginal') }}</a>
+                    <a class="btn btn-outline-secondary admin-button" href="#" data-admin-lightbox-download>{{ admin_icon('download') }} {{ admin_t('download') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal admin-modal" id="admin-media-rename-modal" role="dialog" aria-modal="true" aria-labelledby="admin-media-rename-title" tabindex="-1" hidden>
+        <div class="modal-dialog" role="document">
+            <form method="post" action="{{ urls.media_rename }}" class="modal-content admin-rename">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="" data-admin-rename-dir>
+                <input type="hidden" name="name" value="" data-admin-rename-name>
+                <div class="modal-header">
+                    <h2 class="modal-title" id="admin-media-rename-title">{{ admin_t('rename') }}</h2>
+                    <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <span class="text-muted">{{ admin_t('fileName') }}:</span>
+                        <code data-admin-rename-current></code>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="admin-media-rename-target" data-admin-rename-label>{{ admin_t('fileName') }}</label>
+                        <input class="form-control" id="admin-media-rename-target" type="text" name="newName" data-admin-rename-target required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('edit') }} {{ admin_t('rename') }}</button>
+                    <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}
