@@ -6,6 +6,7 @@ namespace herbie;
 
 use DateTimeInterface;
 use InvalidArgumentException;
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 

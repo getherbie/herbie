@@ -27,6 +27,7 @@
         "composer-runtime-api": "^2.0",
         "ausi/slug-generator": "^1.1",
         "composer/semver": "^3.4",
+        "psr/clock": "^1.0",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0",
         "psr/http-message": "^1.0",

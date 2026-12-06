@@ -11,6 +11,7 @@ use herbie\middlewares\ErrorHandlerMiddleware;
 use herbie\middlewares\MediaMiddleware;
 use herbie\middlewares\PageRendererMiddleware;
 use herbie\middlewares\PageResolverMiddleware;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;

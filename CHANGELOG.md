@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- PSR-20 Clock support: `herbie\SystemClock` implements `Psr\Clock\ClockInterface`, the container registers the PSR-20 interface (injectable by plugins), and `psr/clock ^1.0` is a new dependency.
+
 ## [3.4.0] - 2026-12-05
 
 ### Added

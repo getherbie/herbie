@@ -6,6 +6,7 @@ namespace herbie;
 
 use Ausi\SlugGenerator\SlugGenerator;
 use Composer\InstalledVersions;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -255,6 +256,7 @@ function di_class_whitelist(): array
         Cache::class,
         // @deprecated Inject Cache::class in new plugins.
         CacheInterface::class,
+        ClockInterface::class,
         Config::class,
         DataRepositoryInterface::class,
         EventManager::class,

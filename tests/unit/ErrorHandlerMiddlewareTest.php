@@ -229,7 +229,7 @@ final class ErrorHandlerMiddlewareTest extends Unit
                 return [];
             }
         };
-        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+        $clock = new class (new \DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \Psr\Clock\ClockInterface {
             public function __construct(private \DateTimeImmutable $now) {}
             public function now(): \DateTimeImmutable
             {
