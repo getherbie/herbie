@@ -35,6 +35,7 @@ Herbie follows the PHP-FIG standards:
 * [PSR-15](https://www.php-fig.org/psr/psr-15/) HTTP Handlers
 * [PSR-16](https://www.php-fig.org/psr/psr-16/) Simple Cache
 * [PSR-17](https://www.php-fig.org/psr/psr-17/) HTTP Factories
+* [PSR-20](https://www.php-fig.org/psr/psr-20/) Clock
 * [PER-CS 3.0](https://www.php-fig.org/per/coding-style/) Coding Style
 
 Quality is ensured through:

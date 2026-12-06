@@ -6,6 +6,7 @@ namespace herbie;
 
 use Ausi\SlugGenerator\SlugGenerator;
 use Composer\InstalledVersions;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;

@@ -24,6 +24,65 @@ final class PublishingTest extends Unit
         $this->assertSame(404, $response->getStatusCode());
     }
 
+    public function testCustomClockMakesScheduledPagePublic(): void
+    {
+        $clock = new class (new \DateTimeImmutable('2099-01-02T12:00:00+00:00')) implements \Psr\Clock\ClockInterface {
+            public function __construct(private \DateTimeImmutable $now) {}
+
+            public function now(): \DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+
+        $response = $this->dispatch('/index.php/scheduled', [], $clock);
+
+        $this->assertSame(200, $response->getStatusCode());
+    }
+
+    public function testCustomServerRequestIsUsedAsIs(): void
+    {
+        $request = (new \Laminas\Diactoros\ServerRequestFactory())->createServerRequest(
+            'GET',
+            new \Laminas\Diactoros\Uri('http://localhost/index.php/scheduled'),
+        );
+        $app = new \herbie\Application(
+            new \herbie\ApplicationPaths(
+                dirname(__DIR__, 2),
+                __DIR__ . '/Fixtures/publishing-site/site',
+                null,
+                dirname(__DIR__) . '/_data/web',
+            ),
+            serverRequest: $request,
+        );
+
+        $this->assertSame($request, $app->getServerRequest());
+    }
+
+    public function testCustomFactoriesAreUsedAsIs(): void
+    {
+        $factory = new \Nyholm\Psr7\Factory\Psr17Factory();
+        $app = new \herbie\Application(
+            new \herbie\ApplicationPaths(
+                dirname(__DIR__, 2),
+                __DIR__ . '/Fixtures/publishing-site/site',
+                null,
+                dirname(__DIR__) . '/_data/web',
+            ),
+            responseFactory: $factory,
+            serverRequestFactory: $factory,
+            streamFactory: $factory,
+        );
+
+        $this->assertSame($factory, $app->getResponseFactory());
+
+        $ref = new \ReflectionProperty($app, 'container');
+        $ref->setAccessible(true);
+        $container = $ref->getValue($app);
+        $this->assertSame($factory, $container->get(\Psr\Http\Message\ServerRequestFactoryInterface::class));
+        $this->assertSame($factory, $container->get(\Psr\Http\Message\StreamFactoryInterface::class));
+    }
+
     public function testPublishedPageIsRendered(): void
     {
         $response = $this->dispatch('/index.php/');
@@ -50,7 +109,7 @@ final class PublishingTest extends Unit
         $this->assertSame(404, $response->getStatusCode());
     }
 
-    private function dispatch(string $uri, array $query = []): ResponseInterface
+    private function dispatch(string $uri, array $query = [], ?\Psr\Clock\ClockInterface $clock = null): ResponseInterface
     {
         $queryString = http_build_query($query);
         $server = $_SERVER;
@@ -64,12 +123,15 @@ final class PublishingTest extends Unit
         $_GET = $query;
 
         try {
-            $app = new \herbie\Application(new \herbie\ApplicationPaths(
-                dirname(__DIR__, 2),
-                __DIR__ . '/Fixtures/publishing-site/site',
-                null,
-                dirname(__DIR__) . '/_data/web',
-            ));
+            $app = new \herbie\Application(
+                new \herbie\ApplicationPaths(
+                    dirname(__DIR__, 2),
+                    __DIR__ . '/Fixtures/publishing-site/site',
+                    null,
+                    dirname(__DIR__) . '/_data/web',
+                ),
+                clock: $clock,
+            );
             $app->setScriptFile('index.php');
             $app->setScriptUrl('/index.php');
             $app->setBaseUrl('');

@@ -6,7 +6,6 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use DateTimeImmutable;
-use herbie\ClockInterface;
 use herbie\Config;
 use herbie\Page;
 use herbie\PageList;
@@ -14,6 +13,7 @@ use herbie\PageRepositoryInterface;
 use herbie\PageVisibility;
 use herbie\PreviewToken;
 use Laminas\Diactoros\ServerRequest;
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 final class PageVisibilityTest extends Unit

@@ -6,6 +6,7 @@ namespace herbie;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Psr\Clock\ClockInterface;
 
 final readonly class SystemClock implements ClockInterface
 {

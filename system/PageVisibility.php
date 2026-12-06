@@ -6,6 +6,7 @@ namespace herbie;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 final readonly class PageVisibility

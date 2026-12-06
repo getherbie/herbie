@@ -4,11 +4,45 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Plugin templates in the `plugin` Twig namespace can be overridden by the active theme. Place overrides under `themes/<theme>/plugins/...`, mirroring the `@plugin/...` path (for example `themes/mytheme/plugins/contact/templates/form.twig` overrides `@plugin/contact/templates/form.twig`). The lookup order is active theme, `themeParent`, then the default plugin directory.
+- PSR-20 Clock support: `herbie\SystemClock` implements `Psr\Clock\ClockInterface`, the container registers the PSR-20 interface (injectable by plugins), and `psr/clock ^1.0` is a new dependency.
+- A custom PSR-20 clock can be passed to `herbie\Application` as fourth constructor argument (like cache and logger); without one, `herbie\SystemClock` is used with the `pages.timezone` config as before.
+- A custom PSR-7 server request can be passed to `herbie\Application` as fifth constructor argument (`serverRequest:`), built with the HTTP implementation of your choice (for example `\Laminas\Diactoros\ServerRequestFactory::fromGlobals()`). Without one, Herbie creates the request from the PHP globals using an installed PSR-17 implementation as before; that built-in creation is deprecated since 3.5.0 and will be removed in 4.0.
+- The PSR-17 factories used by Herbie (response, server request and stream) can be passed to `herbie\Application` (`responseFactory:`, `serverRequestFactory:`, `streamFactory:`); without them, Herbie discovers an installed implementation (Diactoros, Guzzle, Nyholm or Slim) as before.
 - New system plugin `admin`: session login with idle timeout, per-session CSRF tokens and `password_hash()` credentials (plain text rejected), tree-aware page list with breadcrumbs, page create/edit/move/delete, schema-driven editors with typed front matter fields, layout segments and data records, media management, cache and YAML tools, a frontend edit bar and English/German messages. Configure it under `plugins.admin.*` in `site/config/main.php`.
 - Admin `pages` view: media-style folder navigation (`?view=tree&parent=<id>`) with breadcrumb and a flat "All pages" fallback. Orphaned pages, duplicate routes and hidden/redirect/custom-route pages are marked; move and delete checks follow the full descendant chain.
 - Admin roles `admin` and `editor`: every account has a role, admins keep unrestricted access and editors manage pages, media and existing data records. Design/configuration, user, tool and data-schema areas are denied server-side and hidden in the UI; legacy users without `role` stay admins.
 - Configurable admin roles and permissions: `plugins.admin.roles` defines named roles with `label`/`labelKey` and permission keys (exact, `namespace.*` or `*`); site config extends or overrides the defaults. `plugins.admin.defaultRole` sets the role for newly created accounts (`editor`). All admin routes are guarded by permission keys with server-side 403 responses.
+- Plugins can declare page fields for the admin plugin with `pageFields` in their `config.php`. The admin plugin merges the fields of all enabled plugins; entries in `plugins.admin.fields` still take precedence. The search plugin contributes `no_search` this way.
+- Admin profile page: logged-in users can change their first name, last name, avatar, language and password. The user name and role stay read-only; the changes are stored in `site/config/main.php`.
+- Admin data: JSON data files (`.json`) can be created, listed and edited like YAML files; configured records are saved back in the file's own format (pretty-printed JSON), and empty files created for orphan schemas use the configured data repository adapter's format.
+- Admin publishing: the admin creates new pages as drafts by default and marks draft, scheduled, expired and invalid-schedule pages in the page list.
+- Admin preview links: the admin links to the preview from the page list and the page form when a secret is configured.
+- Admin page form: title fields on top, publishing and visibility in a sidebar, content segments grouped by the selected layout (shown by layout name, without file extension; changing the layout re-renders the segment editors server-side without saving; segments not defined by the layout are marked as not rendered), a sticky save bar, and a parent-path combobox that is read-only when editing an existing page.
+
+### Changed
+- Admin config key `plugins.admin.credentials` is now `plugins.admin.users`, matching the `users` routes and permissions. `UserService::credential()` is now `UserService::user()`; `DataSchemaService::saveCredential()` is now `savePasswordHash()`. Existing site configs must rename the key.
+
+## [3.4.0] - 2026-12-05
+
+### Added
+- Plugin templates in the `plugin` Twig namespace can be overridden by the active theme. Place overrides under `themes/<theme>/plugins/...`, mirroring the `@plugin/...` path (for example `themes/mytheme/plugins/contact/templates/form.twig` overrides `@plugin/contact/templates/form.twig`). The lookup order is active theme, `themeParent`, then the default plugin directory.
+- Page publishing workflow: pages can be drafts (`status: draft`) or published (the default when `status` is missing), with optional `publish_at`/`unpublish_at` windows evaluated in `pages.timezone`. Invalid timestamps fail closed, so the page stays unpublished; a page is only public when all its ancestors are public at the same time, and `hidden` remains a navigation-only flag.
+- Signed preview URLs for non-public pages: appending `?preview=<token>` renders a draft, scheduled or expired page without cache and with `no-store`, `noindex` and `no-referrer` headers. Tokens are derived from `pages.preview.secret` with a lifetime of `pages.preview.ttl` seconds (default 3600) and are site-wide while valid; no token is valid without a secret. The `preview-url` console command prints such a URL.
+
+### Changed
+- Data repositories load and parse data files lazily and cache the parsed result per request; page lists now parse only front matter instead of full page segments. **Breaking:** `FlatFilePagePersistence::findAll()` no longer returns a `segments` key (use `findById()` for segments), and `YamlDataRepository::scanDir()` was removed.
+- Page file scans, the filtered page list, page tree data and site data are memoized per request, and the search cache is tokenized per page (file mtime) instead of by the newest page globally, so editing one page no longer invalidates all search results. The website template config now enables the Twig cache in production.
+- The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
+
+### Deprecated
+- The Twig function `snippet()` is deprecated since 3.3.0 and will be removed in 4.0: use Twig's `include_only()` instead. Both render without the current context. The Twig namespace `snippet` and the Herbie alias `@snippet` are deprecated as well; use `@template` instead.
+
+### Documentation
+- The Twig reference describes the `template` parameter as a Twig template instead of an "aliased path" and uses `@template/...` in defaults and examples. The cheatsheet documents reusable templates with `include_only()` instead of `snippet()`. The website's `site/snippets/` directory is now `site/partials/`.
+
+## [3.3.0] - 2026-11-28
+
+### Added
 - Twig functions `page_url()`, `page_link()`, `file_link()` and `mail_link()` follow the `<object>_<result>` naming scheme. `page_url(route, absolute: true)` replaces `url_abs()`. `page_link()` and `file_link()` accept `absolute: true` for the configured origin; `file_link()` additionally accepts `download: true`, which appends `?download` for media files.
 - Twig functions `css_render()` and `js_render()` output the registered assets and pair with `css_add()` / `js_add()`.
 - Twig function `file_url()` accepts `absolute: true`. `UrlManager::createAbsoluteWebUrl()` creates the absolute URL of a file below the web root.
@@ -17,28 +51,14 @@ All notable changes to this project will be documented in this file.
 - The integration suite renders all Twig examples from the documentation and checks that their string literals use single quotes; examples that cannot run in the test site are marked with `~~~twig no-test`.
 - The integration suite checks the Twig reference data against the functions, filters and tests registered in the test site.
 - The integration suite checks the syntax of PHP, YAML, JSON and Bash examples in the documentation; `no-test` now applies to any code fence.
-- Plugins can declare page fields for the admin plugin with `pageFields` in their `config.php`. The admin plugin merges the fields of all enabled plugins; entries in `plugins.admin.fields` still take precedence. The search plugin contributes `no_search` this way.
-- Admin profile page: logged-in users can change their first name, last name, avatar, language and password. The user name and role stay read-only; the changes are stored in `site/config/main.php`.
-- Admin data: JSON data files (`.json`) can be created, listed and edited like YAML files; configured records are saved back in the file's own format (pretty-printed JSON), and empty files created for orphan schemas use the configured data repository adapter's format.
-- Page publishing workflow: front matter `status` (`draft` or `published`; a missing value means published), `publish_at` and `unpublish_at`. The timestamps are evaluated in `pages.timezone` (default: the PHP default timezone) and invalid values fail closed, so the page stays unpublished. A page is only public when all its ancestors are public at the same time. The admin creates new pages as drafts by default and marks draft, scheduled, expired and invalid-schedule pages in the page list.
-- Signed preview URLs for non-public pages: appending `?preview=<token>` makes a draft, scheduled or expired page render (without cache, with `no-store`, `noindex` and `no-referrer` headers). Tokens are created from `pages.preview.secret` with a lifetime of `pages.preview.ttl` seconds (default 3600) and are site-wide while valid; without a secret no preview token is valid. The `preview-url` console command prints such a URL, and the admin links to the preview from the page list and the page form when a secret is configured.
-- Admin page form: title fields on top, publishing and visibility in a sidebar, content segments grouped by the selected layout (shown by layout name, without file extension; changing the layout re-renders the segment editors server-side without saving; segments not defined by the layout are marked as not rendered), a sticky save bar, and a parent-path combobox that is read-only when editing an existing page.
-
-### Changed
-- Admin config key `plugins.admin.credentials` is now `plugins.admin.users`, matching the `users` routes and permissions. `UserService::credential()` is now `UserService::user()`; `DataSchemaService::saveCredential()` is now `savePasswordHash()`. Existing site configs must rename the key.
-- Data repositories load and parse data files lazily and cache the parsed result per request; page lists now parse only front matter instead of full page segments. **Breaking:** `FlatFilePagePersistence::findAll()` no longer returns a `segments` key (use `findById()` for segments), and `YamlDataRepository::scanDir()` was removed.
-- Page file scans, the filtered page list, page tree data and site data are memoized per request, and the search cache is tokenized per page (file mtime) instead of by the newest page globally, so editing one page no longer invalidates all search results. The website template config now enables the Twig cache in production.
-- The built-in output templates moved from `templates/snippets/` to `templates/`. The Twig functions `image()`, `file_link()`, `link_file()`, `link_download()`, `mail_link()`, `link_mail()`, `menu_breadcrumb()`, `menu_list()` and `menu_pager()` default to `@template/...`, and `herbie_info()` uses `@template/herbie_info.twig`. The Twig namespace `snippet` and the Herbie alias `@snippet` still point to `templates/` as deprecated aliases; `@template` is now also a Herbie alias.
 
 ### Deprecated
 - The Twig functions `url_rel()`, `url_abs()`, `link_page()`, `link_file()`, `link_download()` and `link_mail()` are deprecated since 3.3.0 and will be removed in 4.0. They still behave as before. `link_download()` keeps adding `/media/` itself; replace it with `file_link('/media/x.pdf', 'Label', download: true)`. `image()`, `file_url()` and `imagine()` keep their names.
 - The Twig functions `css_out()` and `js_out()` are deprecated since 3.3.0 and will be removed in 4.0: use `css_render()` and `js_render()`. They still behave as before.
-- The Twig function `snippet()` is deprecated since 3.3.0 and will be removed in 4.0: use Twig's `include_only()` instead. Both render without the current context. The Twig namespace `snippet` and the Herbie alias `@snippet` are deprecated as well; use `@template` instead.
 - Contact plugin: `contact()` is deprecated since 3.3.0 and will be removed in 4.0: use `contact_form()`. The `csrf_token()` Twig function is deprecated as well and will be removed in 4.0; `contact_form()` passes the token to its template as the `csrf_token` variable.
 
 ### Documentation
 - Updated the Twig function reference, the images-and-files, cheatsheet, Markdown and special-pages guides to the new function names. The Imagine plugin keeps `imagine()` and `|imagine`.
-- The Twig reference describes the `template` parameter as a Twig template instead of an "aliased path" and uses `@template/...` in defaults and examples. The cheatsheet documents reusable templates with `include_only()` instead of `snippet()`. The website's `site/snippets/` directory is now `site/partials/`.
 - Updated the Contact README, the contact page and the plugin templates to the new function names.
 - Corrected required parameters and defaults in the Twig function reference data. The reference tables now label required parameters as `[required]` and show empty defaults as `''`. String defaults and code examples consistently use single quotes.
 

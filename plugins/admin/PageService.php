@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin;
 
-use herbie\ClockInterface;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
+use Psr\Clock\ClockInterface;
 
 final class PageService
 {

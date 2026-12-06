@@ -291,7 +291,7 @@ final class PageRendererMiddlewareTest extends Unit
     public function testPreviewTokenAllowsDraftAndSetsHeaders(): void
     {
         $page = new Page(['layout' => '', 'status' => 'draft'], ['default' => 'preview']);
-        $clock = new class (new DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \herbie\ClockInterface {
+        $clock = new class (new DateTimeImmutable('2026-06-01T12:00:00+00:00')) implements \Psr\Clock\ClockInterface {
             public function __construct(private DateTimeImmutable $now) {}
             public function now(): DateTimeImmutable
             {
@@ -316,7 +316,7 @@ final class PageRendererMiddlewareTest extends Unit
 
     private function createPageVisibility(string $now, string $secret = ''): PageVisibility
     {
-        $clock = new class (new DateTimeImmutable($now)) implements \herbie\ClockInterface {
+        $clock = new class (new DateTimeImmutable($now)) implements \Psr\Clock\ClockInterface {
             public function __construct(private DateTimeImmutable $now) {}
             public function now(): DateTimeImmutable
             {

@@ -6,13 +6,13 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use DateTimeImmutable;
-use herbie\ClockInterface;
 use herbie\Page;
 use herbie\PageList;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
 use herbie\plugins\admin\PageService;
+use Psr\Clock\ClockInterface;
 
 /**
  * @coversDefaultClass \herbie\plugins\admin\PageService
