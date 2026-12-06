@@ -92,6 +92,51 @@ final class PageVisibilityTest extends Unit
         $this->assertFalse($visibility->isPagePublic($this->page($pages, 'b')));
     }
 
+    public function testExplicitPageListTakesPrecedenceOverRepository(): void
+    {
+        $repositoryPages = $this->createList([
+            ['route' => 'folder'],
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+        ]);
+        $visibility = $this->createVisibility($repositoryPages);
+        $explicitPages = $this->createList([
+            ['route' => 'folder', 'status' => 'draft'],
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+        ]);
+
+        $this->assertFalse($visibility->isPagePublic($this->page($explicitPages, 'folder/child'), $explicitPages));
+    }
+
+    public function testExplicitRequestTakesPrecedenceInPreviewCheck(): void
+    {
+        $pages = $this->createList([['route' => 'public']]);
+        $visibility = $this->createVisibility($pages);
+        $request = (new ServerRequest())->withQueryParams([
+            'preview' => $this->previewToken->create(3600),
+        ]);
+
+        $this->assertTrue($visibility->isPreview($request));
+        $this->assertFalse($visibility->isPreview());
+    }
+
+    public function testSelfReferencingAncestorIsNotPublic(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'a', 'parent_route' => 'b'],
+            ['route' => 'b', 'parent_route' => 'b'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'a')));
+
+        $loopPages = $this->createList([
+            ['route' => 'loop', 'parent_route' => 'loop'],
+        ]);
+        $loopVisibility = $this->createVisibility($loopPages);
+
+        $this->assertFalse($loopVisibility->isPagePublic($this->page($loopPages, 'loop')));
+    }
+
     public function testFilterHidesUnpublishedPagesForPublicRequests(): void
     {
         $pages = $this->createList([

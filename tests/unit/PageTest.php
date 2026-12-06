@@ -590,21 +590,26 @@ final class PageTest extends Unit
 
     public function testSetDate(): void
     {
+        $previousTimezone = date_default_timezone_get();
         date_default_timezone_set('Europe/Zurich');
 
-        $page = new Page();
+        try {
+            $page = new Page();
 
-        $page->setDate('');
-        $this->assertSame('', $page->getDate());
+            $page->setDate('');
+            $this->assertSame('', $page->getDate());
 
-        $page->setDate(0);
-        $this->assertSame('1970-01-01T01:00:00+01:00', $page->getDate());
+            $page->setDate(0);
+            $this->assertSame('1970-01-01T01:00:00+01:00', $page->getDate());
 
-        $page->setDate(time());
-        $this->assertSame(date_format('c'), $page->getDate());
+            $page->setDate(time());
+            $this->assertSame(date_format('c'), $page->getDate());
 
-        $page->setDate('2013-12-24');
-        $this->assertSame('2013-12-24T00:00:00+01:00', $page->getDate());
+            $page->setDate('2013-12-24');
+            $this->assertSame('2013-12-24T00:00:00+01:00', $page->getDate());
+        } finally {
+            date_default_timezone_set($previousTimezone);
+        }
     }
 
     public function testToArray2()
