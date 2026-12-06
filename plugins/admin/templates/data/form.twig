@@ -13,6 +13,11 @@
                         trail: [{label: admin_t('navData'), url: urls.data_index}],
                     }) }}
                 </div>
+                {% if name != '' and fields is not empty %}
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-outline-secondary admin-button" href="{{ urls.data_edit }}?name={{ name|url_encode }}&mode=records">{{ admin_icon('data') }} {{ admin_t('editPerRecord') }}</a>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>

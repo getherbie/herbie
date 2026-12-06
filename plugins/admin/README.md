@@ -333,7 +333,10 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   files stay editable as raw YAML or JSON text. Files are normalized on save
   in their own format (`Yaml::dump()` or pretty-printed JSON). Empty files
   created for orphan schemas use the configured data repository adapter's
-  format (JSON by default).
+  format (JSON by default). Configured record lists can also be edited one
+  record at a time (add, edit and delete per record) instead of in a single
+  whole-file form; the mode can be switched per file in the UI
+  (`mode=records` / `mode=all` links in both views).
 - **Media**: browse folders, create folders, upload with extension and size
   whitelist (optionally replacing existing files), rename files and folders
   in place, cut, copy and paste files and folders, preview images in a

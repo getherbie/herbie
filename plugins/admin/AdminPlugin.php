@@ -2562,6 +2562,9 @@ final class AdminPlugin extends AbstractPlugin
             'new' => $this->dataNew($request),
             'edit' => $this->dataForm($request, (string)($this->query($request)['name'] ?? '')),
             'delete' => $this->dataDelete($request),
+            'record_new' => $this->dataRecordNew($request),
+            'record_edit' => $this->dataRecordEdit($request),
+            'record_delete' => $this->dataRecordDelete($request),
             default => $this->error($this->translate('notFound'), 404),
         };
     }
@@ -2781,6 +2784,10 @@ final class AdminPlugin extends AbstractPlugin
             if (!is_array($parsed) || !array_is_list($parsed)) {
                 return $this->error($this->translate('notRecordList'), 400);
             }
+            $mode = (string)($this->query($request)['mode'] ?? '');
+            if ($mode === 'records') {
+                return $this->render('data/records.twig', $this->dataRecordListContext($name, $parsed, $configured));
+            }
             $records = $this->recordsFromYaml($parsed, $configured);
             if ($records === []) {
                 $records = [$this->fields->emptyValues($configured)];
@@ -2813,6 +2820,214 @@ final class AdminPlugin extends AbstractPlugin
         }
         $this->session->flash('success', $this->translate('dataSaved'));
         return $this->redirect('data/index');
+    }
+
+    private function dataRecordNew(ServerRequestInterface $request): ResponseInterface
+    {
+        $name = (string)($this->query($request)['name'] ?? $this->body($request)['name'] ?? '');
+        if ($request->getMethod() === 'GET') {
+            $list = $this->dataList($name);
+            if ($list instanceof ResponseInterface) {
+                return $list;
+            }
+            return $this->render('data/record_form.twig', $this->dataRecordContext(
+                $name,
+                $this->fields->emptyValues($list['configured']),
+                $list['fields'],
+                $list['configured'],
+                null,
+                $this->url('data/record_new'),
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        return $this->saveDataRecord($request, null);
+    }
+
+    private function dataRecordEdit(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() === 'GET') {
+            $name = (string)($this->query($request)['name'] ?? '');
+            $index = $this->recordIndex($request);
+            $list = $this->dataList($name);
+            if ($list instanceof ResponseInterface) {
+                return $list;
+            }
+            $rawRecord = $index !== null ? ($list['records'][$index] ?? null) : null;
+            if (!is_array($rawRecord)) {
+                return $this->error($this->translate('notFound'), 404);
+            }
+            $record = $this->fields->displayValues(
+                $list['configured'],
+                array_replace($this->fields->emptyValues($list['configured']), $rawRecord),
+            );
+            return $this->render('data/record_form.twig', $this->dataRecordContext(
+                $name,
+                $record,
+                $list['fields'],
+                $list['configured'],
+                $index,
+                $this->url('data/record_edit'),
+            ));
+        }
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        return $this->saveDataRecord($request, $this->recordIndex($request));
+    }
+
+    private function dataRecordDelete(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $name = is_string($body['name'] ?? null) ? $body['name'] : '';
+        $index = $this->recordIndex($request);
+        $list = $this->dataList($name);
+        if ($list instanceof ResponseInterface) {
+            return $list;
+        }
+        if ($index === null || !array_key_exists($index, $list['records'])) {
+            return $this->error($this->translate('notFound'), 404);
+        }
+        $records = $list['records'];
+        array_splice($records, $index, 1);
+        try {
+            $this->data->writeRecords($name, array_values($records));
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('recordDeleted'));
+        return $this->redirect('data/edit', ['name' => $name, 'mode' => 'records']);
+    }
+
+    private function saveDataRecord(ServerRequestInterface $request, ?int $index): ResponseInterface
+    {
+        $body = $this->body($request);
+        $name = is_string($body['name'] ?? null) ? $body['name'] : '';
+        $list = $this->dataList($name);
+        if ($list instanceof ResponseInterface) {
+            return $list;
+        }
+        if ($index !== null && !array_key_exists($index, $list['records'])) {
+            return $this->error($this->translate('notFound'), 404);
+        }
+        $posted = is_array($body['records'] ?? null) ? $body['records'] : [];
+        $postedRecord = is_array($posted[0] ?? null) ? $posted[0] : [];
+        $records = $list['records'];
+        try {
+            $validated = $this->postedRecords([$postedRecord], $list['configured'], $list['fields']);
+            $value = $validated[0] ?? [];
+            if ($index === null) {
+                $records[] = $value;
+            } else {
+                $records[$index] = $value;
+            }
+            $this->data->writeRecords($name, $records);
+        } catch (Throwable $e) {
+            $rawRecord = $index !== null ? ($records[$index] ?? null) : null;
+            $record = is_array($rawRecord)
+                ? $this->fields->displayValues(
+                    $list['configured'],
+                    array_replace($this->fields->emptyValues($list['configured']), $rawRecord),
+                )
+                : $this->fields->emptyValues($list['configured']);
+            return $this->render('data/record_form.twig', $this->dataRecordContext(
+                $name,
+                $record,
+                $list['fields'],
+                $list['configured'],
+                $index,
+                $index === null ? $this->url('data/record_new') : $this->url('data/record_edit'),
+                $this->fieldErrors($e),
+            ), 400);
+        }
+        $this->session->flash('success', $this->translate('dataSaved'));
+        return $this->redirect('data/edit', ['name' => $name, 'mode' => 'records']);
+    }
+
+    private function recordIndex(ServerRequestInterface $request): ?int
+    {
+        $raw = $this->body($request)['index'] ?? $this->query($request)['index'] ?? null;
+        if (is_int($raw)) {
+            return $raw >= 0 ? $raw : null;
+        }
+        return is_string($raw) && ctype_digit($raw) ? (int)$raw : null;
+    }
+
+    /**
+     * @return array{records: array<int, mixed>, configured: array<string, mixed>, fields: array<string, mixed>}|ResponseInterface
+     */
+    private function dataList(string $name): array|ResponseInterface
+    {
+        $configured = $this->fields->dataFields($name);
+        $fields = $this->localizeFields($this->fields->withItems($configured, $this->imageFiles()));
+        $content = $this->data->read($name);
+        if ($content === null) {
+            return $this->error($this->translate('dataNotFound'), 404);
+        }
+        if ($fields === []) {
+            return $this->error($this->translate('notRecordList'), 400);
+        }
+        try {
+            $parsed = $this->data->parse($name, $content);
+        } catch (Throwable) {
+            $key = str_ends_with(strtolower($name), '.json') ? 'invalidJson' : 'invalidYaml';
+            return $this->error($this->translate($key), 400);
+        }
+        if (!is_array($parsed) || !array_is_list($parsed)) {
+            return $this->error($this->translate('notRecordList'), 400);
+        }
+        return ['records' => $parsed, 'configured' => $configured, 'fields' => $fields];
+    }
+
+    /**
+     * @param array<int, mixed> $parsed
+     * @param array<string, array<string, mixed>> $configured
+     * @return array<string, mixed>
+     */
+    private function dataRecordListContext(string $name, array $parsed, array $configured): array
+    {
+        $empty = $this->fields->emptyValues($configured);
+        $records = [];
+        foreach ($parsed as $index => $record) {
+            if (!is_array($record)) {
+                continue;
+            }
+            $display = $this->fields->displayValues($configured, array_replace($empty, $record));
+            $label = '#' . ($index + 1);
+            foreach ($display as $value) {
+                if (is_scalar($value) && trim((string)$value) !== '') {
+                    $label = (string)$value;
+                    break;
+                }
+            }
+            $records[] = ['index' => $index, 'label' => $label];
+        }
+        return ['name' => $name, 'records' => $records];
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, array<string, mixed>> $fields
+     * @param array<string, array<string, mixed>> $configured
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function dataRecordContext(string $name, array $record, array $fields, array $configured, ?int $index, string $action, array $errors = []): array
+    {
+        return [
+            'name' => $name,
+            'record' => $record,
+            'fields' => $fields,
+            'configured' => $configured,
+            'fieldGroups' => $this->groupLabels(),
+            'errors' => $errors,
+            'action' => $action,
+            'index' => $index,
+        ];
     }
 
     /**
@@ -3186,7 +3401,7 @@ final class AdminPlugin extends AbstractPlugin
     private function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

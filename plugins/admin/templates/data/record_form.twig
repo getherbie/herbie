@@ -1,0 +1,39 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+{% import '@plugin/admin/templates/_fields.twig' as form %}
+
+{% block title %}{{ name }} – {{ admin_t('navData') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: name,
+                        trail: [
+                            {label: admin_t('navData'), url: urls.data_index},
+                            {label: name, url: urls.data_edit ~ '?name=' ~ (name|url_encode)},
+                        ],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ action }}" class="admin-form">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <input type="hidden" name="name" value="{{ name }}">
+        {% if index is not null %}
+            <input type="hidden" name="index" value="{{ index }}">
+        {% endif %}
+
+        {{ form.record(fields, record, 0, fieldGroups, errors) }}
+
+        <div class="admin-actions mt-4">
+            <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_edit }}?name={{ name|url_encode }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+        </div>
+    </form>
+{% endblock %}

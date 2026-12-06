@@ -882,6 +882,74 @@ final class AdminCest
         Assert::assertSame([['name' => 'gamma'], ['name' => 'delta']], $records[1]['params'] ?? null);
     }
 
+    public function testDataRecordLevelEditing(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        file_put_contents($this->dataPath, "---\n- title: First\n- title: Second\n");
+
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('input[name="records[0][title]"]');
+        $I->see('Pro Eintrag bearbeiten');
+
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA . '&mode=records');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('First');
+        $I->see('Second');
+        $I->see('Alle Einträge bearbeiten');
+        $I->dontSeeElement('input[name="records[0][title]"]');
+
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA . '&mode=all');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('input[name="records[0][title]"]');
+        $I->see('Pro Eintrag bearbeiten');
+
+        $I->amOnPage('/index.php/admin/data/record_edit?name=' . self::DATA . '&index=1');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="records[0][title]"]', 'Second');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'name' => self::DATA,
+            'index' => '1',
+            'records[0][title]' => 'Changed',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde gespeichert.', '.alert-success');
+        $records = Yaml::parse((string)file_get_contents($this->dataPath));
+        Assert::assertSame('First', $records[0]['title'] ?? null);
+        Assert::assertSame('Changed', $records[1]['title'] ?? null);
+
+        $I->amOnPage('/index.php/admin/data/record_new?name=' . self::DATA);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'name' => self::DATA,
+            'records[0][title]' => 'Third',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $records = Yaml::parse((string)file_get_contents($this->dataPath));
+        Assert::assertCount(3, $records);
+        Assert::assertSame('Third', $records[2]['title'] ?? null);
+
+        $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA . '&mode=records');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm(
+            '//form[contains(concat(" ", normalize-space(@class), " "), " admin-delete ") and ./input[@name="index" and @value="0"]]',
+            [
+                '_csrf' => $token,
+                'name' => self::DATA,
+                'index' => '0',
+            ],
+        );
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Eintrag wurde gelöscht.', '.alert-success');
+        $records = Yaml::parse((string)file_get_contents($this->dataPath));
+        Assert::assertSame(['Changed', 'Third'], array_column($records, 'title'));
+    }
+
     public function testMediaFolderUploadDelete(AcceptanceTester $I): void
     {
         /** @var Web $I */

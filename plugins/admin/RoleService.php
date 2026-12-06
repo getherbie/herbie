@@ -79,6 +79,9 @@ final class RoleService
             'create_empty' => 'data.schema.create',
             'edit' => 'data.record.update',
             'delete' => 'data.record.delete',
+            'record_new' => 'data.record.create',
+            'record_edit' => 'data.record.update',
+            'record_delete' => 'data.record.delete',
         ],
         'media' => [
             'index' => 'media.view',

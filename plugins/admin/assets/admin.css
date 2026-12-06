@@ -287,6 +287,12 @@ html.admin-html span.avatar {
 .admin-files-table th:nth-child(5),
 .admin-files-table td:nth-child(5) { width: 28%; }
 
+.admin-records-table th:nth-child(1),
+.admin-records-table td:nth-child(1) { width: 3.5rem; }
+
+.admin-records-table th:nth-child(3),
+.admin-records-table td:nth-child(3) { width: 14rem; }
+
 .admin-table td:nth-child(2),
 .admin-table td:nth-child(3) {
     overflow: hidden;

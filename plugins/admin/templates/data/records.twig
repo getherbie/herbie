@@ -1,0 +1,65 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ name }} – {{ admin_t('navData') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: name,
+                        trail: [{label: admin_t('navData'), url: urls.data_index}],
+                    }) }}
+                </div>
+                <div class="col-auto ms-auto d-flex gap-2">
+                    <a class="btn btn-outline-secondary admin-button" href="{{ urls.data_edit }}?name={{ name|url_encode }}&mode=all">{{ admin_icon('edit') }} {{ admin_t('editAllRecords') }}</a>
+                    {% if admin_can('data.record.create') %}
+                    <a class="btn btn-primary admin-button" href="{{ urls.data_record_new }}?name={{ name|url_encode }}">{{ admin_icon('plus') }} {{ admin_t('addEntry') }}</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if records %}
+        <div class="card">
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-records-table">
+                    <thead>
+                    <tr>
+                        <th scope="col" class="w-1">#</th>
+                        <th scope="col"></th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in records %}
+                        <tr>
+                            <td>{{ row.index + 1 }}</td>
+                            <td>{{ row.label }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_record_edit }}?name={{ name|url_encode }}&index={{ row.index }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <form method="post" action="{{ urls.data_record_delete }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="name" value="{{ name }}">
+                                        <input type="hidden" name="index" value="{{ row.index }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="empty">
+            <p class="empty-title">{{ admin_t('noFiles') }}</p>
+        </div>
+    {% endif %}
+{% endblock %}
