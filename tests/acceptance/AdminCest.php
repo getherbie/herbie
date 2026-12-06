@@ -927,6 +927,161 @@ final class AdminCest
         Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
     }
 
+    public function testMediaRename(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media');
+        $I->submitForm('form.admin-folder', ['name' => self::FOLDER]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertDirectoryExists($this->mediaDir . '/' . self::FOLDER);
+
+        $I->amOnPage('/index.php/admin/media?dir=' . self::FOLDER);
+        $I->attachFile('input[name="files[]"]', self::UPLOAD);
+        $I->submitForm('form.admin-upload', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $uploaded = $this->mediaDir . '/' . self::FOLDER . '/' . self::UPLOAD;
+        Assert::assertFileExists($uploaded);
+
+        $movedFile = self::FOLDER . '/admin-upload-renamed.txt';
+        $I->seeElement('a[href*="/index.php/admin/media/rename?dir=' . self::FOLDER . '&name=' . self::UPLOAD . '"]');
+        $I->seeElement('a[data-admin-rename-path="' . self::FOLDER . '/' . self::UPLOAD . '"]');
+        $I->seeElement('#admin-media-rename-modal[hidden]');
+        $I->amOnPage('/index.php/admin/media/rename?dir=' . self::FOLDER . '&name=' . self::UPLOAD);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-rename', [
+            '_csrf' => $token,
+            'dir' => self::FOLDER,
+            'name' => self::UPLOAD,
+            'newName' => 'admin-upload-renamed.txt',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei oder Ordner wurde umbenannt.', '.alert-success');
+        Assert::assertFileDoesNotExist($uploaded);
+        Assert::assertFileExists($this->mediaDir . '/' . $movedFile);
+
+        $movedFolder = self::FOLDER . '-renamed';
+        $I->amOnPage('/index.php/admin/media/rename?name=' . self::FOLDER);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-rename', [
+            '_csrf' => $token,
+            'name' => self::FOLDER,
+            'newName' => $movedFolder,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei oder Ordner wurde umbenannt.', '.alert-success');
+        Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
+        Assert::assertFileExists($this->mediaDir . '/' . $movedFolder . '/admin-upload-renamed.txt');
+
+        $I->amOnPage('/index.php/admin/media?dir=' . $movedFolder);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm('admin-upload-renamed.txt'), [
+            '_csrf' => $token,
+            'dir' => $movedFolder,
+            'name' => 'admin-upload-renamed.txt',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->amOnPage('/index.php/admin/media');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm($movedFolder), [
+            '_csrf' => $token,
+            'name' => $movedFolder,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . $movedFolder);
+    }
+
+    public function testMediaClipboardPaste(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media');
+        $I->submitForm('form.admin-folder', ['name' => self::FOLDER]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $I->amOnPage('/index.php/admin/media?dir=' . self::FOLDER);
+        $I->attachFile('input[name="files[]"]', self::UPLOAD);
+        $I->submitForm('form.admin-upload', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $uploaded = $this->mediaDir . '/' . self::FOLDER . '/' . self::UPLOAD;
+        Assert::assertFileExists($uploaded);
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->clipboardForm('cut', self::UPLOAD), [
+            '_csrf' => $token,
+            'dir' => self::FOLDER,
+            'name' => self::UPLOAD,
+            'mode' => 'cut',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Zwischenablage', '.admin-clipboard-bar');
+        $I->see('Datei:', '.admin-clipboard-bar');
+        $I->see('Ausschneiden', '.admin-clipboard-bar .badge');
+        Assert::assertFileExists($uploaded);
+
+        $pasted = 'admin-upload-pasted.txt';
+        $I->amOnPage('/index.php/admin/media');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-paste', [
+            '_csrf' => $token,
+            'dir' => '',
+            'targetName' => $pasted,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei oder Ordner wurde verschoben.', '.alert-success');
+        $I->dontSeeElement('form.admin-paste');
+        Assert::assertFileDoesNotExist($uploaded);
+        Assert::assertFileExists($this->mediaDir . '/' . $pasted);
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->clipboardForm('copy', $pasted), [
+            '_csrf' => $token,
+            'name' => $pasted,
+            'mode' => 'copy',
+        ]);
+        $I->amOnPage('/index.php/admin/media?dir=' . self::FOLDER);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-paste', [
+            '_csrf' => $token,
+            'dir' => self::FOLDER,
+            'targetName' => $pasted,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei oder Ordner wurde kopiert.', '.alert-success');
+        Assert::assertFileExists($this->mediaDir . '/' . $pasted);
+        Assert::assertFileExists($this->mediaDir . '/' . self::FOLDER . '/' . $pasted);
+        $I->seeElement('form.admin-paste');
+
+        $I->click('.admin-clipboard-bar button[name="mode"]');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->dontSeeElement('form.admin-paste');
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm($pasted), [
+            '_csrf' => $token,
+            'dir' => self::FOLDER,
+            'name' => $pasted,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $I->amOnPage('/index.php/admin/media');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm($pasted), [
+            '_csrf' => $token,
+            'name' => $pasted,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm($this->deleteForm(self::FOLDER), [
+            '_csrf' => $token,
+            'name' => self::FOLDER,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
+        Assert::assertFileDoesNotExist($this->mediaDir . '/' . $pasted);
+    }
+
     public function testMediaImagePreviewsForAllFormats(AcceptanceTester $I): void
     {
         /** @var Web $I */
@@ -2075,6 +2230,13 @@ final class AdminCest
     {
         return '//form[contains(concat(" ", normalize-space(@class), " "), " admin-delete ")'
             . ' and ./input[@name="' . $field . '" and @value="' . $name . '"]]';
+    }
+
+    private function clipboardForm(string $mode, string $name): string
+    {
+        return '//form[contains(concat(" ", normalize-space(@class), " "), " admin-clipboard-action ")'
+            . ' and ./input[@name="mode" and @value="' . $mode . '"]'
+            . ' and ./input[@name="name" and @value="' . $name . '"]]';
     }
 
     private function restoreConfig(): void

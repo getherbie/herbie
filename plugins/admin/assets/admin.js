@@ -240,8 +240,17 @@
     }
 
     document.querySelectorAll('.admin-modal').forEach(function (modal) {
+        let downTarget = null;
+        modal.addEventListener('mousedown', function (event) {
+            downTarget = event.target;
+        });
         modal.addEventListener('click', function (event) {
-            if (event.target === modal || event.target.closest('[data-admin-modal-close]')) {
+            // Only a genuine backdrop click closes the modal. A drag that
+            // starts inside the dialog (e.g. selecting text in an input) and
+            // ends on the backdrop reports the backdrop as the click target.
+            const backdropClick = event.target === modal && downTarget === modal;
+            downTarget = null;
+            if (backdropClick || event.target.closest('[data-admin-modal-close]')) {
                 closeModal(modal);
             }
         });
@@ -290,6 +299,44 @@
             save.href = download;
         }
         openModal(modal, trigger);
+    });
+
+    document.addEventListener('click', function (event) {
+        const trigger = event.target.closest('[data-admin-rename-path]');
+        if (!trigger) return;
+        // Keep modified clicks and middle clicks working like normal links
+        // (they open the standalone rename page as the no-JS fallback).
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const modal = document.querySelector('#admin-media-rename-modal');
+        if (!modal) return;
+        event.preventDefault();
+        const path = trigger.getAttribute('data-admin-rename-path') || '';
+        const name = trigger.getAttribute('data-admin-rename-name') || '';
+        const dirInput = modal.querySelector('[data-admin-rename-dir]');
+        if (dirInput) {
+            dirInput.value = trigger.getAttribute('data-admin-rename-dir') || '';
+        }
+        const nameInput = modal.querySelector('[data-admin-rename-name]');
+        if (nameInput) {
+            nameInput.value = name;
+        }
+        const current = modal.querySelector('[data-admin-rename-current]');
+        if (current) {
+            current.textContent = path;
+        }
+        const label = modal.querySelector('[data-admin-rename-label]');
+        if (label) {
+            label.textContent = trigger.getAttribute('data-admin-rename-label') || label.textContent;
+        }
+        const target = modal.querySelector('[data-admin-rename-target]');
+        if (target) {
+            target.value = name;
+        }
+        openModal(modal, trigger);
+        if (target) {
+            target.focus();
+            target.select();
+        }
     });
 
     function copyToClipboard(text) {

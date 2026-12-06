@@ -157,6 +157,9 @@ final class AdminPlugin extends AbstractPlugin
         'Only empty folders can be deleted.' => 'folderNotEmpty',
         'Folder could not be deleted.' => 'folderDeleteFailed',
         'Media file could not be deleted.' => 'mediaDeleteFailed',
+        'Media item could not be moved.' => 'mediaMoveFailed',
+        'Media item could not be copied.' => 'mediaCopyFailed',
+        'Media clipboard is empty.' => 'mediaClipboardEmpty',
         'The upload failed.' => 'uploadFailed',
         'The file is too large.' => 'fileTooLarge',
         'This file extension is not allowed.' => 'extensionNotAllowed',
@@ -633,15 +636,19 @@ final class AdminPlugin extends AbstractPlugin
             'back' => '<path d="M15 5l-7 7 7 7"/>',
             'move' => '<path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/>',
             'folder' => '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/>',
+            'cut' => '<path d="M3 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.6 8.6l10.4 10.4"/><path d="M8.6 15.4l10.4 -10.4"/>',
+            'copy-file' => '<path d="M15 3v4a1 1 0 0 0 1 1h4"/><path d="M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2"/><path d="M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2"/>',
             'upload' => '<path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/>',
             'download' => '<path d="M12 4v12m0 0l5-5m-5 5l-5-5M4 20h16"/>',
             'copy' => '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+            'paste' => '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2"/>',
             'cache' => '<path d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6"/>',
             'code' => '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
             'reformat' => '<path d="M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2"/>',
             'logout' => '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
             'login' => '<path d="M14 4h5v16h-5M10 8L6 12l4 4M6 12h10"/>',
-            // The 'folder' icon above and the file icons from here on ('file', 'filetype-*') are from Tabler Icons
+            // The 'folder', 'cut', 'copy-file' and 'paste' icons above and the file
+            // icons from here on ('file', 'filetype-*') are from Tabler Icons
             // (https://tabler.io/icons): MIT License, Copyright (c) 2020-2026 Paweł Kuna.
             // Source: https://github.com/tabler/tabler-icons (icons/outline).
             'file' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/>',
@@ -2917,7 +2924,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function mediaAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
-        if ($action !== 'index') {
+        if ($action !== 'index' && !($action === 'rename' && $request->getMethod() === 'GET')) {
             if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
                 return $this->error($this->translate('invalidCsrf'), 403);
             }
@@ -2926,7 +2933,10 @@ final class AdminPlugin extends AbstractPlugin
         try {
             switch ($action) {
                 case 'index':
-                    return $this->render('media/index.twig', ['dir' => $dir] + $this->media->all($dir));
+                    return $this->render('media/index.twig', [
+                        'dir' => $dir,
+                        'clipboard' => $this->session->mediaClipboard(),
+                    ] + $this->media->all($dir));
                 case 'folder':
                     $this->media->createFolder($dir, (string)($this->body($request)['name'] ?? ''));
                     $this->session->flash('success', $this->translate('folderCreated'));
@@ -2938,6 +2948,59 @@ final class AdminPlugin extends AbstractPlugin
                 case 'delete':
                     $this->media->delete($dir, (string)($this->body($request)['name'] ?? ''));
                     $this->session->flash('success', $this->translate('mediaDeleted'));
+                    return $this->redirect('media/index', ['dir' => $dir]);
+                case 'rename':
+                    if ($request->getMethod() === 'GET') {
+                        $name = (string)($this->query($request)['name'] ?? '');
+                        $listing = $this->media->all($dir);
+                        $isDir = in_array($name, $listing['dirs'], true);
+                        $exists = $isDir;
+                        foreach ($listing['files'] as $listedFile) {
+                            $exists = $exists || $listedFile['name'] === $name;
+                        }
+                        if ($name === '' || !$exists) {
+                            return $this->error($this->translate('notFound'), 404);
+                        }
+                        $actionUrl = $this->url('media/rename');
+                        return $this->render('media/rename.twig', [
+                            'dir' => $dir,
+                            'name' => $name,
+                            'isDir' => $isDir,
+                            'action' => $actionUrl,
+                        ]);
+                    }
+                    $this->media->rename(
+                        $dir,
+                        (string)($this->body($request)['name'] ?? ''),
+                        (string)($this->body($request)['newName'] ?? ''),
+                    );
+                    $this->session->flash('success', $this->translate('mediaRenamed'));
+                    return $this->redirect('media/index', ['dir' => $dir]);
+                case 'clipboard':
+                    $mode = (string)($this->body($request)['mode'] ?? '');
+                    if ($mode === 'cut' || $mode === 'copy') {
+                        $clipName = (string)($this->body($request)['name'] ?? '');
+                        $isDir = in_array($clipName, $this->media->all($dir)['dirs'], true);
+                        $this->session->setMediaClipboard($dir, $clipName, $mode, $isDir);
+                    } else {
+                        $this->session->clearMediaClipboard();
+                    }
+                    return $this->redirect('media/index', ['dir' => $dir]);
+                case 'paste':
+                    $clipboard = $this->session->mediaClipboard();
+                    if ($clipboard === null) {
+                        throw new \InvalidArgumentException('Media clipboard is empty.');
+                    }
+                    $targetName = (string)($this->body($request)['targetName'] ?? $clipboard['name']);
+                    if ($clipboard['mode'] === 'cut') {
+                        $target = ($dir === '' ? '' : $dir . '/') . $targetName;
+                        $this->media->move($clipboard['dir'], $clipboard['name'], $target);
+                        $this->session->clearMediaClipboard();
+                        $this->session->flash('success', $this->translate('mediaMoved'));
+                    } else {
+                        $this->media->copy($clipboard['dir'], $clipboard['name'], $dir, $targetName);
+                        $this->session->flash('success', $this->translate('mediaCopied'));
+                    }
                     return $this->redirect('media/index', ['dir' => $dir]);
                 default:
                     return $this->error($this->translate('notFound'), 404);
@@ -3071,7 +3134,7 @@ final class AdminPlugin extends AbstractPlugin
     private function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

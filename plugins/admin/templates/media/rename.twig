@@ -1,0 +1,45 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('rename') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: admin_t('rename'),
+                        trail: [
+                            {label: admin_t('navMedia'), url: dir ? urls.media_index ~ '?dir=' ~ (dir|url_encode) : urls.media_index},
+                        ],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ action }}" class="admin-form admin-rename">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <input type="hidden" name="dir" value="{{ dir }}">
+        <input type="hidden" name="name" value="{{ name }}">
+
+        <div class="card">
+            <div class="card-body">
+                <div class="mb-3">
+                    <span class="text-muted">{{ admin_t('fileName') }}:</span>
+                    <code>{{ dir ? dir ~ '/' : '' }}{{ name }}</code>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="admin-rename-name">{{ isDir ? admin_t('folderName') : admin_t('fileName') }}</label>
+                    <input class="form-control" id="admin-rename-name" type="text" name="newName" value="{{ name }}" required>
+                </div>
+            </div>
+            <div class="card-footer admin-actions">
+                <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('edit') }} {{ admin_t('rename') }}</button>
+                <a class="btn btn-outline-secondary admin-icon-label" href="{{ dir ? urls.media_index ~ '?dir=' ~ (dir|url_encode) : urls.media_index }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            </div>
+        </div>
+    </form>
+{% endblock %}

@@ -162,10 +162,12 @@ active plugins, cache sizes and writable paths). It links to nine areas:
 - **Data** lists YAML and JSON files from `@site/data`. Configured files are
   edited as lists of typed records with add/remove controls; other files use a
   raw YAML or JSON textarea. Files are normalized on save in their own format.
-- **Media** browses `@media`, creates folders, uploads files, shows cached image
-  thumbnails with a lightbox preview and file-type-specific icons for other
-  files, opens and downloads files, copies public media URLs and deletes files
-  or empty folders. Extensions and file size are configurable.
+- **Media** browses `@media`, creates folders, uploads files, renames files
+  and folders in place, cuts, copies and pastes files and folders, shows
+  cached image thumbnails with a lightbox preview and file-type-specific
+  icons for other files, opens and downloads files, copies public media
+  URLs and deletes files or empty folders. Extensions and file size are
+  configurable.
 - **Tools** clears the system cache, Twig cache, image cache or published web
   assets individually or all at once, reformats one or all YAML files, and shows
   system information.

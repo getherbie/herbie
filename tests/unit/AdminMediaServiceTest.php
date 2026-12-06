@@ -153,6 +153,188 @@ final class AdminMediaServiceTest extends Unit
     }
 
     /**
+     * @covers ::move
+     */
+    public function testMoveRenamesFileWithinDirectory(): void
+    {
+        $this->assertSame('renamed.txt', $this->service->move('', 'note.txt', 'renamed.txt'));
+        $this->assertFileDoesNotExist($this->dir . '/note.txt');
+        $this->assertFileExists($this->dir . '/renamed.txt');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveFileToAnotherDirectory(): void
+    {
+        $this->assertSame('pics/moved.txt', $this->service->move('', 'note.txt', 'pics/moved.txt'));
+        $this->assertFileDoesNotExist($this->dir . '/note.txt');
+        $this->assertFileExists($this->dir . '/pics/moved.txt');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveRenamesFolder(): void
+    {
+        $this->assertSame('photos', $this->service->move('', 'pics', 'photos'));
+        $this->assertDirectoryDoesNotExist($this->dir . '/pics');
+        $this->assertFileExists($this->dir . '/photos/pic.png');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveFolderToAnotherDirectory(): void
+    {
+        mkdir($this->dir . '/archive', 0755);
+        $this->assertSame('archive/photos', $this->service->move('', 'pics', 'archive/photos'));
+        $this->assertDirectoryDoesNotExist($this->dir . '/pics');
+        $this->assertFileExists($this->dir . '/archive/photos/pic.png');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveRejectsExistingTarget(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('This name is already in use.');
+        $this->service->move('', 'note.txt', 'pics/pic.png');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveRejectsFolderIntoItself(): void
+    {
+        mkdir($this->dir . '/pics/inner', 0755);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid directory path.');
+        $this->service->move('', 'pics', 'pics/inner/pics');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveRejectsDisallowedExtension(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('This file extension is not allowed.');
+        $this->service->move('', 'note.txt', 'note.php');
+    }
+
+    /**
+     * Files whose extension is not on the upload whitelist (e.g. JSON) can
+     * still be renamed or moved as long as the extension does not change.
+     *
+     * @covers ::move
+     */
+    public function testMoveAllowsUnlistedExtensionWhenUnchanged(): void
+    {
+        file_put_contents($this->dir . '/data.json', '{}');
+
+        $this->assertSame('pics/data.json', $this->service->move('', 'data.json', 'pics/data.json'));
+
+        $this->assertFileDoesNotExist($this->dir . '/data.json');
+        $this->assertFileExists($this->dir . '/pics/data.json');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveRejectsTraversalTarget(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->move('', 'note.txt', '../outside.txt');
+    }
+
+    /**
+     * @covers ::rename
+     */
+    public function testRenameFileWithinDirectory(): void
+    {
+        $this->assertSame('renamed.txt', $this->service->rename('', 'note.txt', 'renamed.txt'));
+        $this->assertFileDoesNotExist($this->dir . '/note.txt');
+        $this->assertFileExists($this->dir . '/renamed.txt');
+    }
+
+    /**
+     * @covers ::rename
+     */
+    public function testRenameFolderWithinDirectory(): void
+    {
+        $this->assertSame('photos', $this->service->rename('', 'pics', 'photos'));
+        $this->assertDirectoryDoesNotExist($this->dir . '/pics');
+        $this->assertFileExists($this->dir . '/photos/pic.png');
+    }
+
+    /**
+     * @covers ::rename
+     */
+    public function testRenameRejectsPathWithDirectory(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->rename('', 'note.txt', 'pics/renamed.txt');
+    }
+
+    /**
+     * @covers ::copy
+     */
+    public function testCopyFileToAnotherDirectoryWithNewName(): void
+    {
+        $this->assertSame('pics/copied.txt', $this->service->copy('', 'note.txt', 'pics', 'copied.txt'));
+        $this->assertFileExists($this->dir . '/note.txt');
+        $this->assertFileExists($this->dir . '/pics/copied.txt');
+    }
+
+    /**
+     * @covers ::copy
+     */
+    public function testCopyFolderRecursively(): void
+    {
+        mkdir($this->dir . '/pics/inner', 0755);
+        file_put_contents($this->dir . '/pics/inner/nested.txt', 'nested');
+
+        $this->assertSame('photos', $this->service->copy('', 'pics', '', 'photos'));
+
+        $this->assertFileExists($this->dir . '/pics/pic.png');
+        $this->assertFileExists($this->dir . '/photos/pic.png');
+        $this->assertFileExists($this->dir . '/photos/inner/nested.txt');
+    }
+
+    /**
+     * @covers ::copy
+     */
+    public function testCopyRejectsExistingTarget(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('This name is already in use.');
+        $this->service->copy('', 'note.txt', 'pics', 'pic.png');
+    }
+
+    /**
+     * @covers ::copy
+     */
+    public function testCopyRejectsNewDisallowedExtension(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('This file extension is not allowed.');
+        $this->service->copy('', 'note.txt', 'pics', 'note.php');
+    }
+
+    /**
+     * @covers ::copy
+     */
+    public function testCopyRejectsFolderIntoItself(): void
+    {
+        mkdir($this->dir . '/pics/inner', 0755);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid directory path.');
+        $this->service->copy('', 'pics', 'pics/inner', 'pics');
+    }
+
+    /**
      * @covers ::upload
      */
     public function testUploadMovesAllowedFile(): void

@@ -1060,6 +1060,30 @@ html.admin-html[data-bs-theme='dark'] {
     margin-left: auto;
 }
 
+.admin-clipboard-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+}
+
+.admin-paste-name {
+    width: 14rem;
+}
+
+.admin-clipboard-badge {
+    border: 1px solid var(--ab-accent-border);
+    background-color: var(--ab-accent-top);
+    color: var(--ab-accent-color);
+}
+
+.admin-clipboard-bar .admin-clipboard-text .admin-icon {
+    width: 1.25em;
+    height: 1.25em;
+    vertical-align: -0.25em;
+}
+
 .admin-media-toolbar form .btn {
     flex: none;
 }

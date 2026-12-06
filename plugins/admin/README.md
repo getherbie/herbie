@@ -334,7 +334,8 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   created for orphan schemas use the configured data repository adapter's
   format (JSON by default).
 - **Media**: browse folders, create folders, upload with extension and size
-  whitelist, preview images in a lightbox, open and download files, copy public
+  whitelist, rename files and folders in place, cut, copy and paste files and
+  folders, preview images in a lightbox, open and download files, copy public
   media URLs, delete files and empty folders. Non-image files show file-type
   specific icons. Image thumbnails are generated server-side into the image
   cache when `imagine/imagine` is installed; otherwise the original image is

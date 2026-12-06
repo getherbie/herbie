@@ -85,6 +85,9 @@ final class RoleService
             'folder' => 'media.create',
             'upload' => 'media.upload',
             'delete' => 'media.delete',
+            'rename' => 'media.move',
+            'clipboard' => 'media.move',
+            'paste' => 'media.move',
         ],
         'tools' => [
             'index' => 'tools.view',

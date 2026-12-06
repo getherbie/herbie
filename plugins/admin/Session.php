@@ -267,6 +267,39 @@ final class Session
         ));
     }
 
+    /** @return array{dir: string, name: string, mode: string, isDir: bool}|null */
+    public function mediaClipboard(): ?array
+    {
+        $this->start();
+        $clipboard = $_SESSION['mediaClipboard'] ?? null;
+        if (
+            !is_array($clipboard)
+            || !is_string($clipboard['dir'] ?? null)
+            || !is_string($clipboard['name'] ?? null)
+            || !in_array($clipboard['mode'] ?? null, ['cut', 'copy'], true)
+        ) {
+            return null;
+        }
+        return [
+            'dir' => $clipboard['dir'],
+            'name' => $clipboard['name'],
+            'mode' => $clipboard['mode'],
+            'isDir' => is_bool($clipboard['isDir'] ?? null) && $clipboard['isDir'],
+        ];
+    }
+
+    public function setMediaClipboard(string $dir, string $name, string $mode, bool $isDir = false): void
+    {
+        $this->start();
+        $_SESSION['mediaClipboard'] = ['dir' => $dir, 'name' => $name, 'mode' => $mode, 'isDir' => $isDir];
+    }
+
+    public function clearMediaClipboard(): void
+    {
+        $this->start();
+        unset($_SESSION['mediaClipboard']);
+    }
+
     private function verify(string $stored, string $given): bool
     {
         return password_verify($given, $stored);

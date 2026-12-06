@@ -176,6 +176,158 @@ final class MediaService
         clearstatcache(true, $path);
     }
 
+    /**
+     * Renames or moves a file or folder to a new media-relative target path
+     * (for example "pics/neu.jpg"). The target folder must already exist.
+     * Returns the normalized target path.
+     */
+    public function move(string $dir, string $name, string $target): string
+    {
+        $source = $this->directory($dir) . '/' . $this->fileName($name);
+        $isDir = is_dir($source);
+        if (!$isDir && !is_file($source)) {
+            throw new InvalidArgumentException('Invalid file name.');
+        }
+
+        $target = trim(str_replace('\\', '/', trim($target)), '/');
+        if ($target === '') {
+            throw new InvalidArgumentException('Invalid directory path.');
+        }
+        $parts = explode('/', $target);
+        $targetName = (string)array_pop($parts);
+        $targetDir = implode('/', $parts);
+
+        if ($isDir) {
+            if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $targetName) !== 1) {
+                throw new InvalidArgumentException('Invalid folder name.');
+            }
+        } else {
+            $this->fileName($targetName);
+            if (str_starts_with($targetName, '.')) {
+                throw new InvalidArgumentException('Invalid file name.');
+            }
+            $extension = strtolower(pathinfo($targetName, PATHINFO_EXTENSION));
+            $sourceExtension = strtolower(pathinfo($source, PATHINFO_EXTENSION));
+            // Renaming or moving a file without changing its extension is always
+            // allowed; the upload whitelist only applies to a new extension.
+            if ($extension !== $sourceExtension && !in_array($extension, $this->extensions, true)) {
+                throw new InvalidArgumentException('This file extension is not allowed.');
+            }
+        }
+
+        $destination = $this->directory($targetDir) . '/' . $targetName;
+        if ($isDir && ($destination === $source || str_starts_with($destination, $source . '/'))) {
+            throw new InvalidArgumentException('Invalid directory path.');
+        }
+        if (file_exists($destination) || is_link($destination)) {
+            throw new InvalidArgumentException('This name is already in use.');
+        }
+        if (!@rename($source, $destination)) {
+            throw new RuntimeException('Media item could not be moved.');
+        }
+        clearstatcache(true, $source);
+        clearstatcache(true, $destination);
+        return $targetDir === '' ? $targetName : $targetDir . '/' . $targetName;
+    }
+
+    /**
+     * Renames a file or folder within its directory. Returns the new name.
+     */
+    public function rename(string $dir, string $name, string $newName): string
+    {
+        $newName = trim(str_replace('\\', '/', trim($newName)), '/');
+        if ($newName === '' || str_contains($newName, '/')) {
+            throw new InvalidArgumentException('Invalid file name.');
+        }
+        $prefix = trim(str_replace('\\', '/', trim($dir)), '/');
+        $this->move($dir, $name, ($prefix === '' ? '' : $prefix . '/') . $newName);
+        return $newName;
+    }
+
+    /**
+     * Copies a file or folder (recursively) to a new name in an existing
+     * target directory. Returns the normalized target path.
+     */
+    public function copy(string $dir, string $name, string $targetDir, string $targetName): string
+    {
+        $source = $this->directory($dir) . '/' . $this->fileName($name);
+        $isDir = is_dir($source);
+        if (!$isDir && !is_file($source)) {
+            throw new InvalidArgumentException('Invalid file name.');
+        }
+        if ($isDir) {
+            if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $targetName) !== 1) {
+                throw new InvalidArgumentException('Invalid folder name.');
+            }
+        } else {
+            $this->fileName($targetName);
+            if (str_starts_with($targetName, '.')) {
+                throw new InvalidArgumentException('Invalid file name.');
+            }
+            $extension = strtolower(pathinfo($targetName, PATHINFO_EXTENSION));
+            $sourceExtension = strtolower(pathinfo($source, PATHINFO_EXTENSION));
+            if ($extension !== $sourceExtension && !in_array($extension, $this->extensions, true)) {
+                throw new InvalidArgumentException('This file extension is not allowed.');
+            }
+        }
+        $targetDir = trim(str_replace('\\', '/', trim($targetDir)), '/');
+        $destination = $this->directory($targetDir) . '/' . $targetName;
+        if ($isDir && ($destination === $source || str_starts_with($destination, $source . '/'))) {
+            throw new InvalidArgumentException('Invalid directory path.');
+        }
+        if (file_exists($destination) || is_link($destination)) {
+            throw new InvalidArgumentException('This name is already in use.');
+        }
+        $copied = $isDir
+            ? @mkdir($destination, 0755, true) && $this->copyDirectory($source, $destination)
+            : @copy($source, $destination);
+        if (!$copied) {
+            if ($isDir && is_dir($destination)) {
+                $this->removeDirectory($destination);
+            }
+            throw new RuntimeException('Media item could not be copied.');
+        }
+        clearstatcache(true, $destination);
+        return $targetDir === '' ? $targetName : $targetDir . '/' . $targetName;
+    }
+
+    private function copyDirectory(string $source, string $destination): bool
+    {
+        foreach (scandir($source) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $from = $source . '/' . $entry;
+            $to = $destination . '/' . $entry;
+            if (is_link($from)) {
+                continue;
+            }
+            $copied = is_dir($from)
+                ? (@mkdir($to, 0755, true) && $this->copyDirectory($from, $to))
+                : @copy($from, $to);
+            if (!$copied) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        foreach (scandir($dir) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $entry;
+            if (is_dir($path) && !is_link($path)) {
+                $this->removeDirectory($path);
+            } else {
+                @unlink($path);
+            }
+        }
+        @rmdir($dir);
+    }
+
     public function upload(string $dir, UploadedFileInterface $file): void
     {
         if ($file->getError() !== UPLOAD_ERR_OK) {
