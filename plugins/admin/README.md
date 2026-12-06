@@ -336,10 +336,10 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
 - **Media**: browse folders, create folders, upload with extension and size
   whitelist, rename files and folders in place, cut, copy and paste files and
   folders, preview images in a lightbox, open and download files, copy public
-  media URLs, delete files and empty folders. Non-image files show file-type
-  specific icons. Image thumbnails are generated server-side into the image
-  cache when `imagine/imagine` is installed; otherwise the original image is
-  used.
+  media URLs, delete files and folders including their contents. Non-image
+  files show file-type specific icons. Image thumbnails are generated
+  server-side into the image cache when `imagine/imagine` is installed;
+  otherwise the original image is used.
 - **Tools**: clear the system cache, Twig cache, image cache or published web
   assets individually or all at once, reformat a single YAML file or all YAML
   files at once, and inspect paths and PHP version.

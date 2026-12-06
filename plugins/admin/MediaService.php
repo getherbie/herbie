@@ -160,17 +160,14 @@ final class MediaService
     public function delete(string $dir, string $name): void
     {
         $path = $this->directory($dir) . '/' . $this->fileName($name);
-        if (is_dir($path)) {
-            $entries = array_diff(scandir($path) ?: [], ['.', '..']);
-            if ($entries !== []) {
-                throw new InvalidArgumentException('Only empty folders can be deleted.');
-            }
-            if (!@rmdir($path)) {
+        if (is_dir($path) && !is_link($path)) {
+            if (!$this->removeDirectory($path)) {
                 throw new RuntimeException('Folder could not be deleted.');
             }
+            clearstatcache(true, $path);
             return;
         }
-        if (!is_file($path) || !@unlink($path)) {
+        if ((!is_file($path) && !is_link($path)) || !@unlink($path)) {
             throw new InvalidArgumentException('Media file could not be deleted.');
         }
         clearstatcache(true, $path);
@@ -312,20 +309,21 @@ final class MediaService
         return true;
     }
 
-    private function removeDirectory(string $dir): void
+    private function removeDirectory(string $dir): bool
     {
+        $removed = true;
         foreach (scandir($dir) ?: [] as $entry) {
             if ($entry === '.' || $entry === '..') {
                 continue;
             }
             $path = $dir . '/' . $entry;
             if (is_dir($path) && !is_link($path)) {
-                $this->removeDirectory($path);
+                $removed = $this->removeDirectory($path) && $removed;
             } else {
-                @unlink($path);
+                $removed = @unlink($path) && $removed;
             }
         }
-        @rmdir($dir);
+        return @rmdir($dir) && $removed;
     }
 
     public function upload(string $dir, UploadedFileInterface $file): void

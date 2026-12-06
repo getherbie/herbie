@@ -927,6 +927,32 @@ final class AdminCest
         Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
     }
 
+    public function testMediaDeleteFolderRecursively(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media');
+        $I->submitForm('form.admin-folder', ['name' => self::FOLDER]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertDirectoryExists($this->mediaDir . '/' . self::FOLDER);
+
+        $I->amOnPage('/index.php/admin/media?dir=' . self::FOLDER);
+        $I->attachFile('input[name="files[]"]', self::UPLOAD);
+        $I->submitForm('form.admin-upload', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($this->mediaDir . '/' . self::FOLDER . '/' . self::UPLOAD);
+
+        $I->amOnPage('/index.php/admin/media');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm(self::FOLDER), [
+            '_csrf' => $token,
+            'name' => self::FOLDER,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datei oder Ordner wurde gelöscht.', '.alert-success');
+        Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
+    }
+
     public function testMediaRename(AcceptanceTester $I): void
     {
         /** @var Web $I */

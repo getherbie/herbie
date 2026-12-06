@@ -154,7 +154,6 @@ final class AdminPlugin extends AbstractPlugin
         'Invalid folder name.' => 'invalidFolderName',
         'This name is already in use.' => 'nameInUse',
         'Folder could not be created.' => 'folderCreateFailed',
-        'Only empty folders can be deleted.' => 'folderNotEmpty',
         'Folder could not be deleted.' => 'folderDeleteFailed',
         'Media file could not be deleted.' => 'mediaDeleteFailed',
         'Media item could not be moved.' => 'mediaMoveFailed',

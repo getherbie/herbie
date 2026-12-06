@@ -137,10 +137,35 @@ final class AdminMediaServiceTest extends Unit
     /**
      * @covers ::delete
      */
-    public function testDeleteRejectsNonEmptyFolder(): void
+    public function testDeleteRemovesNonEmptyFolderRecursively(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        mkdir($this->dir . '/pics/inner', 0755);
+        file_put_contents($this->dir . '/pics/inner/nested.txt', 'nested');
+
         $this->service->delete('', 'pics');
+
+        $this->assertDirectoryDoesNotExist($this->dir . '/pics');
+    }
+
+    /**
+     * @covers ::delete
+     */
+    public function testDeleteRemovesSymlinkToFolderWithoutFollowingIt(): void
+    {
+        $outside = $this->dir . '-outside';
+        mkdir($outside, 0755);
+        file_put_contents($outside . '/keep.txt', 'keep');
+        symlink($outside, $this->dir . '/linkdir');
+
+        try {
+            $this->service->delete('', 'linkdir');
+
+            $this->assertDirectoryDoesNotExist($this->dir . '/linkdir');
+            $this->assertFileExists($outside . '/keep.txt');
+        } finally {
+            @unlink($outside . '/keep.txt');
+            @rmdir($outside);
+        }
     }
 
     /**

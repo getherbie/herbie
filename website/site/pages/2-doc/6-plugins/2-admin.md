@@ -166,8 +166,8 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   and folders in place, cuts, copies and pastes files and folders, shows
   cached image thumbnails with a lightbox preview and file-type-specific
   icons for other files, opens and downloads files, copies public media
-  URLs and deletes files or empty folders. Extensions and file size are
-  configurable.
+  URLs and deletes files and folders including their contents. Extensions and
+  file size are configurable.
 - **Tools** clears the system cache, Twig cache, image cache or published web
   assets individually or all at once, reformats one or all YAML files, and shows
   system information.
