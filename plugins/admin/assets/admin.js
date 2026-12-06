@@ -339,6 +339,88 @@
         }
     });
 
+    document.addEventListener('click', function (event) {
+        const openButton = event.target.closest('[data-admin-media-picker-open]');
+        if (openButton) {
+            const modal = document.querySelector(openButton.getAttribute('data-admin-modal-open'));
+            const field = modal ? document.getElementById(modal.getAttribute('data-admin-media-picker-target')) : null;
+            const current = field?.querySelector('[data-admin-media-picker-value]')?.value || '';
+            modal?.querySelectorAll('[data-admin-media-picker-option]').forEach(function (option) {
+                const selected = option.getAttribute('data-value') === current;
+                option.classList.toggle('is-selected', selected);
+                option.setAttribute('aria-current', selected ? 'true' : 'false');
+            });
+            const search = modal?.querySelector('[data-admin-media-picker-search]');
+            if (search) {
+                search.focus();
+            }
+            return;
+        }
+
+        const removeButton = event.target.closest('[data-admin-media-picker-remove]');
+        if (removeButton) {
+            const field = removeButton.closest('[data-admin-media-picker]');
+            const input = field?.querySelector('[data-admin-media-picker-value]');
+            if (input) {
+                input.value = '';
+            }
+            const nameElement = field?.querySelector('[data-admin-media-picker-name]');
+            if (nameElement) {
+                nameElement.textContent = field.getAttribute('data-admin-media-picker-empty-label') || '';
+            }
+            const preview = field?.querySelector('[data-admin-media-picker-preview]');
+            const emptyTemplate = field?.querySelector('[data-admin-media-picker-empty]');
+            if (preview && emptyTemplate) {
+                preview.replaceChildren(emptyTemplate.content.cloneNode(true));
+            }
+            removeButton.hidden = true;
+            return;
+        }
+
+        const option = event.target.closest('[data-admin-media-picker-option]');
+        if (!option) return;
+        const modal = option.closest('.admin-modal');
+        const field = modal ? document.getElementById(modal.getAttribute('data-admin-media-picker-target')) : null;
+        if (!field || !modal) return;
+        const value = option.getAttribute('data-value') || '';
+        const label = option.getAttribute('data-label') || '';
+        const input = field.querySelector('[data-admin-media-picker-value]');
+        if (input) {
+            input.value = value;
+        }
+        const nameElement = field.querySelector('[data-admin-media-picker-name]');
+        if (nameElement) {
+            nameElement.textContent = label;
+        }
+        const preview = field.querySelector('[data-admin-media-picker-preview]');
+        if (preview) {
+            preview.replaceChildren();
+            const thumb = option.getAttribute('data-thumb') || '';
+            if (thumb) {
+                const image = document.createElement('img');
+                image.className = 'img-thumbnail admin-preview';
+                image.src = thumb;
+                image.alt = label;
+                image.height = 100;
+                preview.appendChild(image);
+            }
+        }
+        const mediaRemoveButton = field.querySelector('[data-admin-media-picker-remove]');
+        if (mediaRemoveButton) {
+            mediaRemoveButton.hidden = value === '';
+        }
+        closeModal(modal);
+    });
+
+    document.addEventListener('input', function (event) {
+        const search = event.target.closest('[data-admin-media-picker-search]');
+        if (!search) return;
+        const query = search.value.toLowerCase();
+        search.closest('.admin-modal')?.querySelectorAll('[data-admin-media-picker-option]').forEach(function (option) {
+            option.hidden = !(option.getAttribute('data-label') || '').toLowerCase().includes(query);
+        });
+    });
+
     function copyToClipboard(text) {
         if (navigator.clipboard && window.isSecureContext) {
             return navigator.clipboard.writeText(text);

@@ -198,7 +198,7 @@ resolution accepts both forms. An empty segment key is
 the default segment; segments found in a page but not in the layout remain
 editable and are marked as not in the layout (not rendered by it). The `label` field type shows a read-only value, `yaml` accepts any
 YAML value and `mediaimage` offers all images found in `@media` and its
-folders with a preview.
+folders in a thumbnail picker with a preview.
 The managed overviews for **Page fields**, **Layouts**, **Types** and
 **Content types** show the effective entries: plugin defaults from
 `plugins/admin/config.php` merged with the site entries in
