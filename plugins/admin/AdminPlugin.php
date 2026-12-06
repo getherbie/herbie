@@ -2549,14 +2549,7 @@ final class AdminPlugin extends AbstractPlugin
     /** @return array<int, string> */
     private function imageFiles(): array
     {
-        $files = [];
-        foreach ($this->media->all()['files'] as $file) {
-            $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($extension, ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'], true)) {
-                $files[] = $file['name'];
-            }
-        }
-        return $files;
+        return $this->media->imageFiles();
     }
 
     private function dataAction(ServerRequestInterface $request, string $action): ResponseInterface

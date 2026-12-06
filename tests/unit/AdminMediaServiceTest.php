@@ -72,6 +72,34 @@ final class AdminMediaServiceTest extends Unit
     }
 
     /**
+     * @covers ::imageFiles
+     */
+    public function testImageFilesIncludesImagesFromSubfolders(): void
+    {
+        mkdir($this->dir . '/pics/inner', 0755);
+        mkdir($this->dir . '/_private', 0755);
+        file_put_contents($this->dir . '/logo.svg', 'svg');
+        file_put_contents($this->dir . '/pics/inner/deep.avif', 'avif');
+        file_put_contents($this->dir . '/pics/notes.txt', 'text');
+        file_put_contents($this->dir . '/_private/hidden.png', 'hidden');
+
+        $this->assertSame(
+            ['logo.svg', 'pics/inner/deep.avif', 'pics/pic.png'],
+            $this->service->imageFiles(),
+        );
+    }
+
+    /**
+     * @covers ::imageFiles
+     */
+    public function testImageFilesSkipsSymlinkedFolders(): void
+    {
+        symlink($this->dir, $this->dir . '/pics/loop');
+
+        $this->assertSame(['pics/pic.png'], $this->service->imageFiles());
+    }
+
+    /**
      * @covers ::all
      */
     public function testAllRejectsTraversal(): void

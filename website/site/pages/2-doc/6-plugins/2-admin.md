@@ -83,9 +83,9 @@ Page and data forms are schema-driven. `plugins/admin/config.php` holds
 generic defaults and the core front matter fields; `site/config/main.php` adds
 site-specific fields, concrete layout names/segments, page type options and
 record schemas for data files. A plugin field can stay generic while the site
-supplies its options: `pagelayout` uses the configured `layouts`, `pagetype` uses
-`types`, `mediaimage` uses `@media`, and any field can override the defaults
-with `items`. Field types are
+supplies its options: `pagelayout` uses the configured `layouts`, `pagetype`
+uses `types`, `mediaimage` uses all images in `@media` including its
+folders, and any field can override the defaults with `items`. Field types are
 `text`, `textarea`, `date`, `checkbox`, `checkboxlist`, `radiolist`,
 `dropdownlist`, `multitext`, `matrix`, `yaml`, `label`, `pagelayout`,
 `pagetype`, `contenttype`, `pageformat` and `mediaimage`. The `date` type uses the native date picker and

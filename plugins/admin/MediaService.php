@@ -109,6 +109,38 @@ final class MediaService
         }
     }
 
+    /**
+     * Returns the media-relative paths of all image files in all folders,
+     * sorted by path.
+     *
+     * @return array<int, string>
+     */
+    public function imageFiles(): array
+    {
+        $images = [];
+        $this->collectImageFiles('', $images);
+        sort($images);
+        return $images;
+    }
+
+    /** @param array<int, string> $images */
+    private function collectImageFiles(string $dir, array &$images): void
+    {
+        $listing = $this->all($dir);
+        foreach ($listing['dirs'] as $subdir) {
+            if (is_link($this->directory($dir) . '/' . $subdir)) {
+                continue;
+            }
+            $this->collectImageFiles($dir === '' ? $subdir : $dir . '/' . $subdir, $images);
+        }
+        foreach ($listing['files'] as $file) {
+            $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+            if (in_array($extension, ['avif', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'], true)) {
+                $images[] = $dir === '' ? $file['name'] : $dir . '/' . $file['name'];
+            }
+        }
+    }
+
     /** @return array{files: int, folders: int} */
     public function counts(): array
     {
