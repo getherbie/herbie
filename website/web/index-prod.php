@@ -2,26 +2,13 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/vendor/autoload.php';
-
 use herbie\Application;
 use herbie\ApplicationPaths;
-use Laminas\Diactoros\ResponseFactory;
 use Laminas\Diactoros\ServerRequestFactory;
-use Laminas\Diactoros\StreamFactory;
 
-$appPath = dirname(__DIR__);
+require_once dirname(__DIR__) . '/vendor/autoload.php';
 
-// create application paths
-$appPaths = new ApplicationPaths($appPath);
-
-$app = new Application(
-    $appPaths,
+(new Application(
+    applicationPaths: new ApplicationPaths(app: dirname(__DIR__)),
     serverRequest: ServerRequestFactory::fromGlobals(),
-    responseFactory: new ResponseFactory(),
-    serverRequestFactory: new ServerRequestFactory(),
-    streamFactory: new StreamFactory(),
-);
-
-// run application
-$app->run();
+))->run();
