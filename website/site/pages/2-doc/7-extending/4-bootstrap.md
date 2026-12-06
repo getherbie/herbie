@@ -38,6 +38,33 @@ $app->run();
 
 The following examples show how to register each extension point.
 
+## Server request
+
+By default, Herbie creates the server request from the PHP globals using an installed PSR-17 implementation (Diactoros, Guzzle, Nyholm or Slim). This built-in creation is deprecated since 3.5.0 and will be removed in 4.0. Pass your own request to the Application constructor instead, built with the HTTP implementation of your choice:
+
+~~~php
+use Laminas\Diactoros\ServerRequestFactory;
+
+// create the request with your HTTP implementation, e.g. Diactoros:
+$request = ServerRequestFactory::fromGlobals();
+
+// pass it to the Application constructor:
+$app = new Application($appPaths, serverRequest: $request);
+~~~
+
+Pass your own PSR-17 factories instead of Herbie's discovery of an installed implementation. Often a single factory object implements all three interfaces Herbie needs:
+
+~~~php
+$factory = new \Nyholm\Psr7\Factory\Psr17Factory();
+
+$app = new Application(
+    $appPaths,
+    responseFactory: $factory,
+    serverRequestFactory: $factory,
+    streamFactory: $factory,
+);
+~~~
+
 ## Console command
 
 ~~~php

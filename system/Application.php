@@ -11,7 +11,9 @@ use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -53,6 +55,10 @@ final class Application
         ?CacheInterface $cache = null,
         ?LoggerInterface $logger = null,
         ?ClockInterface $clock = null,
+        ?ServerRequestInterface $serverRequest = null,
+        ?ResponseFactoryInterface $responseFactory = null,
+        ?ServerRequestFactoryInterface $serverRequestFactory = null,
+        ?StreamFactoryInterface $streamFactory = null,
     ) {
         #register_shutdown_function(new FatalErrorHandler());
         set_exception_handler(new UncaughtExceptionHandler());
@@ -69,14 +75,14 @@ final class Application
         $this->twigFunctions = [];
         $this->twigTests = [];
 
-        $this->init($cache, $logger, $clock);
+        $this->init($cache, $logger, $clock, $serverRequest, $responseFactory, $serverRequestFactory, $streamFactory);
     }
 
     /**
      * Initialize the application.
      * @throws SystemException
      */
-    private function init(?CacheInterface $cache = null, ?LoggerInterface $logger = null, ?ClockInterface $clock = null): void
+    private function init(?CacheInterface $cache = null, ?LoggerInterface $logger = null, ?ClockInterface $clock = null, ?ServerRequestInterface $serverRequest = null, ?ResponseFactoryInterface $responseFactory = null, ?ServerRequestFactoryInterface $serverRequestFactory = null, ?StreamFactoryInterface $streamFactory = null): void
     {
         $logDir = $this->applicationPaths->getSite('/runtime/log');
 
@@ -86,7 +92,7 @@ final class Application
         ini_set('log_errors', '1');
         ini_set('error_log', sprintf('%s/%s-error.log', $logDir, date_format('Y-m')));
 
-        $this->container = (new ContainerBuilder($this, $cache, $logger, $clock))->build();
+        $this->container = (new ContainerBuilder($this, $cache, $logger, $clock, $serverRequest, $responseFactory, $serverRequestFactory, $streamFactory))->build();
 
         if (!is_dir($logDir)) {
             $this->getLogger()->error(sprintf('Directory "%s" does not exist', $logDir));

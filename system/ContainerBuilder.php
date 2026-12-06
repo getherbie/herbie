@@ -30,7 +30,7 @@ final readonly class ContainerBuilder
     private const string PACKAGE_NYHOLM_PSR7_SERVER = 'nyholm/psr7-server';
     private const string PACKAGE_SLIM_PSR7 = 'slim/psr7';
 
-    public function __construct(private Application $app, private ?CacheInterface $cache = null, private ?LoggerInterface $logger = null, private ?ClockInterface $clock = null) {}
+    public function __construct(private Application $app, private ?CacheInterface $cache = null, private ?LoggerInterface $logger = null, private ?ClockInterface $clock = null, private ?ServerRequestInterface $serverRequest = null, private ?ResponseFactoryInterface $responseFactory = null, private ?ServerRequestFactoryInterface $serverRequestFactory = null, private ?StreamFactoryInterface $streamFactory = null) {}
 
     public function build(): ContainerInterface
     {
@@ -281,77 +281,92 @@ final readonly class ContainerBuilder
             $c, // needed for DI in plugins
         ));
 
-        $c->set(ResponseFactoryInterface::class, function (): \Laminas\Diactoros\ResponseFactory|\GuzzleHttp\Psr7\HttpFactory|\Nyholm\Psr7\Factory\Psr17Factory|\Slim\Psr7\Factory\ResponseFactory {
-            $package = $this->preferredPsr17Package();
-            if ($package === null) {
-                $this->throwPsr17Exception();
-            }
-            return match ($package) {
-                self::PACKAGE_LAMINAS_DIACTOROS => new \Laminas\Diactoros\ResponseFactory(),
-                self::PACKAGE_GUZZLE_HTTP_PSR7 => new \GuzzleHttp\Psr7\HttpFactory(),
-                self::PACKAGE_NYHOLM_PSR7 => new \Nyholm\Psr7\Factory\Psr17Factory(),
-                self::PACKAGE_SLIM_PSR7 => new \Slim\Psr7\Factory\ResponseFactory(),
-                default => throw new \RuntimeException('Unsupported PSR-17 package'),
-            };
-        });
-
-        $c->set(ServerRequestFactoryInterface::class, function (): \Laminas\Diactoros\ServerRequestFactory|\GuzzleHttp\Psr7\HttpFactory|\Nyholm\Psr7\Factory\Psr17Factory|\Slim\Psr7\Factory\ServerRequestFactory {
-            $package = $this->preferredPsr17Package();
-            if ($package === null) {
-                $this->throwPsr17Exception();
-            }
-            return match ($package) {
-                self::PACKAGE_LAMINAS_DIACTOROS => new \Laminas\Diactoros\ServerRequestFactory(),
-                self::PACKAGE_GUZZLE_HTTP_PSR7 => new \GuzzleHttp\Psr7\HttpFactory(),
-                self::PACKAGE_NYHOLM_PSR7 => new \Nyholm\Psr7\Factory\Psr17Factory(),
-                self::PACKAGE_SLIM_PSR7 => new \Slim\Psr7\Factory\ServerRequestFactory(),
-                default => throw new \RuntimeException('Unsupported PSR-17 package'),
-            };
-        });
-
-        $c->set(ServerRequestInterface::class, function (ContainerInterface $c) {
-            $package = $this->preferredPsr17Package();
-            if ($package === null) {
-                $this->throwPsr17Exception();
-            }
-            if ($package === self::PACKAGE_LAMINAS_DIACTOROS) {
-                return \Laminas\Diactoros\ServerRequestFactory::fromGlobals();
-            }
-            if ($package === self::PACKAGE_GUZZLE_HTTP_PSR7) {
-                return \GuzzleHttp\Psr7\ServerRequest::fromGlobals();
-            }
-            if ($package === self::PACKAGE_NYHOLM_PSR7) {
-                if (!composer_package_installed(self::PACKAGE_NYHOLM_PSR7_SERVER)) {
-                    $message = 'To enable full PSR-17 support, install %s.';
-                    throw new Exception(sprintf($message, self::PACKAGE_NYHOLM_PSR7_SERVER));
+        if ($this->responseFactory) {
+            $c->set(ResponseFactoryInterface::class, $this->responseFactory);
+        } else {
+            $c->set(ResponseFactoryInterface::class, function (): \Laminas\Diactoros\ResponseFactory|\GuzzleHttp\Psr7\HttpFactory|\Nyholm\Psr7\Factory\Psr17Factory|\Slim\Psr7\Factory\ResponseFactory {
+                $package = $this->preferredPsr17Package();
+                if ($package === null) {
+                    $this->throwPsr17Exception();
                 }
-                /** @var \Nyholm\Psr7\Factory\Psr17Factory $serverRequestFactory */
-                $serverRequestFactory = $c->get(ServerRequestFactoryInterface::class);
-                return (new \Nyholm\Psr7Server\ServerRequestCreator(
-                    $serverRequestFactory,
-                    $serverRequestFactory,
-                    $serverRequestFactory,
-                    $serverRequestFactory,
-                ))->fromGlobals();
-            }
-            /** @var \Slim\Psr7\Factory\ServerRequestFactory $serverRequestFactory */
-            $serverRequestFactory = $c->get(ServerRequestFactoryInterface::class);
-            return $serverRequestFactory->createFromGlobals();
-        });
+                return match ($package) {
+                    self::PACKAGE_LAMINAS_DIACTOROS => new \Laminas\Diactoros\ResponseFactory(),
+                    self::PACKAGE_GUZZLE_HTTP_PSR7 => new \GuzzleHttp\Psr7\HttpFactory(),
+                    self::PACKAGE_NYHOLM_PSR7 => new \Nyholm\Psr7\Factory\Psr17Factory(),
+                    self::PACKAGE_SLIM_PSR7 => new \Slim\Psr7\Factory\ResponseFactory(),
+                    default => throw new \RuntimeException('Unsupported PSR-17 package'),
+                };
+            });
+        }
 
-        $c->set(StreamFactoryInterface::class, function (): \Laminas\Diactoros\StreamFactory|\GuzzleHttp\Psr7\HttpFactory|\Nyholm\Psr7\Factory\Psr17Factory|\Slim\Psr7\Factory\StreamFactory {
-            $package = $this->preferredPsr17Package();
-            if ($package === null) {
-                $this->throwPsr17Exception();
-            }
-            return match ($package) {
-                self::PACKAGE_LAMINAS_DIACTOROS => new \Laminas\Diactoros\StreamFactory(),
-                self::PACKAGE_GUZZLE_HTTP_PSR7 => new \GuzzleHttp\Psr7\HttpFactory(),
-                self::PACKAGE_NYHOLM_PSR7 => new \Nyholm\Psr7\Factory\Psr17Factory(),
-                self::PACKAGE_SLIM_PSR7 => new \Slim\Psr7\Factory\StreamFactory(),
-                default => throw new \RuntimeException('Unsupported PSR-17 package'),
-            };
-        });
+        if ($this->serverRequestFactory) {
+            $c->set(ServerRequestFactoryInterface::class, $this->serverRequestFactory);
+        } else {
+            $c->set(ServerRequestFactoryInterface::class, function (): \Laminas\Diactoros\ServerRequestFactory|\GuzzleHttp\Psr7\HttpFactory|\Nyholm\Psr7\Factory\Psr17Factory|\Slim\Psr7\Factory\ServerRequestFactory {
+                $package = $this->preferredPsr17Package();
+                if ($package === null) {
+                    $this->throwPsr17Exception();
+                }
+                return match ($package) {
+                    self::PACKAGE_LAMINAS_DIACTOROS => new \Laminas\Diactoros\ServerRequestFactory(),
+                    self::PACKAGE_GUZZLE_HTTP_PSR7 => new \GuzzleHttp\Psr7\HttpFactory(),
+                    self::PACKAGE_NYHOLM_PSR7 => new \Nyholm\Psr7\Factory\Psr17Factory(),
+                    self::PACKAGE_SLIM_PSR7 => new \Slim\Psr7\Factory\ServerRequestFactory(),
+                    default => throw new \RuntimeException('Unsupported PSR-17 package'),
+                };
+            });
+        }
+
+        if ($this->serverRequest) {
+            $c->set(ServerRequestInterface::class, $this->serverRequest);
+        } else {
+            // @deprecated Since 3.5.0, remove in 4.0: pass a ServerRequestInterface to Application instead.
+            // Package-native factories for globals creation, independent of possibly injected factories.
+            $c->set(ServerRequestInterface::class, function () {
+                $package = $this->preferredPsr17Package();
+                if ($package === null) {
+                    $this->throwPsr17Exception();
+                }
+                if ($package === self::PACKAGE_LAMINAS_DIACTOROS) {
+                    return \Laminas\Diactoros\ServerRequestFactory::fromGlobals();
+                }
+                if ($package === self::PACKAGE_GUZZLE_HTTP_PSR7) {
+                    return \GuzzleHttp\Psr7\ServerRequest::fromGlobals();
+                }
+                if ($package === self::PACKAGE_NYHOLM_PSR7) {
+                    if (!composer_package_installed(self::PACKAGE_NYHOLM_PSR7_SERVER)) {
+                        $message = 'To enable full PSR-17 support, install %s.';
+                        throw new Exception(sprintf($message, self::PACKAGE_NYHOLM_PSR7_SERVER));
+                    }
+                    $factory = new \Nyholm\Psr7\Factory\Psr17Factory();
+                    return (new \Nyholm\Psr7Server\ServerRequestCreator(
+                        $factory,
+                        $factory,
+                        $factory,
+                        $factory,
+                    ))->fromGlobals();
+                }
+                return (new \Slim\Psr7\Factory\ServerRequestFactory())->createFromGlobals();
+            });
+        }
+
+        if ($this->streamFactory) {
+            $c->set(StreamFactoryInterface::class, $this->streamFactory);
+        } else {
+            $c->set(StreamFactoryInterface::class, function (): \Laminas\Diactoros\StreamFactory|\GuzzleHttp\Psr7\HttpFactory|\Nyholm\Psr7\Factory\Psr17Factory|\Slim\Psr7\Factory\StreamFactory {
+                $package = $this->preferredPsr17Package();
+                if ($package === null) {
+                    $this->throwPsr17Exception();
+                }
+                return match ($package) {
+                    self::PACKAGE_LAMINAS_DIACTOROS => new \Laminas\Diactoros\StreamFactory(),
+                    self::PACKAGE_GUZZLE_HTTP_PSR7 => new \GuzzleHttp\Psr7\HttpFactory(),
+                    self::PACKAGE_NYHOLM_PSR7 => new \Nyholm\Psr7\Factory\Psr17Factory(),
+                    self::PACKAGE_SLIM_PSR7 => new \Slim\Psr7\Factory\StreamFactory(),
+                    default => throw new \RuntimeException('Unsupported PSR-17 package'),
+                };
+            });
+        }
 
         $c->set(Site::class, fn(ContainerInterface $c): \herbie\Site => new Site(
             $c->get(Config::class),
