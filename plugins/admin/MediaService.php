@@ -6,12 +6,26 @@ namespace herbie\plugins\admin;
 
 use herbie\Alias;
 use herbie\Config;
+use Imagine\Gd\Imagine;
+use Imagine\Image\Box;
+use Imagine\Image\ImageInterface;
 use InvalidArgumentException;
 use Psr\Http\Message\UploadedFileInterface;
 use RuntimeException;
+use Throwable;
+
+use function herbie\str_trailing_slash;
 
 final class MediaService
 {
+    private const array THUMBNAIL_EXTENSIONS = ['avif', 'gif', 'jpeg', 'jpg', 'png', 'webp'];
+
+    private const int THUMBNAIL_SIZE = 96;
+
+    private const string THUMBNAIL_SUFFIX = '-admin-media-thumb';
+
+    private const string DEFAULT_IMAGE_CACHE_PATH = 'cache/imagine';
+
     private string $root;
 
     /** @var string[] */
@@ -19,8 +33,10 @@ final class MediaService
 
     private int $maxSize;
 
-    public function __construct(Alias $alias, Config $config)
-    {
+    public function __construct(
+        private readonly Alias $alias,
+        private readonly Config $config,
+    ) {
         $root = realpath($alias->get('@media')) ?: $alias->get('@media');
         $this->root = rtrim($root, '/');
         $extensions = [];
@@ -60,6 +76,37 @@ final class MediaService
         sort($dirs);
         usort($files, fn(array $a, array $b): int => strcmp($a['name'], $b['name']));
         return ['dirs' => $dirs, 'files' => $files];
+    }
+
+    /**
+     * Returns the public URL of a generated thumbnail, or an empty string when
+     * no thumbnail can be created (non-image, SVG, missing Imagine or failure).
+     */
+    public function thumbnailUrl(string $path): string
+    {
+        $path = trim(str_replace('\\', '/', $path), '/');
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if (
+            $path === ''
+            || !in_array($extension, self::THUMBNAIL_EXTENSIONS, true)
+            || !class_exists(Imagine::class)
+        ) {
+            return '';
+        }
+
+        try {
+            $source = $this->filePath($path);
+            $cachePath = $this->imageCachePath();
+            $cacheRelative = 'media/' . $this->thumbnailCacheName($path);
+            $cacheFile = $this->alias->get('@web/' . $cachePath) . '/' . $cacheRelative;
+            if (!is_file($cacheFile) || filemtime($cacheFile) < filemtime($source)) {
+                $this->createThumbnail($source, $cacheFile);
+            }
+            return str_trailing_slash($this->config->getAsString('urls.web'))
+                . $this->encodeUrlPath($cachePath . '/' . $cacheRelative);
+        } catch (Throwable) {
+            return '';
+        }
     }
 
     /** @return array{files: int, folders: int} */
@@ -183,5 +230,58 @@ final class MediaService
             throw new InvalidArgumentException('Invalid file name.');
         }
         return $name;
+    }
+
+    private function filePath(string $path): string
+    {
+        $dir = dirname($path);
+        $base = $this->directory($dir === '.' ? '' : $dir);
+        $file = realpath($base . '/' . $this->fileName(basename($path)));
+        if (
+            $file === false
+            || !is_file($file)
+            || !str_starts_with($file, $this->root . '/')
+        ) {
+            throw new InvalidArgumentException('File does not exist or is outside of the media root.');
+        }
+        return $file;
+    }
+
+    private function createThumbnail(string $source, string $target): void
+    {
+        $thumbnail = (new Imagine())
+            ->open($source)
+            ->thumbnail(
+                new Box(self::THUMBNAIL_SIZE, self::THUMBNAIL_SIZE),
+                ImageInterface::THUMBNAIL_OUTBOUND,
+            );
+        $directory = dirname($target);
+        if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+            throw new RuntimeException('Thumbnail cache directory could not be created.');
+        }
+        $thumbnail->save($target, ['png_compression_level' => 9]);
+    }
+
+    private function imageCachePath(): string
+    {
+        return ImageCachePath::normalize($this->config->getAsString(
+            'plugins.imagine.cachePath',
+            self::DEFAULT_IMAGE_CACHE_PATH,
+        ));
+    }
+
+    private function thumbnailCacheName(string $path): string
+    {
+        $info = pathinfo($path);
+        $dirname = ($info['dirname'] ?? '.') !== '.' ? $info['dirname'] . '/' : '';
+        $extension = strtolower((string)($info['extension'] ?? ''));
+        return $dirname . $info['filename']
+            . ($extension !== '' ? '-' . $extension : '')
+            . self::THUMBNAIL_SUFFIX . '.png';
+    }
+
+    private function encodeUrlPath(string $path): string
+    {
+        return implode('/', array_map('rawurlencode', explode('/', $path)));
     }
 }

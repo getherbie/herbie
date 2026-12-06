@@ -5,7 +5,9 @@ two maintenance tools. The UI uses vendored Tabler CSS, but there are no PHP
 dependencies, no bundled JavaScript libraries and no dynamic controller dispatch:
 one PSR-15 route middleware, explicit actions, native sessions and a CSRF token
 on every write request. The vendored Tabler stylesheet and its MIT license are
-in `assets/vendor/`. The top bar includes a light/dark switch; the choice is
+in `assets/vendor/`. Folder and file type icons in `AdminPlugin::icon()` are
+taken from Tabler Icons (MIT License; see the license comment there). The top
+bar includes a light/dark switch; the choice is
 stored in `localStorage` as `herbie-admin-theme` and applied before first paint.
 
 ## Enable
@@ -332,7 +334,11 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   created for orphan schemas use the configured data repository adapter's
   format (JSON by default).
 - **Media**: browse folders, create folders, upload with extension and size
-  whitelist, delete files and empty folders.
+  whitelist, preview images in a lightbox, open and download files, copy public
+  media URLs, delete files and empty folders. Non-image files show file-type
+  specific icons. Image thumbnails are generated server-side into the image
+  cache when `imagine/imagine` is installed; otherwise the original image is
+  used.
 - **Tools**: clear the system cache, Twig cache, image cache or published web
   assets individually or all at once, reformat a single YAML file or all YAML
   files at once, and inspect paths and PHP version.

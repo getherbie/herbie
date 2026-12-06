@@ -304,6 +304,25 @@ html.admin-html span.avatar {
     height: 1.15rem;
 }
 
+/* Enough room for the 2rem thumbnail plus the cell padding. */
+.admin-table .admin-media-thumb-col {
+    width: 4rem;
+}
+
+.admin-table .admin-media-thumb {
+    display: block;
+    width: 2rem;
+    height: 2rem;
+}
+
+.admin-table .admin-media-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0.25rem;
+}
+
 .admin-table .admin-page-title {
     padding-left: calc(0.75rem + var(--admin-depth, 0) * var(--admin-indent));
 }
@@ -464,6 +483,25 @@ html.admin-html span.avatar {
     align-items: center;
     flex-wrap: nowrap;
     gap: 0.35rem;
+}
+
+.admin-copy {
+    position: relative;
+}
+
+.admin-copy.is-copied::after {
+    content: attr(data-admin-copy-label);
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    z-index: 10;
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.25rem;
+    background: var(--tblr-dark, #1e293b);
+    color: #fff;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 /* Keep the primary actions reachable on long page forms. */
@@ -738,6 +776,34 @@ textarea.admin-page-content {
     .admin-modal .admin-system-info th {
         white-space: normal;
     }
+}
+
+.admin-lightbox {
+    --tblr-modal-width: min(96vw, 80rem);
+}
+
+.admin-lightbox .modal-dialog {
+    width: 100%;
+}
+
+.admin-lightbox .modal-title {
+    overflow-wrap: anywhere;
+}
+
+.admin-lightbox-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 12rem;
+    background: var(--tblr-bg-surface-secondary, #f5f7fa);
+}
+
+.admin-lightbox-image {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 16rem);
+    border-radius: 0.25rem;
+    object-fit: contain;
 }
 
 /* Login */

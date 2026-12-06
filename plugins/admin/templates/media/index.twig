@@ -56,7 +56,7 @@
             <table class="table table-hover table-vcenter card-table admin-table admin-files-table">
                 <thead>
                 <tr>
-                    <th scope="col" class="w-1"></th>
+                    <th scope="col" class="admin-media-thumb-col"></th>
                     <th scope="col">{{ admin_t('fileName') }}</th>
                     <th scope="col">{{ admin_t('size') }}</th>
                     <th scope="col">{{ admin_t('modified') }}</th>
@@ -83,13 +83,32 @@
                     </tr>
                 {% endfor %}
                 {% for file in files %}
+                    {% set path = dir ? dir ~ '/' ~ file.name : file.name %}
+                    {% set fileUrl = admin_media_url(path) %}
+                    {% set extension = file.name|split('.')|last|lower %}
+                    {% set isImage = extension in ['avif', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'] %}
+                    {% set thumbUrl = isImage ? admin_media_thumbnail(path) : '' %}
                     <tr>
-                        <td class="admin-icon-cell">{{ admin_file_icon(file.name) }}</td>
-                        <td><code>{{ file.name }}</code></td>
+                        <td class="admin-icon-cell admin-media-thumb-col">
+                            {% if isImage %}
+                                <a class="admin-media-thumb" href="{{ fileUrl }}" target="_blank" rel="noopener" title="{{ admin_t('preview') }}" data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"><img src="{{ thumbUrl ?: fileUrl }}" alt="" loading="lazy"></a>
+                            {% else %}
+                                {{ admin_file_icon(file.name) }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if isImage %}
+                                <a href="{{ fileUrl }}" target="_blank" rel="noopener" data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"><code>{{ file.name }}</code></a>
+                            {% else %}
+                                <a href="{{ fileUrl }}" target="_blank" rel="noopener"><code>{{ file.name }}</code></a>
+                            {% endif %}
+                        </td>
                         <td>{{ file.size|format_bytes }}</td>
                         <td>{{ file.modified|date('d.m.y H:i') }}</td>
                         <td class="text-end">
                             <div class="admin-actions">
+                                <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label admin-copy" data-admin-copy="{{ fileUrl }}" data-admin-copy-label="{{ admin_t('copiedUrl') }}" aria-label="{{ admin_t('copyUrl') }}" title="{{ admin_t('copyUrl') }}">{{ admin_icon('copy') }}<span class="visually-hidden"> {{ admin_t('copyUrl') }}</span></button>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ fileUrl }}?download" aria-label="{{ admin_t('download') }}" title="{{ admin_t('download') }}">{{ admin_icon('download') }}<span class="visually-hidden"> {{ admin_t('download') }}</span></a>
                                 <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
                                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                     <input type="hidden" name="dir" value="{{ dir }}">
@@ -102,6 +121,24 @@
                 {% endfor %}
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <div class="modal admin-modal admin-lightbox" id="admin-media-lightbox" role="dialog" aria-modal="true" aria-labelledby="admin-media-lightbox-title" tabindex="-1" hidden>
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="admin-media-lightbox-title" data-admin-lightbox-title></h2>
+                    <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                </div>
+                <div class="modal-body admin-lightbox-body">
+                    <img class="admin-lightbox-image" data-admin-lightbox-image alt="">
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-outline-secondary admin-button" href="#" target="_blank" rel="noopener" data-admin-lightbox-open>{{ admin_icon('external') }} {{ admin_t('openOriginal') }}</a>
+                    <a class="btn btn-outline-secondary admin-button" href="#" data-admin-lightbox-download>{{ admin_icon('download') }} {{ admin_t('download') }}</a>
+                </div>
+            </div>
         </div>
     </div>
 {% endblock %}

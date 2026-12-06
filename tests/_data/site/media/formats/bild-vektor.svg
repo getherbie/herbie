@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-labelledby="title desc">
+  <title id="title">Herbie Media Beispiele</title>
+  <desc id="desc">Blauer Farbverlauf mit dem Schriftzug Herbie Media Beispiele.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#0d766e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#background)"/>
+  <circle cx="120" cy="110" r="150" fill="url(#glow)"/>
+  <circle cx="660" cy="90" r="110" fill="#22d3ee" opacity="0.25"/>
+  <circle cx="580" cy="350" r="130" fill="#f59e0b" opacity="0.22"/>
+  <circle cx="200" cy="390" r="95" fill="#34d399" opacity="0.25"/>
+  <text x="400" y="245" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="#ffffff">Herbie</text>
+  <text x="400" y="300" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="30" fill="#e2e8f0">Media Beispiele</text>
+</svg>

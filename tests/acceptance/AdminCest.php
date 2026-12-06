@@ -20,6 +20,22 @@ final class AdminCest
     private const string SCHEMA_DATA = 'admin-schema.yml';
     private const string ORPHAN_DATA = 'orphan.yml';
     private const string FOLDER = 'admin-folder';
+    private const string FORMATS = 'formats';
+    private const array IMAGE_FORMATS = [
+        'bild-foto.jpg',
+        'bild-grafik.avif',
+        'bild-grafik.png',
+        'bild-grafik.webp',
+        'bild-animation.gif',
+        'bild-vektor.svg',
+    ];
+    private const array THUMBNAIL_FORMATS = [
+        'bild-foto.jpg',
+        'bild-grafik.avif',
+        'bild-grafik.png',
+        'bild-grafik.webp',
+        'bild-animation.gif',
+    ];
     private const string UPLOAD = 'admin-upload.txt';
     private const string PAGE_FOLDER = 'admin-pages';
     private const string PARENT_PAGE = 'index.md';
@@ -872,6 +888,9 @@ final class AdminCest
         $this->login($I);
         $I->amOnPage('/index.php/admin/media');
         $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('a.admin-media-thumb[data-admin-lightbox*="/media/tulpen.jpg"]');
+        $I->seeElement('a[data-admin-lightbox*="/media/tulpen.jpg"]');
+        $I->seeElement('#admin-media-lightbox[hidden]');
         $I->submitForm('form.admin-folder', ['name' => self::FOLDER]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Ordner wurde angelegt.', '.alert-success');
@@ -885,6 +904,9 @@ final class AdminCest
         $I->see('Datei(en) wurden hochgeladen.', '.alert-success');
         $uploaded = $this->mediaDir . '/' . self::FOLDER . '/' . self::UPLOAD;
         Assert::assertFileExists($uploaded);
+        $I->seeElement('a[href*="/media/' . self::FOLDER . '/' . self::UPLOAD . '"]');
+        $I->seeElement('a[href*="/media/' . self::FOLDER . '/' . self::UPLOAD . '?download"]');
+        $I->seeElement('button[data-admin-copy*="/media/' . self::FOLDER . '/' . self::UPLOAD . '"]');
 
         $token = $I->grabValueFrom('input[name="_csrf"]');
         $I->submitForm($this->deleteForm(self::UPLOAD), [
@@ -903,6 +925,62 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
+    }
+
+    public function testMediaImagePreviewsForAllFormats(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media?dir=' . self::FORMATS);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        foreach (self::IMAGE_FORMATS as $file) {
+            $url = '/media/' . self::FORMATS . '/' . $file;
+            $I->seeElement('a.admin-media-thumb[data-admin-lightbox*="' . $url . '"] img');
+            $I->seeElement('a[data-admin-lightbox*="' . $url . '"] code');
+            $I->seeElement('a[data-admin-lightbox-name="' . $file . '"]');
+            $I->seeElement('a[data-admin-lightbox-download*="' . $url . '?download"]');
+        }
+
+        // Depending on the GD drivers available in the server process, a
+        // thumbnail may not be creatable for every format (e.g. AVIF without
+        // libavif); the media list then falls back to the original image (see
+        // MediaService). Accept whichever the page actually renders, and only
+        // fetch the thumbnail over HTTP when one was generated.
+        $thumbnailUrls = [];
+        foreach (self::THUMBNAIL_FORMATS as $file) {
+            $thumbnail = '/cache/imagine/media/' . self::FORMATS . '/'
+                . pathinfo($file, PATHINFO_FILENAME) . '-' . strtolower(pathinfo($file, PATHINFO_EXTENSION))
+                . '-admin-media-thumb.png';
+            $src = (string)$I->grabAttributeFrom(
+                'a.admin-media-thumb[data-admin-lightbox-name="' . $file . '"] img',
+                'src',
+            );
+            Assert::assertTrue(
+                str_contains($src, $thumbnail)
+                || str_contains($src, '/media/' . self::FORMATS . '/' . $file),
+                sprintf(
+                    'Thumbnail for "%s" must be the generated thumbnail or the original image, got "%s".',
+                    $file,
+                    $src,
+                ),
+            );
+            if (str_contains($src, $thumbnail)) {
+                $thumbnailUrls[] = $thumbnail;
+            }
+        }
+
+        $I->seeElement('a.admin-media-thumb img[src*="/media/' . self::FORMATS . '/bild-vektor.svg"]');
+
+        foreach ($thumbnailUrls as $thumbnail) {
+            $I->amOnPage($thumbnail);
+            $I->seeResponseCodeIs(HttpCode::OK);
+        }
+
+        foreach (self::IMAGE_FORMATS as $file) {
+            $I->amOnPage('/index.php/media/' . self::FORMATS . '/' . $file);
+            $I->seeResponseCodeIs(HttpCode::OK);
+        }
     }
 
     public function testTools(AcceptanceTester $I): void

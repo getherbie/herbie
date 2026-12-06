@@ -71,24 +71,12 @@ final class ToolsService
 
     private function imageCachePath(): string
     {
-        $path = str_replace('\\', '/', trim($this->config->getAsString(
-            'plugins.imagine.cachePath',
-            self::DEFAULT_IMAGE_CACHE_PATH,
-        )));
-        $parts = [];
-        foreach (explode('/', $path) as $part) {
-            if ($part === '' || $part === '.') {
-                continue;
-            }
-            if ($part === '..' || preg_match('/^[A-Za-z0-9_.-]+$/', $part) !== 1) {
-                throw new InvalidArgumentException('Invalid image cache path.');
-            }
-            $parts[] = $part;
-        }
-        if ($parts === []) {
-            throw new InvalidArgumentException('Invalid image cache path.');
-        }
-        return $this->alias->get('@web/' . implode('/', $parts));
+        return $this->alias->get('@web/' . ImageCachePath::normalize(
+            $this->config->getAsString(
+                'plugins.imagine.cachePath',
+                self::DEFAULT_IMAGE_CACHE_PATH,
+            ),
+        ));
     }
 
     private function clearDirectory(string $path, string $errorMessage): void

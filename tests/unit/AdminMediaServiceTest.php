@@ -17,16 +17,22 @@ use InvalidArgumentException;
 final class AdminMediaServiceTest extends Unit
 {
     private string $dir;
+    private string $webDir;
     private MediaService $service;
 
     protected function _before(): void
     {
         $this->dir = sys_get_temp_dir() . '/herbie-admin-media-' . bin2hex(random_bytes(8));
+        $this->webDir = sys_get_temp_dir() . '/herbie-admin-web-' . bin2hex(random_bytes(8));
         mkdir($this->dir . '/pics', 0755, true);
+        mkdir($this->webDir, 0755, true);
         file_put_contents($this->dir . '/note.txt', 'text');
-        file_put_contents($this->dir . '/pics/pic.png', 'image');
+        copy(codecept_data_dir() . '/site/media/formats/bild-grafik.png', $this->dir . '/pics/pic.png');
 
         $config = new Config([
+            'urls' => [
+                'web' => '/',
+            ],
             'plugins' => [
                 'admin' => [
                     'mediaExtensions' => 'txt,png',
@@ -34,22 +40,16 @@ final class AdminMediaServiceTest extends Unit
                 ],
             ],
         ]);
-        $this->service = new MediaService(new Alias(['@media' => $this->dir]), $config);
+        $this->service = new MediaService(
+            new Alias(['@media' => $this->dir, '@web' => $this->webDir]),
+            $config,
+        );
     }
 
     protected function _after(): void
     {
-        foreach (glob($this->dir . '/pics/*') ?: [] as $file) {
-            unlink($file);
-        }
-        foreach (glob($this->dir . '/*') ?: [] as $file) {
-            if (is_dir($file)) {
-                rmdir($file);
-            } else {
-                unlink($file);
-            }
-        }
-        rmdir($this->dir);
+        $this->removeDirectory($this->dir);
+        $this->removeDirectory($this->webDir);
     }
 
     /**
@@ -78,6 +78,51 @@ final class AdminMediaServiceTest extends Unit
     {
         $this->expectException(InvalidArgumentException::class);
         $this->service->all('../etc');
+    }
+
+    /**
+     * @covers ::thumbnailUrl
+     */
+    public function testThumbnailUrlCreatesACachedPng(): void
+    {
+        $url = $this->service->thumbnailUrl('pics/pic.png');
+
+        $this->assertSame('/cache/imagine/media/pics/pic-png-admin-media-thumb.png', $url);
+        $file = $this->webDir . '/cache/imagine/media/pics/pic-png-admin-media-thumb.png';
+        $this->assertFileExists($file);
+        $size = getimagesize($file);
+        $this->assertNotFalse($size);
+        $this->assertSame(96, $size[0]);
+        $this->assertSame(96, $size[1]);
+    }
+
+    /**
+     * @covers ::thumbnailUrl
+     */
+    public function testThumbnailIsRegeneratedWhenTheSourceIsNewer(): void
+    {
+        $cacheFile = $this->webDir . '/cache/imagine/media/pics/pic-png-admin-media-thumb.png';
+        $this->service->thumbnailUrl('pics/pic.png');
+        touch($cacheFile, 1000);
+        touch($this->dir . '/pics/pic.png', 2000);
+        clearstatcache();
+
+        $this->service->thumbnailUrl('pics/pic.png');
+
+        clearstatcache(true, $cacheFile);
+        $this->assertGreaterThan(1000, (int)filemtime($cacheFile));
+    }
+
+    /**
+     * @covers ::thumbnailUrl
+     */
+    public function testThumbnailUrlFallsBackForSvgAndMissingFiles(): void
+    {
+        file_put_contents($this->dir . '/pics/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+        $this->assertSame('', $this->service->thumbnailUrl('pics/logo.svg'));
+        $this->assertSame('', $this->service->thumbnailUrl('pics/missing.png'));
+        $this->assertSame('', $this->service->thumbnailUrl('../pics/pic.png'));
     }
 
     /**
@@ -139,5 +184,13 @@ final class AdminMediaServiceTest extends Unit
         $file = new UploadedFile('too large', 9, UPLOAD_ERR_OK, 'large.txt', 'text/plain');
         $this->expectException(InvalidArgumentException::class);
         $this->service->upload('', $file);
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        foreach (array_merge(glob($dir . '/*') ?: [], glob($dir . '/.[!.]*') ?: []) as $file) {
+            is_dir($file) && !is_link($file) ? $this->removeDirectory($file) : unlink($file);
+        }
+        rmdir($dir);
     }
 }

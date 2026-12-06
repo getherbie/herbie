@@ -31,6 +31,7 @@ use Throwable;
 use Twig\TwigFunction;
 
 use function herbie\str_explode_filtered;
+use function herbie\str_route_from_url;
 
 #[Plugin('admin')]
 final class AdminPlugin extends AbstractPlugin
@@ -363,6 +364,7 @@ final class AdminPlugin extends AbstractPlugin
             new TwigFunction('admin_icon', $this->icon(...), ['is_safe' => ['html']]),
             new TwigFunction('admin_file_icon', $this->fileIcon(...), ['is_safe' => ['html']]),
             new TwigFunction('admin_media_url', $this->mediaUrl(...)),
+            new TwigFunction('admin_media_thumbnail', $this->media->thumbnailUrl(...)),
         ];
     }
 
@@ -630,18 +632,45 @@ final class AdminPlugin extends AbstractPlugin
             'delete' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
             'back' => '<path d="M15 5l-7 7 7 7"/>',
             'move' => '<path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/>',
-            'folder' => '<path d="M3 6h6l2 2h10v11H3z"/>',
+            'folder' => '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/>',
             'upload' => '<path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/>',
+            'download' => '<path d="M12 4v12m0 0l5-5m-5 5l-5-5M4 20h16"/>',
+            'copy' => '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
             'cache' => '<path d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6"/>',
             'code' => '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
             'reformat' => '<path d="M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2"/>',
             'logout' => '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
             'login' => '<path d="M14 4h5v16h-5M10 8L6 12l4 4M6 12h10"/>',
-            'file' => '<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/>',
-            'filetype-html' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13 8l-2 8"/>',
-            'filetype-markdown' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 16V8l3 3 2-3 2 3 3-3v8"/>',
-            'filetype-text' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
-            'filetype-yaml' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 8L6 12l3 4M15 8l3 4-3 4"/>',
+            // The 'folder' icon above and the file icons from here on ('file', 'filetype-*') are from Tabler Icons
+            // (https://tabler.io/icons): MIT License, Copyright (c) 2020-2026 Paweł Kuna.
+            // Source: https://github.com/tabler/tabler-icons (icons/outline).
+            'file' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/>',
+            'filetype-unknown' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M12 17v.01"/><path d="M12 14a1.5 1.5 0 1 0 -1.14 -2.474"/>',
+            'filetype-html' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M2 21v-6"/><path d="M5 15v6"/><path d="M2 18h3"/><path d="M20 15v6h2"/><path d="M13 21v-6l2 3l2 -3v6"/><path d="M7.5 15h3"/><path d="M9 15v6"/>',
+            'filetype-xml' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 15l4 6"/><path d="M4 21l4 -6"/><path d="M19 15v6h3"/><path d="M11 21v-6l2.5 3l2.5 -3v6"/>',
+            'filetype-markdown' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 17h6"/><path d="M9 13h6"/>',
+            'filetype-text' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M16.5 15h3"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4.5 15h3"/><path d="M6 15v6"/><path d="M18 15v6"/><path d="M10 15l4 6"/><path d="M10 21l4 -6"/>',
+            'filetype-yaml' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>',
+            'filetype-json' => '<path d="M10 12h-1v5h1"/><path d="M14 12h1v5h-1"/><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/>',
+            'filetype-pdf' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M17 18h2"/><path d="M20 15h-3v6"/><path d="M11 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/>',
+            'filetype-code' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M10 13l-1 2l1 2"/><path d="M14 13l1 2l-1 2"/>',
+            'filetype-php' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M17 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 21v-6"/><path d="M14 15v6"/><path d="M11 18h3"/>',
+            'filetype-css' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M8 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M11 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M17 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/>',
+            'filetype-sql' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M18 15v6h2"/><path d="M13 15a2 2 0 0 1 2 2v2a2 2 0 1 1 -4 0v-2a2 2 0 0 1 2 -2"/><path d="M14 20l1.5 1.5"/>',
+            'filetype-rs' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M9 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-1"/><path d="M3 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6m3 0l-2 -3"/>',
+            'filetype-doc' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/><path d="M20 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M12.5 15a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -3 0v-3a1.5 1.5 0 0 1 1.5 -1.5"/>',
+            'filetype-docx' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M2 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/><path d="M17 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M9.5 15a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -3 0v-3a1.5 1.5 0 0 1 1.5 -1.5"/><path d="M19.5 15l3 6"/><path d="M19.5 21l3 -6"/>',
+            'filetype-xls' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 15l4 6"/><path d="M4 21l4 -6"/><path d="M17 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M11 15v6h3"/>',
+            'filetype-csv' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M7 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M10 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M16 15l2 6l2 -6"/>',
+            'filetype-ppt' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M16.5 15h3"/><path d="M18 15v6"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/>',
+            'filetype-jpg' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M11 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/><path d="M5 15h3v4.5a1.5 1.5 0 0 1 -3 0"/>',
+            'filetype-png' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 21v-6l3 6v-6"/>',
+            'filetype-svg' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M10 15l2 6l2 -6"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/>',
+            'filetype-image' => '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
+            'filetype-audio' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M10 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 16l0 -5l2 1"/>',
+            'filetype-video' => '<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
+            'filetype-zip' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M16 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M12 15v6"/><path d="M5 15h3l-3 6h3"/>',
+            'filetype-archive' => '<path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10"/><path d="M10 12l4 0"/>',
             'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
             'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
             'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
@@ -657,11 +686,32 @@ final class AdminPlugin extends AbstractPlugin
     {
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $icon = match ($extension) {
-            'htm', 'html' => 'filetype-html',
+            'htm', 'html', 'xhtml' => 'filetype-html',
+            'xml' => 'filetype-xml',
             'md', 'markdown' => 'filetype-markdown',
             'yaml', 'yml' => 'filetype-yaml',
-            'txt' => 'filetype-text',
-            default => 'file',
+            'json' => 'filetype-json',
+            'pdf' => 'filetype-pdf',
+            'txt', 'text', 'log' => 'filetype-text',
+            'doc', 'odt', 'rtf' => 'filetype-doc',
+            'docx' => 'filetype-docx',
+            'csv', 'tsv' => 'filetype-csv',
+            'xls', 'xlsx', 'ods' => 'filetype-xls',
+            'ppt', 'pptx' => 'filetype-ppt',
+            'php' => 'filetype-php',
+            'css', 'less', 'scss' => 'filetype-css',
+            'sql' => 'filetype-sql',
+            'rs' => 'filetype-rs',
+            'c', 'cc', 'cpp', 'cs', 'go', 'java', 'js', 'jsx', 'mjs', 'py', 'rb', 'sh', 'ts', 'tsx' => 'filetype-code',
+            'jpg', 'jpeg' => 'filetype-jpg',
+            'png' => 'filetype-png',
+            'svg' => 'filetype-svg',
+            'avif', 'bmp', 'gif', 'heic', 'ico', 'tif', 'tiff', 'webp' => 'filetype-image',
+            'aac', 'flac', 'm4a', 'mp3', 'oga', 'ogg', 'opus', 'wav' => 'filetype-audio',
+            'avi', 'm4v', 'mkv', 'mov', 'mp4', 'ogv', 'webm' => 'filetype-video',
+            'zip' => 'filetype-zip',
+            '7z', 'bz2', 'gz', 'rar', 'tar', 'tgz', 'xz' => 'filetype-archive',
+            default => 'filetype-unknown',
         };
         return $this->icon($icon);
     }
@@ -679,7 +729,14 @@ final class AdminPlugin extends AbstractPlugin
             }
             $segments[] = rawurlencode($segment);
         }
-        return $segments === [] ? '' : $this->urlManager->createUrl('media/' . implode('/', $segments));
+        $route = trim(str_route_from_url(
+            $this->config->getAsString('urls.media'),
+            $this->config->getAsString('urls.web'),
+        ), '/');
+        if ($segments === [] || $route === '') {
+            return '';
+        }
+        return $this->urlManager->createUrl($route . '/' . implode('/', $segments));
     }
 
     public function handle(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface

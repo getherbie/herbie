@@ -223,27 +223,108 @@
     }
     writeToasts();
 
-    document.querySelectorAll('[data-admin-modal-open]').forEach(function (button) {
-        const modal = document.querySelector(button.getAttribute('data-admin-modal-open'));
-        if (!modal) return;
-        const closeButton = modal.querySelector('[data-admin-modal-close]');
-        function closeModal() {
-            modal.hidden = true;
-            button.focus();
+    let modalTrigger = null;
+
+    function openModal(modal, trigger) {
+        modalTrigger = trigger instanceof HTMLElement ? trigger : null;
+        modal.hidden = false;
+        modal.querySelector('[data-admin-modal-close]')?.focus();
+    }
+
+    function closeModal(modal) {
+        modal.hidden = true;
+        if (modalTrigger) {
+            modalTrigger.focus();
+            modalTrigger = null;
         }
-        button.addEventListener('click', function () {
-            modal.hidden = false;
-            closeButton?.focus();
-        });
+    }
+
+    document.querySelectorAll('.admin-modal').forEach(function (modal) {
         modal.addEventListener('click', function (event) {
             if (event.target === modal || event.target.closest('[data-admin-modal-close]')) {
-                closeModal();
+                closeModal(modal);
             }
         });
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && !modal.hidden) {
-                closeModal();
+                closeModal(modal);
             }
+        });
+    });
+
+    document.querySelectorAll('[data-admin-modal-open]').forEach(function (button) {
+        const modal = document.querySelector(button.getAttribute('data-admin-modal-open'));
+        if (!modal) return;
+        button.addEventListener('click', function () {
+            openModal(modal, button);
+        });
+    });
+
+    document.addEventListener('click', function (event) {
+        const trigger = event.target.closest('[data-admin-lightbox]');
+        if (!trigger) return;
+        // Keep modified clicks and middle clicks working like normal links.
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const modal = document.querySelector('#admin-media-lightbox');
+        if (!modal) return;
+        const src = trigger.getAttribute('data-admin-lightbox') || '';
+        if (src === '') return;
+        event.preventDefault();
+        const name = trigger.getAttribute('data-admin-lightbox-name') || '';
+        const download = trigger.getAttribute('data-admin-lightbox-download') || src;
+        const image = modal.querySelector('[data-admin-lightbox-image]');
+        if (image) {
+            image.src = src;
+            image.alt = name;
+        }
+        const title = modal.querySelector('[data-admin-lightbox-title]');
+        if (title) {
+            title.textContent = name;
+        }
+        const open = modal.querySelector('[data-admin-lightbox-open]');
+        if (open) {
+            open.href = src;
+        }
+        const save = modal.querySelector('[data-admin-lightbox-download]');
+        if (save) {
+            save.href = download;
+        }
+        openModal(modal, trigger);
+    });
+
+    function copyToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text);
+        }
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.top = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        let copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } catch (error) {
+            copied = false;
+        }
+        textarea.remove();
+        return copied ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+    }
+
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-admin-copy]');
+        if (!button) return;
+        const text = button.getAttribute('data-admin-copy') || '';
+        if (text === '') return;
+        copyToClipboard(text).then(function () {
+            button.classList.add('is-copied');
+            window.setTimeout(function () {
+                button.classList.remove('is-copied');
+            }, 1500);
+        }).catch(function () {
+            window.prompt(button.getAttribute('data-admin-copy-label') || '', text);
         });
     });
 
