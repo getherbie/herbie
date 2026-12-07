@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\tests\unit;
+
+use Codeception\Test\Unit;
+use herbie\Alias;
+use herbie\Config;
+use herbie\plugins\admin\CreateUserCommand;
+use Symfony\Component\Console\Tester\CommandTester;
+
+/**
+ * @coversDefaultClass \herbie\plugins\admin\CreateUserCommand
+ */
+final class AdminCreateUserCommandTest extends Unit
+{
+    private string $root;
+    private string $configDir;
+    private string $configPath;
+    private CreateUserCommand $command;
+
+    protected function _before(): void
+    {
+        $this->root = sys_get_temp_dir() . '/herbie-admin-create-user-' . bin2hex(random_bytes(8));
+        $this->configDir = $this->root . '/site/config';
+        mkdir($this->configDir, 0755, true);
+        $this->configPath = $this->configDir . '/main.php';
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'enabledPlugins' => 'admin',
+    'plugins' => [
+        'admin' => [
+            'users' => [],
+        ],
+    ],
+];
+PHP);
+        $this->command = new CreateUserCommand(
+            new Config(['plugins' => ['admin' => []]]),
+            new Alias(['@site' => $this->root . '/site']),
+        );
+    }
+
+    protected function _after(): void
+    {
+        if (is_file($this->configPath)) {
+            unlink($this->configPath);
+        }
+        foreach ([$this->configDir, dirname($this->configDir), $this->root] as $dir) {
+            if (is_dir($dir)) {
+                rmdir($dir);
+            }
+        }
+    }
+
+    public function testCreatesUserWithPasswordOption(): void
+    {
+        $tester = new CommandTester($this->command);
+
+        $status = $tester->execute([
+            'username' => 'ada',
+            '--password' => 'secret123',
+            '--language' => 'de',
+        ]);
+
+        $this->assertSame(0, $status);
+        $this->assertStringContainsString('User "ada" created with role "admin".', $tester->getDisplay());
+        $config = require $this->configPath;
+        $user = $config['plugins']['admin']['users']['ada'] ?? null;
+        $this->assertIsArray($user);
+        $this->assertTrue(is_string($user['password'] ?? null) && password_verify('secret123', $user['password']));
+        $this->assertSame('admin', $user['role'] ?? null);
+        $this->assertSame('de', $user['language'] ?? null);
+    }
+
+    public function testPromptedPasswordIsUsed(): void
+    {
+        $tester = new CommandTester($this->command);
+        $tester->setInputs(['secret123', 'secret123']);
+
+        $status = $tester->execute(['username' => 'grace']);
+
+        $this->assertSame(0, $status);
+        $config = require $this->configPath;
+        $hash = $config['plugins']['admin']['users']['grace']['password'] ?? null;
+        $this->assertTrue(is_string($hash) && password_verify('secret123', $hash));
+    }
+
+    public function testDuplicateUserIsRejected(): void
+    {
+        $tester = new CommandTester($this->command);
+        $tester->execute([
+            'username' => 'ada',
+            '--password' => 'secret123',
+        ]);
+
+        $status = $tester->execute([
+            'username' => 'ada',
+            '--password' => 'other-secret',
+        ]);
+
+        $this->assertSame(1, $status);
+        $this->assertStringContainsString('already exists', $tester->getDisplay());
+        $config = require $this->configPath;
+        $this->assertCount(1, $config['plugins']['admin']['users']);
+    }
+}

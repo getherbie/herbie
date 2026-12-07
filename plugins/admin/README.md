@@ -37,6 +37,11 @@ return [
 ];
 ~~~
 
+Once enabled, the following CLI commands are available: `admin:create-user`
+(creates a user, prompting for the password; `--password`, `--role` and
+`--language` options), `admin:reset-password`, `admin:list-users` and
+`admin:doctor` (checks users, roles, config and directory writability).
+
 ### Password hashes
 
 Generate the hash with the PHP binary that serves the site and store only the

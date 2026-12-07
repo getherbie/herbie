@@ -346,6 +346,17 @@ final class AdminPlugin extends AbstractPlugin
     }
 
     #[\Override]
+    public function consoleCommands(): array
+    {
+        return [
+            CreateUserCommand::class,
+            ResetPasswordCommand::class,
+            ListUsersCommand::class,
+            DoctorCommand::class,
+        ];
+    }
+
+    #[\Override]
     public function routeMiddlewares(): array
     {
         return [['^admin(/|$)', $this->handle(...)]];
