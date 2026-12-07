@@ -37,6 +37,7 @@ use function session_status;
 use function stream_get_contents;
 use function time;
 use function unlink;
+use function usleep;
 
 /**
  * Small native session handler: login state, timeout and per-session CSRF token.
@@ -450,8 +451,16 @@ final class Session
         }
 
         try {
-            if (!@flock($handle, LOCK_EX)) {
-                return;
+            // Bounded lock acquisition: never block a login request forever
+            // on a contended throttle file (e.g. a leaked handle in a
+            // long-running single-threaded dev server). After ~1s give up
+            // locking and write best-effort without it.
+            $locked = false;
+            for ($attempt = 0; $attempt < 50 && !$locked; $attempt++) {
+                $locked = @flock($handle, LOCK_EX | LOCK_NB);
+                if (!$locked) {
+                    usleep(20_000);
+                }
             }
 
             rewind($handle);
@@ -491,7 +500,9 @@ final class Session
             fwrite($handle, (string)json_encode($state));
             fflush($handle);
         } finally {
-            flock($handle, LOCK_UN);
+            if ($locked) {
+                flock($handle, LOCK_UN);
+            }
             fclose($handle);
         }
     }
@@ -522,26 +533,46 @@ final class Session
             return;
         }
 
+        // Fast path: most successful logins have no recorded failures for
+        // the user name — avoid touching the file (and its lock) at all.
+        $userKey = 'u#' . hash('sha256', $username);
+        if (!isset($this->readThrottleState()[$userKey])) {
+            return;
+        }
+
         $handle = @fopen($path, 'c+');
         if ($handle === false) {
             return;
         }
 
         try {
-            if (!@flock($handle, LOCK_EX)) {
-                return;
+            // Bounded lock acquisition: never block a login request forever
+            // on a contended throttle file (e.g. a leaked handle in a
+            // long-running single-threaded dev server). After ~1s give up
+            // locking and write best-effort without it.
+            $locked = false;
+            for ($attempt = 0; $attempt < 50 && !$locked; $attempt++) {
+                $locked = @flock($handle, LOCK_EX | LOCK_NB);
+                if (!$locked) {
+                    usleep(20_000);
+                }
             }
 
             rewind($handle);
             $state = $this->decodeThrottleState((string)stream_get_contents($handle));
-            unset($state['u#' . hash('sha256', $username)]);
+            if (!isset($state[$userKey])) {
+                return;
+            }
+            unset($state[$userKey]);
 
             rewind($handle);
             ftruncate($handle, 0);
             fwrite($handle, (string)json_encode($state));
             fflush($handle);
         } finally {
-            flock($handle, LOCK_UN);
+            if ($locked) {
+                flock($handle, LOCK_UN);
+            }
             fclose($handle);
         }
     }
