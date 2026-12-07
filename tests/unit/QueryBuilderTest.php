@@ -165,6 +165,24 @@ final class QueryBuilderTest extends Unit
         $this->assertCount(2, $result);
     }
 
+    public function testWhereOperatorFormatAcceptsLowercaseOperators(): void
+    {
+        $result = $this->createBuilder($this->createData())
+            ->where(['or', 'title=Alpha', 'title=Gamma'])
+            ->all();
+
+        $this->assertSame(['Alpha', 'Gamma'], array_values(array_column($result, 'title')));
+    }
+
+    public function testWhereNestedLowercaseOperators(): void
+    {
+        $result = $this->createBuilder($this->createData())
+            ->where(['and', ['or', 'title=Alpha', 'title=Gamma'], 'type=post'])
+            ->all();
+
+        $this->assertSame(['Alpha', 'Gamma'], array_values(array_column($result, 'title')));
+    }
+
     public function testWhereHashFormat(): void
     {
         $result = $this->createBuilder($this->createData())->where(['type' => 'page'])->all();

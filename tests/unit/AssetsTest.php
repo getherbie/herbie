@@ -149,6 +149,75 @@ final class AssetsTest extends Unit
         $this->assertStringContainsString('?t=', $assets->outputCss(null, true));
     }
 
+    public function testOutputCssDoesNotAddTimestampByDefault(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addCss('@src/css/first.css');
+
+        $this->assertStringNotContainsString('?t=', $assets->outputCss());
+    }
+
+    public function testAddJsDefaultIsNotRaw(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addJs('@src/js/app.js');
+
+        $this->assertStringContainsString('<script src=', $assets->outputJs());
+    }
+
+    public function testDuplicateAssetIsAddedOnce(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addCss('@src/css/first.css');
+        $assets->addCss('@src/css/first.css');
+
+        $this->assertSame(1, substr_count($assets->outputCss(), 'first.css'));
+    }
+
+    public function testDefaultAssetPositionAndRawFlag(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addCss('@src/css/first.css');
+        $assets->addJs('@src/js/app.js');
+
+        $class = new \ReflectionClass(Assets::class);
+        $property = $class->getProperty('assets');
+        $stored = $property->getValue($assets);
+
+        $this->assertCount(2, $stored);
+        $this->assertSame(1, $stored[0]['pos']);
+        $this->assertFalse($stored[0]['raw']);
+        $this->assertSame(1, $stored[1]['pos']);
+        $this->assertFalse($stored[1]['raw']);
+    }
+
+    public function testAssetsAreSortedByPositionThenInsertionOrder(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addCss('@src/css/second.css', [], null, false, 2);
+        $assets->addCss('@src/css/first.css');
+        $assets->addCss('@src/css/styles.css', [], null, false, 2);
+
+        $html = $assets->outputCss();
+
+        $first = strpos($html, 'first.css');
+        $second = strpos($html, 'second.css');
+        $third = strpos($html, 'styles.css');
+        $this->assertNotFalse($first);
+        $this->assertNotFalse($second);
+        $this->assertNotFalse($third);
+        $this->assertLessThan($second, $first);
+        $this->assertLessThan($third, $second);
+    }
+
+    public function testTimestampIsAppendedToUrlWhenRequested(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addCss('@src/css/first.css');
+
+        $this->assertMatchesRegularExpression('/href="[^"]*first\.css\?t=\d+"/', $assets->outputCss(null, true));
+    }
+
     public function testRawCssIsPrintedInline(): void
     {
         $assets = $this->createAssets();
