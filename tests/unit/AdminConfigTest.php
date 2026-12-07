@@ -49,6 +49,16 @@ final class AdminConfigTest extends Unit
         }
     }
 
+    public function testPluginDefaultsLoginThrottleValues(): void
+    {
+        /** @var array<string, mixed> $config */
+        $config = require __DIR__ . '/../../plugins/admin/config.php';
+
+        Assert::assertSame(5, $config['loginMaxAttempts'] ?? null);
+        Assert::assertSame(900, $config['loginLockoutSeconds'] ?? null);
+        Assert::assertSame(30, $config['loginIpMaxAttempts'] ?? null);
+    }
+
     public function testSiteConfigContainsSiteSpecificSchemasOnly(): void
     {
         /** @var array<string, mixed> $config */

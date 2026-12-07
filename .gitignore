@@ -27,3 +27,5 @@ AGENTS.md
 # admin trash and backups (runtime data)
 /website/site/runtime/admin-trash/
 /website/site/runtime/admin-backups/
+/website/site/runtime/admin-login-throttle/
+/tests/_data/site/runtime/admin-login-throttle/

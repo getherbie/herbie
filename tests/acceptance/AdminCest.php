@@ -100,6 +100,35 @@ final class AdminCest
         Assert::assertFileDoesNotExist($this->pagePath);
     }
 
+    public function testRepeatedFailedLoginsShowLockoutMessage(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $username = 'ghost-lockout-' . bin2hex(random_bytes(4));
+
+        for ($attempt = 1; $attempt <= 4; $attempt++) {
+            $I->amOnPage('/index.php/admin/login');
+            $I->submitForm('form.admin-form', [
+                'username' => $username,
+                'password' => 'wrong',
+            ]);
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $I->see('Anmeldung fehlgeschlagen. Bitte Benutzername und Passwort prüfen.', '.alert-danger');
+        }
+
+        $I->amOnPage('/index.php/admin/login');
+        $I->submitForm('form.admin-form', [
+            'username' => $username,
+            'password' => 'wrong',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Zu viele fehlgeschlagene Versuche. Bitte versuche es in einigen Minuten erneut.', '.alert-danger');
+
+        // The failed POST was redirected to a plain GET, so reloading the
+        // login page neither resubmits the form nor repeats the alert.
+        $I->amOnPage('/index.php/admin/login');
+        $I->dontSee('Zu viele fehlgeschlagene Versuche. Bitte versuche es in einigen Minuten erneut.', '.alert-danger');
+    }
+
     public function testCsrfTokenIsRequired(AcceptanceTester $I): void
     {
         /** @var Web $I */

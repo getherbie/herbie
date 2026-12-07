@@ -79,6 +79,8 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 
 #### P0-4 Login ohne Bremse
 
+> **Status 2026-12-07: umgesetzt (Login-Throttling).** Nach `loginMaxAttempts` (Default 5) Fehlversuchen wird der Username für `loginLockoutSeconds` (Default 900) gesperrt — persistenter Zähler unter `site/runtime/admin-login-throttle/` (Einträge pro Username/IP gehasht in `attempts.json`), Reset bei erfolgreichem Login, Sperre wird durch weitere Versuche nicht verlängert; das Login-Formular zeigt bei gesperrtem Username eine neutrale Sperr-Meldung (auch für unbekannte Usernames, daher kein Enumeration-Leck). Eine zusätzliche IP-Schicht (`loginIpMaxAttempts`, Default 30) sperrt nach vielen Fehlversuchen von einer IP über verschiedene Usernames hinweg; abgelaufene Einträge werden beim Schreiben bereinigt. Offen bleiben 2FA und Passwort-Reset per Mail (nur CLI). Tests: `AdminSessionTest` (Sperre/Ablauf/Reset/Isolation pro Username/Deaktivierung).
+
 - `Session::login()` prüft nur `password_verify()` – kein Versuchszähler, kein Throttling/Lockout, kein 2FA.
 - Kein „Passwort vergessen" per Mail; Reset nur per CLI (`admin:reset-password`) mit Serverzugriff.
 - Vorhanden und gut: HttpOnly-/SameSite-Cookie, CSRF-Token pro Session, Idle-Timeout, Session-Regeneration. HTTPS ist Pflicht (steht in der Doku) und muss im Hosting sichergestellt werden.
@@ -146,7 +148,7 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 - [x] **P0-1** Papierkorb + Backup-Kopien vor Delete/Update (umgesetzt 2026-12-07)
 - [x] **P0-1** Autosave (localStorage) + Dirty-Warnung im Seitenformular (umgesetzt 2026-12-07)
 - [ ] **P0-2** „Speichern & Vorschau" als expliziter Workflow oder Draft-Vorschau für ungespeicherte Änderungen
-- [ ] **P0-4** Login-Throttling (Versuchszähler in der Session) + Doku-Hinweis zu HTTPS/Proxy
+- [x] **P0-4** Login-Throttling (persistenter Zähler pro Username) + Doku-Hinweis zu HTTPS/Proxy (umgesetzt 2026-12-07)
 - [ ] **P0-3** ALT-Text/Caption als optionale Medien-Metadaten
 - [ ] **P0-5** Auto-Redirect bei Move (opt-in) und/oder Redirect-Übersicht
 - [ ] **P1** Seite duplizieren

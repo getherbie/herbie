@@ -271,6 +271,10 @@ final class AdminPlugin extends AbstractPlugin
             $config->getAsInt('plugins.admin.sessionTimeout', 1800),
             $defaultLanguage,
             $this->roles,
+            $alias->get('@site/runtime/admin-login-throttle'),
+            $config->getAsInt('plugins.admin.loginMaxAttempts', 5),
+            $config->getAsInt('plugins.admin.loginLockoutSeconds', 900),
+            $config->getAsInt('plugins.admin.loginIpMaxAttempts', 30),
         );
         $this->translator = $this->createTranslator($defaultLanguage);
         $this->currentLanguage = $defaultLanguage;
@@ -858,14 +862,23 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
-        if ($this->session->login((string)($body['username'] ?? ''), (string)($body['password'] ?? ''))) {
+        $username = (string)($body['username'] ?? '');
+        if ($this->session->login($username, (string)($body['password'] ?? ''))) {
             $this->applyLanguage();
             $this->session->flash('success', $this->translate('loginSuccess'));
             return $this->redirect('index');
         }
-        return $this->render('login.twig', [
-            'alerts' => [['type' => 'danger', 'message' => $this->translate('loginFailed')]],
-        ], 401);
+        // The lockout message is shown for locked user names or IPs only;
+        // because unknown user names are throttled too, it reveals nothing
+        // about whether the account exists. Post/Redirect/Get: flashing the
+        // error and redirecting to the plain GET form keeps a browser
+        // refresh (Ctrl+R) from resubmitting the POST (and counting it as
+        // another failed attempt).
+        $messageKey = $this->session->isLoginLocked($username) || $this->session->isIpLocked()
+            ? 'loginLocked'
+            : 'loginFailed';
+        $this->session->flash('danger', $this->translate($messageKey));
+        return $this->redirect('login');
     }
 
     private function logout(ServerRequestInterface $request): ResponseInterface

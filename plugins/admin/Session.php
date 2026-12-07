@@ -7,18 +7,36 @@ namespace herbie\plugins\admin;
 use RuntimeException;
 
 use function bin2hex;
+use function fclose;
+use function fflush;
+use function file_exists;
+use function file_get_contents;
+use function filter_var;
+use function flock;
+use function fopen;
+use function ftruncate;
+use function fwrite;
+use function hash;
 use function hash_equals;
+use function is_array;
+use function is_dir;
 use function is_int;
 use function is_string;
+use function json_decode;
+use function json_encode;
+use function mkdir;
 use function password_verify;
 use function random_bytes;
+use function rewind;
 use function session_destroy;
 use function session_name;
 use function session_regenerate_id;
 use function session_set_cookie_params;
 use function session_start;
 use function session_status;
+use function stream_get_contents;
 use function time;
+use function unlink;
 
 /**
  * Small native session handler: login state, timeout and per-session CSRF token.
@@ -43,6 +61,10 @@ final class Session
         private readonly int $timeout = 1800,
         string $defaultLanguage = 'de',
         array $roles = [],
+        private readonly ?string $throttleDir = null,
+        private readonly int $maxLoginAttempts = 5,
+        private readonly int $loginLockoutSeconds = 900,
+        private readonly int $maxLoginIpAttempts = 30,
     ) {
         if ($users === []) {
             throw new RuntimeException('Admin: configure plugins.admin.users.');
@@ -181,10 +203,15 @@ final class Session
     public function login(string $username, string $password): bool
     {
         $this->start();
-        $user = $this->users[$username] ?? null;
-        if ($user === null || !$this->verify($user['password'], $password)) {
+        if ($this->isLoginLocked($username) || $this->isIpLocked()) {
             return false;
         }
+        $user = $this->users[$username] ?? null;
+        if ($user === null || !$this->verify($user['password'], $password)) {
+            $this->recordLoginFailure($username);
+            return false;
+        }
+        $this->clearLoginFailures($username);
         session_regenerate_id(true);
         $_SESSION['user'] = $username;
         $_SESSION['lastActivity'] = time();
@@ -309,5 +336,213 @@ final class Session
     private function verify(string $stored, string $given): bool
     {
         return password_verify($given, $stored);
+    }
+
+    private function loginThrottleEnabled(): bool
+    {
+        return $this->throttleDir !== null && $this->throttleDir !== ''
+            && $this->loginLockoutSeconds > 0
+            && ($this->maxLoginAttempts > 0 || $this->maxLoginIpAttempts > 0);
+    }
+
+    private function loginThrottlePath(): string
+    {
+        return rtrim((string)$this->throttleDir, '/') . '/attempts.json';
+    }
+
+    /**
+     * Whether logins for the user name are currently locked out after too many
+     * failed attempts.
+     */
+    public function isLoginLocked(string $username): bool
+    {
+        return $this->throttleKeyLocked('u#' . hash('sha256', $username));
+    }
+
+    /**
+     * Whether logins from the current client IP are currently locked out
+     * after too many failed attempts across all user names.
+     */
+    public function isIpLocked(): bool
+    {
+        if ($this->maxLoginIpAttempts <= 0) {
+            return false;
+        }
+        $ip = $this->clientIp();
+
+        return $ip !== null && $this->throttleKeyLocked('i#' . hash('sha256', $ip));
+    }
+
+    private function throttleKeyLocked(string $key): bool
+    {
+        if (!$this->loginThrottleEnabled()) {
+            return false;
+        }
+        $entry = $this->readThrottleState()[$key] ?? null;
+
+        return $entry !== null && $entry['lockedUntil'] > time();
+    }
+
+    /** @return array<string, array{failures: int, lastFailure: int, lockedUntil: int}> */
+    private function readThrottleState(): array
+    {
+        $path = $this->loginThrottlePath();
+        if (!file_exists($path)) {
+            return [];
+        }
+
+        return $this->decodeThrottleState((string)@file_get_contents($path));
+    }
+
+    /**
+     * @return array<string, array{failures: int, lastFailure: int, lockedUntil: int}>
+     */
+    private function decodeThrottleState(string $contents): array
+    {
+        $data = json_decode($contents, true);
+        if (!is_array($data)) {
+            return [];
+        }
+
+        $state = [];
+        foreach ($data as $key => $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $state[(string)$key] = [
+                'failures' => max(0, (int)($entry['failures'] ?? 0)),
+                'lastFailure' => max(0, (int)($entry['lastFailure'] ?? 0)),
+                'lockedUntil' => max(0, (int)($entry['lockedUntil'] ?? 0)),
+            ];
+        }
+
+        return $state;
+    }
+
+    private function clientIp(): ?string
+    {
+        $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        if (is_string($forwarded) && trim($forwarded) !== '') {
+            $first = trim(explode(',', $forwarded)[0]);
+            if (filter_var($first, FILTER_VALIDATE_IP) !== false) {
+                return $first;
+            }
+        }
+        $remote = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        return is_string($remote) && filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : null;
+    }
+
+    private function recordLoginFailure(string $username): void
+    {
+        if (!$this->loginThrottleEnabled()) {
+            return;
+        }
+        $dir = rtrim((string)$this->throttleDir, '/');
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            return;
+        }
+
+        $now = time();
+        $handle = @fopen($this->loginThrottlePath(), 'c+');
+        if ($handle === false) {
+            return;
+        }
+
+        try {
+            if (!@flock($handle, LOCK_EX)) {
+                return;
+            }
+
+            rewind($handle);
+            $state = $this->decodeThrottleState((string)stream_get_contents($handle));
+
+            // Drop expired locks and failure streaks outside the lockout window.
+            foreach ($state as $key => $entry) {
+                $expired = $entry['lockedUntil'] > 0 && $entry['lockedUntil'] <= $now;
+                $stale = $entry['lockedUntil'] === 0 && $now - $entry['lastFailure'] > $this->loginLockoutSeconds;
+                if ($expired || $stale) {
+                    unset($state[$key]);
+                }
+            }
+
+            $userKey = 'u#' . hash('sha256', $username);
+            if (isset($state[$userKey]) && $state[$userKey]['lockedUntil'] > $now) {
+                // Already locked by a parallel request: neither extend nor
+                // overwrite the lock.
+                return;
+            }
+
+            $ip = $this->clientIp();
+            $ipKey = $ip !== null && $this->maxLoginIpAttempts > 0 ? 'i#' . hash('sha256', $ip) : null;
+            if ($ipKey !== null && isset($state[$ipKey]) && $state[$ipKey]['lockedUntil'] > $now) {
+                return;
+            }
+
+            if ($this->maxLoginAttempts > 0) {
+                $state[$userKey] = $this->nextThrottleEntry($state[$userKey] ?? null, $this->maxLoginAttempts, $now);
+            }
+            if ($ipKey !== null) {
+                $state[$ipKey] = $this->nextThrottleEntry($state[$ipKey] ?? null, $this->maxLoginIpAttempts, $now);
+            }
+
+            rewind($handle);
+            ftruncate($handle, 0);
+            fwrite($handle, (string)json_encode($state));
+            fflush($handle);
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /**
+     * @param array{failures: int, lastFailure: int, lockedUntil: int}|null $entry
+     * @return array{failures: int, lastFailure: int, lockedUntil: int}
+     */
+    private function nextThrottleEntry(?array $entry, int $maxAttempts, int $now): array
+    {
+        $failures = $entry === null ? 1 : $entry['failures'] + 1;
+        $lockedUntil = 0;
+        if ($failures >= $maxAttempts) {
+            $lockedUntil = $now + $this->loginLockoutSeconds;
+            $failures = 0;
+        }
+
+        return ['failures' => $failures, 'lastFailure' => $now, 'lockedUntil' => $lockedUntil];
+    }
+
+    private function clearLoginFailures(string $username): void
+    {
+        if (!$this->loginThrottleEnabled()) {
+            return;
+        }
+        $path = $this->loginThrottlePath();
+        if (!file_exists($path)) {
+            return;
+        }
+
+        $handle = @fopen($path, 'c+');
+        if ($handle === false) {
+            return;
+        }
+
+        try {
+            if (!@flock($handle, LOCK_EX)) {
+                return;
+            }
+
+            rewind($handle);
+            $state = $this->decodeThrottleState((string)stream_get_contents($handle));
+            unset($state['u#' . hash('sha256', $username)]);
+
+            rewind($handle);
+            ftruncate($handle, 0);
+            fwrite($handle, (string)json_encode($state));
+            fflush($handle);
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 }

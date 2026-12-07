@@ -187,6 +187,7 @@ return [
     'layoutSaved' => 'Layout salvato.',
     'layoutsHint' => 'Ogni layout deve avere un file nel tema attivo. È richiesto almeno un segmento; un segmento vuoto indica il contenuto predefinito. L’elenco mostra gli standard del plugin e le voci del sito; le voci del sito possono sovrascrivere gli standard e vengono salvate in site/config/main.php.',
     'loginFailed' => 'Accesso non riuscito. Controlla nome utente e password.',
+    'loginLocked' => 'Troppi tentativi non riusciti. Riprova tra qualche minuto.',
     'loginSuccess' => 'Accesso effettuato.',
     'loginSubmit' => 'Accedi',
     'loginTitle' => 'Accesso',

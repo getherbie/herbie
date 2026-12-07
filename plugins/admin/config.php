@@ -19,6 +19,13 @@ return [
     'language' => '',
     // Login lifetime in seconds.
     'sessionTimeout' => 1800,
+    // Failed logins per user name before the account is locked for
+    // loginLockoutSeconds; 0 disables login throttling.
+    'loginMaxAttempts' => 5,
+    'loginLockoutSeconds' => 900,
+    // Failed logins per client IP (across all user names) before logins from
+    // that IP are locked for loginLockoutSeconds; 0 disables the IP layer.
+    'loginIpMaxAttempts' => 30,
     // Show an edit bar on frontend pages while logged in.
     'frontendBar' => true,
     // Show escaped raw values below the configured form fields.

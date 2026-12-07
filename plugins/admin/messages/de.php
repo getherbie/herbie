@@ -187,6 +187,7 @@ return [
     'layoutSaved' => 'Layout wurde gespeichert.',
     'layoutsHint' => 'Für jedes Layout muss eine Datei im aktiven Theme vorhanden sein. Pro Layout ist mindestens ein Segment erforderlich; ein leeres Segment bezeichnet den Standardinhalt. Die Liste zeigt Plugin-Standards und Site-Einträge; Site-Einträge können Standards überschreiben und werden in site/config/main.php gespeichert.',
     'loginFailed' => 'Anmeldung fehlgeschlagen. Bitte Benutzername und Passwort prüfen.',
+    'loginLocked' => 'Zu viele fehlgeschlagene Versuche. Bitte versuche es in einigen Minuten erneut.',
     'loginSuccess' => 'Anmeldung erfolgreich.',
     'loginSubmit' => 'Anmelden',
     'loginTitle' => 'Anmeldung',

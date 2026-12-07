@@ -187,6 +187,7 @@ return [
     'layoutSaved' => 'Layout saved.',
     'layoutsHint' => 'Every layout must have a file in the active theme. At least one segment is required; an empty segment denotes the default content. The list shows plugin defaults and site entries; site entries can override defaults and are stored in site/config/main.php.',
     'loginFailed' => 'Login failed. Please check username and password.',
+    'loginLocked' => 'Too many failed attempts. Please try again in a few minutes.',
     'loginSuccess' => 'Logged in.',
     'loginSubmit' => 'Log in',
     'loginTitle' => 'Login',

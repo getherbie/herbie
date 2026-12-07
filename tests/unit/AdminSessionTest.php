@@ -530,8 +530,13 @@ final class AdminSessionTest extends Unit
         Assert::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $session->csrfToken());
     }
 
-    private function session(int $timeout = 1800): Session
-    {
+    private function session(
+        int $timeout = 1800,
+        ?string $throttleDir = null,
+        int $maxLoginAttempts = 5,
+        int $loginLockoutSeconds = 900,
+        int $maxLoginIpAttempts = 30,
+    ): Session {
         static $hashes = [];
         $hashes[self::ADMIN_PASSWORD] ??= password_hash(self::ADMIN_PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]);
         $hashes[self::EDITOR_PASSWORD] ??= password_hash(self::EDITOR_PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]);
@@ -547,7 +552,257 @@ final class AdminSessionTest extends Unit
                 'role' => 'editor',
                 'language' => 'fr',
             ],
-        ], $timeout, 'de');
+        ], $timeout, 'de', [], $throttleDir, $maxLoginAttempts, $loginLockoutSeconds, $maxLoginIpAttempts);
+    }
+
+    /**
+     * @covers ::login
+     */
+    public function testLoginLocksUserNameAfterMaxAttemptsUntilLockoutExpires(): void
+    {
+        $throttleDir = sys_get_temp_dir() . '/herbie-login-throttle-' . bin2hex(random_bytes(8));
+
+        try {
+            $session = $this->session(1800, $throttleDir, 3, 900);
+
+            Assert::assertFalse($session->isLoginLocked('editor'));
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertTrue($session->isLoginLocked('editor'));
+
+            // Locked: even the correct password is rejected now.
+            Assert::assertFalse($session->login('editor', self::EDITOR_PASSWORD));
+            Assert::assertFalse($session->isLoggedIn());
+
+            $path = $throttleDir . '/attempts.json';
+            $key = 'u#' . hash('sha256', 'editor');
+            Assert::assertFileExists($path);
+            $state = json_decode((string)file_get_contents($path), true);
+            Assert::assertIsArray($state);
+            Assert::assertGreaterThan(time(), (int)($state[$key]['lockedUntil'] ?? 0));
+
+            $state[$key]['lockedUntil'] = time() - 1;
+            file_put_contents($path, (string)json_encode($state));
+
+            Assert::assertFalse($session->isLoginLocked('editor'));
+            Assert::assertTrue($session->login('editor', self::EDITOR_PASSWORD));
+
+            $stateAfter = json_decode((string)file_get_contents($path), true);
+            Assert::assertIsArray($stateAfter);
+            Assert::assertArrayNotHasKey($key, $stateAfter);
+        } finally {
+            $this->removeDirectory($throttleDir);
+        }
+    }
+
+    /**
+     * @covers ::login
+     */
+    public function testSuccessfulLoginResetsFailureCount(): void
+    {
+        $throttleDir = sys_get_temp_dir() . '/herbie-login-throttle-' . bin2hex(random_bytes(8));
+
+        try {
+            $session = $this->session(1800, $throttleDir, 3, 900);
+
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertTrue($session->login('editor', self::EDITOR_PASSWORD));
+            $session->logout();
+
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertTrue($session->login('editor', self::EDITOR_PASSWORD));
+        } finally {
+            $this->removeDirectory($throttleDir);
+        }
+    }
+
+    /**
+     * @covers ::login
+     */
+    public function testLoginThrottleIsPerUserNameAndCountsUnknownUsers(): void
+    {
+        $throttleDir = sys_get_temp_dir() . '/herbie-login-throttle-' . bin2hex(random_bytes(8));
+
+        try {
+            $session = $this->session(1800, $throttleDir, 2, 900);
+
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertFalse($session->login('editor', 'wrong'));
+            Assert::assertFalse($session->login('editor', self::EDITOR_PASSWORD));
+
+            Assert::assertFalse($session->login('ghost', 'wrong'));
+            Assert::assertFalse($session->login('ghost', 'wrong'));
+            $state = json_decode((string)file_get_contents($throttleDir . '/attempts.json'), true);
+            Assert::assertIsArray($state);
+            $ghostState = $state['u#' . hash('sha256', 'ghost')] ?? null;
+            Assert::assertIsArray($ghostState);
+            Assert::assertGreaterThan(time(), (int)($ghostState['lockedUntil'] ?? 0));
+
+            Assert::assertTrue($session->login('admin', self::ADMIN_PASSWORD));
+        } finally {
+            $this->removeDirectory($throttleDir);
+        }
+    }
+
+    /**
+     * @covers ::login
+     */
+    public function testRecordingFailureDoesNotOverwriteActiveLock(): void
+    {
+        $throttleDir = sys_get_temp_dir() . '/herbie-login-throttle-' . bin2hex(random_bytes(8));
+
+        try {
+            mkdir($throttleDir, 0775, true);
+            $lockedUntil = time() + 900;
+            $path = $throttleDir . '/attempts.json';
+            $key = 'u#' . hash('sha256', 'editor');
+            file_put_contents($path, (string)json_encode([
+                $key => [
+                    'failures' => 0,
+                    'lastFailure' => time(),
+                    'lockedUntil' => $lockedUntil,
+                ],
+            ]));
+
+            $session = $this->session(1800, $throttleDir, 3, 900);
+            (new ReflectionMethod(Session::class, 'recordLoginFailure'))->invoke($session, 'editor');
+
+            $state = json_decode((string)file_get_contents($path), true);
+            Assert::assertIsArray($state);
+            Assert::assertSame($lockedUntil, (int)($state[$key]['lockedUntil'] ?? 0));
+            Assert::assertSame(0, (int)($state[$key]['failures'] ?? -1));
+        } finally {
+            $this->removeDirectory($throttleDir);
+        }
+    }
+
+    /**
+     * @covers ::login
+     */
+    public function testLoginThrottleIsDisabledWithZeroMaxAttempts(): void
+    {
+        $throttleDir = sys_get_temp_dir() . '/herbie-login-throttle-' . bin2hex(random_bytes(8));
+
+        try {
+            $session = $this->session(1800, $throttleDir, 0, 900, 0);
+
+            for ($i = 0; $i < 5; $i++) {
+                Assert::assertFalse($session->login('editor', 'wrong'));
+            }
+
+            Assert::assertTrue($session->login('editor', self::EDITOR_PASSWORD));
+            Assert::assertDirectoryDoesNotExist($throttleDir);
+        } finally {
+            $this->removeDirectory($throttleDir);
+        }
+    }
+
+    /**
+     * @covers ::login
+     * @covers ::isIpLocked
+     */
+    public function testLoginThrottleLocksIpAcrossUserNames(): void
+    {
+        $throttleDir = sys_get_temp_dir() . '/herbie-login-throttle-' . bin2hex(random_bytes(8));
+        $originalRemote = $_SERVER['REMOTE_ADDR'] ?? null;
+        $originalForwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+
+        try {
+            $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+            unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+
+            // Username layer effectively disabled; only the IP limit (3) applies.
+            $session = $this->session(1800, $throttleDir, 100, 900, 3);
+
+            Assert::assertFalse($session->isIpLocked());
+            Assert::assertFalse($session->login('ghost-a', 'wrong'));
+            Assert::assertFalse($session->login('ghost-b', 'wrong'));
+            Assert::assertFalse($session->login('ghost-c', 'wrong'));
+            Assert::assertTrue($session->isIpLocked());
+            Assert::assertFalse($session->isLoginLocked('editor'));
+
+            // Correct password is rejected from the locked IP.
+            Assert::assertFalse($session->login('editor', self::EDITOR_PASSWORD));
+
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.23';
+            Assert::assertFalse($session->isIpLocked());
+
+            // X-Forwarded-For takes precedence over REMOTE_ADDR.
+            $_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.10, 198.51.100.23';
+            Assert::assertTrue($session->isIpLocked());
+            unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+
+            Assert::assertTrue($session->login('editor', self::EDITOR_PASSWORD));
+        } finally {
+            if ($originalRemote === null) {
+                unset($_SERVER['REMOTE_ADDR']);
+            } else {
+                $_SERVER['REMOTE_ADDR'] = $originalRemote;
+            }
+            if ($originalForwarded === null) {
+                unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+            } else {
+                $_SERVER['HTTP_X_FORWARDED_FOR'] = $originalForwarded;
+            }
+            $this->removeDirectory($throttleDir);
+        }
+    }
+
+    /**
+     * @covers ::login
+     */
+    public function testExpiredThrottleEntriesArePrunedOnFailure(): void
+    {
+        $throttleDir = sys_get_temp_dir() . '/herbie-login-throttle-' . bin2hex(random_bytes(8));
+
+        try {
+            mkdir($throttleDir, 0775, true);
+            $now = time();
+            $path = $throttleDir . '/attempts.json';
+            file_put_contents($path, (string)json_encode([
+                'u#' . hash('sha256', 'ghost-expired') => [
+                    'failures' => 0,
+                    'lastFailure' => $now - 1000,
+                    'lockedUntil' => $now - 10,
+                ],
+                'u#' . hash('sha256', 'ghost-stale') => [
+                    'failures' => 2,
+                    'lastFailure' => $now - 1000,
+                    'lockedUntil' => 0,
+                ],
+                'u#' . hash('sha256', 'ghost-fresh') => [
+                    'failures' => 1,
+                    'lastFailure' => $now,
+                    'lockedUntil' => 0,
+                ],
+            ]));
+
+            $session = $this->session(1800, $throttleDir, 3, 900);
+            Assert::assertFalse($session->login('editor', 'wrong'));
+
+            $state = json_decode((string)file_get_contents($path), true);
+            Assert::assertIsArray($state);
+            Assert::assertArrayNotHasKey('u#' . hash('sha256', 'ghost-expired'), $state);
+            Assert::assertArrayNotHasKey('u#' . hash('sha256', 'ghost-stale'), $state);
+            Assert::assertSame(1, (int)($state['u#' . hash('sha256', 'ghost-fresh')]['failures'] ?? -1));
+            Assert::assertSame(1, (int)($state['u#' . hash('sha256', 'editor')]['failures'] ?? -1));
+        } finally {
+            $this->removeDirectory($throttleDir);
+        }
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (glob($dir . '/*') ?: [] as $file) {
+            unlink($file);
+        }
+        rmdir($dir);
     }
 
     private function resetSession(): void

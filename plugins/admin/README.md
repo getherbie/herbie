@@ -84,6 +84,9 @@ valid hash.
 | `defaultRole` | `editor` | Role assigned to accounts created in the admin panel. Must exist in `roles`, otherwise the first configured role is used. |
 | `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
 | `sessionTimeout` | `1800` | Idle timeout in seconds. |
+| `loginMaxAttempts` | `5` | Failed login attempts per user name before the account is locked out; `0` disables login throttling. |
+| `loginLockoutSeconds` | `900` | Seconds a user name stays locked after too many failed logins. |
+| `loginIpMaxAttempts` | `30` | Failed logins per client IP (across all user names) before logins from that IP are locked; `0` disables the IP layer. |
 | `frontendBar` | `true` | Show a small admin bar on frontend pages while logged in. |
 | `showRawData` | `false` | Show escaped raw values below the configured form fields. The 2.x name `show_raw_data` is accepted as an alias. |
 | `fields` | core page fields | Generic front matter fields; add site-specific ones per site. |
@@ -100,6 +103,15 @@ valid hash.
 Never commit real credentials; store only hashes and read them from the
 environment in your site config. Deploy with HTTPS: sessions and passwords
 otherwise travel in clear text.
+
+After `loginMaxAttempts` failed logins a user name stays locked for
+`loginLockoutSeconds`, and after `loginIpMaxAttempts` failed logins from one
+client IP all logins from that IP are locked. The counters live in
+`site/runtime/admin-login-throttle/attempts.json` (expired entries are
+pruned whenever a failure is recorded). Delete that file to unlock everyone
+early — server access required. The client IP is taken from
+`X-Forwarded-For` when present, so only trust that header behind a proxy
+that sets it.
 
 ## Roles
 

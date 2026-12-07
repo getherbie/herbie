@@ -187,6 +187,7 @@ return [
     'layoutSaved' => 'Layout enregistré.',
     'layoutsHint' => 'Chaque layout doit avoir un fichier dans le thème actif. Au moins un segment est requis ; un segment vide désigne le contenu par défaut. La liste affiche les valeurs par défaut du plugin et les entrées du site ; les entrées du site peuvent surcharger les valeurs par défaut et sont enregistrées dans site/config/main.php.',
     'loginFailed' => 'Connexion échouée. Vérifiez le nom d\'utilisateur et le mot de passe.',
+    'loginLocked' => 'Trop de tentatives échouées. Réessaye dans quelques minutes.',
     'loginSuccess' => 'Connexion réussie.',
     'loginSubmit' => 'Se connecter',
     'loginTitle' => 'Connexion',
