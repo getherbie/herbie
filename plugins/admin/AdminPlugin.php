@@ -3421,8 +3421,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function query(ServerRequestInterface $request): array
     {
-        $query = $request->getQueryParams();
-        return is_array($query) ? $query : [];
+        return $request->getQueryParams();
     }
 
     private function id(ServerRequestInterface $request): string
