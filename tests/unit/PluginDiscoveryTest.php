@@ -486,23 +486,29 @@ final class PluginDiscoveryTest extends Unit
         $class = new \ReflectionClass(\Composer\InstalledVersions::class);
         $installed = $class->getProperty('installed');
         $installedByVendor = $class->getProperty('installedByVendor');
-        $installedIsLocalDir = $class->getProperty('installedIsLocalDir');
+        // Composer 2.11 removed the installedIsLocalDir property (install
+        // paths are now read from the by-vendor datasets as-is). Only touch
+        // it when the runtime still has it, so the simulation works with
+        // both old and new Composer versions.
+        $installedIsLocalDir = $class->hasProperty('installedIsLocalDir')
+            ? $class->getProperty('installedIsLocalDir')
+            : null;
         $savedInstalled = $installed->getValue();
         $savedByVendor = $installedByVendor->getValue();
-        $savedIsLocalDir = $installedIsLocalDir->getValue();
+        $savedIsLocalDir = $installedIsLocalDir?->getValue();
 
         $dataset = ['root' => ['name' => 'test/root'], 'versions' => $packages];
         $vendorDir = dirname((string)$class->getFileName(), 2);
         try {
             $installed->setValue(null, $dataset);
             $installedByVendor->setValue(null, [$vendorDir => $dataset]);
-            $installedIsLocalDir->setValue(null, true);
+            $installedIsLocalDir?->setValue(null, true);
             return (new PluginDiscovery($cacheFile))
                 ->discover($this->root . '/system', $this->root . '/local');
         } finally {
             $installed->setValue(null, $savedInstalled);
             $installedByVendor->setValue(null, $savedByVendor);
-            $installedIsLocalDir->setValue(null, $savedIsLocalDir);
+            $installedIsLocalDir?->setValue(null, $savedIsLocalDir);
         }
     }
 
