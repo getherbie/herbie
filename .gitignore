@@ -10,6 +10,9 @@ AGENTS.md
 /vendor
 /website/vendor
 
+# infection mutation testing logs
+/build
+
 # site folder
 /site
 

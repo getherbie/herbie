@@ -26,7 +26,7 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 use Twig\TwigFunction;
 
-#[Plugin('contact', requires: ['phpmailer/phpmailer' => '^6.9', 'altcha-org/altcha' => '^2.4'])]
+#[Plugin('contact', requires: ['phpmailer/phpmailer' => '^7.0', 'altcha-org/altcha' => '^2.4'])]
 final class ContactPlugin extends AbstractPlugin
 {
     private const int CAPTCHA_COUNTER_MIN = 5000;

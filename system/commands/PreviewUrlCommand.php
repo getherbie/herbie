@@ -7,17 +7,16 @@ namespace herbie\commands;
 use herbie\PreviewToken;
 use herbie\UrlManager;
 use RuntimeException;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'preview-url', description: 'Generates a signed preview URL valid for any non-public page')]
 final class PreviewUrlCommand extends Command
 {
-    protected static $defaultName = 'preview-url';
-    protected static $defaultDescription = 'Generates a signed preview URL valid for any non-public page';
-
     public function __construct(
         private readonly PreviewToken $previewToken,
         private readonly UrlManager $urlManager,
