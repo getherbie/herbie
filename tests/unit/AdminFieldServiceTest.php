@@ -378,4 +378,264 @@ final class AdminFieldServiceTest extends Unit
         $this->expectException(InvalidArgumentException::class);
         $this->service->pageField(['key' => 'image', 'type' => 'mediaimage', 'group' => 'Unknown']);
     }
+
+    /**
+     * @covers ::__construct
+     * @covers ::showRawData
+     */
+    public function testShowRawDataDefaultsToFalse(): void
+    {
+        $this->assertFalse((new FieldService([], [], []))->showRawData());
+        $this->assertTrue($this->service->showRawData());
+    }
+
+    /**
+     * @covers ::pageField
+     */
+    public function testPageFieldTrimsValuesAndRejectsAnchoredInvalidKeys(): void
+    {
+        [$key, $field] = $this->service->pageField([
+            'key' => ' teaser_image ',
+            'label' => '  ',
+            'group' => ' Media ',
+            'placeholder' => '   ',
+            'hint' => ' Choose ',
+        ]);
+
+        $this->assertSame('teaser_image', $key);
+        $this->assertSame([
+            'label' => 'teaser_image',
+            'type' => 'text',
+            'group' => 'Media',
+            'hint' => 'Choose',
+        ], $field);
+
+        foreach (['1title', 'title!', 'Bad-Key', 'title-x'] as $invalidKey) {
+            try {
+                $this->service->pageField(['key' => $invalidKey, 'type' => 'text']);
+                $this->fail('Invalid field key was accepted: ' . $invalidKey);
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Invalid field key.', $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @covers ::segmentLabels
+     */
+    public function testSegmentLabelsExactKeyWinsAndFallbackSkipsInvalidDefinitions(): void
+    {
+        $service = new FieldService([], [
+            'default' => ['segments' => ['wrong' => 'Wrong']],
+            'default.twig' => ['segments' => ['right' => 'Right']],
+            'home.twig' => ['other' => 1, 'segments' => ['boxes' => 'Boxes']],
+            'broken.twig' => 'oops',
+        ], []);
+
+        $this->assertSame(['right' => 'Right'], $service->segmentLabels('default.twig'));
+        $this->assertSame(['boxes' => 'Boxes'], $service->segmentLabels('home'));
+        $this->assertSame(['default' => 'Content'], $service->segmentLabels('broken.twig'));
+    }
+
+    /**
+     * @covers ::segmentLabels
+     */
+    public function testSegmentLabelsCastScalarLabelsAndFallBackForNonScalarOnes(): void
+    {
+        $service = new FieldService([], [
+            'x.twig' => ['segments' => [0 => 'Zero', '' => 42, 'boxes' => 123, 'nested' => ['a']]],
+        ], []);
+
+        $this->assertSame(
+            [0 => 'Zero', 'default' => '42', 'boxes' => '123', 'nested' => 'nested'],
+            $service->segmentLabels('x.twig'),
+        );
+    }
+
+    /**
+     * @covers ::emptyValues
+     */
+    public function testEmptyValuesCoverCheckboxListAndMatrix(): void
+    {
+        $values = $this->service->emptyValues($this->service->dataFields('menu.yml'));
+
+        $this->assertSame([], $values['flags']);
+        $this->assertSame([], $values['params']);
+        $this->assertSame('', $values['route']);
+    }
+
+    /**
+     * @covers ::withItems
+     */
+    public function testWithItemsCastsConfiguredLabelsAndIncludesFormatDefaults(): void
+    {
+        $service = new FieldService([], [], [], false, [
+            'page' => ['label' => 42],
+            'recipe' => ['label' => ['x']],
+            'plain' => 'Plain label',
+        ]);
+        $fields = $service->withItems([
+            't' => ['type' => 'pagetype'],
+            'f' => ['type' => 'pageformat'],
+        ]);
+
+        $this->assertSame(
+            ['' => '[Default]', 'page' => '42', 'recipe' => 'recipe', 'plain' => 'Plain label'],
+            $fields['t']['resolvedItems'],
+        );
+        $this->assertSame([
+            '' => '[Default]',
+            'markdown' => 'Markdown',
+            'rst' => 'reStructuredText',
+            'textile' => 'Textile',
+            'raw' => 'Raw',
+        ], $fields['f']['resolvedItems']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testValuesRejectInvalidSelectionsForEverySelectionType(): void
+    {
+        $fields = $this->service->withItems([
+            'l' => ['type' => 'pagelayout'],
+            'f' => ['type' => 'pageformat'],
+            'i' => ['type' => 'mediaimage'],
+            'r' => ['type' => 'radiolist', 'items' => ['a' => 'A']],
+        ], ['hero.png']);
+
+        foreach (array_keys($fields) as $key) {
+            try {
+                $this->service->values([$key => $fields[$key]], [$key => 'bogus']);
+                $this->fail('Invalid selection was accepted for field ' . $key);
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Invalid value for field "' . $key . '".', $e->getMessage());
+            }
+        }
+
+        $values = $this->service->values($fields, [
+            'l' => 'home',
+            'f' => 'raw',
+            'i' => 'hero.png',
+            'r' => 'a',
+        ]);
+        $this->assertSame(['l' => 'home', 'f' => 'raw', 'i' => 'hero.png', 'r' => 'a'], $values);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testValuesCastScalarsAndKeepMultipleListEntries(): void
+    {
+        $this->assertSame('42', $this->service->values(
+            ['t' => ['type' => 'text']],
+            ['t' => 42],
+        )['t']);
+
+        $this->assertSame('42', $this->service->values(
+            ['c' => ['type' => 'dropdownlist', 'items' => [42 => 'Answer']]],
+            ['c' => 42],
+        )['c']);
+
+        $this->assertSame(['42', '43'], $this->service->values(
+            ['flags' => ['type' => 'checkboxlist', 'items' => ['42' => 'A', '43' => 'B']]],
+            ['flags' => [42, 43]],
+        )['flags']);
+
+        $this->assertSame(['  spaced  ', '42'], $this->service->values(
+            ['tags' => ['type' => 'multitext']],
+            ['tags' => ['  spaced  ', '   ', 42, '']],
+        )['tags']);
+
+        $this->assertSame(['one', 'two'], $this->service->values(
+            ['tags' => ['type' => 'multitext']],
+            ['tags' => ['x' => 'one', 'y' => 'two']],
+        )['tags']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testCheckboxListFallsBackToResolvedItemsWhenItemsEmpty(): void
+    {
+        $values = $this->service->values(
+            ['flags' => ['type' => 'checkboxlist', 'items' => [], 'resolvedItems' => ['x' => 'X']]],
+            ['flags' => ['x', 'y']],
+        );
+
+        $this->assertSame(['x'], $values['flags']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testMatrixKeepsMultipleRows(): void
+    {
+        $values = $this->service->values($this->service->dataFields('menu.yml'), [
+            'params' => [
+                ['name' => 'one', 'value' => '1'],
+                ['name' => 'two', 'value' => '2'],
+            ],
+        ]);
+
+        $this->assertSame([
+            ['name' => 'one', 'value' => '1'],
+            ['name' => 'two', 'value' => '2'],
+        ], $values['params']);
+    }
+
+    /**
+     * @covers ::values
+     * @covers ::displayValues
+     */
+    public function testDateAndDatetimeValuesAreTrimmedAndAnchored(): void
+    {
+        $fields = [
+            'd' => ['type' => 'date'],
+            'dt' => ['type' => 'datetime'],
+        ];
+
+        $values = $this->service->values($fields, [
+            'd' => ' 2026-11-30 ',
+            'dt' => ' 2026-12-05T09:30 ',
+        ]);
+        $this->assertSame('2026-11-30', $values['d']);
+        $this->assertSame('2026-12-05T09:30', $values['dt']);
+
+        $displayed = $this->service->displayValues($fields, [
+            'd' => ' 2026-11-30 ',
+            'dt' => 'x2026-12-05',
+        ]);
+        $this->assertSame('2026-11-30', $displayed['d']);
+        $this->assertSame('', $displayed['dt']);
+
+        $this->assertSame('', $this->service->displayValues($fields, [
+            'dt' => '2026-12-05T09:30junk',
+        ])['dt']);
+        $this->assertSame('', $this->service->displayValues($fields, [
+            'd' => 'bogus',
+        ])['d']);
+        $this->assertSame('2026-12-05T09:30', $this->service->displayValues($fields, [
+            'dt' => ' 2026-12-05T09:30 ',
+        ])['dt']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testYamlAndLabelValuesHandleEmptyAndScalarInput(): void
+    {
+        $fields = [
+            'extra' => ['type' => 'yaml'],
+            'id' => ['type' => 'label'],
+        ];
+
+        $this->assertSame(['extra' => null, 'id' => null], $this->service->values($fields, [
+            'extra' => '   ',
+            'id' => '',
+        ]));
+        $this->assertSame(42, $this->service->values($fields, ['extra' => 42])['extra']);
+        $this->assertSame(42, $this->service->values($fields, ['id' => '42'])['id']);
+        $this->assertSame('not json', $this->service->values($fields, ['id' => 'not json'])['id']);
+    }
 }
