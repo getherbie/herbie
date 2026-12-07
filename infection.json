@@ -1,0 +1,20 @@
+{
+    "$schema": "./vendor/infection/infection/resources/schema.json",
+    "timeout": 60,
+    "source": {
+        "directories": [
+            "system"
+        ]
+    },
+    "logs": {
+        "text": "build/infection.log"
+    },
+    "testFramework": "codeception",
+    "testFrameworkExtraArgs": "unit",
+    "initialTestsPhpOptions": "-d register_argc_argv=On -d date.timezone=UTC",
+    "ignoreMsiWithNoMutations": true,
+    "minMsi": 0,
+    "mutators": {
+        "@default": true
+    }
+}
