@@ -293,6 +293,190 @@ MD;
     }
 
     /**
+     * @covers ::findById
+     * @covers ::buildData
+     */
+    public function testBuildDataKeepsFrontMatterOverridesAndDerivesDefaults(): void
+    {
+        $base = sys_get_temp_dir() . '/herbie-persistence-' . bin2hex(random_bytes(8));
+        mkdir($base, 0755, true);
+        $dated = $base . '/2026-01-15-article.md';
+        $xdated = $base . '/x2026-01-15.md';
+        $article2 = $base . '/article-2.md';
+        $numbered = $base . '/2-article.md';
+        $plain = $base . '/about.md';
+        file_put_contents($dated, "---\n"
+            . "title: Dated\n"
+            . "format: text\n"
+            . "path: /custom/path.md\n"
+            . "modified: '2001-02-03T04:05:06+00:00'\n"
+            . "hidden: true\n"
+            . "route: custom-route\n"
+            . "parent_route: custom-parent\n"
+            . "id: custom-id\n"
+            . "parent_id: custom-parent-id\n"
+            . "---\nBody\n");
+        file_put_contents($xdated, "---\ntitle: Xdated\n---\nBody\n");
+        file_put_contents($article2, "---\ntitle: Article2\n---\nBody\n");
+        file_put_contents($numbered, "---\ntitle: Numbered\n---\nBody\n");
+        file_put_contents($plain, "---\ntitle: About\n---\nBody\n");
+        touch($dated, (int)strtotime('2020-01-01T12:00:00Z'));
+        touch($xdated, (int)strtotime('2020-06-01T12:00:00Z'));
+
+        try {
+            $persistence = $this->persistence($base);
+
+            $data = $persistence->findById($dated)['data'] ?? [];
+            $this->assertSame('text', $data['format'] ?? null);
+            $this->assertSame('/custom/path.md', $data['path'] ?? null);
+            $this->assertSame('2001-02-03T04:05:06+00:00', $data['modified'] ?? null);
+            $this->assertStringStartsWith('2026-01-15', (string)($data['date'] ?? ''));
+            $this->assertTrue($data['hidden'] ?? null);
+            $this->assertSame('custom-route', $data['route'] ?? null);
+            $this->assertSame('custom-parent', $data['parent_route'] ?? null);
+            $this->assertSame('custom-id', $data['id'] ?? null);
+            $this->assertSame('custom-parent-id', $data['parent_id'] ?? null);
+
+            $xData = $persistence->findById($xdated)['data'] ?? [];
+            $this->assertStringStartsWith('2020-06-01', (string)($xData['date'] ?? ''));
+
+            $article2Data = $persistence->findById($article2)['data'] ?? [];
+            $this->assertTrue($article2Data['hidden'] ?? null);
+
+            $numberedData = $persistence->findById($numbered)['data'] ?? [];
+            $this->assertFalse($numberedData['hidden'] ?? null);
+            $this->assertSame('article', $numberedData['route'] ?? null);
+
+            $plainData = $persistence->findById($plain)['data'] ?? [];
+            $this->assertSame('md', $plainData['format'] ?? null);
+            $this->assertSame('', $plainData['parent_route'] ?? null);
+        } finally {
+            $this->removeDirectory($base);
+        }
+    }
+
+    /**
+     * @covers ::findById
+     * @covers ::buildData
+     * @covers ::createRoute
+     */
+    public function testKeepExtensionKeepsFileExtensionInRoute(): void
+    {
+        $base = sys_get_temp_dir() . '/herbie-persistence-' . bin2hex(random_bytes(8));
+        mkdir($base, 0755, true);
+        $file = $base . '/2-page.htm';
+        file_put_contents($file, "---\ntitle: Page\nkeep_extension: true\n---\nBody\n");
+
+        try {
+            $persistence = $this->persistence($base);
+            $data = $persistence->findById($file)['data'] ?? [];
+
+            $this->assertSame('page.htm', $data['route'] ?? null);
+        } finally {
+            $this->removeDirectory($base);
+        }
+    }
+
+    /**
+     * @covers ::parseFileContent
+     */
+    public function testParseFileContentWithMultipleNamedSegmentsAndFencedCode(): void
+    {
+        $content = "---\ntitle: T\n---\nBody\n\n--- one ---\nOne\n```\n--- not-a-segment ---\n```\nMiddle\n~~~\n--- also-not-a-segment ---\n~~~\n--- two ---\nTwo\n";
+
+        [$yaml, $segments] = FlatFilePagePersistence::parseFileContent($content);
+
+        $this->assertStringContainsString('title: T', $yaml);
+        $this->assertSame([
+            'default' => "Body\n",
+            'one' => "\nOne\n```\n--- not-a-segment ---\n```\nMiddle\n~~~\n--- also-not-a-segment ---\n~~~",
+            'two' => "\nTwo\n",
+        ], $segments);
+    }
+
+    /**
+     * @covers ::findById
+     * @covers ::buildData
+     * @covers ::determineParentId
+     * @covers ::findParents
+     * @covers ::findAll
+     */
+    public function testFindByIdDeterminesParentIds(): void
+    {
+        $base = sys_get_temp_dir() . '/herbie-persistence-' . bin2hex(random_bytes(8));
+        mkdir($base . '/section/sub', 0755, true);
+        file_put_contents($base . '/index.md', "---\ntitle: Root\n---\nBody\n");
+        file_put_contents($base . '/about.md', "---\ntitle: About\n---\nBody\n");
+        file_put_contents($base . '/section/index.md', "---\ntitle: Section\n---\nBody\n");
+        file_put_contents($base . '/section/team.md', "---\ntitle: Team\n---\nBody\n");
+        file_put_contents($base . '/section/sub/index.md', "---\ntitle: Sub\n---\nBody\n");
+        file_put_contents($base . '/section/sub/page.md', "---\ntitle: Subpage\n---\nBody\n");
+
+        try {
+            $persistence = $this->persistence($base);
+            $parentId = fn(string $file): ?string => $persistence->findById($file)['data']['parent_id'] ?? null;
+
+            $this->assertSame('@page/section/index.md', $parentId($base . '/section/team.md'));
+            $this->assertSame('@page/index.md', $parentId($base . '/section/index.md'));
+            $this->assertSame('@page/section/sub/index.md', $parentId($base . '/section/sub/page.md'));
+            $this->assertSame('@page/index.md', $parentId($base . '/about.md'));
+            $this->assertCount(6, $persistence->findAll());
+        } finally {
+            $this->removeDirectory($base);
+        }
+    }
+
+    /**
+     * @covers ::findById
+     * @covers ::findParents
+     * @covers ::findParents
+     */
+    public function testDetermineParentIdSnapshotsParentsPerPersistenceInstance(): void
+    {
+        $base = sys_get_temp_dir() . '/herbie-persistence-' . bin2hex(random_bytes(8));
+        mkdir($base . '/section', 0755, true);
+        $team = $base . '/section/team.md';
+        file_put_contents($team, "---\ntitle: Team\n---\nBody\n");
+
+        try {
+            $persistence = $this->persistence($base);
+            $parentId = fn(FlatFilePagePersistence $p): ?string => $p->findById($team)['data']['parent_id'] ?? null;
+
+            $this->assertSame('', $parentId($persistence));
+
+            // The same instance keeps its per-request snapshot of the page
+            // file list and parents; a fresh instance sees the new file.
+            file_put_contents($base . '/section/index.md', "---\ntitle: Section\n---\nBody\n");
+            $this->assertSame('', $parentId($persistence));
+            $this->assertSame('@page/section/index.md', $parentId($this->persistence($base)));
+        } finally {
+            $this->removeDirectory($base);
+        }
+    }
+
+    /**
+     * @covers ::findById
+     * @covers ::determineParentId
+     */
+    public function testFindByIdIgnoresTooDeepParentIndex(): void
+    {
+        $base = sys_get_temp_dir() . '/herbie-persistence-' . bin2hex(random_bytes(8));
+        mkdir($base . '/section/sub', 0755, true);
+        $team = $base . '/section/team.md';
+        file_put_contents($team, "---\ntitle: Team\n---\nBody\n");
+        file_put_contents($base . '/section/sub/index.md', "---\ntitle: Sub\n---\nBody\n");
+
+        try {
+            $persistence = $this->persistence($base);
+
+            // Only the direct parent directory's index counts as parent id.
+            $this->assertSame('', $persistence->findById($team)['data']['parent_id'] ?? null);
+        } finally {
+            $this->removeDirectory($base);
+        }
+    }
+
+    /**
      * @param array<string, mixed> $options
      */
     private function persistence(string $root, array $options = [], ?Cache $cache = null): FlatFilePagePersistence
