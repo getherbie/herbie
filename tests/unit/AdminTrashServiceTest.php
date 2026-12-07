@@ -76,6 +76,7 @@ final class AdminTrashServiceTest extends Unit
     {
         $id = $this->service->trash('@site/media/pics', 'media', 'ada');
         $this->assertNotNull($id);
+        $this->assertTrue($this->service->entries()[0]['isDir'] ?? null);
         $this->assertFileExists($this->site . '/media/pics/pic.jpg');
         $this->removeDirectory($this->site . '/media/pics');
 
@@ -277,6 +278,164 @@ final class AdminTrashServiceTest extends Unit
         symlink($this->site . '/pages/section/team.md', $this->site . '/pages/link.md');
         $this->assertNull($this->service->trash('@site/pages/link.md', 'page', 'ada'));
         $this->assertFileExists($this->site . '/pages/link.md');
+    }
+
+    /**
+     * @covers ::entries
+     */
+    public function testEntriesAreSortedNewestFirst(): void
+    {
+        $older = $this->service->trash('@site/data/menu.yml', 'data', 'ada');
+        $newer = $this->service->trash('@site/pages/section/team.md', 'page', 'ada');
+        $this->assertNotNull($older);
+        $this->assertNotNull($newer);
+
+        foreach ([$older => '2000-01-01T00:00:00+00:00', $newer => '2099-01-01T00:00:00+00:00'] as $id => $deletedAt) {
+            $metaPath = $this->root . '/trash/' . $id . '/meta.json';
+            $meta = json_decode((string)file_get_contents($metaPath), true);
+            $meta['deletedAt'] = $deletedAt;
+            file_put_contents($metaPath, json_encode($meta));
+        }
+
+        $this->assertSame([$newer, $older], array_column($this->service->entries(), 'id'));
+    }
+
+    /**
+     * @covers ::entries
+     * @covers ::restore
+     */
+    public function testEntriesSkipCorruptMetadataAndUseDefaults(): void
+    {
+        $corruptId = '20270101-000000-000000-aaaa1111';
+        $corruptDir = $this->root . '/trash/' . $corruptId;
+        mkdir($corruptDir . '/payload', 0755, true);
+        file_put_contents($corruptDir . '/meta.json', json_encode([
+            'original' => '@site/data/menu.yml',
+            'type' => 'data',
+        ]));
+
+        $minimalId = '20270102-000000-000000-bbbb2222';
+        $minimalDir = $this->root . '/trash/' . $minimalId;
+        mkdir($minimalDir, 0755, true);
+        file_put_contents($minimalDir . '/meta.json', json_encode([
+            'original' => '@site/data/menu.yml',
+            'type' => 'data',
+            'name' => 'menu.yml',
+        ]));
+
+        $entries = $this->service->entries();
+
+        $this->assertCount(1, $entries);
+        $this->assertSame($minimalId, $entries[0]['id']);
+        $this->assertFalse($entries[0]['isDir']);
+        $this->assertSame('', $entries[0]['deletedAt']);
+        $this->assertSame('', $entries[0]['deletedBy']);
+
+        try {
+            $this->service->restore($corruptId);
+            $this->fail('Expected InvalidArgumentException for corrupt trash metadata.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Trash entry not found.', $e->getMessage());
+        }
+    }
+
+    /**
+     * @covers ::restore
+     */
+    public function testRestoreRecreatesDeletedParentDirectory(): void
+    {
+        $id = $this->service->trash('@site/pages/section/team.md', 'page', 'ada');
+        $this->assertNotNull($id);
+        $this->removeDirectory($this->site . '/pages/section');
+
+        $restored = $this->service->restore($id);
+
+        $this->assertSame('@site/pages/section/team.md', $restored['restored']);
+        $this->assertFileExists($this->site . '/pages/section/team.md');
+        $this->assertSame("Team\n", (string)file_get_contents($this->site . '/pages/section/team.md'));
+    }
+
+    /**
+     * @covers ::purgeExpired
+     */
+    public function testPurgeExpiredZeroRetentionAndExactBoundary(): void
+    {
+        $id = $this->service->trash('@site/data/menu.yml', 'data', 'ada');
+        $this->assertNotNull($id);
+
+        $this->assertSame(0, $this->service->purgeExpired(0));
+        $this->assertCount(1, $this->service->entries());
+
+        $metaPath = $this->root . '/trash/' . $id . '/meta.json';
+        $meta = json_decode((string)file_get_contents($metaPath), true);
+        $meta['deletedAt'] = date('c', time() - 30 * 86400);
+        file_put_contents($metaPath, json_encode($meta));
+
+        $this->assertSame(0, $this->service->purgeExpired(30));
+        $this->assertCount(1, $this->service->entries());
+
+        $meta['deletedAt'] = date('c', time() - 30 * 86400 - 1);
+        file_put_contents($metaPath, json_encode($meta));
+
+        $this->assertSame(1, $this->service->purgeExpired(30));
+        $this->assertSame([], $this->service->entries());
+    }
+
+    /**
+     * @covers ::backup
+     * @covers ::backups
+     */
+    public function testBackupDefaultKeepIsFiveAndZeroDisables(): void
+    {
+        $target = $this->site . '/data/menu.yml';
+        $ids = [];
+        for ($i = 0; $i < 6; $i++) {
+            file_put_contents($target, "version: $i\n");
+            $id = $this->service->backup($target, 'data', 'menu.yml', 'ada');
+            $this->assertNotNull($id);
+            $ids[] = $id;
+        }
+
+        $backups = $this->service->backups('data', 'menu.yml');
+        $this->assertCount(5, $backups);
+        $this->assertNotContains($ids[0], array_column($backups, 'id'));
+
+        $this->assertNull($this->service->backup($target, 'data', 'menu.yml', 'ada', 0));
+        $this->assertCount(5, $this->service->backups('data', 'menu.yml'));
+    }
+
+    /**
+     * @covers ::backups
+     */
+    public function testBackupsSkipInvalidMetadataEntries(): void
+    {
+        $target = $this->site . '/data/menu.yml';
+        $legitId = $this->service->backup($target, 'data', 'menu.yml', 'ada', 5);
+        $this->assertNotNull($legitId);
+
+        $dir = $this->root . '/backups/data/menu.yml';
+        $noFileId = '20270202-000000-000000-bbbb2222';
+        file_put_contents($dir . '/' . $noFileId . '.json', json_encode(['id' => $noFileId]));
+        $missingPayloadId = '20270303-000000-000000-cccc3333';
+        file_put_contents($dir . '/' . $missingPayloadId . '.json', json_encode([
+            'id' => $missingPayloadId,
+            'file' => $missingPayloadId . '.backup.yml',
+        ]));
+        $defaultsId = '20270404-000000-000000-dddd4444';
+        file_put_contents($dir . '/' . $defaultsId . '.backup.yml', "x\n");
+        file_put_contents($dir . '/' . $defaultsId . '.json', json_encode([
+            'id' => $defaultsId,
+            'file' => $defaultsId . '.backup.yml',
+        ]));
+
+        $backups = $this->service->backups('data', 'menu.yml');
+
+        $this->assertSame([$defaultsId, $legitId], array_column($backups, 'id'));
+        $this->assertSame('', $backups[0]['createdAt']);
+        $this->assertSame('', $backups[0]['by']);
+        $this->assertSame(0, $backups[0]['size']);
+        $this->assertSame('ada', $backups[1]['by']);
+        $this->assertNotSame('', $backups[1]['createdAt']);
     }
 
     private function removeDirectory(string $dir): void
