@@ -214,4 +214,45 @@ final class AdminDataServiceTest extends Unit
 
         $this->assertFileDoesNotExist($this->dir . '/new.yml');
     }
+
+    /**
+     * @covers ::rename
+     */
+    public function testRenameMovesFileAndKeepsContent(): void
+    {
+        file_put_contents($this->dir . '/old.yml', "title: 'Hello'\n");
+
+        $this->service->rename('old.yml', 'new.yml');
+
+        $this->assertFileDoesNotExist($this->dir . '/old.yml');
+        $this->assertSame("title: 'Hello'\n", (string)$this->service->read('new.yml'));
+    }
+
+    /**
+     * @covers ::rename
+     */
+    public function testRenameRejectsExistingTarget(): void
+    {
+        file_put_contents($this->dir . '/old.yml', 'old: 1');
+        file_put_contents($this->dir . '/new.yml', 'new: 1');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A data file with this name already exists.');
+        try {
+            $this->service->rename('old.yml', 'new.yml');
+        } finally {
+            $this->assertFileExists($this->dir . '/old.yml');
+            $this->assertFileExists($this->dir . '/new.yml');
+        }
+    }
+
+    /**
+     * @covers ::rename
+     */
+    public function testRenameRejectsMissingSource(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Data file not found.');
+        $this->service->rename('missing.yml', 'new.yml');
+    }
 }

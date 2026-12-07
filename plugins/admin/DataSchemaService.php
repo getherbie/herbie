@@ -394,6 +394,43 @@ final class DataSchemaService
         $this->writeFile($path, $updated);
     }
 
+    /**
+     * Renames a schema entry when its data file is renamed.
+     * Returns false when no schema entry exists for the old name.
+     */
+    public function renameSchema(string $fileName, string $newFileName): bool
+    {
+        $name = pathinfo($fileName, PATHINFO_FILENAME);
+        $newName = pathinfo($newFileName, PATHINFO_FILENAME);
+        if ($name === $newName) {
+            return false;
+        }
+        $path = $this->alias->get('@site/config/main.php');
+        if (!is_file($path)) {
+            return false;
+        }
+        $source = (string)file_get_contents($path);
+        try {
+            $plugins = $this->findArray($source, 'plugins');
+            $admin = $this->findArray($source, 'admin', $plugins['open'], $plugins['end']);
+            $data = $this->findArray($source, 'data', $admin['open'], $admin['end']);
+        } catch (RuntimeException) {
+            return false;
+        }
+        $offset = $this->findKey($source, $data, $name);
+        if ($offset === null) {
+            return false;
+        }
+        $arrow = strpos($source, '=>', $offset);
+        if ($arrow === false || $arrow > $data['end']) {
+            return false;
+        }
+        $keyEnd = $offset + strlen(rtrim(substr($source, $offset, $arrow - $offset)));
+        $updated = substr($source, 0, $offset) . $this->export($newName) . substr($source, $keyEnd);
+        $this->writeFile($path, $updated);
+        return true;
+    }
+
     /** Removes a stale schema entry whose data file no longer exists. */
     public function remove(string $fileName): bool
     {

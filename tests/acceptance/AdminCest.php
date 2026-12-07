@@ -766,6 +766,51 @@ final class AdminCest
         Assert::assertFileDoesNotExist($jsonPath);
     }
 
+    public function testDataRenameMovesFileAndSchema(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $renamedName = 'admin-renamed.yml';
+        $renamedPath = dirname($this->dataPath) . '/' . $renamedName;
+        file_put_contents($this->dataPath, "- title: Test\n");
+        $schemaService = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schemaService->remove(self::DATA);
+        $schemaService->save(self::DATA, $schemaService->schema([
+            ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
+        ]));
+
+        $I->amOnPage('/index.php/admin/data');
+        $I->seeElement('a[href*="/admin/data/rename?name=' . urlencode(self::DATA) . '"]');
+
+        $I->amOnPage('/index.php/admin/data/rename?name=' . self::DATA);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('form.admin-rename');
+        $I->seeInField('#admin-data-rename-name', 'admin-acceptance');
+        $I->submitForm('form.admin-rename', ['newName' => 'admin-renamed']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde umbenannt.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->dataPath);
+        Assert::assertFileExists($renamedPath);
+        Assert::assertStringContainsString('Test', (string)file_get_contents($renamedPath));
+
+        $config = require $this->configPath;
+        Assert::assertArrayHasKey('admin-renamed', $config['plugins']['admin']['data']);
+        Assert::assertArrayNotHasKey('admin-acceptance', $config['plugins']['admin']['data']);
+
+        // The schema followed the file, so the record form is still available.
+        $I->amOnPage('/index.php/admin/data/edit?name=' . $renamedName);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="records[0][title]"]', 'Test');
+
+        // Renaming onto an existing file is rejected.
+        file_put_contents($this->orphanDataPath, "[]\n");
+        $I->amOnPage('/index.php/admin/data/rename?name=' . $renamedName);
+        $I->submitForm('form.admin-rename', ['newName' => 'orphan']);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Eine Datendatei mit diesem Namen existiert bereits.');
+        Assert::assertFileExists($renamedPath);
+    }
+
     public function testDataCreateDefinesSchema(AcceptanceTester $I): void
     {
         /** @var Web $I */
@@ -2492,6 +2537,7 @@ final class AdminCest
             ($this->schemaDataPath ?? '') !== '' ? dirname($this->schemaDataPath) . '/admin-schema.json' : '',
             $this->orphanDataPath ?? '',
             ($this->orphanDataPath ?? '') !== '' ? dirname($this->orphanDataPath) . '/orphan.json' : '',
+            ($this->dataPath ?? '') !== '' ? dirname($this->dataPath) . '/admin-renamed.yml' : '',
             $this->uploadPath ?? '',
             $this->twigCachePath ?? '',
             $this->parentPath ?? '',

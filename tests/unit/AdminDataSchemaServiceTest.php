@@ -224,6 +224,35 @@ PHP);
     }
 
     /**
+     * @covers ::renameSchema
+     * @covers ::schemaFor
+     */
+    public function testRenameSchemaMovesEntryToNewKey(): void
+    {
+        $this->assertTrue($this->service->renameSchema('menu.yml', 'nav.yml'));
+
+        $this->assertSame(
+            ['route' => ['label' => 'Route', 'type' => 'text']],
+            $this->service->schemaFor('nav.yml'),
+        );
+        $this->assertNull($this->service->schemaFor('menu.yml'));
+        $config = require $this->configPath;
+        $this->assertArrayHasKey('nav', $config['plugins']['admin']['data']);
+        $this->assertArrayNotHasKey('menu', $config['plugins']['admin']['data']);
+    }
+
+    /**
+     * @covers ::renameSchema
+     */
+    public function testRenameSchemaReturnsFalseWithoutEntry(): void
+    {
+        $before = (string)file_get_contents($this->configPath);
+
+        $this->assertFalse($this->service->renameSchema('missing.yml', 'nav.yml'));
+        $this->assertSame($before, (string)file_get_contents($this->configPath));
+    }
+
+    /**
      * @covers ::schemaFor
      * @covers ::update
      */

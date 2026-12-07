@@ -166,6 +166,26 @@ final class DataService
         clearstatcache(true, $path);
     }
 
+    public function rename(string $name, string $newName): void
+    {
+        $source = $this->path($name);
+        $destination = $this->path($newName);
+        if ($source === $destination) {
+            return;
+        }
+        if (!is_file($source)) {
+            throw new InvalidArgumentException('Data file not found.');
+        }
+        if (file_exists($destination) || is_link($destination)) {
+            throw new InvalidArgumentException('A data file with this name already exists.');
+        }
+        if (!@rename($source, $destination)) {
+            throw new RuntimeException('Data file could not be renamed.');
+        }
+        clearstatcache(true, $source);
+        clearstatcache(true, $destination);
+    }
+
     private function writeFile(string $path, string $content): void
     {
         $tmp = @tempnam($this->root, '.herbie-data-');

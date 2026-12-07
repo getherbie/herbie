@@ -172,8 +172,10 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   edited as lists of typed records with add/remove controls, or one record at a
   time (the mode can be switched per file in the UI); other files use a raw
   YAML or JSON textarea. Files are normalized on save in their own format.
-  Files whose format differs from the configured data repository adapter are
-  marked in the list and are not loaded on the website.
+  Files can be renamed from the list (the extension is kept, and a configured
+  data schema moves to the new name). Files whose format differs from the
+  configured data repository adapter are marked in the list and are not
+  loaded on the website.
 - **Media** browses `@media`, creates folders, uploads files (optionally
   replacing existing files), renames files
   and folders in place, cuts, copies and pastes files and folders, shows

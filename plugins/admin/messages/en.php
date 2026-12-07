@@ -67,6 +67,8 @@ return [
     'dataFileNameHint' => 'The file extension "{extension}" is added automatically.',
     'dataDeleteFailed' => 'Data file could not be deleted.',
     'dataDeleted' => 'Data file deleted.',
+    'dataRenameFailed' => 'Data file could not be renamed.',
+    'dataRenamed' => 'Data file renamed.',
     'dataFormatMismatch' => 'The following data files use a different format than the configured data repository adapter and are not loaded on the website:',
     'dataNameExists' => 'A data file with this name already exists.',
     'dataNotFound' => 'Data file not found.',

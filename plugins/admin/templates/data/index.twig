@@ -90,6 +90,7 @@
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_edit }}?name={{ file.name|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    <a class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}" href="{{ urls.data_rename }}?name={{ file.name|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('rename') }}</span></a>
                                     <form method="post" action="{{ urls.data_delete }}" class="admin-inline admin-delete">
                                         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                         <input type="hidden" name="name" value="{{ file.name }}">

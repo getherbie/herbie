@@ -120,6 +120,7 @@ final class AdminPlugin extends AbstractPlugin
         'A data file with this name already exists.' => 'dataNameExists',
         'A data file must contain a YAML mapping or list.' => 'dataNotMapping',
         'Data file could not be deleted.' => 'dataDeleteFailed',
+        'Data file could not be renamed.' => 'dataRenameFailed',
         'Data file could not be written.' => 'dataWriteFailed',
         'Data file could not be saved.' => 'dataSaveFailed',
         'Invalid data file name.' => 'invalidDataName',
@@ -2591,6 +2592,7 @@ final class AdminPlugin extends AbstractPlugin
             'edit_orphan' => $this->dataEditOrphan($request),
             'new' => $this->dataNew($request),
             'edit' => $this->dataForm($request, (string)($this->query($request)['name'] ?? '')),
+            'rename' => $this->dataRename($request),
             'delete' => $this->dataDelete($request),
             'record_new' => $this->dataRecordNew($request),
             'record_edit' => $this->dataRecordEdit($request),
@@ -3154,6 +3156,55 @@ final class AdminPlugin extends AbstractPlugin
         return $result;
     }
 
+    private function dataRename(ServerRequestInterface $request): ResponseInterface
+    {
+        $name = (string)($this->query($request)['name'] ?? $this->body($request)['name'] ?? '');
+
+        if ($request->getMethod() === 'GET') {
+            try {
+                $exists = $this->data->read($name) !== null;
+            } catch (Throwable) {
+                $exists = false;
+            }
+            if (!$exists) {
+                return $this->error($this->translate('dataNotFound'), 404);
+            }
+            return $this->render('data/rename.twig', [
+                'name' => $name,
+                'baseName' => pathinfo($name, PATHINFO_FILENAME),
+                'extension' => pathinfo($name, PATHINFO_EXTENSION),
+                'action' => $this->url('data/rename'),
+            ]);
+        }
+
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $name = is_string($body['name'] ?? null) ? $body['name'] : $name;
+        $newBase = trim(is_string($body['newName'] ?? null) ? $body['newName'] : '');
+        $names = array_column($this->data->all(), 'name');
+        if (!in_array($name, $names, true)) {
+            return $this->error($this->translate('dataNotFound'), 400);
+        }
+        if (preg_match('/^[a-z0-9][a-z0-9_-]*$/', $newBase) !== 1) {
+            return $this->error($this->translate('invalidDataName'), 400);
+        }
+        $newName = $newBase . '.' . pathinfo($name, PATHINFO_EXTENSION);
+        if ($newName !== $name && in_array($newName, $names, true)) {
+            return $this->error($this->translate('dataNameExists'), 400);
+        }
+
+        try {
+            $this->dataSchema->renameSchema($name, $newName);
+            $this->data->rename($name, $newName);
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('dataRenamed'));
+        return $this->redirect('data/index');
+    }
+
     private function dataDelete(ServerRequestInterface $request): ResponseInterface
     {
         if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -3452,7 +3503,7 @@ final class AdminPlugin extends AbstractPlugin
     private function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

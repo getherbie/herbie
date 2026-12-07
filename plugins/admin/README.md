@@ -338,7 +338,7 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   language is applied at login and can still be changed for the current session.
   The user name is read-only when editing, an empty password keeps the stored
   hash, and the signed-in, last remaining or last admin user cannot be deleted.
-- **Data**: create, edit and delete YAML and JSON files in `@site/data` as lists
+- **Data**: create, edit, rename and delete YAML and JSON files in `@site/data` as lists
   of typed records. Records can be added and removed in the browser; unconfigured
   files stay editable as raw YAML or JSON text. Files are normalized on save
   in their own format (`Yaml::dump()` or pretty-printed JSON). Empty files
@@ -348,7 +348,8 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   whole-file form; the mode can be switched per file in the UI
   (`mode=records` / `mode=all` links in both views). Files whose format
   differs from the configured data repository adapter are marked in the list
-  and are not loaded on the website.
+  and are not loaded on the website. Renaming keeps the file extension and
+  moves a configured data schema to the new name.
 - **Media**: browse folders, create folders, upload with extension and size
   whitelist (optionally replacing existing files), rename files and folders
   in place, cut, copy and paste files and folders, preview images in a

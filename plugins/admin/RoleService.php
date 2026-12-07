@@ -78,6 +78,7 @@ final class RoleService
             'remove_orphan' => 'data.schema.delete',
             'create_empty' => 'data.schema.create',
             'edit' => 'data.record.update',
+            'rename' => 'data.record.update',
             'delete' => 'data.record.delete',
             'record_new' => 'data.record.create',
             'record_edit' => 'data.record.update',
