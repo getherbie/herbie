@@ -126,6 +126,57 @@ final class PaginationTest extends Unit
         $this->assertCount(7, $pagination->getItems());
     }
 
+    public function testDefaultLimitIsTen(): void
+    {
+        $pagination = new Pagination($this->createItems(25));
+
+        $this->assertSame(10, $pagination->getLimit());
+        $this->assertCount(10, $pagination->getItems());
+        $this->assertSame(3, $pagination->getLastPage());
+    }
+
+    public function testLimitOfOneKeepsSingleItem(): void
+    {
+        $pagination = new Pagination($this->createItems(7), 1);
+
+        $this->assertSame(1, $pagination->getLimit());
+        $this->assertCount(1, $pagination->getItems());
+    }
+
+    public function testEmptyLimitIsClampedToOne(): void
+    {
+        $pagination = new Pagination([], 0);
+
+        $this->assertSame(1, $pagination->getLimit());
+    }
+
+    public function testPageIsReadFromRequestWhenNotGiven(): void
+    {
+        $previous = $_GET['page'] ?? null;
+        $hadPrevious = array_key_exists('page', $_GET);
+        try {
+            $_GET['page'] = '2';
+            $pagination = new Pagination($this->createItems(25), 10);
+            $this->assertSame(2, $pagination->getCurrentPage());
+            $this->assertSame('item11', $pagination->getItems()[0] ?? null);
+
+            $_GET['page'] = '0';
+            $this->assertSame(1, (new Pagination($this->createItems(25), 10))->getCurrentPage());
+
+            $_GET['page'] = 'abc';
+            $this->assertSame(1, (new Pagination($this->createItems(25), 10))->getCurrentPage());
+
+            $_GET['page'] = ['2'];
+            $this->assertSame(1, (new Pagination($this->createItems(25), 10))->getCurrentPage());
+        } finally {
+            if ($hadPrevious) {
+                $_GET['page'] = $previous;
+            } else {
+                unset($_GET['page']);
+            }
+        }
+    }
+
     public function testIteration(): void
     {
         $pagination = new Pagination($this->createItems(25), 10, 2);

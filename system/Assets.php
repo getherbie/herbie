@@ -52,7 +52,7 @@ final class Assets
         bool $raw = false,
         int $pos = 1,
     ): void {
-        if ($this->search($path)) {
+        if ($this->search($path) !== false) {
             return;
         }
         $this->assets[] = [

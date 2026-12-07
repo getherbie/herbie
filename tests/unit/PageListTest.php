@@ -369,6 +369,36 @@ final class PageListTest extends Unit
         $this->assertNull($public->getItem('expired/child'));
     }
 
+    public function testPublicAtExcludesDraftChildOfPublicParent(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $list = $this->createList([
+            ['route' => 'folder/child', 'title' => 'Child', 'status' => 'draft', 'parent_route' => 'folder'],
+            ['route' => 'folder/child/grandchild', 'title' => 'Grandchild', 'parent_route' => 'folder/child'],
+            ['route' => 'folder', 'title' => 'Folder'],
+        ]);
+
+        $public = $list->publicAt($now);
+
+        $this->assertNotNull($public->getItem('folder'));
+        $this->assertNull($public->getItem('folder/child'));
+        $this->assertNull($public->getItem('folder/child/grandchild'));
+    }
+
+    public function testPublicAtTreatsParentCycleAsNotPublic(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $list = $this->createList([
+            ['route' => 'a', 'title' => 'A', 'parent_route' => 'b'],
+            ['route' => 'b', 'title' => 'B', 'parent_route' => 'a'],
+        ]);
+
+        $public = $list->publicAt($now);
+
+        $this->assertNull($public->getItem('a'));
+        $this->assertNull($public->getItem('b'));
+    }
+
     protected function _before(): void
     {
         $this->pageFactory = new PageFactory();

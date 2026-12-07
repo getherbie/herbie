@@ -165,6 +165,163 @@ final class QueryBuilderTest extends Unit
         $this->assertCount(2, $result);
     }
 
+    public function testWhereOperatorFormatAcceptsLowercaseOperators(): void
+    {
+        $result = $this->createBuilder($this->createData())
+            ->where(['or', 'title=Alpha', 'title=Gamma'])
+            ->all();
+
+        $this->assertSame(['Alpha', 'Gamma'], array_values(array_column($result, 'title')));
+    }
+
+    public function testWhereNestedLowercaseOperators(): void
+    {
+        $result = $this->createBuilder($this->createData())
+            ->where(['and', ['or', 'title=Alpha', 'title=Gamma'], 'type=post'])
+            ->all();
+
+        $this->assertSame(['Alpha', 'Gamma'], array_values(array_column($result, 'title')));
+    }
+
+    public function testWhereMultipleConditionsInOneCall(): void
+    {
+        $titles = fn(iterable $result): array => array_values(array_column($result, 'title'));
+
+        $byStrings = $this->createBuilder($this->createData())
+            ->where('type=post', 'views>10')
+            ->all();
+        $this->assertSame(['Gamma'], $titles($byStrings));
+
+        $byOperatorAndString = $this->createBuilder($this->createData())
+            ->where(['OR', 'title=Alpha', 'title=Beta'], 'type=post')
+            ->all();
+        $this->assertSame(['Alpha'], $titles($byOperatorAndString));
+
+        $byHashAndString = $this->createBuilder($this->createData())
+            ->where(['type' => 'post'], 'views>10')
+            ->all();
+        $this->assertSame(['Gamma'], $titles($byHashAndString));
+
+        $byHashArrayAndScalar = $this->createBuilder($this->createData())
+            ->where(['tags' => ['php'], 'type' => 'post'])
+            ->all();
+        $this->assertSame(['Alpha'], $titles($byHashArrayAndScalar));
+
+        $byTwoHashScalars = $this->createBuilder($this->createData())
+            ->where(['type' => 'post', 'views' => 20])
+            ->all();
+        $this->assertSame(['Gamma'], $titles($byTwoHashScalars));
+    }
+
+    public function testWhereSingleOperatorClauseMatchesAllItems(): void
+    {
+        $all = $this->createBuilder($this->createData())->where(['OR'])->all();
+        $this->assertCount(4, $all);
+
+        $nested = $this->createBuilder($this->createData())
+            ->where(['AND', ['OR'], 'type=post'])
+            ->all();
+        $this->assertSame(['Alpha', 'Gamma'], array_values(array_column($nested, 'title')));
+    }
+
+    public function testWhereEmptyNestedOperatorThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->createBuilder($this->createData())->where(['AND', []]);
+    }
+
+    public function testWhereComparisonBoundariesMatchExactTitles(): void
+    {
+        $cases = [
+            'views>10' => ['Gamma', 'Delta'],
+            'views>=10' => ['Alpha', 'Gamma', 'Delta'],
+            'views<10' => ['Beta'],
+            'views<=10' => ['Alpha', 'Beta'],
+            'type!=post' => ['Beta', 'Delta'],
+            'title$=ta' => ['Beta', 'Delta'],
+        ];
+        foreach ($cases as $condition => $expected) {
+            $result = $this->createBuilder($this->createData())->where($condition)->all();
+            $this->assertSame($expected, array_values(array_column($result, 'title')), $condition);
+        }
+    }
+
+    public function testWhereBoolStringConversionAndHashInteger(): void
+    {
+        $data = [
+            ['name' => 'a', 'active' => true],
+            ['name' => 'b', 'active' => false],
+            ['name' => 'c', 'active' => true],
+        ];
+        $names = fn(iterable $result): array => array_values(array_column($result, 'name'));
+
+        $this->assertSame(['a', 'c'], $names($this->createBuilder($data)->where('active=true')->all()));
+        $this->assertSame(['b'], $names($this->createBuilder($data)->where('active=false')->all()));
+        $this->assertSame(['a', 'c'], $names($this->createBuilder($data)->where('active=TRUE')->all()));
+
+        $byViews = $this->createBuilder($this->createData())->where(['views' => 10])->all();
+        $this->assertSame(['Alpha'], array_values(array_column($byViews, 'title')));
+    }
+
+    public function testWhereMatchesWordsWithRegexCharacters(): void
+    {
+        $data = [
+            ['title' => 'Learn a+b today'],
+            ['title' => 'Learn aab today'],
+        ];
+
+        $result = $this->createBuilder($data)->where('title~=a+b')->all();
+
+        $this->assertSame(['Learn a+b today'], array_values(array_column($result, 'title')));
+    }
+
+    public function testWhereStartsAndEndsTrimValues(): void
+    {
+        $startsData = [
+            ['title' => ' Alpha'],
+            ['title' => 'Beta'],
+        ];
+        $starts = $this->createBuilder($startsData)->where('title^=Al')->all();
+        $this->assertSame([' Alpha'], array_values(array_column($starts, 'title')));
+
+        $ends = $this->createBuilder($this->createData())->where('title$=ta ')->all();
+        $this->assertSame(['Beta', 'Delta'], array_values(array_column($ends, 'title')));
+    }
+
+    public function testWhereOnScalarItems(): void
+    {
+        $greater = (new QueryBuilder())->from([1, 2, 3])->where('value>1')->all();
+        $this->assertSame([2, 3], array_values($greater));
+
+        $missing = (new QueryBuilder())->from([1, 2, 3])->where('missing>1')->all();
+        $this->assertSame([], array_values($missing));
+    }
+
+    public function testOrderByExplicitPlusPrefix(): void
+    {
+        $result = $this->createBuilder($this->createData())->order('+title')->all();
+
+        $this->assertSame(['Alpha', 'Beta', 'Delta', 'Gamma'], array_values(array_column($result, 'title')));
+    }
+
+    public function testOrderWithMissingFieldKeepsItemAtEnd(): void
+    {
+        $data = $this->createData();
+        $data[] = ['name' => 'NoTitle', 'type' => 'post', 'views' => 1, 'tags' => []];
+
+        $result = $this->createBuilder($data)->order('title')->all();
+
+        $titles = array_map(fn(array $item): ?string => $item['title'] ?? null, $result);
+        $this->assertSame(['Alpha', 'Beta', 'Delta', 'Gamma', null], array_values($titles));
+    }
+
+    public function testOrderOnScalarItemsLeavesOrderUnchanged(): void
+    {
+        $result = (new QueryBuilder())->from(['b', 'a', 'c'])->order('value')->all();
+
+        $this->assertSame(['b', 'a', 'c'], array_values($result));
+    }
+
     public function testWhereHashFormat(): void
     {
         $result = $this->createBuilder($this->createData())->where(['type' => 'page'])->all();

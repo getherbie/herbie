@@ -80,6 +80,16 @@ final class PageVisibilityTest extends Unit
         $this->assertTrue($visibility->isPagePublic($this->page($pages, 'folder/child')));
     }
 
+    public function testPageWithoutRepositoryIsPublicDespiteParentRoute(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'folder/child', 'parent_route' => 'folder'],
+        ]);
+        $visibility = new PageVisibility($this->clock, $this->previewToken, new ServerRequest());
+
+        $this->assertTrue($visibility->isPagePublic($this->page($pages, 'folder/child')));
+    }
+
     public function testParentLoopIsNotPublic(): void
     {
         $pages = $this->createList([
