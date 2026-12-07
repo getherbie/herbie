@@ -3270,7 +3270,7 @@ final class AdminPlugin extends AbstractPlugin
                     if ($uploadResult['errors'] !== []) {
                         $this->session->flash(
                             'danger',
-                            $this->translate('uploadErrors') . ' ' . implode(', ', $uploadResult['errors']),
+                            $this->translate('uploadErrors') . ' ' . implode(', ', $uploadResult['errors']) . '.',
                         );
                     }
                     return $this->redirect('media/index', ['dir' => $dir]);

@@ -943,7 +943,7 @@ final class AdminCest
         unlink($orphanPath);
         $I->amOnPage('/index.php/admin/data');
         $I->submitForm($removeForm, []);
-        $I->see('Schemaeintrag entfernt: "orphan".', '.alert-success');
+        $I->see('Schemaeintrag "orphan" wurde entfernt.', '.alert-success');
         $config = require $this->configPath;
         Assert::assertArrayNotHasKey('orphan', $config['plugins']['admin']['data']);
         Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['data']);
@@ -2382,7 +2382,7 @@ final class AdminCest
             'password' => 'secret',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Login successful.', '.alert-success');
+        $I->see('Logged in.', '.alert-success');
         $I->seeElement('html[lang="en"]');
         $I->see('Pages', '.admin-menu .nav-link-title');
 
