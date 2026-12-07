@@ -7,6 +7,7 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\plugins\admin\DataService;
+use herbie\plugins\admin\TrashService;
 use herbie\Yaml;
 use InvalidArgumentException;
 
@@ -254,5 +255,177 @@ final class AdminDataServiceTest extends Unit
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Data file not found.');
         $this->service->rename('missing.yml', 'new.yml');
+    }
+
+    /**
+     * @covers ::__construct
+     * @covers ::defaultExtension
+     */
+    public function testDefaultExtensionNormalizesConfiguredValue(): void
+    {
+        $cases = [
+            'yml' => 'yml',
+            '.yml' => 'yml',
+            'yaml' => 'yaml',
+            '.YAML' => 'yaml',
+            'JSON' => 'json',
+            '.json' => 'json',
+            'bogus' => 'yml',
+            '' => 'yml',
+        ];
+        foreach ($cases as $configured => $expected) {
+            $service = new DataService(new Alias(['@site' => $this->root]), $configured);
+            $this->assertSame($expected, $service->defaultExtension(), $configured);
+        }
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testAllSortsByNameAndReportsSizeAndModified(): void
+    {
+        file_put_contents($this->dir . '/z.yml', 'z: 1');
+        file_put_contents($this->dir . '/a.yaml', '12345');
+        file_put_contents($this->dir . '/m.json', '{}');
+        touch($this->dir . '/a.yaml', 1234567890);
+        clearstatcache(true);
+
+        $files = $this->service->all();
+
+        $this->assertSame(['a.yaml', 'm.json', 'z.yml'], array_column($files, 'name'));
+        $this->assertSame(5, $files[0]['size']);
+        $this->assertSame(1234567890, $files[0]['modified']);
+    }
+
+    /**
+     * @covers ::recent
+     */
+    public function testRecentFiltersEpochFilesSortsByModifiedAndHonoursLimit(): void
+    {
+        file_put_contents($this->dir . '/a-epoch.yml', 'epoch: 1');
+        file_put_contents($this->dir . '/b-old.yml', 'old: 1');
+        file_put_contents($this->dir . '/c-new.yml', 'new: 1');
+        touch($this->dir . '/a-epoch.yml', 0);
+        touch($this->dir . '/b-old.yml', time() - 3600);
+        touch($this->dir . '/c-new.yml', time());
+        clearstatcache(true);
+
+        $this->assertSame(['c-new.yml', 'b-old.yml'], array_column($this->service->recent(5), 'name'));
+        $this->assertSame(['c-new.yml'], array_column($this->service->recent(1), 'name'));
+        $this->assertSame([], $this->service->recent(0));
+        $this->assertSame([], $this->service->recent(-1));
+    }
+
+    /**
+     * @covers ::parse
+     * @covers ::read
+     */
+    public function testParseValidatesNameAnchorsAndParsesFormats(): void
+    {
+        $this->assertSame(['a' => 1], $this->service->parse('x.json', '{"a": 1}'));
+        $this->assertSame(['a' => 1], $this->service->parse('x.yml', "a: 1\n"));
+
+        foreach (['../evil.yml', '-data.yml', 'data.yml!', 'data.yml.bak', 'UPPER.YML'] as $name) {
+            $this->expectInvalidDataName(fn() => $this->service->parse($name, 'a: 1'));
+        }
+        $this->expectInvalidDataName(fn() => $this->service->read('-data.yml'));
+        $this->expectInvalidDataName(fn() => $this->service->read('data.yml!'));
+    }
+
+    /**
+     * @covers ::writeRecords
+     */
+    public function testJsonEncodingIsPrettyUnescapedAndEndsWithNewline(): void
+    {
+        $this->service->create('new.json');
+        $this->service->writeRecords('new.json', [
+            'url' => 'https://example.com/a-b',
+            'city' => 'München',
+            'nested' => ['a' => 1],
+        ]);
+
+        $content = (string)$this->service->read('new.json');
+        $this->assertStringStartsWith('{', $content);
+        $this->assertStringEndsWith("\n", $content);
+        $this->assertStringContainsString('https://example.com/a-b', $content);
+        $this->assertStringContainsString('München', $content);
+        $this->assertStringContainsString("\n    \"nested\": {", $content);
+    }
+
+    /**
+     * @covers ::write
+     * @covers ::delete
+     * @covers ::backups
+     */
+    public function testWriteBacksUpWithDefaultKeepFiveAndDeleteUsesTrash(): void
+    {
+        $safetyRoot = $this->root . '-safety';
+        $alias = new Alias(['@site' => $this->root]);
+        $safety = new TrashService($alias, $safetyRoot . '/trash', $safetyRoot . '/backups');
+        $service = new DataService($alias, 'yml', $safety);
+
+        try {
+            $this->assertSame([], $this->service->backups('new.yml'));
+
+            $service->create('new.yml');
+            for ($i = 0; $i < 6; $i++) {
+                $service->write('new.yml', "version: $i\n", 'ada');
+            }
+
+            $backups = $service->backups('new.yml');
+            $this->assertCount(5, $backups);
+            $this->assertSame('ada', $backups[0]['by']);
+
+            $service->delete('new.yml', 'ada');
+
+            $entries = $safety->entries();
+            $this->assertCount(1, $entries);
+            $this->assertSame('@site/data/new.yml', $entries[0]['original']);
+            $this->assertSame('ada', $entries[0]['deletedBy']);
+            $this->assertFileDoesNotExist($this->dir . '/new.yml');
+        } finally {
+            if (is_dir($safetyRoot)) {
+                $this->removeDirectory($safetyRoot);
+            }
+        }
+    }
+
+    /**
+     * @covers ::__construct
+     * @covers ::create
+     */
+    public function testDataRootResolvesThroughSymlinkedDirectory(): void
+    {
+        $linkRoot = $this->root . '-link';
+        mkdir($linkRoot);
+        symlink($this->dir, $linkRoot . '/data');
+
+        try {
+            $service = new DataService(new Alias(['@site' => $linkRoot]));
+            $service->create('linked.yml');
+
+            $this->assertFileExists($this->dir . '/linked.yml');
+        } finally {
+            @unlink($linkRoot . '/data');
+            @rmdir($linkRoot);
+        }
+    }
+
+    private function expectInvalidDataName(callable $callback): void
+    {
+        try {
+            $callback();
+            $this->fail('Expected InvalidArgumentException for invalid data file name.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid data file name.', $e->getMessage());
+        }
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        foreach (array_merge(glob($dir . '/*') ?: [], glob($dir . '/.[!.]*') ?: []) as $file) {
+            is_dir($file) && !is_link($file) ? $this->removeDirectory($file) : unlink($file);
+        }
+        rmdir($dir);
     }
 }
