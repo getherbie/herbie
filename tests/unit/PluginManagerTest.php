@@ -221,7 +221,7 @@ final class PluginManagerTest extends Unit
     }
 }
 
-#[Plugin('installed', requires: ['psr/log' => '^1.1'])]
+#[Plugin('installed', requires: ['psr/log' => '^3.0'])]
 final class PluginWithInstalledPackage {}
 
 #[Plugin('missing', requires: ['does-not/exist'])]

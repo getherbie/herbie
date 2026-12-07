@@ -54,8 +54,11 @@ final class FileRangeStream implements StreamInterface
         $this->handle = null;
     }
 
+    /**
+     * @return resource|null
+     */
     #[\Override]
-    public function detach()
+    public function detach(): mixed
     {
         $handle = $this->handle;
         $this->handle = null;
@@ -161,8 +164,11 @@ final class FileRangeStream implements StreamInterface
         return $contents;
     }
 
+    /**
+     * @return array|mixed|null
+     */
     #[\Override]
-    public function getMetadata(?string $key = null)
+    public function getMetadata(?string $key = null): mixed
     {
         return $key === null ? [] : null;
     }

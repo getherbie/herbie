@@ -9,6 +9,7 @@ use DomainException;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
+use Stringable;
 use Throwable;
 
 use const JSON_UNESCAPED_SLASHES;
@@ -49,7 +50,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function debug($message, array $context = [])
+    public function debug(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::DEBUG)) {
             $this->log(LogLevel::DEBUG, $message, $context);
@@ -62,8 +63,10 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function log($level, $message, array $context = [])
+    public function log($level, string|Stringable $message, array $context = []): void
     {
+        $message = (string)$message;
+
         // Build log line
         $pid = (int)getmypid();
         [$exception, $data] = $this->handleException($context);
@@ -133,7 +136,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function info($message, array $context = [])
+    public function info(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::INFO)) {
             $this->log(LogLevel::INFO, $message, $context);
@@ -141,7 +144,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function notice($message, array $context = [])
+    public function notice(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::NOTICE)) {
             $this->log(LogLevel::NOTICE, $message, $context);
@@ -149,7 +152,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function warning($message, array $context = [])
+    public function warning(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::WARNING)) {
             $this->log(LogLevel::WARNING, $message, $context);
@@ -157,7 +160,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function error($message, array $context = [])
+    public function error(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::ERROR)) {
             $this->log(LogLevel::ERROR, $message, $context);
@@ -165,7 +168,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function critical($message, array $context = [])
+    public function critical(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::CRITICAL)) {
             $this->log(LogLevel::CRITICAL, $message, $context);
@@ -173,7 +176,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function alert($message, array $context = [])
+    public function alert(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::ALERT)) {
             $this->log(LogLevel::ALERT, $message, $context);
@@ -181,7 +184,7 @@ final class FileLogger implements LoggerInterface
     }
 
     #[\Override]
-    public function emergency($message, array $context = [])
+    public function emergency(string|Stringable $message, array $context = []): void
     {
         if ($this->logAtThisLevel(LogLevel::EMERGENCY)) {
             $this->log(LogLevel::EMERGENCY, $message, $context);

@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
 - A custom PSR-7 server request can be passed to `herbie\Application` as fifth constructor argument (`serverRequest:`), built with the HTTP implementation of your choice (for example `\Laminas\Diactoros\ServerRequestFactory::fromGlobals()`). Without one, Herbie creates the request from the PHP globals using an installed PSR-17 implementation as before; that built-in creation is deprecated since 3.5.0 and will be removed in 4.0.
 - The PSR-17 factories used by Herbie (response, server request and stream) can be passed to `herbie\Application` (`responseFactory:`, `serverRequestFactory:`, `streamFactory:`); without them, Herbie discovers an installed implementation (Diactoros, Guzzle, Nyholm or Slim) as before.
 
+### Changed
+- **Breaking:** `psr/log` raised from `^1.1` to `^3.0`. Custom logger implementations must use the PSR-3 v3 signatures (`string|\Stringable $message`, `: void` return types); `herbie\FileLogger` is updated accordingly.
+- **Breaking:** `psr/http-message` raised from `^1.0` to `^2.0`. Custom PSR-7 message and stream implementations must use the v2 signatures; `herbie\FileRangeStream` already complies, and the supported discovery implementations (Diactoros, Guzzle, Nyholm, Slim) all support v2.
+
 ## [3.4.0] - 2026-12-05
 
 ### Added
