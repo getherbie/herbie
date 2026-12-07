@@ -72,9 +72,7 @@ final class Session
             return;
         }
 
-        $forwarded = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';
-        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (is_string($forwarded) && strtolower(trim(explode(',', $forwarded)[0])) === 'https');
+        $secure = $this->isSecureContext();
         session_name(self::NAME);
         session_set_cookie_params([
             'lifetime' => 0,
@@ -90,6 +88,14 @@ final class Session
             $_SESSION['csrf'] = bin2hex(random_bytes(32));
         }
         $this->checkTimeout();
+    }
+
+    private function isSecureContext(): bool
+    {
+        $forwarded = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';
+
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (is_string($forwarded) && strtolower(trim(explode(',', $forwarded)[0])) === 'https');
     }
 
     private function checkTimeout(): void
