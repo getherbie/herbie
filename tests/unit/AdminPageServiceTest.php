@@ -6,12 +6,14 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use DateTimeImmutable;
+use herbie\Alias;
 use herbie\Page;
 use herbie\PageList;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
 use herbie\plugins\admin\PageService;
+use herbie\plugins\admin\TrashService;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -250,6 +252,312 @@ final class AdminPageServiceTest extends Unit
         $this->assertTrue($service->isDescendant('@page/1-about/2-team/3-member.md', '@page/1-about/index.md'));
         $this->assertFalse($service->isDescendant('@page/1-about/index.md', '@page/1-about/2-team/3-member.md'));
         $this->assertFalse($service->hasDescendants('@page/1-about/2-team/3-member.md'));
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testAllComputesCountsBreadcrumbAndExposesPageFields(): void
+    {
+        $root = new Page([
+            'id' => '@page/1-about/index.md',
+            'title' => 'About',
+            'route' => 'about',
+            'parent_id' => '',
+            'status' => 'published',
+            'publish_at' => '2026-06-01T12:00:00+00:00',
+            'unpublish_at' => '2027-06-01T12:00:00+00:00',
+        ]);
+        $team = new Page([
+            'id' => '@page/1-about/2-team.md',
+            'title' => 'Team',
+            'route' => 'about/team',
+            'parent_id' => '@page/1-about/index.md',
+        ]);
+        $jobs = new Page([
+            'id' => '@page/1-about/3-jobs.md',
+            'title' => 'Jobs',
+            'route' => 'about/jobs',
+            'parent_id' => '@page/1-about/index.md',
+        ]);
+        $member = new Page([
+            'id' => '@page/1-about/2-team/4-member.md',
+            'title' => 'Member',
+            'route' => 'about/team/member',
+            'parent_id' => '@page/1-about/2-team.md',
+        ]);
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([$root, $team, $jobs, $member]));
+        $service = $this->service($repository);
+
+        $byId = [];
+        foreach ($service->all() as $page) {
+            $byId[$page['id']] = $page;
+        }
+
+        $this->assertSame(2, $byId['@page/1-about/index.md']['childCount']);
+        $this->assertTrue($byId['@page/1-about/index.md']['hasChildren']);
+        $this->assertSame(0, $byId['@page/1-about/index.md']['depth']);
+        $this->assertSame('', $byId['@page/1-about/index.md']['breadcrumb']);
+        $this->assertSame('published', $byId['@page/1-about/index.md']['status']);
+        $this->assertSame('2026-06-01T12:00:00+00:00', $byId['@page/1-about/index.md']['publishAt']);
+        $this->assertSame('2027-06-01T12:00:00+00:00', $byId['@page/1-about/index.md']['unpublishAt']);
+        $this->assertSame(1, $byId['@page/1-about/2-team.md']['childCount']);
+        $this->assertSame(1, $byId['@page/1-about/2-team.md']['depth']);
+        $this->assertSame('About', $byId['@page/1-about/2-team.md']['breadcrumb']);
+        $this->assertSame(0, $byId['@page/1-about/2-team/4-member.md']['childCount']);
+        $this->assertFalse($byId['@page/1-about/2-team/4-member.md']['hasChildren']);
+        $this->assertSame(2, $byId['@page/1-about/2-team/4-member.md']['depth']);
+        $this->assertSame('About / Team', $byId['@page/1-about/2-team/4-member.md']['breadcrumb']);
+    }
+
+    /**
+     * @covers ::recent
+     */
+    public function testRecentSkipsUndatedAndEpochPagesAndHonoursLimit(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([
+            new Page(['id' => '@page/undated.md', 'title' => 'Undated']),
+            new Page(['id' => '@page/epoch.md', 'title' => 'Epoch', 'modified' => '@0']),
+            new Page(['id' => '@page/old.md', 'title' => 'Old', 'modified' => '2020-01-01 10:00:00']),
+            new Page(['id' => '@page/new.md', 'title' => 'New', 'modified' => '2026-01-01 10:00:00']),
+        ]));
+        $service = $this->service($repository);
+
+        $this->assertSame(['@page/new.md', '@page/old.md'], array_column($service->recent(5), 'id'));
+        $this->assertSame(['@page/new.md'], array_column($service->recent(1), 'id'));
+        $this->assertSame([], $service->recent(0));
+        $this->assertSame([], $service->recent(-1));
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testAllHandlesSelfParentsCyclesAndCappedDeepChains(): void
+    {
+        $pages = [
+            new Page(['id' => '@page/self.md', 'title' => 'Self', 'route' => 'self', 'parent_id' => '@page/self.md']),
+            new Page(['id' => '@page/a.md', 'title' => 'A', 'route' => 'a', 'parent_id' => '@page/b.md']),
+            new Page(['id' => '@page/b.md', 'title' => 'B', 'route' => 'b', 'parent_id' => '@page/a.md']),
+        ];
+        for ($i = 0; $i <= 21; $i++) {
+            $pages[] = new Page([
+                'id' => '@page/p' . $i . '.md',
+                'title' => 'P' . $i,
+                'route' => 'p' . $i,
+                'parent_id' => $i === 0 ? '' : '@page/p' . ($i - 1) . '.md',
+            ]);
+        }
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList($pages));
+        $service = $this->service($repository);
+
+        $byId = [];
+        foreach ($service->all() as $page) {
+            $byId[$page['id']] = $page;
+        }
+
+        $this->assertSame(0, $byId['@page/self.md']['depth']);
+        $this->assertSame('', $byId['@page/self.md']['breadcrumb']);
+        $this->assertSame(1, $byId['@page/a.md']['depth']);
+        $this->assertSame('B', $byId['@page/a.md']['breadcrumb']);
+        $this->assertSame(1, $byId['@page/b.md']['depth']);
+        $this->assertSame('A', $byId['@page/b.md']['breadcrumb']);
+        $this->assertSame(20, $byId['@page/p21.md']['depth']);
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testAllDoesNotFlagRoutesForPlainDatedOrSlashedIds(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([
+            new Page(['id' => 'plain.md', 'title' => 'Plain', 'route' => 'plain', 'parent_id' => '']),
+            new Page(['id' => '@page/1-about/index.md', 'title' => 'About', 'route' => 'about', 'parent_id' => '']),
+            new Page(['id' => '@page/2026-01-01-news.md', 'title' => 'News', 'route' => '2026-01-01-news', 'parent_id' => '']),
+            new Page(['id' => '/team.md', 'title' => 'Team', 'route' => 'team', 'parent_id' => '']),
+            new Page(['id' => '@page/team/index/', 'title' => 'Index', 'route' => 'team', 'parent_id' => '']),
+        ]));
+        $service = $this->service($repository);
+
+        foreach ($service->all() as $page) {
+            $this->assertFalse($page['routeOverridden'], $page['id']);
+        }
+    }
+
+    /**
+     * @covers ::duplicateRoutes
+     */
+    public function testDuplicateRoutesFallBackToRepositoryAndReturnEveryGroup(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([
+            new Page(['id' => '@page/1-news.md', 'title' => 'News one', 'route' => 'news']),
+            new Page(['id' => '@page/2-news.md', 'title' => 'News two', 'route' => 'news']),
+            new Page(['id' => '@page/1-about.md', 'title' => 'About one', 'route' => 'about']),
+            new Page(['id' => '@page/2-about.md', 'title' => 'About two', 'route' => 'about']),
+            new Page(['id' => '@page/team.md', 'title' => 'Team', 'route' => 'team']),
+        ]));
+        $service = $this->service($repository);
+
+        $duplicates = $service->duplicateRoutes();
+
+        $this->assertCount(2, $duplicates);
+        $this->assertSame(['news', 'about'], array_column($duplicates, 'route'));
+        $this->assertSame([
+            ['id' => '@page/1-news.md', 'title' => 'News one', 'route' => 'news'],
+            ['id' => '@page/2-news.md', 'title' => 'News two', 'route' => 'news'],
+        ], $duplicates[0]['pages']);
+    }
+
+    /**
+     * @covers ::duplicateRoutes
+     */
+    public function testDuplicateRoutesFromPersistenceCastValuesAndUseDefaults(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([]));
+        $persistence = $this->createMock(PagePersistenceInterface::class);
+        $persistence->method('findAll')->willReturn([
+            ['data' => ['id' => 7, 'title' => 100, 'route' => 42]],
+            ['data' => ['id' => 8, 'title' => 200, 'route' => 42]],
+            ['data' => []],
+            ['data' => ['route' => 'solo']],
+            ['data' => []],
+        ]);
+        $service = $this->service($repository, null, $persistence);
+
+        $duplicates = $service->duplicateRoutes();
+
+        $this->assertCount(2, $duplicates);
+        $this->assertSame('42', $duplicates[0]['route']);
+        $this->assertSame([
+            ['id' => '7', 'title' => '100', 'route' => '42'],
+            ['id' => '8', 'title' => '200', 'route' => '42'],
+        ], $duplicates[0]['pages']);
+        $this->assertSame('', $duplicates[1]['route']);
+        $this->assertSame([
+            ['id' => '', 'title' => '', 'route' => ''],
+            ['id' => '', 'title' => '', 'route' => ''],
+        ], $duplicates[1]['pages']);
+    }
+
+    /**
+     * @covers ::update
+     * @covers ::delete
+     * @covers ::backups
+     */
+    public function testUpdateBacksUpWithDefaultKeepFiveAndDeleteTrashes(): void
+    {
+        $root = sys_get_temp_dir() . '/herbie-admin-page-' . bin2hex(random_bytes(8));
+        $safetyRoot = $root . '-safety';
+        mkdir($root . '/pages/1-about', 0755, true);
+        file_put_contents($root . '/pages/1-about/team.md', "Team\n");
+
+        try {
+            $repository = $this->createMock(PageRepositoryInterface::class);
+            $repository->method('findAll')->willReturn(new PageList([]));
+            $writer = $this->createMock(PageWriterInterface::class);
+            $writer->expects($this->exactly(6))->method('update');
+            $writer->expects($this->once())->method('delete');
+            $persistence = $this->createMock(PagePersistenceInterface::class);
+            $persistence->method('findAll')->willReturn([]);
+            $clock = $this->createMock(ClockInterface::class);
+            $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+            $alias = new Alias(['@page' => $root . '/pages', '@site' => $root]);
+            $safety = new TrashService($alias, $safetyRoot . '/trash', $safetyRoot . '/backups');
+            $service = new PageService($repository, $writer, $persistence, $clock, $alias, $safety);
+
+            for ($i = 0; $i < 6; $i++) {
+                $service->update('@page/1-about/team.md', ['title' => 'Team'], ['default' => 'Text'], 'ada');
+            }
+            $this->assertCount(5, $service->backups('@page/1-about/team.md'));
+            $this->assertCount(5, glob($safetyRoot . '/backups/pages/1-about/team.md/*.json') ?: []);
+
+            $service->delete('@page/1-about/team.md', 'ada');
+
+            $entries = $safety->entries();
+            $this->assertCount(1, $entries);
+            $this->assertSame('@page/1-about/team.md', $entries[0]['original']);
+            $this->assertSame('ada', $entries[0]['deletedBy']);
+        } finally {
+            if (is_dir($safetyRoot)) {
+                $this->removeDirectory($safetyRoot);
+            }
+            if (is_dir($root)) {
+                $this->removeDirectory($root);
+            }
+        }
+    }
+
+    /**
+     * @covers ::update
+     * @covers ::delete
+     */
+    public function testUpdateAndDeleteSkipSafetyNetWhenAliasOrSafetyIsMissing(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([]));
+        $persistence = $this->createMock(PagePersistenceInterface::class);
+        $persistence->method('findAll')->willReturn([]);
+        $clock = $this->createMock(ClockInterface::class);
+        $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+
+        $safetyRoot = sys_get_temp_dir() . '/herbie-admin-page-guard-' . bin2hex(random_bytes(8));
+        $safety = new TrashService(
+            new Alias(['@page' => sys_get_temp_dir()]),
+            $safetyRoot . '/trash',
+            $safetyRoot . '/backups',
+        );
+        $writer = $this->createMock(PageWriterInterface::class);
+        $writer->expects($this->once())->method('update');
+        $writer->expects($this->once())->method('delete');
+        $withoutAlias = new PageService($repository, $writer, $persistence, $clock, null, $safety);
+        $withoutAlias->update('@page/team.md', ['title' => 'Team'], ['default' => 'Text']);
+        $withoutAlias->delete('@page/team.md');
+        $this->assertSame([], $safety->entries());
+        $this->assertSame([], $safety->backups('pages', 'team.md'));
+        if (is_dir($safetyRoot)) {
+            $this->removeDirectory($safetyRoot);
+        }
+
+        $writer2 = $this->createMock(PageWriterInterface::class);
+        $writer2->expects($this->once())->method('update');
+        $writer2->expects($this->once())->method('delete');
+        $withoutSafety = new PageService(
+            $repository,
+            $writer2,
+            $persistence,
+            $clock,
+            new Alias(['@page' => sys_get_temp_dir()]),
+            null,
+        );
+        $withoutSafety->update('@page/team.md', ['title' => 'Team'], ['default' => 'Text']);
+        $withoutSafety->delete('@page/team.md');
+        $this->assertSame([], $withoutSafety->backups('@page/team.md'));
+    }
+
+    /**
+     * @covers ::isDescendant
+     */
+    public function testIsDescendantUsesProvidedParentMap(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([]));
+        $service = $this->service($repository);
+
+        $this->assertTrue($service->isDescendant('@page/x.md', '@page/y.md', ['@page/x.md' => '@page/y.md']));
+        $this->assertFalse($service->isDescendant('@page/x.md', '@page/y.md'));
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        foreach (array_merge(glob($dir . '/*') ?: [], glob($dir . '/.[!.]*') ?: []) as $file) {
+            is_dir($file) && !is_link($file) ? $this->removeDirectory($file) : unlink($file);
+        }
+        rmdir($dir);
     }
 
     private function service(
