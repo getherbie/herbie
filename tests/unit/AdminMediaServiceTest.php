@@ -9,6 +9,7 @@ use GuzzleHttp\Psr7\UploadedFile;
 use herbie\Alias;
 use herbie\Config;
 use herbie\plugins\admin\MediaService;
+use herbie\plugins\admin\TrashService;
 use InvalidArgumentException;
 
 /**
@@ -458,6 +459,299 @@ final class AdminMediaServiceTest extends Unit
         $file = new UploadedFile('too large', 9, UPLOAD_ERR_OK, 'large.txt', 'text/plain');
         $this->expectException(InvalidArgumentException::class);
         $this->service->upload('', $file);
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testAllSortsResultsAndSkipsHiddenEntries(): void
+    {
+        mkdir($this->dir . '/zdir');
+        mkdir($this->dir . '/adir');
+        mkdir($this->dir . '/_dir');
+        mkdir($this->dir . '/.hdir');
+        file_put_contents($this->dir . '/z.txt', 'z');
+        file_put_contents($this->dir . '/a.txt', '12345');
+        file_put_contents($this->dir . '/_hidden.txt', 'hidden');
+        file_put_contents($this->dir . '/.hidden.txt', 'hidden');
+        touch($this->dir . '/a.txt', 1234567890);
+        clearstatcache();
+
+        $result = $this->service->all();
+
+        $this->assertSame(['adir', 'pics', 'zdir'], $result['dirs']);
+        $this->assertSame(['a.txt', 'note.txt', 'z.txt'], array_column($result['files'], 'name'));
+        $this->assertSame(5, $result['files'][0]['size']);
+        $this->assertSame(1234567890, $result['files'][0]['modified']);
+    }
+
+    /**
+     * @covers ::counts
+     */
+    public function testCountsIgnoreHiddenUnderscoreAndSymlinkedEntries(): void
+    {
+        $outside = $this->dir . '-outside';
+        mkdir($outside);
+        file_put_contents($outside . '/keep.txt', 'keep');
+        mkdir($this->dir . '/_private');
+        file_put_contents($this->dir . '/_private/hidden.txt', 'hidden');
+        mkdir($this->dir . '/.hidden-dir');
+        file_put_contents($this->dir . '/.hidden-dir/hidden.txt', 'hidden');
+        mkdir($this->dir . '/pics/inner');
+        file_put_contents($this->dir . '/pics/inner/deep.txt', 'deep');
+        symlink($outside, $this->dir . '/linkdir');
+        symlink($this->dir . '/note.txt', $this->dir . '/link.txt');
+
+        try {
+            $this->assertSame(['files' => 3, 'folders' => 2], $this->service->counts());
+        } finally {
+            @unlink($this->dir . '/linkdir');
+            @unlink($this->dir . '/link.txt');
+            @unlink($outside . '/keep.txt');
+            @rmdir($outside);
+        }
+    }
+
+    /**
+     * @covers ::imageFiles
+     */
+    public function testImageFilesMatchesExtensionsCaseInsensitively(): void
+    {
+        foreach (['a.JPG', 'b.jpeg', 'c.webp', 'd.gif', 'e.SVG', 'f.avif'] as $name) {
+            file_put_contents($this->dir . '/' . $name, 'image');
+        }
+        file_put_contents($this->dir . '/notes.txt', 'text');
+
+        $this->assertSame(
+            ['a.JPG', 'b.jpeg', 'c.webp', 'd.gif', 'e.SVG', 'f.avif', 'pics/pic.png'],
+            $this->service->imageFiles(),
+        );
+    }
+
+    /**
+     * @covers ::all
+     */
+    public function testDirectoryRejectsJunkSegmentsAndOutsideSymlinks(): void
+    {
+        foreach (['pics!', '-pics', 'pics//inner', 'pics\\inner', 'pics/../pics', 'pics '] as $dir) {
+            $this->expectMediaInvalid(fn() => $this->service->all($dir), 'Invalid directory path.');
+        }
+
+        $outside = $this->dir . '-outside';
+        mkdir($outside);
+        file_put_contents($outside . '/keep.txt', 'keep');
+        symlink($outside, $this->dir . '/linkdir');
+
+        try {
+            $this->expectMediaInvalid(
+                fn() => $this->service->all('linkdir'),
+                'Directory does not exist or is outside of the media root.',
+            );
+        } finally {
+            @unlink($this->dir . '/linkdir');
+            @unlink($outside . '/keep.txt');
+            @rmdir($outside);
+        }
+    }
+
+    /**
+     * @covers ::createFolder
+     * @covers ::delete
+     * @covers ::move
+     */
+    public function testFileOperationsRejectInvalidNamesAndHiddenTargets(): void
+    {
+        $this->expectMediaInvalid(fn() => $this->service->delete('', 'pics/pic.png'), 'Invalid file name.');
+        $this->expectMediaInvalid(fn() => $this->service->delete('', '..'), 'Invalid file name.');
+        file_put_contents($this->dir . '/existing', 'x');
+        $this->expectMediaInvalid(fn() => $this->service->createFolder('', 'existing'), 'This name is already in use.');
+        $this->expectMediaInvalid(fn() => $this->service->createFolder('', 'bad!'), 'Invalid folder name.');
+        $this->expectMediaInvalid(fn() => $this->service->move('', 'note.txt', '.hidden.txt'), 'Invalid file name.');
+        $this->expectMediaInvalid(fn() => $this->service->move('', 'pics', 'bad!'), 'Invalid folder name.');
+        $this->expectMediaInvalid(fn() => $this->service->copy('', 'pics', '', '.hidden'), 'Invalid folder name.');
+    }
+
+    /**
+     * @covers ::move
+     * @covers ::copy
+     */
+    public function testExtensionChangeChecksAreCaseInsensitive(): void
+    {
+        file_put_contents($this->dir . '/data.JSON', '{}');
+
+        $this->assertSame('pics/DATA.json', $this->service->move('', 'data.JSON', 'pics/DATA.json'));
+        $this->assertFileExists($this->dir . '/pics/DATA.json');
+
+        $this->assertSame('pics/renamed.TXT', $this->service->move('', 'note.txt', 'pics/renamed.TXT'));
+        $this->assertFileExists($this->dir . '/pics/renamed.TXT');
+    }
+
+    /**
+     * @covers ::move
+     */
+    public function testMoveRejectsSameFolderAndBrokenSymlinkDestination(): void
+    {
+        $this->expectMediaInvalid(fn() => $this->service->move('', 'pics', 'pics'), 'Invalid directory path.');
+
+        symlink($this->dir . '/missing-target', $this->dir . '/pics/broken.txt');
+        $this->expectMediaInvalid(
+            fn() => $this->service->move('', 'note.txt', 'pics/broken.txt'),
+            'This name is already in use.',
+        );
+    }
+
+    /**
+     * @covers ::copy
+     */
+    public function testCopyFolderSkipsSymlinkedEntries(): void
+    {
+        mkdir($this->dir . '/pics/inner');
+        file_put_contents($this->dir . '/pics/inner/nested.txt', 'nested');
+        symlink($this->dir . '/pics/inner/nested.txt', $this->dir . '/pics/linked.txt');
+        symlink($this->dir . '/pics', $this->dir . '/pics/linkdir');
+
+        $this->assertSame('photos', $this->service->copy('', 'pics', '', 'photos'));
+        $this->assertFileExists($this->dir . '/photos/inner/nested.txt');
+        $this->assertFileDoesNotExist($this->dir . '/photos/linked.txt');
+        $this->assertFalse(is_link($this->dir . '/photos/linkdir'));
+    }
+
+    /**
+     * @covers ::delete
+     */
+    public function testDeleteRejectsMissingFileAndUnlinksSymlinkItself(): void
+    {
+        $this->expectMediaInvalid(
+            fn() => $this->service->delete('', 'missing.txt'),
+            'Media file could not be deleted.',
+        );
+
+        symlink($this->dir . '/note.txt', $this->dir . '/linknote.txt');
+        $this->service->delete('', 'linknote.txt');
+
+        $this->assertFalse(is_link($this->dir . '/linknote.txt'));
+        $this->assertFileExists($this->dir . '/note.txt');
+    }
+
+    /**
+     * @covers ::thumbnailUrl
+     */
+    public function testThumbnailUrlNormalizesPathsAndRejectsOutsideSymlinks(): void
+    {
+        $this->assertSame(
+            '/cache/imagine/media/pics/pic-png-admin-media-thumb.png',
+            $this->service->thumbnailUrl('/pics\\pic.png/'),
+        );
+
+        copy($this->dir . '/pics/pic.png', $this->dir . '/pics/UPPER.PNG');
+        $this->assertSame(
+            '/cache/imagine/media/pics/UPPER-png-admin-media-thumb.png',
+            $this->service->thumbnailUrl('pics/UPPER.PNG'),
+        );
+
+        $outside = $this->dir . '-outside';
+        mkdir($outside);
+        copy($this->dir . '/pics/pic.png', $outside . '/pic.png');
+        symlink($outside . '/pic.png', $this->dir . '/pics/outside.png');
+
+        try {
+            $this->assertSame('', $this->service->thumbnailUrl('pics/outside.png'));
+        } finally {
+            @unlink($this->dir . '/pics/outside.png');
+            @unlink($outside . '/pic.png');
+            @rmdir($outside);
+        }
+    }
+
+    /**
+     * @covers ::upload
+     */
+    public function testUploadAcceptsExactSizeAndSanitizesClientName(): void
+    {
+        $cases = [
+            ['exact.txt', 'exact.txt'],
+            ['LOUD.TXT', 'LOUD.txt'],
+            ['../../my file!.txt', 'my-file.txt'],
+        ];
+        foreach ($cases as $index => [$clientName, $storedName]) {
+            $source = $this->dir . '/upload-source-' . $index . '.txt';
+            file_put_contents($source, str_repeat('a', 5));
+
+            $this->service->upload('pics', new UploadedFile($source, 5, UPLOAD_ERR_OK, $clientName, 'text/plain'));
+
+            $this->assertFileExists($this->dir . '/pics/' . $storedName);
+        }
+
+        $this->expectMediaInvalid(
+            fn() => $this->service->upload('', new UploadedFile('x', 1, UPLOAD_ERR_PARTIAL, 'partial.txt')),
+            'The upload failed.',
+        );
+    }
+
+    /**
+     * @covers ::__construct
+     * @covers ::upload
+     */
+    public function testUploadUsesTrimmedConfiguredExtensionsAndZeroSizeDisablesLimit(): void
+    {
+        $config = new Config([
+            'urls' => ['web' => '/'],
+            'plugins' => ['admin' => ['mediaExtensions' => ' TXT, , PnG ', 'mediaMaxSize' => 0]],
+        ]);
+        $service = new MediaService(new Alias(['@media' => $this->dir, '@web' => $this->webDir]), $config);
+
+        $source = $this->dir . '/upload-big.txt';
+        file_put_contents($source, str_repeat('a', 100));
+        $service->upload('pics', new UploadedFile($source, 100, UPLOAD_ERR_OK, 'UPPER.PNG', 'image/png'));
+
+        $this->assertSame(100, (int)filesize($this->dir . '/pics/UPPER.png'));
+    }
+
+    /**
+     * @covers ::delete
+     * @covers ::upload
+     */
+    public function testDeleteAndOverwriteGoThroughTheSafetyNet(): void
+    {
+        $safetyRoot = $this->dir . '-safety';
+        $alias = new Alias(['@media' => $this->dir, '@web' => $this->webDir]);
+        $safety = new TrashService($alias, $safetyRoot . '/trash', $safetyRoot . '/backups');
+        $service = new MediaService($alias, new Config([
+            'urls' => ['web' => '/'],
+            'plugins' => ['admin' => ['mediaExtensions' => 'txt,png', 'mediaMaxSize' => 5]],
+        ]), $safety, 2);
+
+        try {
+            $source = $this->dir . '/overwrite-source.png';
+            file_put_contents($source, 'new!');
+            $service->upload('pics', new UploadedFile($source, 4, UPLOAD_ERR_OK, 'pic.png'), true, 'ada');
+
+            $backups = $safety->backups('media', 'pics/pic.png');
+            $this->assertCount(1, $backups);
+            $this->assertSame('ada', $backups[0]['by']);
+
+            $service->delete('pics', 'pic.png', 'ada');
+
+            $entries = $safety->entries();
+            $this->assertCount(1, $entries);
+            $this->assertSame('@media/pics/pic.png', $entries[0]['original']);
+            $this->assertSame('ada', $entries[0]['deletedBy']);
+            $this->assertFileDoesNotExist($this->dir . '/pics/pic.png');
+        } finally {
+            if (is_dir($safetyRoot)) {
+                $this->removeDirectory($safetyRoot);
+            }
+        }
+    }
+
+    private function expectMediaInvalid(callable $callback, string $message): void
+    {
+        try {
+            $callback();
+            $this->fail('Expected InvalidArgumentException: ' . $message);
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame($message, $e->getMessage());
+        }
     }
 
     private function removeDirectory(string $dir): void
