@@ -6,15 +6,15 @@ namespace herbie\commands;
 
 use herbie\Config;
 use RecursiveIteratorIterator;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'clear-files', description: 'Clears asset, cache and log files')]
 final class ClearFilesCommand extends Command
 {
-    protected static $defaultName = 'clear-files';
-    protected static $defaultDescription = 'Clears asset, cache and log files';
     public function __construct(private readonly Config $config)
     {
         parent::__construct();

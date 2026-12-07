@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace herbie\plugins\dummy;
 
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'dummy', description: 'Creates a new user.')]
 final class DummyCommand extends Command
 {
-    protected static $defaultName = 'dummy';
-    protected static $defaultDescription = 'Creates a new user.';
-
     #[\Override]
     protected function configure(): void
     {

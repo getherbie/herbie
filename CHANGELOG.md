@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - **Breaking:** `psr/log` raised from `^1.1` to `^3.0`. Custom logger implementations must use the PSR-3 v3 signatures (`string|\Stringable $message`, `: void` return types); `herbie\FileLogger` is updated accordingly.
 - **Breaking:** `psr/http-message` raised from `^1.0` to `^2.0`. Custom PSR-7 message and stream implementations must use the v2 signatures; `herbie\FileRangeStream` already complies, and the supported discovery implementations (Diactoros, Guzzle, Nyholm, Slim) all support v2.
+- **Breaking:** Symfony components (`console`, `finder`, `yaml`, `process`) raised from `^6.4` to `^7.4` (requires PHP >= 8.2). Custom console commands must use the `#[AsCommand]` attribute to define name and description; the `$defaultName`/`$defaultDescription` properties are no longer read.
 
 ## [3.4.0] - 2026-12-05
 
