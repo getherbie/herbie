@@ -120,6 +120,8 @@ return [
     'file' => 'Fichier',
     'fileName' => 'Nom du fichier',
     'fileTooLarge' => 'Le fichier était trop volumineux.',
+    'fullscreen' => 'Plein écran',
+    'exitFullscreen' => 'Quitter le plein écran',
     'firstName' => 'Prénom',
     'folderCreateFailed' => 'Impossible de créer le dossier.',
     'folderCreated' => 'Dossier créé.',

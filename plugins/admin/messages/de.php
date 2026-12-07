@@ -120,6 +120,8 @@ return [
     'file' => 'Datei',
     'fileName' => 'Dateiname',
     'fileTooLarge' => 'Die Datei war zu gross.',
+    'fullscreen' => 'Vollbild',
+    'exitFullscreen' => 'Vollbild verlassen',
     'firstName' => 'Vorname',
     'folderCreateFailed' => 'Ordner konnte nicht angelegt werden.',
     'folderCreated' => 'Ordner wurde angelegt.',

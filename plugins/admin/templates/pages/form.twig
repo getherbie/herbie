@@ -83,17 +83,19 @@
 
             <div class="col-xl-8 order-1 order-xl-1">
                 {% for segment in values.segments %}
-                    <div class="card mb-3">
-                        <div class="card-header"><h2 class="card-title">{{ segment.label }}{% if segment.orphan|default(false) %} <span class="text-muted small fw-normal">({{ admin_t('segmentNotInLayout') }})</span>{% endif %}</h2></div>
-                        <div class="card-body">
-                            {% if segment.orphan|default(false) %}<div class="admin-hint mb-2">{{ admin_t('segmentNotInLayoutHint') }}</div>{% endif %}
-                            <label class="visually-hidden" for="admin-segment-{{ loop.index }}">{{ segment.label }}</label>
-                            <textarea class="form-control admin-code admin-page-content{% if errors.segments is defined %} is-invalid{% endif %}" id="admin-segment-{{ loop.index }}" name="segments[{{ segment.key }}][content]" rows="16" {% if errors.segments is defined %}aria-invalid="true" aria-describedby="admin-segment-{{ loop.index }}-error"{% endif %}>{{ segment.content }}</textarea>
-                            {% if errors.segments is defined %}<div class="invalid-feedback d-block admin-field-error" id="admin-segment-{{ loop.index }}-error">{{ errors.segments }}</div>{% endif %}
-                            <input type="hidden" name="segments[{{ segment.key }}][label]" value="{{ segment.label }}">
-                            {% if showRawData %}
-                                <pre class="admin-raw mt-3">{{ segment.content|e }}</pre>
-                            {% endif %}
+                    <div class="admin-content-editor">
+                        <div class="card mb-3">
+                            <div class="card-header"><h2 class="card-title">{{ segment.label }}{% if segment.orphan|default(false) %} <span class="text-muted small fw-normal">({{ admin_t('segmentNotInLayout') }})</span>{% endif %}</h2><button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label ms-auto" data-admin-content-fullscreen data-admin-label-enter="{{ admin_t('fullscreen') }}" data-admin-label-leave="{{ admin_t('exitFullscreen') }}" aria-pressed="false" aria-label="{{ admin_t('fullscreen') }}" title="{{ admin_t('fullscreen') }}"><span data-admin-icon-enter>{{ admin_icon('expand') }}</span><span data-admin-icon-leave hidden>{{ admin_icon('shrink') }}</span><span class="admin-action-label">{{ admin_t('fullscreen') }}</span></button></div>
+                            <div class="card-body">
+                                {% if segment.orphan|default(false) %}<div class="admin-hint mb-2">{{ admin_t('segmentNotInLayoutHint') }}</div>{% endif %}
+                                <label class="visually-hidden" for="admin-segment-{{ loop.index }}">{{ segment.label }}</label>
+                                <textarea class="form-control admin-code admin-page-content{% if errors.segments is defined %} is-invalid{% endif %}" id="admin-segment-{{ loop.index }}" name="segments[{{ segment.key }}][content]" rows="16" {% if errors.segments is defined %}aria-invalid="true" aria-describedby="admin-segment-{{ loop.index }}-error"{% endif %}>{{ segment.content }}</textarea>
+                                {% if errors.segments is defined %}<div class="invalid-feedback d-block admin-field-error" id="admin-segment-{{ loop.index }}-error">{{ errors.segments }}</div>{% endif %}
+                                <input type="hidden" name="segments[{{ segment.key }}][label]" value="{{ segment.label }}">
+                                {% if showRawData %}
+                                    <pre class="admin-raw mt-3">{{ segment.content|e }}</pre>
+                                {% endif %}
+                            </div>
                         </div>
                     </div>
                 {% endfor %}

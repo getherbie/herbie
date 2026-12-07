@@ -120,6 +120,8 @@ return [
     'file' => 'File',
     'fileName' => 'File name',
     'fileTooLarge' => 'The file was too large.',
+    'fullscreen' => 'Fullscreen',
+    'exitFullscreen' => 'Exit fullscreen',
     'firstName' => 'First name',
     'folderCreateFailed' => 'Folder could not be created.',
     'folderCreated' => 'Folder created.',

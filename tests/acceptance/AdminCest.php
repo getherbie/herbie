@@ -361,6 +361,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInField('input[name="data[title]"]', 'Preview title');
         $I->seeInField('textarea[name="segments[default][content]"]', "Preview content\n");
+        $I->seeElement('.admin-content-editor button[data-admin-content-fullscreen][aria-pressed="false"]');
         [$previewYaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
         Assert::assertSame($title, Yaml::parse($previewYaml)['title'] ?? null);
         $I->seeElement('a[href*="preview="]');

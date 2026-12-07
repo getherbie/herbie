@@ -421,6 +421,38 @@
         });
     });
 
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-admin-content-fullscreen]');
+        if (!button) return;
+        const editor = button.closest('.admin-content-editor');
+        const textarea = editor?.querySelector('textarea.admin-page-content');
+        if (!editor || !textarea) return;
+        const active = editor.classList.toggle('is-fullscreen');
+        document.documentElement.classList.toggle('admin-content-fullscreen', active);
+        button.setAttribute('aria-pressed', String(active));
+        const text = active ? button.getAttribute('data-admin-label-leave') : button.getAttribute('data-admin-label-enter');
+        const label = button.querySelector('.admin-action-label');
+        if (label && text) {
+            label.textContent = text;
+        }
+        if (text) {
+            button.setAttribute('aria-label', text);
+            button.setAttribute('title', text);
+        }
+        const enterIcon = button.querySelector('[data-admin-icon-enter]');
+        const leaveIcon = button.querySelector('[data-admin-icon-leave]');
+        if (enterIcon) enterIcon.hidden = active;
+        if (leaveIcon) leaveIcon.hidden = !active;
+        if (active) {
+            textarea.focus();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') return;
+        document.querySelector('.admin-content-editor.is-fullscreen [data-admin-content-fullscreen]')?.click();
+    });
+
     function copyToClipboard(text) {
         if (navigator.clipboard && window.isSecureContext) {
             return navigator.clipboard.writeText(text);

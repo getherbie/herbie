@@ -120,6 +120,8 @@ return [
     'file' => 'File',
     'fileName' => 'Nome del file',
     'fileTooLarge' => 'Il file era troppo grande.',
+    'fullscreen' => 'Schermo intero',
+    'exitFullscreen' => 'Esci dallo schermo intero',
     'firstName' => 'Nome',
     'folderCreateFailed' => 'Impossibile creare la cartella.',
     'folderCreated' => 'Cartella creata.',
