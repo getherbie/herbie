@@ -282,6 +282,17 @@ final class PluginDiscoveryTest extends Unit
         $this->assertSame('BarV1', $plugins['bar']['pluginClass']);
     }
 
+    public function testCacheIsRenewedWhenPluginConfigChanges(): void
+    {
+        $cacheFile = $this->root . '/cache/plugins.php';
+        $this->writePlugin('system', 'foo', 'FooPlugin.php', $this->pluginCode('FooV1'));
+        file_put_contents($this->root . '/system/foo/config.php', "<?php\n\nreturn ['version' => 1];\n");
+        $this->assertSame(1, $this->discover($cacheFile)['foo']['version']);
+
+        file_put_contents($this->root . '/system/foo/config.php', "<?php\n\nreturn ['version' => 2];\n");
+        $this->assertSame(2, $this->discover($cacheFile)['foo']['version']);
+    }
+
     public function testCachedDefaultsAreProcessedOnEveryCall(): void
     {
         $cacheFile = $this->root . '/cache/plugins.php';
