@@ -137,7 +137,7 @@ final class ToolsService
     }
 
     /** @return array<int, string> */
-    public function yamlFiles(): array
+    public function dataFiles(): array
     {
         return array_map(
             static fn(array $file): string => $file['name'],
@@ -152,7 +152,7 @@ final class ToolsService
 
     public function reformatAll(): void
     {
-        foreach ($this->yamlFiles() as $name) {
+        foreach ($this->dataFiles() as $name) {
             $this->reformat($name);
         }
     }

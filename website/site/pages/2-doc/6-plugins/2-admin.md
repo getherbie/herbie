@@ -184,7 +184,7 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   URLs and deletes files and folders including their contents. Extensions and
   file size are configurable.
 - **Tools** clears the system cache, Twig cache, image cache or published web
-  assets individually or all at once, reformats one or all YAML files, and shows
+  assets individually or all at once, reformats one or all data files (YAML or JSON), and shows
   system information.
 
 Moving or deleting a page that has any descendant is refused. All write actions

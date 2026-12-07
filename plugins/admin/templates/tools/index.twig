@@ -44,20 +44,20 @@
         </div>
         <div class="col-md-6">
             <div class="card h-100">
-                <div class="card-header"><h2 class="card-title">{{ admin_t('reformatYaml') }}</h2></div>
+                <div class="card-header"><h2 class="card-title">{{ admin_t('reformatData') }}</h2></div>
                 <div class="card-body">
                     <form method="post" action="{{ urls.tools_reformat }}" class="admin-reformat">
                         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                        <label class="form-label" for="admin-yaml-file">{{ admin_t('fileName') }}</label>
+                        <label class="form-label" for="admin-data-file">{{ admin_t('fileName') }}</label>
                         <div class="row g-2 align-items-end">
                             <div class="col">
-                                <select class="form-select form-select-sm" id="admin-yaml-file" name="name">
+                                <select class="form-select form-select-sm" id="admin-data-file" name="name">
                                     <option value="{{ allValue }}">{{ admin_t('allFiles') }}</option>
                                     {% for file in files %}<option value="{{ file }}">{{ file }}</option>{% endfor %}
                                 </select>
                             </div>
                             <div class="col-auto">
-                                <button type="submit" class="btn btn-sm btn-primary admin-button" {% if files is empty %}disabled{% endif %}>{{ admin_icon('reformat') }} {{ admin_t('reformatYaml') }}</button>
+                                <button type="submit" class="btn btn-sm btn-primary admin-button" {% if files is empty %}disabled{% endif %}>{{ admin_icon('reformat') }} {{ admin_t('reformatData') }}</button>
                             </div>
                         </div>
                     </form>

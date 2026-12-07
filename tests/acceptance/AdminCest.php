@@ -1462,16 +1462,28 @@ final class AdminCest
         $I->see('Site-Pfad', '#admin-system-info-modal');
         $I->see('Cache-Grössen', '#admin-system-info-modal');
         $I->see('Aktive Plugins', '#admin-system-info-modal');
+        $I->see('Datendatei formatieren', '.card-title');
         $I->see('Alle Dateien', 'form.admin-reformat option[value="__all__"]');
         $I->submitForm('form.admin-reformat', ['name' => self::DATA]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('YAML-Datei wurde formatiert.', '.alert-success');
+        $I->see('Datendatei wurde formatiert.', '.alert-success');
         Assert::assertStringContainsString('items:', (string)file_get_contents($this->dataPath));
 
         $I->amOnPage('/index.php/admin/tools');
         $I->submitForm('form.admin-reformat', ['name' => '__all__']);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Alle YAML-Dateien wurden formatiert.', '.alert-success');
+        $I->see('Alle Datendateien wurden formatiert.', '.alert-success');
+
+        // JSON data files are reformatted in their own format, too.
+        $jsonPath = dirname($this->dataPath) . '/admin-acceptance.json';
+        file_put_contents($jsonPath, '{"title":"Json","n":1}');
+        $I->amOnPage('/index.php/admin/tools');
+        $I->submitForm('form.admin-reformat', ['name' => 'admin-acceptance.json']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde formatiert.', '.alert-success');
+        $json = (string)file_get_contents($jsonPath);
+        Assert::assertStringStartsWith("{\n", $json);
+        Assert::assertStringContainsString('"title": "Json"', $json);
 
         $I->amOnPage('/index.php/admin/tools');
         $token = $I->grabValueFrom('form.admin-clear-cache input[name="_csrf"]');
@@ -2539,6 +2551,7 @@ final class AdminCest
             $this->orphanDataPath ?? '',
             ($this->orphanDataPath ?? '') !== '' ? dirname($this->orphanDataPath) . '/orphan.json' : '',
             ($this->dataPath ?? '') !== '' ? dirname($this->dataPath) . '/admin-renamed.yml' : '',
+            ($this->dataPath ?? '') !== '' ? dirname($this->dataPath) . '/admin-acceptance.json' : '',
             $this->uploadPath ?? '',
             $this->twigCachePath ?? '',
             $this->parentPath ?? '',

@@ -359,8 +359,8 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   server-side into the image cache when `imagine/imagine` is installed;
   otherwise the original image is used.
 - **Tools**: clear the system cache, Twig cache, image cache or published web
-  assets individually or all at once, reformat a single YAML file or all YAML
-  files at once, and inspect paths and PHP version.
+  assets individually or all at once, reformat a single data file (YAML or
+  JSON) or all data files at once, and inspect paths and PHP version.
 - **Session auth**: regenerated session id, idle timeout, per-session CSRF
   token, hashed passwords only. Logged-in users can edit their own profile
   (first name, last name, avatar, language and password) from the user menu;

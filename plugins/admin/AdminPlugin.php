@@ -3399,7 +3399,7 @@ final class AdminPlugin extends AbstractPlugin
     {
         if ($action === 'index') {
             return $this->render('tools/index.twig', array_replace([
-                'files' => $this->tools->yamlFiles(),
+                'files' => $this->tools->dataFiles(),
                 'allValue' => ToolsService::REFORMAT_ALL,
             ], $this->systemContext()));
         }
@@ -3412,10 +3412,10 @@ final class AdminPlugin extends AbstractPlugin
                 $name = (string)($body['name'] ?? '');
                 if ($name === ToolsService::REFORMAT_ALL) {
                     $this->tools->reformatAll();
-                    $messageKey = 'allYamlReformatted';
+                    $messageKey = 'allDataReformatted';
                 } else {
                     $this->tools->reformat($name);
-                    $messageKey = 'yamlReformatted';
+                    $messageKey = 'dataReformatted';
                 }
             } elseif ($action === 'clear' || $action === 'cache' || $action === 'twig_cache') {
                 $target = $action === 'clear'
