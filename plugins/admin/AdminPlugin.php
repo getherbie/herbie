@@ -640,6 +640,7 @@ final class AdminPlugin extends AbstractPlugin
             'plus-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
             'dash-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
             'save' => '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
+            'search' => '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',
             'cancel' => '<path d="M6 6l12 12M18 6L6 18"/>',
             'edit' => '<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/>',
             'delete' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -2023,7 +2024,9 @@ final class AdminPlugin extends AbstractPlugin
     {
         $query = $this->query($request);
         $view = ($query['view'] ?? '') === 'flat' ? 'flat' : 'tree';
+        $originView = $view;
         $parent = (string)($query['parent'] ?? '');
+        $search = trim((string)($query['q'] ?? ''));
         $pages = $this->pages->all();
         $previewToken = $this->previewToken();
         foreach ($pages as &$page) {
@@ -2084,15 +2087,26 @@ final class AdminPlugin extends AbstractPlugin
         if ($view === 'tree' && $parent === '' && $implicitRoot !== '') {
             array_unshift($visibleIds, $implicitRoot);
         }
-        $visible = $view === 'flat'
-            ? $pages
-            : array_map(static function (string $id) use ($byId): array {
-                $page = $byId[$id];
-                $page['depth'] = 0;
-                return $page;
-            }, $visibleIds);
+        $visible = $search !== ''
+            ? array_values(array_filter(
+                $pages,
+                static fn(array $page): bool => mb_stripos((string)($page['title'] ?? ''), $search) !== false
+                    || mb_stripos((string)($page['route'] ?? ''), $search) !== false,
+            ))
+            : ($view === 'flat'
+                ? $pages
+                : array_map(static function (string $id) use ($byId): array {
+                    $page = $byId[$id];
+                    $page['depth'] = 0;
+                    return $page;
+                }, $visibleIds));
+        if ($search !== '') {
+            $view = 'flat';
+        }
 
         $listUrl = $this->url('pages/index');
+        $flatUrl = $listUrl . '?view=flat';
+        $treeUrl = $listUrl . '?view=tree' . ($parent === '' ? '' : '&parent=' . rawurlencode($parent));
         $upParent = $parent === '' ? '' : $byId[$parent]['parentId'];
         $upParam = $upParent === '' || $upParent === $implicitRoot || !isset($byId[$upParent])
             ? ''
@@ -2105,9 +2119,14 @@ final class AdminPlugin extends AbstractPlugin
             'parentTitle' => $parent === '' ? '' : $byId[$parent]['title'],
             'homepageId' => $view === 'tree' ? $implicitRoot : '',
             'breadcrumb' => $trail,
-            'flatUrl' => $listUrl . '?view=flat',
-            'treeUrl' => $listUrl . '?view=tree' . ($parent === '' ? '' : '&parent=' . rawurlencode($parent)),
+            'flatUrl' => $flatUrl,
+            'treeUrl' => $treeUrl,
             'upUrl' => $listUrl . '?view=tree' . $upParam,
+            // Resetting a search returns to the view it was started from.
+            'returnUrl' => $originView === 'tree' ? $treeUrl : $flatUrl,
+            'originView' => $originView,
+            'originParent' => $originView === 'tree' ? $parent : '',
+            'query' => $search,
             'orphanPages' => array_map(static fn(string $id): array => $byId[$id], $orphans),
             'duplicateRoutes' => $this->pages->duplicateRoutes(),
         ];
@@ -2566,7 +2585,7 @@ final class AdminPlugin extends AbstractPlugin
     private function dataAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         return match ($action) {
-            'index' => $this->dataIndex(),
+            'index' => $this->dataIndex($request),
             'remove_orphan' => $this->dataRemoveOrphan($request),
             'create_empty' => $this->dataCreateEmpty($request),
             'edit_orphan' => $this->dataEditOrphan($request),
@@ -2580,13 +2599,21 @@ final class AdminPlugin extends AbstractPlugin
         };
     }
 
-    private function dataIndex(): ResponseInterface
+    private function dataIndex(ServerRequestInterface $request): ResponseInterface
     {
-        $files = $this->data->all();
+        $allFiles = $this->data->all();
+        $query = trim((string)($this->query($request)['q'] ?? ''));
+        $files = $query === ''
+            ? $allFiles
+            : array_values(array_filter(
+                $allFiles,
+                static fn(array $file): bool => mb_stripos($file['name'], $query) !== false,
+            ));
         return $this->render('data/index.twig', [
             'files' => $files,
-            'orphans' => $this->dataSchema->orphans(array_column($files, 'name')),
+            'orphans' => $this->dataSchema->orphans(array_column($allFiles, 'name')),
             'mismatchedFiles' => $this->data->mismatchedFiles(),
+            'query' => $query,
         ]);
     }
 
@@ -3159,10 +3186,23 @@ final class AdminPlugin extends AbstractPlugin
         try {
             switch ($action) {
                 case 'index':
+                    $listing = $this->media->all($dir);
+                    $query = trim((string)($this->query($request)['q'] ?? ''));
+                    if ($query !== '') {
+                        $listing['dirs'] = array_values(array_filter(
+                            $listing['dirs'],
+                            static fn(string $name): bool => mb_stripos($name, $query) !== false,
+                        ));
+                        $listing['files'] = array_values(array_filter(
+                            $listing['files'],
+                            static fn(array $file): bool => mb_stripos((string)$file['name'], $query) !== false,
+                        ));
+                    }
                     return $this->render('media/index.twig', [
                         'dir' => $dir,
+                        'query' => $query,
                         'clipboard' => $this->session->mediaClipboard(),
-                    ] + $this->media->all($dir));
+                    ] + $listing);
                 case 'folder':
                     $this->media->createFolder($dir, (string)($this->body($request)['name'] ?? ''));
                     $this->session->flash('success', $this->translate('folderCreated'));

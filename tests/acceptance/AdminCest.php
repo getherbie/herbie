@@ -554,6 +554,100 @@ final class AdminCest
         $I->see('Duplicate one', '.admin-page-duplicate');
     }
 
+    public function testListSearchFiltersPagesMediaAndData(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $pages = dirname($this->pagePath);
+        file_put_contents($pages . '/' . self::SPECIAL_PAGE, "---\n" . Yaml::dump([
+            'title' => 'Special title',
+            'route' => 'custom-route',
+        ]) . "---\nSpecial\n");
+        file_put_contents($pages . '/' . self::DUPLICATE_A, "---\n" . Yaml::dump([
+            'title' => 'Duplicate one',
+            'route' => 'duplicate',
+        ]) . "---\nOne\n");
+        $searchFolder = $pages . '/admin-search';
+        mkdir($searchFolder);
+        file_put_contents($searchFolder . '/index.md', "---\n" . Yaml::dump([
+            'title' => 'Search parent',
+        ]) . "---\nParent\n");
+        file_put_contents($searchFolder . '/child.md', "---\n" . Yaml::dump([
+            'title' => 'Search child',
+        ]) . "---\nChild\n");
+
+        // Pages: filter by title and by route, case-insensitively.
+        $I->amOnPage('/index.php/admin/pages');
+        $I->submitForm('form.admin-search', ['q' => 'special']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInCurrentUrl('q=special');
+        $I->see('Special title', '.admin-pages-table');
+        $I->dontSee('Duplicate one', '.admin-pages-table');
+        $I->seeInField('#admin-page-search', 'special');
+
+        $I->amOnPage('/index.php/admin/pages?q=custom-route');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Special title', '.admin-pages-table');
+        $I->dontSee('Duplicate one', '.admin-pages-table');
+
+        // Resetting a search started in the tree returns to that tree folder.
+        $searchParentId = '@page/admin-search/index.md';
+        $I->amOnPage('/index.php/admin/pages?view=tree&parent=' . urlencode($searchParentId));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Search child', '.admin-pages-table');
+        $I->dontSee('Special title', '.admin-pages-table');
+        $I->submitForm('form.admin-search', ['q' => 'special']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Special title', '.admin-pages-table');
+        $I->click('//form[contains(@class, "admin-search")]//a[contains(@href, "view=tree")]');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInCurrentUrl('view=tree');
+        $I->dontSeeInCurrentUrl('q=special');
+        $I->see('Search child', '.admin-pages-table');
+        $I->dontSee('Special title', '.admin-pages-table');
+
+        $I->amOnPage('/index.php/admin/pages?q=does-not-exist-xyz');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Keine Seiten vorhanden.');
+        $I->seeElement('form.admin-search #admin-page-search[value="does-not-exist-xyz"]');
+
+        // Data files: filter by file name.
+        file_put_contents($this->dataPath, "[]\n");
+        file_put_contents($this->schemaDataPath, "[]\n");
+        $I->amOnPage('/index.php/admin/data?q=schema');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('#admin-data-search', 'schema');
+        $I->see(self::SCHEMA_DATA, '.admin-files-table code');
+        $I->dontSee(self::DATA, '.admin-files-table code');
+
+        $I->amOnPage('/index.php/admin/data?q=no-such-data-file');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Keine Dateien vorhanden.');
+        $I->seeElement('form.admin-search #admin-data-search[value="no-such-data-file"]');
+
+        // Media: filter folders and files in the current directory.
+        mkdir($this->mediaDir . '/' . self::FOLDER);
+        $I->amOnPage('/index.php/admin/media?q=tulpen');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('a[data-admin-lightbox*="/media/tulpen.jpg"]');
+        $I->dontSee(self::FOLDER . '/', '.admin-files-table');
+
+        $I->amOnPage('/index.php/admin/media?q=' . self::FOLDER);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('#admin-media-search', self::FOLDER);
+        $I->see(self::FOLDER . '/', '.admin-files-table');
+        $I->dontSeeElement('a[data-admin-lightbox*="/media/tulpen.jpg"]');
+
+        $I->amOnPage('/index.php/admin/media?q=no-such-media-xyz');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('form.admin-search #admin-media-search[value="no-such-media-xyz"]');
+        $I->dontSeeElement('a[data-admin-lightbox*="/media/tulpen.jpg"]');
+
+        unlink($searchFolder . '/child.md');
+        unlink($searchFolder . '/index.md');
+        rmdir($searchFolder);
+    }
+
     public function testPageMoveWithDescendantIsRejected(AcceptanceTester $I): void
     {
         /** @var Web $I */
@@ -2406,6 +2500,8 @@ final class AdminCest
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::SPECIAL_PAGE : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_A : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_B : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/admin-search/index.md' : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/admin-search/child.md' : '',
         ] as $file) {
             if ($file !== '' && is_file($file)) {
                 unlink($file);
@@ -2417,6 +2513,10 @@ final class AdminCest
                 unlink($file);
             }
             rmdir($folder);
+        }
+        $searchFolder = ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/admin-search' : '';
+        if ($searchFolder !== '' && is_dir($searchFolder)) {
+            rmdir($searchFolder);
         }
         $pages = $this->pageFolder ?? '';
         if (is_dir($pages)) {

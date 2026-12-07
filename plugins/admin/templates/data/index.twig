@@ -66,6 +66,9 @@
 
     {% if files %}
         <div class="card">
+            <div class="card-header gap-2">
+                {{ include('@plugin/admin/templates/_search.twig', {action: urls.data_index, id: 'admin-data-search', query: query, resetUrl: urls.data_index}) }}
+            </div>
             <div class="table-responsive admin-table-wrap">
                 <table class="table table-hover table-vcenter card-table admin-table admin-files-table">
                     <thead>
@@ -101,6 +104,11 @@
             </div>
         </div>
     {% else %}
+        {% if query %}
+            <div class="mb-3">
+                {{ include('@plugin/admin/templates/_search.twig', {action: urls.data_index, id: 'admin-data-search', query: query, resetUrl: urls.data_index}) }}
+            </div>
+        {% endif %}
         <div class="empty">
             <p class="empty-title">{{ admin_t('noFiles') }}</p>
         </div>

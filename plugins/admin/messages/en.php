@@ -221,6 +221,8 @@ return [
     'no' => 'No',
     'noFiles' => 'No files found.',
     'noImage' => 'No image',
+    'search' => 'Search',
+    'clearSearch' => 'Reset search',
     'searchImages' => 'Search images',
     'selectImage' => 'Select image',
     'noLayouts' => 'No layouts configured.',

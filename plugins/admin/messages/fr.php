@@ -221,6 +221,8 @@ return [
     'no' => 'Non',
     'noFiles' => 'Aucun fichier trouvé.',
     'noImage' => 'Aucune image',
+    'search' => 'Rechercher',
+    'clearSearch' => 'Réinitialiser la recherche',
     'searchImages' => 'Rechercher des images',
     'selectImage' => 'Sélectionner une image',
     'noLayouts' => 'Aucun layout configuré.',

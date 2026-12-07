@@ -306,6 +306,11 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   badges and, when `pages.preview.secret` is configured, a preview link in the
   list and in the page form. The parent path is a combobox on creation and
   read-only afterwards.
+- **List search**: the pages, media and data lists have a `?q=` search form.
+  Pages match by title or route and are shown as a flat result list; resetting
+  a page search returns to the tree folder or flat view it was started from.
+  Media matches folder and file names in the current directory, data matches
+  file names. An empty result keeps the search form with a reset link.
 - **Managed config overviews**: Page fields, Layouts, Types and Content types
   list plugin defaults plus site entries with source badges and filters.
   Plugin entries can be overridden but not deleted; deleting a site override

@@ -37,6 +37,7 @@
 {% block content %}
     <div class="card">
         <div class="card-header gap-2 admin-media-toolbar">
+            {{ include('@plugin/admin/templates/_search.twig', {action: urls.media_index, id: 'admin-media-search', query: query, hidden: {dir: dir}, resetUrl: dir ? urls.media_index ~ '?dir=' ~ (dir|url_encode) : urls.media_index}) }}
             <form method="post" action="{{ urls.media_folder }}" class="admin-folder admin-media-folder">
                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                 <input type="hidden" name="dir" value="{{ dir }}">

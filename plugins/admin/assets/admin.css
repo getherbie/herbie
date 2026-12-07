@@ -1040,6 +1040,19 @@ html.admin-html[data-bs-theme='dark'] {
     gap: 0.35rem;
 }
 
+.admin-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.admin-search .form-control {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 12rem;
+}
+
 .admin-media-toolbar {
     flex-wrap: wrap;
 }

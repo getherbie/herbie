@@ -56,6 +56,7 @@
                         <a class="btn btn-sm btn-outline-secondary admin-icon-label admin-page-up" href="{{ upUrl }}">{{ admin_icon('back') }} {{ admin_t('oneLevelUp') }}</a>
                     {% endif %}
                 {% endif %}
+                {{ include('@plugin/admin/templates/_search.twig', {action: urls.pages_index, id: 'admin-page-search', query: query, hidden: {view: originView, parent: originParent}, resetUrl: returnUrl}) }}
                 <div class="card-actions admin-filters admin-page-views ms-auto" role="group" aria-label="{{ admin_t('filter') }}">
                     <div class="btn-group btn-group-sm" role="group">
                         <a class="btn{% if view == 'tree' %} active{% endif %}"{% if view == 'tree' %} aria-current="true"{% endif %} href="{{ treeUrl }}">{{ admin_t('treeView') }}</a>
@@ -78,6 +79,11 @@
             </div>
         </div>
     {% else %}
+        {% if query %}
+            <div class="mb-3">
+                {{ include('@plugin/admin/templates/_search.twig', {action: urls.pages_index, id: 'admin-page-search', query: query, hidden: {view: originView, parent: originParent}, resetUrl: returnUrl}) }}
+            </div>
+        {% endif %}
         <div class="empty">
             <p class="empty-title">{{ admin_t('noPages') }}</p>
         </div>

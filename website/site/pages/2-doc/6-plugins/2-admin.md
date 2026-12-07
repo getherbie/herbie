@@ -134,6 +134,12 @@ active plugins, cache sizes and writable paths). It links to nine areas:
   without a secret no preview link is shown. The parent path is chosen from a
   combobox when creating a page and is read-only afterwards. Moving or renaming
   a page is a separate form reachable from the edit view.
+- **List search**: the pages, media and data lists can be filtered with a
+  search form (`?q=`). Pages match by title or route and are shown as a flat
+  result list; resetting a page search returns to the tree folder or flat
+  view it was started from. Media matches folder and file names in the
+  current directory, data matches file names. When nothing matches, the
+  empty state keeps the search form with a reset link.
 - **Page fields**, **Layouts**, **Types** and **Content types** list plugin
   defaults together with site entries. Source badges distinguish `Plugin`,
   `Site` and overridden rows, and filters show all entries, site entries,
