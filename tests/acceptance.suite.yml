@@ -10,7 +10,7 @@ extensions:
         - Codeception\Extension\RunProcess:
               # The admin tests rewrite site/config/main.php between requests.
               # Disable opcache so the built-in server does not keep a stale config.
-              0: cd tests/_data/web; php -d opcache.enable=0 -S 127.0.0.1:9382 index.php
+              0: cd tests/_data/web; php -d opcache.enable=0 -S 127.0.0.1:9382 index.php > /tmp/php-server.log 2>&1
               sleep: 1
 modules:
     enabled:
