@@ -708,6 +708,31 @@ final class AdminMediaServiceTest extends Unit
     }
 
     /**
+     * @covers ::upload
+     */
+    public function testUploadAcceptsVideoAndOfficeFilesWithPluginDefaults(): void
+    {
+        /** @var array<string, mixed> $pluginConfig */
+        $pluginConfig = require __DIR__ . '/../../plugins/admin/config.php';
+        $service = new MediaService(
+            new Alias(['@media' => $this->dir, '@web' => $this->webDir]),
+            new Config(['plugins' => ['admin' => [
+                'mediaExtensions' => (string)($pluginConfig['mediaExtensions'] ?? ''),
+                'mediaMaxSize' => 0,
+            ]]]),
+        );
+
+        foreach (['clip.mp4', 'clip.webm', 'clip.mov', 'document.docx', 'sheet.xlsx', 'slides.pptx', 'notes.odt'] as $index => $clientName) {
+            $source = $this->dir . '/upload-default-' . $index;
+            file_put_contents($source, 'content-' . $index);
+
+            $service->upload('pics', new UploadedFile($source, 10, UPLOAD_ERR_OK, $clientName));
+
+            $this->assertFileExists($this->dir . '/pics/' . $clientName);
+        }
+    }
+
+    /**
      * @covers ::delete
      * @covers ::upload
      */

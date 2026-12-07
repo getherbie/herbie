@@ -33,6 +33,22 @@ final class AdminConfigTest extends Unit
         Assert::assertSame([], $config['data'] ?? null);
     }
 
+    public function testPluginDefaultsAllowVideoAndOfficeUploads(): void
+    {
+        /** @var array<string, mixed> $config */
+        $config = require __DIR__ . '/../../plugins/admin/config.php';
+
+        Assert::assertSame(
+            'png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods',
+            $config['mediaExtensions'] ?? null,
+        );
+
+        $extensions = explode(',', (string)($config['mediaExtensions'] ?? ''));
+        foreach (['php', 'phtml', 'phar', 'html', 'htm', 'js', 'exe', 'sh'] as $blocked) {
+            Assert::assertNotContains($blocked, $extensions);
+        }
+    }
+
     public function testSiteConfigContainsSiteSpecificSchemasOnly(): void
     {
         /** @var array<string, mixed> $config */

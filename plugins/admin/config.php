@@ -83,7 +83,7 @@ return [
     // Site-specific record schemas, keyed by data file name without extension.
     'data' => [],
     // Comma separated list of uploadable file extensions.
-    'mediaExtensions' => 'png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip',
+    'mediaExtensions' => 'png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods',
     // Maximum upload size in bytes, 0 disables the limit.
     'mediaMaxSize' => 5242880,
 ];

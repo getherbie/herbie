@@ -95,8 +95,10 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 
 #### P0-6 Upload-Whitelist per Default zu eng
 
-- `mediaExtensions` Default: `png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip` – kein MP4/WebM, kein DOCX/XLSX.
-- Für Video- oder Office-Projekte muss die Whitelist per Config erweitert werden (`plugins/admin/config.php`).
+> **Status 2026-12-07: umgesetzt.** Der Default enthält jetzt zusätzlich AVIF/CSV, Video (MP4/WebM/MOV) und Office (DOCX/XLSX/PPTX/ODT/ODS); die `MediaMiddleware` liefert WebM/MOV inline mit korrektem MIME-Typ, Office-Dateien weiterhin als Download. Tests: `AdminConfigTest`, `AdminMediaServiceTest::testUploadAcceptsVideoAndOfficeFilesWithPluginDefaults`, `MediaMiddlewareTest::testWebmAndMovAreServedInlineAsVideo`.
+
+- `mediaExtensions` Default: `png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods`.
+- Für weitere Formate muss die Whitelist per Config erweitert werden (`plugins/admin/config.php`).
 
 ### P1 – wichtiger Komfort im laufenden Betrieb
 
@@ -149,7 +151,7 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 - [ ] **P0-5** Auto-Redirect bei Move (opt-in) und/oder Redirect-Übersicht
 - [ ] **P1** Seite duplizieren
 - [ ] **P1** Bulk-Aktionen in der Seitenliste (Publish/Hide)
-- [ ] **P0-6** Upload-Whitelist im Starter-Template um gängige Formate erweitern (Video/Office)
+- [x] **P0-6** Upload-Whitelist um gängige Formate erweitern (Video/Office; umgesetzt 2026-12-07 im Plugin-Default)
 
 ---
 

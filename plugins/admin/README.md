@@ -91,7 +91,7 @@ valid hash.
 | `types` | `page`, `navigation`, `search`, `rss`, `data`, `site` | Built-in page types; site config entries can add or override them. |
 | `contentTypes` | `application/json`, `text/html`, `text/plain`, `text/xml` | Built-in content types; site config entries can add or override them. |
 | `data` | `[]` | Site-specific record fields per data file name. |
-| `mediaExtensions` | `png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip` | Comma separated upload whitelist. |
+| `mediaExtensions` | `png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods` | Comma separated upload whitelist. |
 | `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. PHP `post_max_size` must be at least this value times the number of files uploaded at once. |
 | `trashRetentionDays` | `30` | Days deleted pages, data files and media items stay in the trash before they are purged automatically; `0` disables the purge. |
 | `backupKeep` | `5` | Backup versions kept per overwritten page or data file; `0` disables backups. |
