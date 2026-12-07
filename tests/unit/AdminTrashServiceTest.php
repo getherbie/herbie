@@ -184,6 +184,31 @@ final class AdminTrashServiceTest extends Unit
     }
 
     /**
+     * @covers ::backup
+     * @covers ::restoreBackup
+     */
+    public function testJsonBackupRestoresFileContentInsteadOfMetadata(): void
+    {
+        $target = $this->site . '/data/menu.json';
+        $original = "{\"title\": \"Original\"}\n";
+        file_put_contents($target, $original);
+
+        $backupId = $this->service->backup($target, 'data', 'menu.json', 'ada', 5);
+        $this->assertNotNull($backupId);
+
+        // Payload and metadata must not share a filename for .json files.
+        $dir = $this->root . '/backups/data/menu.json';
+        $this->assertFileExists($dir . '/' . $backupId . '.json');
+        $this->assertSame($original, (string)file_get_contents($dir . '/' . $backupId . '.backup.json'));
+        $this->assertCount(1, $this->service->backups('data', 'menu.json'));
+
+        file_put_contents($target, "{\"title\": \"Changed\"}\n");
+        $this->service->restoreBackup($target, 'data', 'menu.json', $backupId, 'ada', 5);
+
+        $this->assertSame($original, (string)file_get_contents($target));
+    }
+
+    /**
      * @covers ::restoreBackup
      */
     public function testRestoreBackupWorksWhenOnlyOneVersionIsKept(): void

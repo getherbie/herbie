@@ -203,7 +203,9 @@ final class TrashService
         $dir = $this->backupDirectory($group, $relative);
         $backupId = (new DateTimeImmutable())->format('Ymd-His-u') . '-' . bin2hex(random_bytes(4));
         $extension = pathinfo($source, PATHINFO_EXTENSION);
-        $fileName = $backupId . ($extension !== '' ? '.' . $extension : '');
+        // Distinct from the <backupId>.json metadata file, which would
+        // otherwise overwrite the payload of a backed-up .json file.
+        $fileName = $backupId . '.backup' . ($extension !== '' ? '.' . $extension : '');
         try {
             $this->ensureDirectory($dir, 'Backup could not be saved.');
             if (!@copy($source, $dir . '/' . $fileName)) {
@@ -243,6 +245,9 @@ final class TrashService
         }
         $backups = [];
         foreach (glob($dir . '/*.json') ?: [] as $metaPath) {
+            if (preg_match('/^\d{8}-\d{6}-\d{6}-[a-f0-9]{8}\.json$/', basename($metaPath)) !== 1) {
+                continue;
+            }
             $meta = $this->readJson($metaPath);
             if ($meta === null || !isset($meta['id'], $meta['file'])) {
                 continue;
@@ -313,6 +318,9 @@ final class TrashService
     {
         $backups = [];
         foreach (glob($dir . '/*.json') ?: [] as $metaPath) {
+            if (preg_match('/^\d{8}-\d{6}-\d{6}-[a-f0-9]{8}\.json$/', basename($metaPath)) !== 1) {
+                continue;
+            }
             $backups[] = basename($metaPath, '.json');
         }
         rsort($backups);
