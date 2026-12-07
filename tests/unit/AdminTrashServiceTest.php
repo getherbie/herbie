@@ -209,6 +209,41 @@ final class AdminTrashServiceTest extends Unit
     }
 
     /**
+     * @covers ::backups
+     * @covers ::restoreBackup
+     */
+    public function testLegacyJsonBackupWithOverwrittenPayloadIsIgnored(): void
+    {
+        $target = $this->site . '/data/menu.json';
+        $current = "{\"title\": \"Current\"}\n";
+        file_put_contents($target, $current);
+
+        // Simulate a pre-fix .json backup: payload and metadata share one file.
+        $legacyId = '20260101-000000-000000-abcd1234';
+        $dir = $this->root . '/backups/data/menu.json';
+        mkdir($dir, 0755, true);
+        file_put_contents($dir . '/' . $legacyId . '.json', json_encode([
+            'id' => $legacyId,
+            'file' => $legacyId . '.json',
+            'group' => 'data',
+            'relative' => 'menu.json',
+            'createdAt' => '2026-01-01T00:00:00+00:00',
+            'by' => 'ada',
+            'size' => 24,
+        ]));
+
+        $this->assertSame([], $this->service->backups('data', 'menu.json'));
+
+        try {
+            $this->service->restoreBackup($target, 'data', 'menu.json', $legacyId, 'ada', 5);
+            $this->fail('Expected InvalidArgumentException for legacy JSON backup.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Backup not found.', $e->getMessage());
+        }
+        $this->assertSame($current, (string)file_get_contents($target));
+    }
+
+    /**
      * @covers ::restoreBackup
      */
     public function testRestoreBackupWorksWhenOnlyOneVersionIsKept(): void

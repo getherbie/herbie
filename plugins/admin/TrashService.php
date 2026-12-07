@@ -252,6 +252,13 @@ final class TrashService
             if ($meta === null || !isset($meta['id'], $meta['file'])) {
                 continue;
             }
+            // Legacy .json backups from before distinct payload names: the
+            // metadata overwrote the payload, so file and metadata share one
+            // path and the entry cannot be restored. Hide it instead of
+            // offering the metadata as the backup content.
+            if ((string)$meta['file'] === basename($metaPath)) {
+                continue;
+            }
             if (!is_file($dir . '/' . (string)$meta['file'])) {
                 continue;
             }
@@ -287,6 +294,10 @@ final class TrashService
         $dir = $this->backupDirectory($group, $relative);
         $meta = $this->readJson($dir . '/' . $backupId . '.json');
         if ($meta === null || !isset($meta['file']) || !is_file($dir . '/' . (string)$meta['file'])) {
+            throw new InvalidArgumentException('Backup not found.');
+        }
+        if ((string)$meta['file'] === $backupId . '.json') {
+            // Legacy .json backup whose payload was overwritten by its metadata.
             throw new InvalidArgumentException('Backup not found.');
         }
         $parent = dirname($target);
