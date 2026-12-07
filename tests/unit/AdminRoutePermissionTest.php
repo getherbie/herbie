@@ -62,7 +62,7 @@ final class AdminRoutePermissionTest extends Unit
 
     public function testPermissionMappingsUseKnownNamespaces(): void
     {
-        $namespaces = ['pages', 'media', 'data', 'fields', 'layouts', 'types', 'contenttypes', 'users', 'tools'];
+        $namespaces = ['pages', 'media', 'data', 'fields', 'layouts', 'types', 'contenttypes', 'users', 'tools', 'trash'];
 
         foreach (RoleService::ROUTE_PERMISSIONS as $section => $permissions) {
             foreach ($permissions as $action => $permission) {
@@ -102,6 +102,12 @@ final class AdminRoutePermissionTest extends Unit
                 );
             }
         }
+
+        // Editors may restore trash entries for the areas they manage, but
+        // purging permanently stays admin-only.
+        Assert::assertTrue(RoleService::can($roles, 'editor', 'trash.view'));
+        Assert::assertTrue(RoleService::can($roles, 'editor', 'trash.update'));
+        Assert::assertFalse(RoleService::can($roles, 'editor', 'trash.delete'));
     }
 
     public function testEditorRoleCanManageContentAndExistingDataRecords(): void

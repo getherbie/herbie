@@ -7,28 +7,14 @@ return [
     // ['password' => password_hash(...), 'language' => 'de|en|it|fr',
     //  'firstName' => ..., 'lastName' => ..., 'avatar' => ...,
     //  'role' => '<name from roles>']. Legacy users without a role are admins.
-    // See "roles" below for the default admin/editor roles and their permissions.
-    // avatar is a media path or an absolute http(s) URL.
-    'users' => [],
-    // Roles assigned to users. Site configs can add or override entries.
+    // The built-in admin/editor roles are defined in RoleService (code), not
+    // here, because these defaults are cached by the plugin discovery and
+    // stale copies would hide permission updates. Site configs can add or
+    // override roles under 'plugins.admin.roles' and set 'defaultRole'.
     // Permission keys may be exact, "prefix.*" or "*" for unrestricted access.
     // "labelKey" uses a translated message, "label" is a literal fallback.
-    'defaultRole' => 'editor',
-    'roles' => [
-        'admin' => [
-            'labelKey' => 'roleAdmin',
-            'permissions' => ['*'],
-        ],
-        'editor' => [
-            'labelKey' => 'roleEditor',
-            'permissions' => [
-                'pages.*',
-                'media.*',
-                'data.view',
-                'data.record.*',
-            ],
-        ],
-    ],
+    // avatar is a media path or an absolute http(s) URL.
+    'users' => [],
     // Admin language (de/en/it/fr). Empty follows the site language.
     'language' => '',
     // Login lifetime in seconds.
@@ -37,6 +23,14 @@ return [
     'frontendBar' => true,
     // Show escaped raw values below the configured form fields.
     'showRawData' => false,
+    // Deleted pages, data files and media items are moved to the trash below
+    // the site runtime directory instead of being unlinked; entries older
+    // than this many days are purged automatically (0 disables the purge).
+    'trashRetentionDays' => 30,
+    // Overwrites keep this many backup versions per file (0 disables backups).
+    'backupKeep' => 5,
+    // Backup versions kept for overwritten media uploads.
+    'mediaBackupKeep' => 2,
     // Generic front matter fields derived from Herbie core page properties.
     // Site-specific fields belong in site/config/main.php.
     'fields' => [

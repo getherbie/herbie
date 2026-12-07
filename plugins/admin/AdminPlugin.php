@@ -187,6 +187,13 @@ final class AdminPlugin extends AbstractPlugin
         'Temporary page file could not be created.' => 'tempFileFailed',
         'Page could not be written.' => 'pageWriteFailed',
         'Page could not be saved.' => 'pageSaveFailed',
+        'Trash entry not found.' => 'trashNotFound',
+        'Trash entry could not be moved.' => 'trashMoveFailed',
+        'Invalid trash type.' => 'trashNotFound',
+        'Invalid trash path.' => 'trashNotFound',
+        'Backup not found.' => 'backupNotFound',
+        'Backup could not be saved.' => 'backupSaveFailed',
+        'Backup could not be restored.' => 'backupRestoreFailed',
     ];
 
     /** Messages that belong to a specific form control. */
@@ -219,6 +226,8 @@ final class AdminPlugin extends AbstractPlugin
     private readonly string $defaultRole;
     private readonly PageRepositoryInterface $pageRepository;
     private PageService $pages;
+    private TrashService $safety;
+    private readonly int $trashRetentionDays;
     private DataService $data;
     private DataSchemaService $dataSchema;
     private MediaService $media;
@@ -251,7 +260,7 @@ final class AdminPlugin extends AbstractPlugin
             ?: $config->getAsString('language', 'de');
         $defaults = RoleService::defaults();
         $configuredRoles = $config->getAsArray('plugins.admin.roles');
-        $this->roles = RoleService::normalize($configuredRoles === [] ? $defaults['roles'] : $configuredRoles);
+        $this->roles = RoleService::withDefaults($configuredRoles);
         $this->defaultRole = RoleService::defaultRole(
             $this->roles,
             $config->getAsString('plugins.admin.defaultRole') ?: $defaults['defaultRole'],
@@ -265,10 +274,23 @@ final class AdminPlugin extends AbstractPlugin
         );
         $this->translator = $this->createTranslator($defaultLanguage);
         $this->currentLanguage = $defaultLanguage;
-        $this->pages = new PageService($pageRepository, $pageWriter, $pagePersistence, $this->clock);
+        $this->safety = new TrashService($alias);
+        $this->trashRetentionDays = $config->getAsInt('plugins.admin.trashRetentionDays', 30);
+        $backupKeep = $config->getAsInt('plugins.admin.backupKeep', 5);
+        $this->pages = new PageService(
+            $pageRepository,
+            $pageWriter,
+            $pagePersistence,
+            $this->clock,
+            $alias,
+            $this->safety,
+            $backupKeep,
+        );
         $this->data = new DataService(
             $alias,
             $config->getAsString('components.dataRepository.adapter') === 'json' ? 'json' : 'yml',
+            $this->safety,
+            $backupKeep,
         );
         $this->dataSchema = new DataSchemaService($alias, $this->roles);
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
@@ -290,7 +312,12 @@ final class AdminPlugin extends AbstractPlugin
         $this->layoutService = new LayoutService($alias, $config);
         $this->pageTypes = new PageTypeService();
         $this->contentTypes = new ContentTypeService();
-        $this->media = new MediaService($alias, $config);
+        $this->media = new MediaService(
+            $alias,
+            $config,
+            $this->safety,
+            $config->getAsInt('plugins.admin.mediaBackupKeep', 2),
+        );
         $this->tools = new ToolsService($cache, $this->data, $alias, $this->config);
         // "show_raw_data" is the name used by the 2.x admin config.
         $showRawData = $config->getAsBool('plugins.admin.showRawData')
@@ -801,6 +828,7 @@ final class AdminPlugin extends AbstractPlugin
             'data' => $this->dataAction($request, $segments[1] ?? 'index'),
             'media' => $this->mediaAction($request, $segments[1] ?? 'index'),
             'tools' => $this->toolsAction($request, $segments[1] ?? 'index'),
+            'trash' => $this->trashAction($request, $segments[1] ?? 'index'),
             default => $this->error($this->translate('notFound'), 404),
         };
     }
@@ -1968,6 +1996,7 @@ final class AdminPlugin extends AbstractPlugin
                 'data' => count($this->data->all()),
                 'media' => $media['files'],
                 'folders' => $media['folders'],
+                'trash' => $this->session->can('trash.view') ? count($this->restorableTrashEntries()) : 0,
             ],
             'recent' => array_slice($recent, 0, 5),
         ], $this->systemContext()));
@@ -2018,6 +2047,7 @@ final class AdminPlugin extends AbstractPlugin
             'edit' => $this->pageForm($request, $this->id($request)),
             'move' => $this->pageMove($request),
             'delete' => $this->pageDelete($request),
+            'restore_backup' => $this->pageRestoreBackup($request),
             default => $this->error($this->translate('notFound'), 404),
         };
     }
@@ -2191,7 +2221,7 @@ final class AdminPlugin extends AbstractPlugin
             if ($isNew) {
                 $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
             } else {
-                $this->pages->update($id, $data, $this->pageSegments($values));
+                $this->pages->update($id, $data, $this->pageSegments($values), $this->session->user());
             }
         } catch (Throwable $e) {
             return $this->render('pages/form.twig', $this->pageContext(
@@ -2234,6 +2264,9 @@ final class AdminPlugin extends AbstractPlugin
             'showRawData' => $this->fields->showRawData(),
             'parentOptions' => $this->pages->parentOptions($isNew ? '' : $id),
             'previewUrl' => $this->pagePreviewUrl($id),
+            'backups' => $id !== '' ? $this->pages->backups($id) : [],
+            'backupRestoreUrl' => $this->url('pages/restore_backup'),
+            'backupHidden' => ['id' => $id],
         ];
     }
 
@@ -2340,12 +2373,31 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('pageHasChildren'), 409);
         }
         try {
-            $this->pages->delete($id);
+            $this->pages->delete($id, $this->session->user());
         } catch (Throwable $e) {
             return $this->error($this->translateException($e), 400);
         }
-        $this->session->flash('success', $this->translate('pageDeleted'));
+        $this->session->flash('success', $this->translate('pageTrashed'));
         return $this->redirect('pages/index');
+    }
+
+    private function pageRestoreBackup(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $id = (string)($body['id'] ?? '');
+        if ($id === '' || $this->pages->find($id) === null) {
+            return $this->error($this->translate('pageNotFound'), 404);
+        }
+        try {
+            $this->pages->restoreBackup($id, (string)($body['backup'] ?? ''), $this->session->user());
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('backupRestored'));
+        return $this->redirect('pages/edit', ['id' => $id]);
     }
 
     /**
@@ -2599,6 +2651,7 @@ final class AdminPlugin extends AbstractPlugin
             'record_new' => $this->dataRecordNew($request),
             'record_edit' => $this->dataRecordEdit($request),
             'record_delete' => $this->dataRecordDelete($request),
+            'restore_backup' => $this->dataRestoreBackup($request),
             default => $this->error($this->translate('notFound'), 404),
         };
     }
@@ -2845,10 +2898,10 @@ final class AdminPlugin extends AbstractPlugin
         $fields = $this->localizeFields($this->fields->withItems($configured, $this->imageFiles()));
         try {
             if ($fields === []) {
-                $this->data->write($name, (string)($body['raw'] ?? ''));
+                $this->data->write($name, (string)($body['raw'] ?? ''), $this->session->user());
             } else {
                 $posted = is_array($body['records'] ?? null) ? $body['records'] : [];
-                $this->data->writeRecords($name, $this->postedRecords($posted, $configured, $fields));
+                $this->data->writeRecords($name, $this->postedRecords($posted, $configured, $fields), $this->session->user());
             }
         } catch (Throwable $e) {
             $yaml = $this->data->read($name) ?? '';
@@ -2937,7 +2990,7 @@ final class AdminPlugin extends AbstractPlugin
         $records = $list['records'];
         array_splice($records, $index, 1);
         try {
-            $this->data->writeRecords($name, array_values($records));
+            $this->data->writeRecords($name, array_values($records), $this->session->user());
         } catch (Throwable $e) {
             return $this->error($this->translateException($e), 400);
         }
@@ -2967,7 +3020,7 @@ final class AdminPlugin extends AbstractPlugin
             } else {
                 $records[$index] = $value;
             }
-            $this->data->writeRecords($name, $records);
+            $this->data->writeRecords($name, $records, $this->session->user());
         } catch (Throwable $e) {
             $rawRecord = $index !== null ? ($records[$index] ?? null) : null;
             $record = is_array($rawRecord)
@@ -3048,7 +3101,13 @@ final class AdminPlugin extends AbstractPlugin
             }
             $records[] = ['index' => $index, 'label' => $label];
         }
-        return ['name' => $name, 'records' => $records];
+        return [
+            'name' => $name,
+            'records' => $records,
+            'backups' => $this->data->backups($name),
+            'backupRestoreUrl' => $this->url('data/restore_backup'),
+            'backupHidden' => ['name' => $name],
+        ];
     }
 
     /**
@@ -3097,6 +3156,9 @@ final class AdminPlugin extends AbstractPlugin
             'fieldGroups' => $this->groupLabels(),
             'errors' => $errors,
             'action' => $this->url('data/edit'),
+            'backups' => $name !== '' ? $this->data->backups($name) : [],
+            'backupRestoreUrl' => $this->url('data/restore_backup'),
+            'backupHidden' => ['name' => $name],
         ];
     }
 
@@ -3213,12 +3275,116 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         try {
-            $this->data->delete((string)($this->body($request)['name'] ?? ''));
+            $this->data->delete((string)($this->body($request)['name'] ?? ''), $this->session->user());
         } catch (Throwable $e) {
             return $this->error($this->translateException($e), 400);
         }
-        $this->session->flash('success', $this->translate('dataDeleted'));
+        $this->session->flash('success', $this->translate('dataTrashed'));
         return $this->redirect('data/index');
+    }
+
+    private function dataRestoreBackup(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $body = $this->body($request);
+        $name = is_string($body['name'] ?? null) ? $body['name'] : '';
+        try {
+            $this->data->restoreBackup($name, (string)($body['backup'] ?? ''), $this->session->user());
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('backupRestored'));
+        return $this->redirect('data/edit', ['name' => $name]);
+    }
+
+    private function trashAction(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        return match ($action) {
+            'index' => $this->trashIndex(),
+            'restore' => $this->trashRestore($request),
+            'purge' => $this->trashPurge($request, false),
+            'purge_all' => $this->trashPurge($request, true),
+            default => $this->error($this->translate('notFound'), 404),
+        };
+    }
+
+    private function trashIndex(): ResponseInterface
+    {
+        $this->safety->purgeExpired($this->trashRetentionDays);
+        return $this->render('trash/index.twig', [
+            'entries' => $this->restorableTrashEntries(),
+        ]);
+    }
+
+    /**
+     * Restoring a trash entry undoes a deletion, so it requires the delete
+     * permission of the entry's area (on top of `trash.update`); purging
+     * permanently stays behind `trash.delete` (route gate).
+     *
+     * @param array{type: string} $entry
+     */
+    private function canRestoreTrashEntry(array $entry): bool
+    {
+        return match ($entry['type']) {
+            'page' => $this->session->can('pages.delete'),
+            'media' => $this->session->can('media.delete'),
+            'data' => $this->session->can('data.record.delete'),
+            default => false,
+        };
+    }
+
+    /** @return array<int, array{id: string, type: string, original: string, name: string, isDir: bool, deletedAt: string, deletedBy: string}> */
+    private function restorableTrashEntries(): array
+    {
+        return array_values(array_filter(
+            $this->safety->entries(),
+            fn(array $entry): bool => $this->canRestoreTrashEntry($entry),
+        ));
+    }
+
+    private function trashRestore(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        $trashId = (string)($this->body($request)['id'] ?? '');
+        foreach ($this->safety->entries() as $entry) {
+            if ($entry['id'] === $trashId && !$this->canRestoreTrashEntry($entry)) {
+                return $this->error($this->translate('accessDenied'), 403);
+            }
+        }
+        try {
+            $restored = $this->safety->restore($trashId);
+            if ($restored['type'] === 'page') {
+                $this->pages->refresh($restored['restored']);
+            }
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('trashRestored'));
+        return $this->redirect('trash/index');
+    }
+
+    private function trashPurge(ServerRequestInterface $request, bool $all): ResponseInterface
+    {
+        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            return $this->error($this->translate('invalidCsrf'), 403);
+        }
+        try {
+            if ($all) {
+                foreach ($this->safety->entries() as $entry) {
+                    $this->safety->purge($entry['id']);
+                }
+            } else {
+                $this->safety->purge((string)($this->body($request)['id'] ?? ''));
+            }
+        } catch (Throwable $e) {
+            return $this->error($this->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->translate('trashPurged'));
+        return $this->redirect('trash/index');
     }
 
     private function mediaAction(ServerRequestInterface $request, string $action): ResponseInterface
@@ -3277,8 +3443,8 @@ final class AdminPlugin extends AbstractPlugin
                     }
                     return $this->redirect('media/index', ['dir' => $dir]);
                 case 'delete':
-                    $this->media->delete($dir, (string)($this->body($request)['name'] ?? ''));
-                    $this->session->flash('success', $this->translate('mediaDeleted'));
+                    $this->media->delete($dir, (string)($this->body($request)['name'] ?? ''), $this->session->user());
+                    $this->session->flash('success', $this->translate('mediaTrashed'));
                     return $this->redirect('media/index', ['dir' => $dir]);
                 case 'rename':
                     if ($request->getMethod() === 'GET') {
@@ -3386,7 +3552,7 @@ final class AdminPlugin extends AbstractPlugin
                 continue;
             }
             try {
-                $this->media->upload($dir, $file, $overwrite);
+                $this->media->upload($dir, $file, $overwrite, $this->session->user());
                 $result['uploaded']++;
             } catch (Throwable $exception) {
                 $clientName = (string)$file->getClientFilename();
@@ -3505,7 +3671,7 @@ final class AdminPlugin extends AbstractPlugin
     private function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_all', 'pages/restore_backup', 'data/restore_backup'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

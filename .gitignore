@@ -23,3 +23,7 @@ AGENTS.md
 # site config (production secrets)
 /website/site/config/*.php
 !/website/site/config/*.dist.php
+
+# admin trash and backups (runtime data)
+/website/site/runtime/admin-trash/
+/website/site/runtime/admin-backups/

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin;
 
+use herbie\Alias;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
+use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 
 final class PageService
@@ -16,6 +18,9 @@ final class PageService
         private readonly PageWriterInterface $pageWriter,
         private readonly PagePersistenceInterface $pagePersistence,
         private readonly ClockInterface $clock,
+        private readonly ?Alias $alias = null,
+        private readonly ?TrashService $safety = null,
+        private readonly int $backupKeep = 5,
     ) {}
 
     /**
@@ -270,8 +275,9 @@ final class PageService
      * @param array<string, mixed> $data
      * @param array<string, string> $segments
      */
-    public function update(string $id, array $data, array $segments): void
+    public function update(string $id, array $data, array $segments, string $by = ''): void
     {
+        $this->backupPage($id, $by);
         $this->pageWriter->update($id, $data, $segments, true);
     }
 
@@ -280,8 +286,63 @@ final class PageService
         return $this->pageWriter->move($id, $parent, $filename);
     }
 
-    public function delete(string $id): void
+    public function delete(string $id, string $by = ''): void
     {
+        if ($this->safety !== null && $this->alias !== null) {
+            $this->safety->trash($id, 'page', $by);
+        }
         $this->pageWriter->delete($id);
+    }
+
+    /**
+     * Rewrites the page through the writer so caches are invalidated after
+     * its file was restored from the trash or a backup outside the writer.
+     */
+    public function refresh(string $id): void
+    {
+        $current = $this->pageWriter->read($id);
+        if ($current !== null) {
+            $this->pageWriter->update($id, $current['data'], $current['segments'], true);
+        }
+    }
+
+    /** @return array<int, array{id: string, createdAt: string, by: string, size: int}> */
+    public function backups(string $id): array
+    {
+        return $this->safety?->backups('pages', $this->relative($id)) ?? [];
+    }
+
+    public function restoreBackup(string $id, string $backupId, string $by = ''): void
+    {
+        if ($this->safety === null || $this->alias === null) {
+            throw new InvalidArgumentException('Backup not found.');
+        }
+        $this->safety->restoreBackup(
+            $this->alias->get($id),
+            'pages',
+            $this->relative($id),
+            $backupId,
+            $by,
+            $this->backupKeep,
+        );
+        $this->refresh($id);
+    }
+
+    private function backupPage(string $id, string $by): void
+    {
+        if ($this->safety !== null && $this->alias !== null) {
+            $this->safety->backup(
+                $this->alias->get($id),
+                'pages',
+                $this->relative($id),
+                $by,
+                $this->backupKeep,
+            );
+        }
+    }
+
+    private function relative(string $id): string
+    {
+        return str_starts_with($id, '@page/') ? substr($id, 6) : basename($id);
     }
 }

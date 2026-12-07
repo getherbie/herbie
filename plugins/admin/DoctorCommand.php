@@ -69,6 +69,19 @@ final class DoctorCommand extends Command
             );
         }
 
+        $runtimeDir = $this->alias->get('@site/runtime');
+        foreach (['Trash' => 'admin-trash', 'Backups' => 'admin-backups'] as $label => $name) {
+            $directory = $runtimeDir . '/' . $name;
+            $usable = (is_dir($directory) && is_writable($directory))
+                || (is_dir($runtimeDir) && is_writable($runtimeDir));
+            $report(
+                $usable ? 'OK' : 'ERROR',
+                $usable
+                    ? sprintf('%s directory is writable or can be created.', $label)
+                    : sprintf('%s directory does not exist and cannot be created: %s', $label, $directory),
+            );
+        }
+
         $report(
             trim($this->config->getAsString('pages.preview.secret')) !== '' ? 'OK' : 'WARN',
             trim($this->config->getAsString('pages.preview.secret')) !== ''

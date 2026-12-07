@@ -36,6 +36,8 @@ final class MediaService
     public function __construct(
         private readonly Alias $alias,
         private readonly Config $config,
+        private readonly ?TrashService $safety = null,
+        private readonly int $mediaBackupKeep = 2,
     ) {
         $root = realpath($alias->get('@media')) ?: $alias->get('@media');
         $this->root = rtrim($root, '/');
@@ -189,9 +191,14 @@ final class MediaService
         }
     }
 
-    public function delete(string $dir, string $name): void
+    public function delete(string $dir, string $name, string $by = ''): void
     {
         $path = $this->directory($dir) . '/' . $this->fileName($name);
+        if ($this->safety !== null && !is_link($path)) {
+            $prefix = trim(str_replace('\\', '/', $dir), '/');
+            $relative = $prefix === '' ? $name : $prefix . '/' . $name;
+            $this->safety->trash('@media/' . $relative, 'media', $by);
+        }
         if (is_dir($path) && !is_link($path)) {
             if (!$this->removeDirectory($path)) {
                 throw new RuntimeException('Folder could not be deleted.');
@@ -358,7 +365,7 @@ final class MediaService
         return @rmdir($dir) && $removed;
     }
 
-    public function upload(string $dir, UploadedFileInterface $file, bool $overwrite = false): void
+    public function upload(string $dir, UploadedFileInterface $file, bool $overwrite = false, string $by = ''): void
     {
         if ($file->getError() === UPLOAD_ERR_INI_SIZE) {
             throw new InvalidArgumentException('The file is too large.');
@@ -380,6 +387,11 @@ final class MediaService
         $target = $this->directory($dir) . '/' . $this->fileName($name);
         if (is_file($target) && !$overwrite) {
             throw new InvalidArgumentException('A file with this name already exists.');
+        }
+        if ($overwrite && $this->safety !== null && is_file($target)) {
+            $prefix = trim(str_replace('\\', '/', $dir), '/');
+            $relative = $prefix === '' ? $name : $prefix . '/' . $name;
+            $this->safety->backup($target, 'media', $relative, $by, $this->mediaBackupKeep);
         }
         $file->moveTo($target);
         clearstatcache(true, $target);

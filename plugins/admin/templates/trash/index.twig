@@ -1,0 +1,77 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navTrash') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTrash')}) }}
+                </div>
+                {% if entries and admin_can('trash.delete') %}
+                <div class="col-auto ms-auto">
+                    <form method="post" action="{{ urls.trash_purge_all }}" class="admin-inline admin-trash-purge-all">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <button type="submit" class="btn btn-outline-danger admin-danger admin-button admin-icon-label" onclick="return confirm('{{ admin_t('confirmPurge') }}')">{{ admin_icon('delete') }} {{ admin_t('trashPurgeAll') }}</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if entries %}
+        <div class="card">
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-trash-table">
+                    <thead>
+                    <tr>
+                        <th scope="col" class="w-1"></th>
+                        <th scope="col">{{ admin_t('fileName') }}</th>
+                        <th scope="col">{{ admin_t('trashOriginal') }}</th>
+                        <th scope="col">{{ admin_t('deletedAt') }}</th>
+                        <th scope="col">{{ admin_t('deletedBy') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for entry in entries %}
+                        <tr>
+                            <td class="admin-icon-cell">{{ admin_icon(entry.type == 'data' ? 'data' : entry.type == 'media' ? 'media' : 'pages') }}</td>
+                            <td><code>{{ entry.name }}</code></td>
+                            <td><code>{{ entry.original }}</code></td>
+                            <td>{{ entry.deletedAt|date('d.m.y H:i') }}</td>
+                            <td>{{ entry.deletedBy }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    {% if (entry.type == 'page' and admin_can('pages.delete')) or (entry.type == 'media' and admin_can('media.delete')) or (entry.type == 'data' and admin_can('data.record.delete')) %}
+                                    <form method="post" action="{{ urls.trash_restore }}" class="admin-inline admin-trash-restore">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="id" value="{{ entry.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('restore') }}" title="{{ admin_t('restore') }}">{{ admin_icon('back') }} <span class="admin-action-label">{{ admin_t('restore') }}</span></button>
+                                    </form>
+                                    {% endif %}
+                                    {% if admin_can('trash.delete') %}
+                                    <form method="post" action="{{ urls.trash_purge }}" class="admin-inline admin-delete">
+                                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                        <input type="hidden" name="id" value="{{ entry.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmPurge') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="empty">
+            <p class="empty-title">{{ admin_t('trashEmpty') }}</p>
+        </div>
+    {% endif %}
+{% endblock %}

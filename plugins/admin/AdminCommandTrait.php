@@ -15,9 +15,8 @@ trait AdminCommandTrait
 {
     protected function createDataSchemaService(Config $config, Alias $alias): DataSchemaService
     {
-        $defaults = RoleService::defaults();
         $configuredRoles = $config->getAsArray('plugins.admin.roles');
-        $roles = RoleService::normalize($configuredRoles === [] ? $defaults['roles'] : $configuredRoles);
+        $roles = RoleService::withDefaults($configuredRoles);
         return new DataSchemaService($alias, $roles);
     }
 

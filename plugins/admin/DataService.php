@@ -14,13 +14,21 @@ final class DataService
 {
     private string $root;
     private readonly string $defaultExtension;
+    private readonly ?TrashService $safety;
+    private readonly int $backupKeep;
 
-    public function __construct(Alias $alias, string $defaultExtension = 'yml')
-    {
+    public function __construct(
+        Alias $alias,
+        string $defaultExtension = 'yml',
+        ?TrashService $safety = null,
+        int $backupKeep = 5,
+    ) {
         $root = realpath($alias->get('@site/data')) ?: $alias->get('@site/data');
         $this->root = rtrim($root, '/');
         $extension = strtolower(ltrim($defaultExtension, '.'));
         $this->defaultExtension = in_array($extension, ['yml', 'yaml', 'json'], true) ? $extension : 'yml';
+        $this->safety = $safety;
+        $this->backupKeep = $backupKeep;
     }
 
     public function defaultExtension(): string
@@ -97,19 +105,19 @@ final class DataService
         $this->writeFile($path, $this->encode($name, []));
     }
 
-    public function write(string $name, string $content): void
+    public function write(string $name, string $content, string $by = ''): void
     {
         $parsed = $this->parse($name, $content);
         if (!is_array($parsed)) {
             throw new InvalidArgumentException('A data file must contain a YAML mapping or list.');
         }
-        $this->writeParsed($name, $parsed);
+        $this->writeParsed($name, $parsed, $by);
     }
 
     /** @param array<string, mixed>|array<int, mixed> $data */
-    public function writeRecords(string $name, array $data): void
+    public function writeRecords(string $name, array $data, string $by = ''): void
     {
-        $this->writeParsed($name, $data);
+        $this->writeParsed($name, $data, $by);
     }
 
     public function parse(string $name, string $content): mixed
@@ -126,13 +134,28 @@ final class DataService
     }
 
     /** @param array<string, mixed>|array<int, mixed> $data */
-    private function writeParsed(string $name, array $data): void
+    private function writeParsed(string $name, array $data, string $by = ''): void
     {
         $path = $this->path($name);
         if (!is_file($path)) {
             throw new InvalidArgumentException('Data file not found.');
         }
+        $this->safety?->backup($path, 'data', $name, $by, $this->backupKeep);
         $this->writeFile($path, $this->encode($name, $data));
+    }
+
+    /** @return array<int, array{id: string, createdAt: string, by: string, size: int}> */
+    public function backups(string $name): array
+    {
+        return $this->safety?->backups('data', $name) ?? [];
+    }
+
+    public function restoreBackup(string $name, string $backupId, string $by = ''): void
+    {
+        if ($this->safety === null) {
+            throw new InvalidArgumentException('Backup not found.');
+        }
+        $this->safety->restoreBackup($this->path($name), 'data', $name, $backupId, $by, $this->backupKeep);
     }
 
     /** @param array<string, mixed>|array<int, mixed> $data */
@@ -157,9 +180,10 @@ final class DataService
         $this->write($name, $yaml);
     }
 
-    public function delete(string $name): void
+    public function delete(string $name, string $by = ''): void
     {
         $path = $this->path($name);
+        $this->safety?->trash('@site/data/' . $name, 'data', $by);
         if (!is_file($path) || !@unlink($path)) {
             throw new InvalidArgumentException('Data file could not be deleted.');
         }

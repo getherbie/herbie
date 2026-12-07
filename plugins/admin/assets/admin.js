@@ -508,4 +508,129 @@
             remove.closest('.admin-repeat')?.remove();
         }
     });
+
+    // Autosave for the page form: keep a local draft so a closed tab or an
+    // expired session does not lose typed content. The layout select is not
+    // restored from a draft, because the segment editors on the page belong
+    // to the layout the server rendered.
+    const autosaveForm = document.querySelector('form.admin-form[data-admin-autosave]');
+    if (autosaveForm) {
+        const autosaveKey = 'herbie-admin-autosave:' + window.location.pathname + window.location.search;
+        const skippedNames = new Set(['_csrf', 'layout_preview', 'data[layout]']);
+        let submitted = false;
+        let suppressUnloadWarning = false;
+
+        function autosaveEntries() {
+            return [...new FormData(autosaveForm).entries()].filter(([name]) => !skippedNames.has(name));
+        }
+
+        function autosaveSnapshot() {
+            return JSON.stringify(autosaveEntries());
+        }
+
+        const initialSnapshot = autosaveSnapshot();
+        let saveTimer = null;
+
+        function autosaveStore() {
+            try {
+                if (autosaveSnapshot() === initialSnapshot) {
+                    localStorage.removeItem(autosaveKey);
+                } else {
+                    localStorage.setItem(autosaveKey, JSON.stringify({at: Date.now(), fields: autosaveEntries()}));
+                }
+            } catch (error) {
+                // Storage can be full or unavailable; the draft is best-effort.
+            }
+        }
+
+        function autosaveApply(fields) {
+            const byName = new Map();
+            fields.forEach(([name, value]) => {
+                if (!byName.has(name)) {
+                    byName.set(name, []);
+                }
+                byName.get(name).push(value);
+            });
+            autosaveForm.querySelectorAll('input, textarea, select').forEach((element) => {
+                if (!element.name || skippedNames.has(element.name)) {
+                    return;
+                }
+                const values = byName.get(element.name) || [];
+                if (element.type === 'checkbox' || element.type === 'radio') {
+                    element.checked = values.includes(element.value || 'on');
+                } else if (element.multiple) {
+                    [...element.options].forEach((option) => {
+                        option.selected = values.includes(option.value);
+                    });
+                } else if (values.length) {
+                    element.value = values[0];
+                }
+            });
+        }
+
+        let savedDraft = null;
+        try {
+            savedDraft = JSON.parse(localStorage.getItem(autosaveKey) || 'null');
+        } catch (error) {
+            savedDraft = null;
+        }
+        if (savedDraft && Array.isArray(savedDraft.fields) && JSON.stringify(savedDraft.fields) !== initialSnapshot) {
+            const time = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit'}).format(new Date(savedDraft.at || Date.now()));
+            const banner = document.createElement('div');
+            banner.className = 'alert alert-warning admin-autosave';
+            banner.setAttribute('role', 'status');
+            const text = document.createElement('span');
+            text.textContent = (autosaveForm.dataset.adminAutosaveFound || '').replace('{time}', time);
+            banner.appendChild(text);
+            const restoreButton = document.createElement('button');
+            restoreButton.type = 'button';
+            restoreButton.className = 'btn btn-sm btn-outline-primary ms-2';
+            restoreButton.textContent = autosaveForm.dataset.adminAutosaveRestore || '';
+            restoreButton.addEventListener('click', function () {
+                autosaveApply(savedDraft.fields);
+                try {
+                    localStorage.removeItem(autosaveKey);
+                } catch (error) {}
+                banner.remove();
+                autosaveForm.querySelector('textarea')?.focus();
+            });
+            const discardButton = document.createElement('button');
+            discardButton.type = 'button';
+            discardButton.className = 'btn btn-sm btn-outline-secondary ms-1';
+            discardButton.textContent = autosaveForm.dataset.adminAutosaveDiscard || '';
+            discardButton.addEventListener('click', function () {
+                try {
+                    localStorage.removeItem(autosaveKey);
+                } catch (error) {}
+                banner.remove();
+            });
+            banner.append(restoreButton, discardButton);
+            autosaveForm.prepend(banner);
+        }
+
+        autosaveForm.addEventListener('input', function () {
+            suppressUnloadWarning = false;
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(autosaveStore, 800);
+        });
+        // The layout change re-renders the form via a programmatic submit;
+        // store the draft first and do not warn about leaving the page.
+        document.addEventListener('change', function (event) {
+            if (event.target.matches('select[name="data[layout]"]')) {
+                autosaveStore();
+                suppressUnloadWarning = true;
+            }
+        }, true);
+        autosaveForm.addEventListener('submit', function () {
+            submitted = true;
+            try {
+                localStorage.removeItem(autosaveKey);
+            } catch (error) {}
+        });
+        window.addEventListener('beforeunload', function (event) {
+            if (!submitted && !suppressUnloadWarning && autosaveSnapshot() !== initialSnapshot) {
+                event.preventDefault();
+            }
+        });
+    }
 })();

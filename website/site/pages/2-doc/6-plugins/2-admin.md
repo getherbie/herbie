@@ -42,9 +42,9 @@ are rejected. Every user has exactly one role. Roles are configurable in
 has a `label` (or a translated `labelKey`) and a list of `permissions`; a
 permission is an exact key (`pages.create`), a namespace wildcard (`pages.*`)
 or `*` for everything. Namespaces are `pages`, `media`, `data`, `fields`,
-`layouts`, `types`, `contenttypes`, `users` and `tools`. The defaults are
+`layouts`, `types`, `contenttypes`, `users`, `tools` and `trash`. The defaults are
 `admin` (`['*']`) with unrestricted access and `editor` with page, media and
-data-record rights. Access is checked server-side on every route (HTTP 403 on
+data-record rights plus restoring trash entries for those areas. Access is checked server-side on every route (HTTP 403 on
 denial), not only hidden in the sidebar. `defaultRole` (`editor`) is assigned
 to accounts created in the admin panel; legacy users without `role`
 remain admins. A stored language is applied when that user logs in. `avatar` accepts a path relative to
@@ -113,9 +113,9 @@ types follow the same workflow and populate the `content_type` dropdown.
 
 Open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled)
 and sign in. The dashboard shows counts for pages, data files and media, quick
-actions for a new page, media, cache clearing and the profile, the five most
+actions for a new page, media, cache clearing, the trash (admins only) and the profile, the five most
 recently edited pages or data files, and system information (Herbie/PHP version,
-active plugins, cache sizes and writable paths). It links to nine areas:
+active plugins, cache sizes and writable paths). It links to these areas:
 
 - **Pages** offers a tree view that shows only direct children of the selected
   page and skips a single homepage root, with clickable folder titles and child
@@ -186,6 +186,16 @@ active plugins, cache sizes and writable paths). It links to nine areas:
 - **Tools** clears the system cache, Twig cache, image cache or published web
   assets individually or all at once, reformats one or all data files (YAML or JSON), and shows
   system information.
+- **Trash and versions**: deleting a page, data file or medium moves it to the
+  trash instead of deleting it outright; entries can be restored by users with
+  `trash.update` plus the matching delete permission, while permanently
+  purging stays admin-only (kept for `trashRetentionDays`, default 30 days, under
+  `site/runtime/admin-trash/`). Saving a page or data file and overwriting a
+  media upload first backs up the current file under
+  `site/runtime/admin-backups/`; the page and data forms list the kept
+  versions and can restore one in the browser. The page form additionally
+  keeps an autosave draft in the browser and warns before leaving with
+  unsaved changes.
 
 Moving or deleting a page that has any descendant is refused. All write actions
 require a CSRF token, and successful writes redirect back to the corresponding

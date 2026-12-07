@@ -37,7 +37,7 @@
         {% endif %}
     {% endfor %}
 
-    <form method="post" action="{{ action }}" class="admin-form">
+    <form method="post" action="{{ action }}" class="admin-form" data-admin-autosave data-admin-autosave-found="{{ admin_t('autosaveFound') }}" data-admin-autosave-restore="{{ admin_t('autosaveRestore') }}" data-admin-autosave-discard="{{ admin_t('autosaveDiscard') }}">
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
         <input type="hidden" name="layout_preview" value="">
         {% if id %}<input type="hidden" name="id" value="{{ id }}">{% endif %}
@@ -117,4 +117,5 @@
             {% if previewUrl|default('') != '' %}<a class="btn btn-outline-secondary admin-icon-label ms-auto" href="{{ previewUrl }}" target="_blank" rel="noopener">{{ admin_icon('eye') }} {{ admin_t('preview') }}</a>{% endif %}
         </div>
     </form>
+    {{ include('@plugin/admin/templates/_backups.twig') }}
 {% endblock %}
