@@ -20,34 +20,25 @@
             <div class="card h-100">
                 <div class="card-header"><h2 class="card-title">{{ admin_t('cacheAndAssets') }}</h2></div>
                 <div class="card-body">
-                    <p class="text-muted">{{ admin_t('cacheAndAssetsHint') }}</p>
-                    <form method="post" action="{{ urls.tools_clear }}" class="admin-clear-all mb-3">
+                    <form method="post" action="{{ urls.tools_clear }}" class="admin-clear-cache">
                         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                        <input type="hidden" name="target" value="all">
-                        <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('cache') }} {{ admin_t('clearAllCaches') }}</button>
+                        <label class="form-label" for="admin-cache-target">{{ admin_t('target') }}</label>
+                        <div class="row g-2 align-items-end">
+                            <div class="col">
+                                <select class="form-select form-select-sm" id="admin-cache-target" name="target">
+                                    <option value="all">{{ admin_t('allCaches') }}</option>
+                                    <option value="system" selected>{{ admin_t('systemCache') }}</option>
+                                    <option value="twig">{{ admin_t('twigCache') }}</option>
+                                    <option value="images">{{ admin_t('imageCache') }}</option>
+                                    <option value="assets">{{ admin_t('webAssets') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('cache') }} {{ admin_t('clear') }}</button>
+                            </div>
+                        </div>
                     </form>
-                    <div class="d-flex flex-wrap gap-2">
-                        <form method="post" action="{{ urls.tools_clear }}" class="admin-cache d-inline">
-                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                            <input type="hidden" name="target" value="system">
-                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearCache') }}" title="{{ admin_t('clearCache') }}">{{ admin_icon('cache') }} <span class="admin-action-label">{{ admin_t('clearCache') }}</span></button>
-                        </form>
-                        <form method="post" action="{{ urls.tools_clear }}" class="admin-twig-cache d-inline">
-                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                            <input type="hidden" name="target" value="twig">
-                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearTwigCache') }}" title="{{ admin_t('clearTwigCache') }}">{{ admin_icon('code') }} <span class="admin-action-label">{{ admin_t('clearTwigCache') }}</span></button>
-                        </form>
-                        <form method="post" action="{{ urls.tools_clear }}" class="admin-image-cache d-inline">
-                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                            <input type="hidden" name="target" value="images">
-                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearImageCache') }}" title="{{ admin_t('clearImageCache') }}">{{ admin_icon('media') }} <span class="admin-action-label">{{ admin_t('clearImageCache') }}</span></button>
-                        </form>
-                        <form method="post" action="{{ urls.tools_clear }}" class="admin-web-assets d-inline">
-                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                            <input type="hidden" name="target" value="assets">
-                            <button type="submit" class="btn btn-outline-primary btn-sm admin-button" aria-label="{{ admin_t('clearWebAssets') }}" title="{{ admin_t('clearWebAssets') }}">{{ admin_icon('file') }} <span class="admin-action-label">{{ admin_t('clearWebAssets') }}</span></button>
-                        </form>
-                    </div>
+                    <p class="text-muted mt-3 mb-0">{{ admin_t('cacheAndAssetsHint') }}</p>
                 </div>
             </div>
         </div>
@@ -60,13 +51,13 @@
                         <label class="form-label" for="admin-yaml-file">{{ admin_t('fileName') }}</label>
                         <div class="row g-2 align-items-end">
                             <div class="col">
-                                <select class="form-select" id="admin-yaml-file" name="name">
+                                <select class="form-select form-select-sm" id="admin-yaml-file" name="name">
                                     <option value="{{ allValue }}">{{ admin_t('allFiles') }}</option>
                                     {% for file in files %}<option value="{{ file }}">{{ file }}</option>{% endfor %}
                                 </select>
                             </div>
                             <div class="col-auto">
-                                <button type="submit" class="btn btn-primary admin-button" {% if files is empty %}disabled{% endif %}>{{ admin_icon('reformat') }} {{ admin_t('reformatYaml') }}</button>
+                                <button type="submit" class="btn btn-sm btn-primary admin-button" {% if files is empty %}disabled{% endif %}>{{ admin_icon('reformat') }} {{ admin_t('reformatYaml') }}</button>
                             </div>
                         </div>
                     </form>
@@ -91,7 +82,7 @@
                     </div>
                 </div>
                 <div class="card-footer">
-                    <button type="button" class="btn btn-outline-primary admin-button" data-admin-modal-open="#admin-system-info-modal">{{ admin_icon('info') }} {{ admin_t('systemInfoDetails') }}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary admin-button" data-admin-modal-open="#admin-system-info-modal">{{ admin_icon('info') }} {{ admin_t('systemInfoDetails') }}</button>
                 </div>
             </div>
         </div>

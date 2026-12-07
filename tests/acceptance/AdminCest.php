@@ -1430,21 +1430,22 @@ final class AdminCest
         $I->see('Werkzeuge', 'h1');
         $I->see('Cache & Assets', '.card-title');
         $I->dontSee('Twig-Cache leeren', '.card-title');
-        $I->seeElement('form.admin-clear-all input[name="target"][value="all"]');
-        $I->seeElement('form.admin-image-cache input[name="target"][value="images"]');
-        $I->seeElement('form.admin-web-assets input[name="target"][value="assets"]');
-        $I->seeElement('form.admin-twig-cache button[title]');
+        $I->seeElement('form.admin-clear-cache select[name="target"] option[value="all"]');
+        $I->seeElement('form.admin-clear-cache select[name="target"] option[value="system"][selected]');
+        $I->seeElement('form.admin-clear-cache select[name="target"] option[value="twig"]');
+        $I->seeElement('form.admin-clear-cache select[name="target"] option[value="images"]');
+        $I->seeElement('form.admin-clear-cache select[name="target"] option[value="assets"]');
+        $I->seeElement('form.admin-clear-cache button.btn-sm');
+        $I->seeElement('form.admin-reformat button.btn-sm');
 
-        $I->submitForm('form.admin-cache', []);
+        $I->submitForm('form.admin-clear-cache', ['target' => 'system']);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('System-Cache wurde geleert.', '.alert-success');
 
         file_put_contents($this->twigCachePath, '<?php // cached');
         $I->amOnPage('/index.php/admin/tools');
         $I->dontSee('System-Cache wurde geleert.', '.alert-success');
-        $I->see('System-Cache leeren', 'button');
-        $I->see('Twig-Cache leeren', 'button');
-        $I->submitForm('form.admin-twig-cache', []);
+        $I->submitForm('form.admin-clear-cache', ['target' => 'twig']);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Twig-Cache wurde geleert.', '.alert-success');
         Assert::assertFileDoesNotExist($this->twigCachePath);
@@ -1473,7 +1474,7 @@ final class AdminCest
         $I->see('Alle YAML-Dateien wurden formatiert.', '.alert-success');
 
         $I->amOnPage('/index.php/admin/tools');
-        $token = $I->grabValueFrom('form.admin-clear-all input[name="_csrf"]');
+        $token = $I->grabValueFrom('form.admin-clear-cache input[name="_csrf"]');
         $I->sendAjaxPostRequest('/index.php/admin/tools/clear', [
             '_csrf' => $token,
             'target' => 'sessions',
@@ -1524,7 +1525,7 @@ final class AdminCest
         $I->seeElement('button[data-admin-remove] .admin-action-label');
 
         $I->amOnPage('/index.php/admin/tools');
-        $I->seeElement('.admin-tools .btn-sm .admin-action-label');
+        $I->seeElement('.admin-tools .btn-sm .admin-icon');
     }
 
     public function testFrontendBarAndLogout(AcceptanceTester $I): void
