@@ -342,6 +342,138 @@ final class AdminSessionTest extends Unit
     }
 
     /**
+     * @covers ::isSecureContext
+     */
+    public function testSecureContextIsDetectedFromServerVariables(): void
+    {
+        $originalServer = $_SERVER;
+        $method = new ReflectionMethod(Session::class, 'isSecureContext');
+        $session = $this->session();
+        $cases = [
+            'https on' => [['HTTPS' => 'on'], true],
+            'https off' => [['HTTPS' => 'off'], false],
+            'plain http' => [[], false],
+            'forwarded https' => [['HTTP_X_FORWARDED_PROTO' => 'https'], true],
+            'forwarded padded uppercase' => [['HTTP_X_FORWARDED_PROTO' => ' HTTPS '], true],
+            'forwarded list first https' => [['HTTP_X_FORWARDED_PROTO' => 'https, http'], true],
+            'forwarded http' => [['HTTP_X_FORWARDED_PROTO' => 'http'], false],
+        ];
+
+        try {
+            foreach ($cases as $label => [$serverVars, $expectedSecure]) {
+                unset($_SERVER['HTTPS'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
+                foreach ($serverVars as $key => $value) {
+                    $_SERVER[$key] = $value;
+                }
+
+                Assert::assertSame($expectedSecure, $method->invoke($session), $label);
+            }
+        } finally {
+            $_SERVER = $originalServer;
+        }
+    }
+
+    /**
+     * @covers ::start
+     */
+    public function testSessionAtExactTimeoutBoundaryIsStillActive(): void
+    {
+        $session = $this->session(60);
+        $session->start();
+        $session->login('admin', self::ADMIN_PASSWORD);
+
+        $_SESSION['lastActivity'] = time() - 60;
+        (new ReflectionMethod(Session::class, 'checkTimeout'))->invoke($session);
+
+        Assert::assertTrue($session->isLoggedIn());
+
+        $_SESSION['lastActivity'] = time() - 61;
+        (new ReflectionMethod(Session::class, 'checkTimeout'))->invoke($session);
+
+        Assert::assertFalse($session->isLoggedIn());
+    }
+
+    /**
+     * @covers ::start
+     * @covers ::csrfToken
+     */
+    public function testCsrfTokenIsRegeneratedWhenStoredValueIsNotAString(): void
+    {
+        $_SESSION['csrf'] = 123;
+        $session = $this->session();
+        $session->start();
+
+        Assert::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $session->csrfToken());
+    }
+
+    /**
+     * @covers ::login
+     * @covers ::logout
+     * @covers ::csrfToken
+     */
+    public function testCsrfTokensKeepFullLengthAfterLoginAndLogout(): void
+    {
+        $session = $this->session();
+        $session->start();
+        $session->login('admin', self::ADMIN_PASSWORD);
+        Assert::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $session->csrfToken());
+
+        $session->logout();
+        Assert::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $session->csrfToken());
+    }
+
+    /**
+     * @covers ::flash
+     * @covers ::takeFlashes
+     */
+    public function testFlashResetsNonArrayAlertsValue(): void
+    {
+        $session = $this->session();
+        $session->start();
+        $_SESSION['alerts'] = 'broken';
+
+        $session->flash('success', 'x');
+
+        Assert::assertSame([['type' => 'success', 'message' => 'x']], $session->takeFlashes());
+    }
+
+    /**
+     * @covers ::isLoggedIn
+     */
+    public function testIsLoggedInRejectsNonStringUserId(): void
+    {
+        $session = new Session([
+            '0' => [
+                'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]),
+                'role' => 'editor',
+                'language' => 'de',
+            ],
+        ], 1800, 'de');
+        $session->start();
+        $_SESSION['user'] = 0;
+
+        Assert::assertFalse($session->isLoggedIn());
+    }
+
+    /**
+     * @covers ::__construct
+     */
+    public function testDefaultTimeoutIs1800Seconds(): void
+    {
+        $session = new Session([
+            'admin' => [
+                'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]),
+                'role' => 'admin',
+                'language' => 'de',
+            ],
+        ]);
+
+        $property = new ReflectionProperty(Session::class, 'timeout');
+
+        Assert::assertSame(1800, $property->getValue($session));
+    }
+
+    /**
      * @covers ::csrfToken
      * @covers ::isCsrfValid
      */
@@ -395,6 +527,7 @@ final class AdminSessionTest extends Unit
         $session->regenerate();
 
         Assert::assertNotSame($before, $session->csrfToken());
+        Assert::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $session->csrfToken());
     }
 
     private function session(int $timeout = 1800): Session
