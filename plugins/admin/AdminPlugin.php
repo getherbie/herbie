@@ -724,6 +724,7 @@ final class AdminPlugin extends AbstractPlugin
             'filetype-zip' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M16 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M12 15v6"/><path d="M5 15h3l-3 6h3"/>',
             'filetype-archive' => '<path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10"/><path d="M10 12l4 0"/>',
             'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+            'dots-vertical' => '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
             'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
             'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
             'circle-check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
@@ -3408,6 +3409,7 @@ final class AdminPlugin extends AbstractPlugin
         if (
             $action !== 'index'
             && !($action === 'rename' && $request->getMethod() === 'GET')
+            && !($action === 'references' && $request->getMethod() === 'GET')
             && !$postTooLarge
         ) {
             if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
@@ -3459,6 +3461,29 @@ final class AdminPlugin extends AbstractPlugin
                     $this->media->delete($dir, (string)($this->body($request)['name'] ?? ''), $this->session->user());
                     $this->session->flash('success', $this->translate('mediaTrashed'));
                     return $this->redirect('media/index', ['dir' => $dir]);
+                case 'references':
+                    if ($request->getMethod() !== 'GET') {
+                        return $this->error($this->translate('notFound'), 404);
+                    }
+                    $name = (string)($this->query($request)['name'] ?? '');
+                    $listing = $this->media->all($dir);
+                    $isDir = in_array($name, $listing['dirs'], true);
+                    $exists = $isDir;
+                    foreach ($listing['files'] as $listedFile) {
+                        $exists = $exists || $listedFile['name'] === $name;
+                    }
+                    if ($name === '' || !$exists) {
+                        return $this->error($this->translate('notFound'), 404);
+                    }
+                    $path = $dir === '' ? $name : $dir . '/' . $name;
+
+                    return $this->render('media/references.twig', [
+                        'dir' => $dir,
+                        'name' => $name,
+                        'isDir' => $isDir,
+                        'path' => $path,
+                        'references' => $this->media->references($path),
+                    ]);
                 case 'rename':
                     if ($request->getMethod() === 'GET') {
                         $name = (string)($this->query($request)['name'] ?? '');
@@ -3684,7 +3709,7 @@ final class AdminPlugin extends AbstractPlugin
     private function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_all', 'pages/restore_backup', 'data/restore_backup'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/references', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_all', 'pages/restore_backup', 'data/restore_backup'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

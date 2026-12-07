@@ -197,6 +197,8 @@ return [
     'matrixFieldsHint' => 'Un champ par ligne : nom : type',
     'mediaDeleteFailed' => 'Impossible de supprimer le fichier multimédia.',
     'mediaDeleted' => 'Fichier ou dossier supprimé.',
+    'mediaReferences' => 'Références',
+    'mediaNoReferences' => 'Aucune référence trouvée.',
     'mediaMoveFailed' => 'Impossible de déplacer le fichier ou le dossier.',
     'mediaMoved' => 'Fichier ou dossier déplacé.',
     'mediaRenamed' => 'Fichier ou dossier renommé.',

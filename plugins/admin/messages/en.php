@@ -197,6 +197,8 @@ return [
     'matrixFieldsHint' => 'One field per line: name: type',
     'mediaDeleteFailed' => 'Media file could not be deleted.',
     'mediaDeleted' => 'File or folder deleted.',
+    'mediaReferences' => 'References',
+    'mediaNoReferences' => 'No references found.',
     'mediaMoveFailed' => 'File or folder could not be moved.',
     'mediaMoved' => 'File or folder moved.',
     'mediaRenamed' => 'File or folder renamed.',

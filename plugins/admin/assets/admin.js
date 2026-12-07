@@ -109,10 +109,39 @@
         });
     });
 
+    function clearDropdownPosition(menu) {
+        menu.style.position = '';
+        menu.style.top = '';
+        menu.style.left = '';
+        menu.style.right = '';
+        menu.style.margin = '';
+    }
+
+    // Dropdowns inside tables live in an overflow container that clips
+    // absolutely positioned menus, so position them fixed at the toggle.
+    function positionDropdown(menu, toggle) {
+        if (!toggle.closest('.admin-table')) return;
+        const rect = toggle.getBoundingClientRect();
+        menu.style.position = 'fixed';
+        menu.style.margin = '0';
+        if (menu.classList.contains('dropdown-menu-end')) {
+            menu.style.left = 'auto';
+            menu.style.right = Math.max(0, window.innerWidth - rect.right) + 'px';
+        } else {
+            menu.style.right = 'auto';
+            menu.style.left = rect.left + 'px';
+        }
+        menu.style.top = rect.bottom + 2 + 'px';
+        if (rect.bottom + 2 + menu.offsetHeight > window.innerHeight - 8) {
+            menu.style.top = Math.max(8, rect.top - menu.offsetHeight - 2) + 'px';
+        }
+    }
+
     function closeDropdowns(except) {
         document.querySelectorAll('.dropdown-menu.show').forEach(function (menu) {
             if (menu === except) return;
             menu.classList.remove('show');
+            clearDropdownPosition(menu);
             const toggle = menu.parentElement.querySelector('[data-bs-toggle="dropdown"]');
             if (toggle) toggle.setAttribute('aria-expanded', 'false');
         });
@@ -133,7 +162,22 @@
             closeDropdowns(menu);
             menu.classList.toggle('show', shown);
             toggle.setAttribute('aria-expanded', String(shown));
+            if (shown) {
+                positionDropdown(menu, toggle);
+            } else {
+                clearDropdownPosition(menu);
+            }
         });
+    });
+
+    window.addEventListener('scroll', function (event) {
+        document.querySelectorAll('.dropdown-menu.show').forEach(function (menu) {
+            if (!menu.contains(event.target)) closeDropdowns();
+        });
+    }, true);
+
+    window.addEventListener('resize', function () {
+        closeDropdowns();
     });
 
     document.addEventListener('click', function (event) {

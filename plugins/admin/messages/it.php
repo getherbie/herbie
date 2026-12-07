@@ -197,6 +197,8 @@ return [
     'matrixFieldsHint' => 'Un campo per riga: nome: tipo',
     'mediaDeleteFailed' => 'Impossibile eliminare il file multimediale.',
     'mediaDeleted' => 'File o cartella eliminati.',
+    'mediaReferences' => 'Riferimenti',
+    'mediaNoReferences' => 'Nessun riferimento trovato.',
     'mediaMoveFailed' => 'Impossibile spostare il file o la cartella.',
     'mediaMoved' => 'File o cartella spostati.',
     'mediaRenamed' => 'File o cartella rinominati.',

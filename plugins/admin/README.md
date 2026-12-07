@@ -299,6 +299,7 @@ With `niceUrls` disabled, all routes are prefixed with `index.php`.
 | `POST /admin/media/folder` | Create folder |
 | `POST /admin/media/upload` | Upload files |
 | `POST /admin/media/delete` | Delete file or folder (to trash) |
+| `GET /admin/media/references?dir=...&name=...` | List pages and data files referencing a media file or folder |
 | `GET /admin/tools` | Cache and YAML tools |
 | `GET /admin/trash` | Trash (deleted pages, data files and media) |
 | `POST /admin/trash/restore` | Restore a trash entry |
@@ -376,7 +377,8 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   whitelist (optionally replacing existing files), rename files and folders
   in place, cut, copy and paste files and folders, preview images in a
   lightbox, open and download files, copy public
-  media URLs, delete files and folders including their contents. Non-image
+  media URLs, list the pages and data files referencing a file or folder
+  before deleting it, delete files and folders including their contents. Non-image
   files show file-type specific icons. Image thumbnails are generated
   server-side into the image cache when `imagine/imagine` is installed;
   otherwise the original image is used.

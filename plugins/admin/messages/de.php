@@ -197,6 +197,8 @@ return [
     'matrixFieldsHint' => 'Ein Feld pro Zeile: Name: Typ',
     'mediaDeleteFailed' => 'Mediendatei konnte nicht gelöscht werden.',
     'mediaDeleted' => 'Datei oder Ordner wurde gelöscht.',
+    'mediaReferences' => 'Verwendungen',
+    'mediaNoReferences' => 'Keine Verwendungen gefunden.',
     'mediaMoveFailed' => 'Datei oder Ordner konnte nicht verschoben werden.',
     'mediaMoved' => 'Datei oder Ordner wurde verschoben.',
     'mediaRenamed' => 'Datei oder Ordner wurde umbenannt.',

@@ -1224,6 +1224,22 @@ final class AdminCest
         Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
     }
 
+    public function testMediaReferencesAreListed(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        file_put_contents($this->pagePath, "---\ntitle: References\n---\n![Tulpe](/media/tulpen.jpg)\n");
+        file_put_contents($this->dataPath, "image: tulpen.jpg\n");
+
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media/references?name=tulpen.jpg');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('@page/admin-acceptance.md');
+        $I->see('@site/data/admin-acceptance.yml');
+
+        $I->amOnPage('/index.php/admin/media/references?name=not-a-file.jpg');
+        $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
+    }
+
     public function testMediaDeleteFolderRecursively(AcceptanceTester $I): void
     {
         /** @var Web $I */

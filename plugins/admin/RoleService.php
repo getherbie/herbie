@@ -88,6 +88,7 @@ final class RoleService
         ],
         'media' => [
             'index' => 'media.view',
+            'references' => 'media.view',
             'folder' => 'media.create',
             'upload' => 'media.upload',
             'delete' => 'media.delete',

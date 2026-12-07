@@ -769,6 +769,60 @@ final class AdminMediaServiceTest extends Unit
         }
     }
 
+    /**
+     * @covers ::references
+     */
+    public function testReferencesFindsPagesAndDataFilesUsingTheMediaFile(): void
+    {
+        $site = $this->dir . '-site';
+        mkdir($site . '/pages/1-about', 0755, true);
+        mkdir($site . '/data', 0755, true);
+        file_put_contents($site . '/pages/1-about/2-team.md', "![Team](/media/pics/pic.png)\n");
+        file_put_contents($site . '/pages/notes.md', "Siehe pic.png im Text\n");
+        file_put_contents($site . '/pages/extra.txt', "pic.png als Textdatei\n");
+        file_put_contents($site . '/pages/unrelated.md', "Kein Bezug\n");
+        file_put_contents($site . '/data/menu.yml', "image: pics/pic.png\n");
+        file_put_contents($site . '/data/info.json', '{"image":"pic.png"}');
+        file_put_contents($this->dir . '/pics/note.txt', "pic.png in der Mediendatei selbst\n");
+
+        try {
+            $service = new MediaService(
+                new Alias(['@media' => $this->dir, '@web' => $this->webDir, '@site' => $site]),
+                new Config([
+                    'urls' => ['web' => '/'],
+                    'plugins' => ['admin' => ['mediaExtensions' => 'txt,png', 'mediaMaxSize' => 5]],
+                ]),
+            );
+
+            $this->assertSame(
+                ['@page/1-about/2-team.md', '@page/extra.txt', '@page/notes.md', '@site/data/info.json', '@site/data/menu.yml'],
+                $service->references('pics/pic.png'),
+            );
+
+            // The global fileExtensions.pages setting wins over the fallback list.
+            $markdownOnly = new MediaService(
+                new Alias(['@media' => $this->dir, '@web' => $this->webDir, '@site' => $site]),
+                new Config([
+                    'fileExtensions' => ['pages' => 'md'],
+                    'plugins' => ['admin' => ['mediaExtensions' => 'txt,png', 'mediaMaxSize' => 5]],
+                ]),
+            );
+            $this->assertSame(
+                ['@page/1-about/2-team.md', '@page/notes.md', '@site/data/info.json', '@site/data/menu.yml'],
+                $markdownOnly->references('pics/pic.png'),
+            );
+            $this->assertSame(
+                ['@page/1-about/2-team.md', '@site/data/menu.yml'],
+                $service->references('pics'),
+            );
+            $this->assertSame([], $service->references('pics/missing.png'));
+
+            $this->expectMediaInvalid(fn() => $service->references('../pic.png'), 'Invalid directory path.');
+        } finally {
+            $this->removeDirectory($site);
+        }
+    }
+
     private function expectMediaInvalid(callable $callback, string $message): void
     {
         try {

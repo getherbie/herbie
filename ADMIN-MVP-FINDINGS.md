@@ -73,6 +73,8 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 
 #### P0-3 Keine Medien-Metadaten (ALT-Text, Caption, Copyright)
 
+> **Status 2026-12-07: teilweise umgesetzt (Verwendungsnachweis).** `MediaService::references()` findet Seiten- und Datendateien, die ein Medium (Pfad oder Dateiname) enthalten; die Referenzseite im Medienmanager (`media/references`) listet sie mit Links in die Editoren und enthält das Löschformular. Metadaten (ALT-Text/Caption/Copyright als Sidecar- oder Registry-Einträge) bleiben offen.
+
 - Es gibt keine Felder für ALT-Text, Bildunterschrift oder Rechtnachweis; das `mediaimage`-Feld ist ein reiner Picker (`FieldService::PAGE_TYPES['mediaimage']`), ohne Upload unterwegs und ohne Metadaten.
 - Kein Verwendungsnachweis („wird dieses Bild irgendwo benutzt?") – Löschen erfolgt ohne Referenzenprüfung.
 - Für Barrierefreiheit und SEO ist das eine echte Lücke.

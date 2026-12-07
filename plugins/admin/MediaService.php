@@ -143,6 +143,112 @@ final class MediaService
         }
     }
 
+    /**
+     * Returns the pages and data files that reference the given media file
+     * or folder (by media-relative path or, for files, by file name), as
+     * display paths such as `@page/section/team.md` or `@site/data/menu.yml`.
+     *
+     * @return array<int, string>
+     */
+    public function references(string $path): array
+    {
+        $path = trim(str_replace('\\', '/', $path), '/');
+        $dir = dirname($path);
+        $name = $this->fileName(basename($path));
+        $baseDir = $this->directory($dir === '.' ? '' : $dir);
+        $relative = ($dir === '.' ? '' : $dir . '/') . $name;
+
+        $needles = [$relative];
+        if (!is_dir($baseDir . '/' . $name)) {
+            $needles[] = $name;
+        }
+
+        $found = [];
+        // Page file extensions come from the global fileExtensions.pages
+        // setting (see config/defaults.php); fall back to the usual page
+        // formats when a minimal config does not define it. Twig partials
+        // under pages/ may embed media too, so always include twig.
+        $configured = $this->config->getAsString('fileExtensions.pages');
+        $pageExtensions = array_values(array_filter(array_map(
+            static fn(string $extension): string => strtolower(trim($extension)),
+            explode(',', $configured),
+        )));
+        if ($pageExtensions === []) {
+            $pageExtensions = ['md', 'markdown', 'mdown', 'textile', 'rst', 'html', 'htm', 'twig', 'txt'];
+        } elseif (!in_array('twig', $pageExtensions, true)) {
+            $pageExtensions[] = 'twig';
+        }
+        $this->findReferences($this->alias->get('@site/pages'), 'page', $pageExtensions, $needles, $found, true);
+        $this->findReferences($this->alias->get('@site/data'), 'data', ['yml', 'yaml', 'json'], $needles, $found, false);
+
+        sort($found);
+
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * @param array<int, string> $extensions
+     * @param array<int, string> $needles
+     * @param array<int, string> $found
+     */
+    private function findReferences(
+        string $root,
+        string $kind,
+        array $extensions,
+        array $needles,
+        array &$found,
+        bool $recursive,
+    ): void {
+        $root = rtrim($root, '/');
+        if (!is_dir($root)) {
+            return;
+        }
+
+        $stack = [$root];
+        while ($stack !== []) {
+            $current = array_pop($stack);
+            foreach (scandir($current) ?: [] as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $path = $current . '/' . $entry;
+                if (is_link($path)) {
+                    continue;
+                }
+                if (is_dir($path)) {
+                    if ($recursive && !str_starts_with($entry, '.')) {
+                        $stack[] = $path;
+                    }
+                    continue;
+                }
+                if (!is_file($path)) {
+                    continue;
+                }
+                $extension = strtolower(pathinfo($entry, PATHINFO_EXTENSION));
+                if (!in_array($extension, $extensions, true)) {
+                    continue;
+                }
+                $size = @filesize($path);
+                if ($size === false || $size > 2_000_000) {
+                    continue;
+                }
+                $content = @file_get_contents($path);
+                if ($content === false) {
+                    continue;
+                }
+                $normalized = str_replace('\\', '/', $content);
+                foreach ($needles as $needle) {
+                    if (str_contains($normalized, $needle)) {
+                        $found[] = $kind === 'page'
+                            ? '@page/' . substr($path, strlen($root) + 1)
+                            : '@site/data/' . $entry;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     /** @return array{files: int, folders: int} */
     public function counts(): array
     {
