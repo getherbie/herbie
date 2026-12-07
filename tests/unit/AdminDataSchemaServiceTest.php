@@ -205,6 +205,7 @@ PHP);
         $this->service->save('events.yml', $schema);
 
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Data schema already exists.');
         $this->service->save('events.yml', $schema);
     }
 
@@ -460,9 +461,16 @@ PHP);
             $this->assertSame('Duplicate field key.', $e->getMessage());
         }
 
+        try {
+            $this->service->savePageField('Bad-Key', ['label' => 'Bad', 'type' => 'text']);
+            $this->fail('Invalid field key was accepted.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid field key.', $e->getMessage());
+        }
+
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid field key.');
-        $this->service->savePageField('Bad-Key', ['label' => 'Bad', 'type' => 'text']);
+        $this->service->savePageField('title!', ['label' => 'Bad', 'type' => 'text']);
     }
 
     /**
@@ -695,6 +703,493 @@ PHP);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Content type already exists.');
         $this->service->saveContentType('text/html', ['label' => 'Duplicate']);
+    }
+
+    /**
+     * @covers ::schema
+     */
+    public function testSchemaTrimsValuesAndDefaultsLabelAndType(): void
+    {
+        $schema = $this->service->schema([
+            'not-a-row',
+            ['key' => '   ', 'type' => 'text'],
+            [
+                'key' => ' title ',
+                'label' => '  Title  ',
+                'type' => 'text',
+                'group' => ' General ',
+                'placeholder' => '   ',
+                'hint' => ' Hint ',
+            ],
+            ['key' => 'enabled', 'label' => '   '],
+        ]);
+
+        $this->assertSame([
+            'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General', 'hint' => 'Hint'],
+            'enabled' => ['label' => 'enabled', 'type' => 'text'],
+        ], $schema);
+    }
+
+    /**
+     * @covers ::schema
+     */
+    public function testSchemaRejectsTrailingKeyCharactersDuplicatesAndBadTypes(): void
+    {
+        $this->expectSchemaInvalid([['key' => 'title!', 'type' => 'text']], 'Invalid field key.');
+        $this->expectSchemaInvalid([['key' => 'title-x', 'type' => 'text']], 'Invalid field key.');
+        $this->expectSchemaInvalid([['key' => 'title', 'type' => 'bogus']], 'Invalid field type.');
+        $this->expectSchemaInvalid([
+            ['key' => 'title', 'type' => 'text'],
+            ['key' => ' title ', 'type' => 'text'],
+        ], 'Duplicate field key.');
+        $this->expectSchemaInvalid([
+            ['key' => 'params', 'type' => 'matrix', 'config' => "name: bogus"],
+        ], 'Invalid matrix fields.');
+    }
+
+    /**
+     * @covers ::schema
+     */
+    public function testSchemaMapTrimsPartsAndKeepsColonsInLabels(): void
+    {
+        $schema = $this->service->schema([[
+            'key' => 'format',
+            'type' => 'dropdownlist',
+            'items' => " markdown : Markdown: Raw \n\n   \n html: HTML ",
+        ]]);
+
+        $this->assertSame(['markdown' => 'Markdown: Raw', 'html' => 'HTML'], $schema['format']['items']);
+
+        $this->expectSchemaInvalid([
+            ['key' => 'format', 'type' => 'dropdownlist', 'items' => "markdown"],
+        ], 'Invalid field options.');
+        $this->expectSchemaInvalid([
+            ['key' => 'format', 'type' => 'dropdownlist', 'items' => "a: A\n a : Again"],
+        ], 'Invalid field options.');
+        $this->expectSchemaInvalid([
+            ['key' => 'format', 'type' => 'dropdownlist', 'items' => "a:   "],
+        ], 'Invalid field options.');
+        $this->expectSchemaInvalid([
+            ['key' => 'format', 'type' => 'dropdownlist', 'items' => ""],
+        ], 'Invalid field options.');
+    }
+
+    /**
+     * @covers ::saveUser
+     * @covers ::updateUser
+     * @covers ::savePasswordHash
+     */
+    public function testUserWritesRejectInvalidUsernameLanguageAndHash(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+
+        $this->expectUserInvalid(
+            fn() => $this->service->saveUser('bad name', ['password' => $hash, 'language' => 'de']),
+            'Invalid user name.',
+        );
+        $this->expectUserInvalid(
+            fn() => $this->service->saveUser('editor', ['password' => $hash, 'language' => 'es']),
+            'Unsupported language.',
+        );
+
+        $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de']);
+        $before = (string)file_get_contents($this->configPath);
+
+        $this->expectUserInvalid(
+            fn() => $this->service->updateUser('bad name', ['password' => $hash, 'language' => 'de']),
+            'Invalid user name.',
+        );
+        $this->expectUserInvalid(
+            fn() => $this->service->updateUser('editor', ['password' => $hash, 'language' => 'es']),
+            'Unsupported language.',
+        );
+        $this->expectUserInvalid(
+            fn() => $this->service->updateUser('editor', ['password' => 'secret', 'language' => 'de']),
+            'Invalid password hash.',
+        );
+        $this->expectUserInvalid(
+            fn() => $this->service->savePasswordHash('bad name', $hash),
+            'Invalid user name.',
+        );
+        $this->assertSame($before, (string)file_get_contents($this->configPath));
+    }
+
+    /**
+     * @covers ::schemaFor
+     * @covers ::save
+     */
+    public function testSchemaNamesWithRegexCharactersAreMatchedLiterally(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'data' => [
+                'menuXtest' => ['config' => [
+                    'route' => ['label' => 'Route', 'type' => 'text'],
+                ]],
+                'menu+test' => ['config' => [
+                    'path' => ['label' => 'Path', 'type' => 'text'],
+                ]],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $this->assertNull($this->service->schemaFor('menu.test.yml'));
+        $this->assertSame(
+            ['path' => ['label' => 'Path', 'type' => 'text']],
+            $this->service->schemaFor('menu+test.yml'),
+        );
+
+        $schema = $this->service->schema([['key' => 'title', 'label' => 'Title', 'type' => 'text']]);
+        $this->service->save('menu.test.yml', $schema);
+
+        $config = require $this->configPath;
+        $this->assertSame($schema, $config['plugins']['admin']['data']['menu.test']['config']);
+        $this->assertArrayHasKey('menuXtest', $config['plugins']['admin']['data']);
+    }
+
+    /**
+     * @covers ::orphans
+     */
+    public function testOrphansReturnsEveryValidStaleTopLevelNameOnly(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'data' => [
+                'menu' => ['config' => [
+                    'route' => ['label' => "'ghost' => []", 'type' => 'text'],
+                ]],
+                // 'commented' => ['config' => []],
+                /* 'blocked' => ['config' => []], */
+                'a' === 'b',
+                // ]]]
+                /* ]]] */
+                # ]]]
+                'note' => ['config' => [
+                    'title' => ['label' => ']]]', 'type' => 'text'],
+                ]],
+                'events' => ['config' => []],
+                'Bad Name' => ['config' => []],
+                '_hidden' => ['config' => []],
+                '!stale' => ['config' => []],
+                'stale!' => ['config' => []],
+                'menu.test' => ['config' => []],
+                '' => ['config' => []],
+                123 => ['config' => []],
+                'stale-one' => ['config' => []],
+                'nested' => ['config' => [
+                    'title' => ['label' => 'Title', 'type' => 'text'],
+                ]],
+                'stale-tight'=>['config' => []],
+                'stale_two' => ['config' => []],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $this->assertSame(
+            ['events', 'stale-one', 'stale-tight', 'stale_two'],
+            $this->service->orphans(['menu.yaml', 'nested.yml', 'note.yml']),
+        );
+    }
+
+    /**
+     * @covers ::pageFields
+     * @covers ::updatePageField
+     */
+    public function testSectionParsingIgnoresDecoysInCommentsStringsAndNestedArrays(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'decoys' => [
+            'note' => 'before',
+            'admin' => [
+                'fields' => ['decoy' => ['label' => 'Decoy', 'type' => 'text']],
+            ],
+        ],
+        // [[[
+        /*
+        [[[
+        */
+        # [[[
+        /* / [[[ */
+        'note' => 'It\'s [[[ ready',
+        'note2' => "[[[",
+        'admin' => [
+            'fields' => [
+                // 'image' => ['label' => 'Decoy comment', 'type' => 'text'],
+                /* 'label' => ['label' => 'Decoy block'], */
+                # 'ghost' => ['label' => 'Decoy hash'],
+                'image' => [
+                    'label' => 'It\'s [ready] // fine',
+                    'type' => 'mediaimage',
+                    'note' => "'label' => ['label' => 'Decoy string']",
+                ],
+                'label' => ['label' => 'Label', 'type' => 'text'],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $this->assertSame([
+            'image' => [
+                'label' => 'It\'s [ready] // fine',
+                'type' => 'mediaimage',
+                'note' => "'label' => ['label' => 'Decoy string']",
+            ],
+            'label' => ['label' => 'Label', 'type' => 'text'],
+        ], $this->service->pageFields());
+
+        $this->assertTrue($this->service->updatePageField('label', ['label' => 'Updated label', 'type' => 'text']));
+
+        $fields = $this->service->pageFields();
+        $this->assertSame('Updated label', $fields['label']['label']);
+        $this->assertSame("'label' => ['label' => 'Decoy string']", $fields['image']['note']);
+        $source = (string)file_get_contents($this->configPath);
+        $this->assertStringContainsString("Decoy comment", $source);
+        $this->assertStringContainsString("Decoy block", $source);
+    }
+
+    /**
+     * @covers ::updatePageField
+     * @covers ::removePageField
+     */
+    public function testUpdateAndRemoveEntriesWithNestedCommasAndComments(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'fields' => [
+                'image' => [
+                    'label' => 'Before, after',
+                    'type' => 'mediaimage',
+                    'options' => ['a,b', 'c'],
+                ],
+                // 'label' => ['label' => 'Decoy, ['],
+                'label' => ['label' => 'Label', 'type' => 'text'],
+                'extra' => ['label' => 'Extra', 'type' => 'text'],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $updated = [
+            'label' => 'After, still',
+            'type' => 'mediaimage',
+            'options' => ['x,y', 'z'],
+        ];
+        $this->assertTrue($this->service->updatePageField('image', $updated));
+        $this->assertSame($updated, $this->service->pageFields()['image']);
+
+        $this->assertTrue($this->service->removePageField('label'));
+
+        $fields = $this->service->pageFields();
+        $this->assertSame(['image', 'extra'], array_keys($fields));
+        $this->assertSame('Extra', $fields['extra']['label']);
+    }
+
+    /**
+     * @covers ::pageFields
+     * @covers ::schemaFor
+     * @covers ::update
+     * @covers ::remove
+     * @covers ::renameSchema
+     * @covers ::orphans
+     */
+    public function testMissingAndMalformedConfigSectionsFailSoftly(): void
+    {
+        $missing = new DataSchemaService(new Alias(['@site' => $this->root . '/missing']));
+
+        $this->assertSame([], $missing->pageFields());
+        $this->assertSame([], $missing->users());
+        $this->assertNull($missing->schemaFor('menu.yml'));
+        $this->assertFalse($missing->update('menu.yml', []));
+        $this->assertFalse($missing->remove('menu.yml'));
+        $this->assertFalse($missing->renameSchema('menu.yml', 'nav.yml'));
+        $this->assertSame([], $missing->orphans([]));
+
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'fields' => [
+                'image' => ['label' => 'Image', 'type' => 'mediaimage'],
+PHP);
+
+        $this->assertSame([], $this->service->pageFields());
+        $this->assertNull($this->service->schemaFor('menu.yml'));
+        $this->assertFalse($this->service->updatePageField('image', ['label' => 'New']));
+        $this->assertFalse($this->service->removePageField('image'));
+    }
+
+    /**
+     * @covers ::save
+     */
+    public function testSavePreservesConfigFilePermissions(): void
+    {
+        chmod($this->configPath, 0640);
+
+        $schema = $this->service->schema([['key' => 'name', 'type' => 'text']]);
+        $this->service->save('events.yml', $schema);
+
+        clearstatcache(true, $this->configPath);
+        $this->assertSame(0640, (int)(fileperms($this->configPath) & 0777));
+    }
+
+    /**
+     * @covers ::save
+     */
+    public function testSaveOnlyChecksDuplicatesInsideTheDataSection(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'admin' => [
+            'data' => [
+                '' => ['config' => []],
+                'menu' => ['config' => [
+                    'route' => ['label' => 'Route', 'type' => 'text'],
+                ]],
+            ],
+            'types' => [
+                'events' => ['label' => 'Event type'],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $schema = $this->service->schema([['key' => 'title', 'label' => 'Title', 'type' => 'text']]);
+        $this->service->save('events.yml', $schema);
+
+        $config = require $this->configPath;
+        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config']);
+        $this->assertSame(['label' => 'Event type'], $config['plugins']['admin']['types']['events']);
+    }
+
+    /**
+     * @covers ::pageFields
+     * @covers ::savePageField
+     * @covers ::updatePageField
+     * @covers ::removePageField
+     */
+    public function testParserSkipsClosingBracketsInCommentsAndStrings(): void
+    {
+        file_put_contents($this->configPath, <<<'PHP'
+<?php
+
+return [
+    'plugins' => [
+        'note' => ']]]]',
+        // ]]]]
+        /* ]]] */
+        # ]]]
+        'decoys' => [
+            'admin' => [
+                'fields' => ['decoy' => ['label' => 'Decoy', 'type' => 'text']],
+            ],
+        ],
+        'admin' => [
+            'fields' => [
+                'note' => ['label' => ']]]', 'type' => 'text'],
+                // ]]]
+                /* ]]] */
+                # ]]]
+                'a' === 'b',
+                'merged' => array_merge(
+                    ['label' => 'Merged', 'type' => 'mediaimage'],
+                    ['options' => ['x,y']],
+                ),
+                'image' => [
+                    // ]],,,
+                    'label' => 'It\'s ] ready',
+                    /* ]],,, */
+                    'type' => 'mediaimage',
+                    'options' => [']', 'x'],
+                ],
+                'tight'=>['label' => 'Tight', 'type' => 'text'],
+                'label' => ['label' => 'Label', 'type' => 'text'],
+            ],
+        ],
+    ],
+];
+PHP);
+
+        $fields = $this->service->pageFields();
+        $this->assertSame(['label' => ']]]', 'type' => 'text'], $fields['note']);
+        $this->assertSame(
+            ['label' => 'Merged', 'type' => 'mediaimage', 'options' => ['x,y']],
+            $fields['merged'],
+        );
+        $this->assertSame('It\'s ] ready', $fields['image']['label']);
+        $this->assertSame(['label' => 'Tight', 'type' => 'text'], $fields['tight']);
+
+        $this->service->savePageField('a', ['label' => 'A', 'type' => 'text']);
+        $this->assertSame(['label' => 'A', 'type' => 'text'], $this->service->pageFields()['a']);
+
+        $updatedImage = ['label' => 'Updated ]', 'type' => 'mediaimage', 'options' => ['y']];
+        $this->assertTrue($this->service->updatePageField('image', $updatedImage));
+        $fields = $this->service->pageFields();
+        $this->assertSame($updatedImage, $fields['image']);
+        $this->assertSame('Merged', $fields['merged']['label']);
+        $this->assertSame('Tight', $fields['tight']['label']);
+
+        $updatedMerged = ['label' => 'Merged updated', 'type' => 'text'];
+        $this->assertTrue($this->service->updatePageField('merged', $updatedMerged));
+        $fields = $this->service->pageFields();
+        $this->assertSame($updatedMerged, $fields['merged']);
+        $this->assertSame($updatedImage, $fields['image']);
+        $this->assertSame('Label', $fields['label']['label']);
+
+        $this->assertTrue($this->service->removePageField('tight'));
+        $fields = $this->service->pageFields();
+        $this->assertArrayNotHasKey('tight', $fields);
+        $this->assertSame('Label', $fields['label']['label']);
+    }
+
+    /**
+     * @param array<int, mixed> $rows
+     */
+    private function expectSchemaInvalid(array $rows, string $message): void
+    {
+        try {
+            $this->service->schema($rows);
+            $this->fail('Expected InvalidArgumentException: ' . $message);
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame($message, $e->getMessage());
+        }
+    }
+
+    private function expectUserInvalid(callable $callback, string $message): void
+    {
+        try {
+            $callback();
+            $this->fail('Expected InvalidArgumentException: ' . $message);
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame($message, $e->getMessage());
+        }
     }
 
 }
