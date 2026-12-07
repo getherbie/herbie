@@ -315,11 +315,17 @@ final class PageTest extends Unit
         foreach ($invalidValues as $value) {
             try {
                 $page->setRedirect($value[0]);
+                $this->fail('Testing ' . json_encode($value[0]) . ' should throw an InvalidArgumentException.');
             } catch (InvalidArgumentException $e) {
                 $message = 'Testing ' . json_encode($value[0]);
                 $this->assertEquals($value[1], $e->getMessage(), $message);
             }
         }
+        // boundary status codes are accepted, array values are trimmed
+        $page->setRedirect(['/foo', 300]);
+        $this->assertEquals(['/foo', 300], $page->getRedirect());
+        $page->setRedirect([' /bar ', 301]);
+        $this->assertEquals(['/bar', 301], $page->getRedirect());
     }
 
     // string $path
@@ -338,6 +344,37 @@ final class PageTest extends Unit
     }
 
     // array<void>|array{status: int, url: string} $redirect
+
+    public function testSetStatusNormalizesWhitespaceAndCase(): void
+    {
+        $page = new Page();
+
+        $page->setStatus(' Draft ');
+        $this->assertSame('draft', $page->getStatus());
+
+        $page->setStatus('DRAFT');
+        $this->assertSame('draft', $page->getStatus());
+    }
+
+    public function testSettersTrimWhitespace(): void
+    {
+        $page = new Page();
+
+        $page->setId(' page-id ');
+        $this->assertSame('page-id', $page->getId());
+
+        $page->setParentId(' parent-id ');
+        $this->assertSame('parent-id', $page->getParentId());
+
+        $page->setParentRoute(' parent/route ');
+        $this->assertSame('parent/route', $page->getParentRoute());
+
+        $page->setTag(' Tag ');
+        $this->assertSame(['Tag'], $page->getTags());
+
+        $page->setCategory(' Category ');
+        $this->assertSame(['Category'], $page->getCategories());
+    }
 
     public function testTags(): void
     {

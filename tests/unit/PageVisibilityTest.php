@@ -137,6 +137,69 @@ final class PageVisibilityTest extends Unit
         $this->assertFalse($loopVisibility->isPagePublic($this->page($loopPages, 'loop')));
     }
 
+    public function testUnpublishedPageItselfIsNotPublicEvenWithPublishedParent(): void
+    {
+        $pages = $this->createList([
+            ['route' => 'folder'],
+            ['route' => 'folder/child', 'parent_route' => 'folder', 'status' => 'draft'],
+        ]);
+        $visibility = $this->createVisibility($pages);
+
+        $this->assertFalse($visibility->isPagePublic($this->page($pages, 'folder/child')));
+    }
+
+    public function testPreviewTokenExplicitTtlTakesPrecedenceOverConfig(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+
+        $token = $this->previewToken->create(60, $now);
+
+        $this->assertStringStartsWith($now->getTimestamp() + 60 . '.', $token);
+        $this->assertTrue($this->previewToken->isValid($token, $now));
+        $this->assertTrue($this->previewToken->isValid($token, $now->modify('+60 seconds')));
+        $this->assertFalse($this->previewToken->isValid($token, $now->modify('+61 seconds')));
+    }
+
+    public function testPreviewTokenAcceptsTtlOfOneSecond(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+
+        $token = $this->previewToken->create(1, $now);
+
+        $this->assertStringStartsWith($now->getTimestamp() + 1 . '.', $token);
+        $this->assertTrue($this->previewToken->isValid($token, $now));
+        $this->assertFalse($this->previewToken->isValid($token, $now->modify('+2 seconds')));
+    }
+
+    public function testPreviewTokenExplicitNowTakesPrecedenceOverClock(): void
+    {
+        $now = new DateTimeImmutable('2027-01-01T12:00:00+00:00');
+
+        $token = $this->previewToken->create(null, $now);
+
+        $this->assertStringStartsWith($now->getTimestamp() + 3600 . '.', $token);
+        $this->assertTrue($this->previewToken->isValid($token, $now));
+    }
+
+    public function testPreviewTokenRejectsTokensWithSurroundingCharacters(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $token = $this->previewToken->create(60, $now);
+
+        $this->assertFalse($this->previewToken->isValid('x' . $token, $now));
+        $this->assertFalse($this->previewToken->isValid($token . 'x', $now));
+    }
+
+    public function testPreviewTokenTrimsSecretWhitespace(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $padded = new PreviewToken(new Config(['pages' => ['preview' => ['secret' => ' secret ', 'ttl' => 3600]]]), $this->clock);
+
+        $token = $padded->create(60, $now);
+
+        $this->assertTrue($this->previewToken->isValid($token, $now));
+    }
+
     public function testFilterHidesUnpublishedPagesForPublicRequests(): void
     {
         $pages = $this->createList([
