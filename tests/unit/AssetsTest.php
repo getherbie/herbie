@@ -62,6 +62,10 @@ final class AssetsTest extends Unit
         $first = $this->createAssets();
         $first->addCss('@src/css/first.css');
         $first->outputCss();
+        // Backdate the published file so a recopy would be visible regardless
+        // of the current second.
+        touch($marker, time() - 10000);
+        clearstatcache(true, $marker);
         $firstModified = filemtime($marker);
 
         $second = $this->createAssets();
@@ -191,6 +195,125 @@ final class AssetsTest extends Unit
         $this->assertFalse($stored[1]['raw']);
     }
 
+    public function testOutputJsDoesNotAddTimestampByDefault(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addJs('@src/js/app.js');
+
+        $this->assertSame('<script src="/assets/js/app.js"></script>', $assets->outputJs());
+    }
+
+    public function testOutputJsAddsTimestampWhenRequested(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addJs('@src/js/app.js');
+
+        $this->assertMatchesRegularExpression(
+            '#<script src="/assets/js/app\.js\?t=\d+"></script>#',
+            $assets->outputJs(null, true),
+        );
+    }
+
+    public function testOutputJsPublishesTheAsset(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addJs('@src/js/app.js');
+        $assets->outputJs();
+
+        $this->assertFileExists($this->fixturePath . '/web/assets/js/app.js');
+    }
+
+    public function testOutputCssUsesExactAssetUrl(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addCss('@src/css/first.css');
+
+        $this->assertStringContainsString('href="/assets/css/first.css"', $assets->outputCss());
+    }
+
+    public function testPublishSkipsRawAssetButPublishesFollowingAsset(): void
+    {
+        $assets = $this->createAssets();
+        $assets->addCss('body { margin: 0; }', [], null, true);
+        $assets->addCss('@src/css/first.css');
+        $assets->outputCss();
+
+        $this->assertFileExists($this->fixturePath . '/web/assets/css/first.css');
+    }
+
+    public function testThemeAssetIsResolvedFromActiveThemeBeforeFallback(): void
+    {
+        $web = $this->fixturePath . '/web';
+        $assets = new Assets(new Alias([
+            '@theme' => $this->fixturePath . '/src/child',
+            '@web' => $web,
+        ]), '/', [$this->fixturePath . '/src/parent']);
+        $assets->addCss('@theme/css/shared.css');
+        $assets->outputCss();
+
+        // The child theme's shared.css wins over the parent fallback file.
+        $this->assertStringContainsString('shared child asset', (string)file_get_contents($web . '/assets/themes/child/css/shared.css'));
+    }
+
+    public function testFreshPublishedAssetIsNotRecopied(): void
+    {
+        $src = $this->fixturePath . '/src/css/styles.css';
+        $dst = $this->fixturePath . '/web/assets/css/styles.css';
+        $originalMtime = (int)filemtime($src);
+
+        try {
+            $assets = $this->createAssets();
+            $assets->addCss('@src/css/styles.css');
+            $assets->outputCss();
+            $this->assertFileExists($dst);
+
+            file_put_contents($dst, "garbage\n");
+            $sameTime = time() - 5000;
+            touch($src, $sameTime);
+            touch($dst, $sameTime);
+            clearstatcache(true, $src);
+            clearstatcache(true, $dst);
+            $this->resetStaticState();
+
+            $assets = $this->createAssets();
+            $assets->addCss('@src/css/styles.css');
+            $assets->outputCss();
+
+            $this->assertSame("garbage\n", (string)file_get_contents($dst));
+        } finally {
+            touch($src, $originalMtime);
+        }
+    }
+
+    public function testStalePublishedAssetIsRefreshedAfterRefreshInterval(): void
+    {
+        $src = $this->fixturePath . '/src/css/styles.css';
+        $dst = $this->fixturePath . '/web/assets/css/styles.css';
+        $originalMtime = (int)filemtime($src);
+
+        try {
+            $assets = $this->createAssets();
+            $assets->addCss('@src/css/styles.css');
+            $assets->outputCss();
+            $this->assertFileExists($dst);
+
+            file_put_contents($dst, "stale garbage\n");
+            touch($src, time() - 100000);
+            touch($dst, time() - 90000);
+            clearstatcache(true, $src);
+            clearstatcache(true, $dst);
+            $this->resetStaticState();
+
+            $assets = $this->createAssets();
+            $assets->addCss('@src/css/styles.css');
+            $assets->outputCss();
+
+            $this->assertSame((string)file_get_contents($src), (string)file_get_contents($dst));
+        } finally {
+            touch($src, $originalMtime);
+        }
+    }
+
     public function testAssetsAreSortedByPositionThenInsertionOrder(): void
     {
         $assets = $this->createAssets();
@@ -274,6 +397,9 @@ final class AssetsTest extends Unit
     protected function _before(): void
     {
         $this->fixturePath = dirname(__DIR__) . '/_data/assets';
+        // Start from a clean published-assets directory: leftovers from a
+        // previous (possibly killed) test or mutant run must not leak in.
+        $this->removePublishedAssets();
         $this->resetStaticState();
     }
 
