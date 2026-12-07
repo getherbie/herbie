@@ -40,6 +40,7 @@ final class RoleService
             'edit' => 'pages.update',
             'move' => 'pages.update',
             'delete' => 'pages.delete',
+            'restore_backup' => 'pages.update',
         ],
         'fields' => [
             'index' => 'fields.view',
@@ -83,6 +84,7 @@ final class RoleService
             'record_new' => 'data.record.create',
             'record_edit' => 'data.record.update',
             'record_delete' => 'data.record.delete',
+            'restore_backup' => 'data.record.update',
         ],
         'media' => [
             'index' => 'media.view',
@@ -100,20 +102,81 @@ final class RoleService
             'cache' => 'tools.cache',
             'twig_cache' => 'tools.cache',
         ],
+        'trash' => [
+            'index' => 'trash.view',
+            'restore' => 'trash.update',
+            'purge' => 'trash.delete',
+            'purge_all' => 'trash.delete',
+        ],
     ];
+
+    /**
+     * Built-in roles. Defined in code (not in the plugin `config.php`) so
+     * permission updates apply immediately: the plugin defaults are cached
+     * by the plugin discovery and would otherwise go stale.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private const array DEFAULT_ROLES = [
+        'admin' => [
+            'labelKey' => 'roleAdmin',
+            'permissions' => ['*'],
+        ],
+        'editor' => [
+            'labelKey' => 'roleEditor',
+            'permissions' => [
+                'pages.*',
+                'media.*',
+                'data.view',
+                'data.record.*',
+                'trash.view',
+                'trash.update',
+            ],
+        ],
+    ];
+
+    private const string DEFAULT_ROLE = 'editor';
 
     /**
      * @return array{roles: array<string, array<string, mixed>>, defaultRole: string}
      */
     public static function defaults(): array
     {
-        /** @var array<string, mixed> $config */
-        $config = require __DIR__ . '/config.php';
-        $roles = self::normalize(is_array($config['roles'] ?? null) ? $config['roles'] : []);
+        $roles = self::normalize(self::DEFAULT_ROLES);
         return [
             'roles' => $roles,
-            'defaultRole' => self::defaultRole($roles, (string)($config['defaultRole'] ?? '')),
+            'defaultRole' => self::defaultRole($roles, self::DEFAULT_ROLE),
         ];
+    }
+
+    /**
+     * Site-configured roles merged over the built-in defaults: a configured
+     * role inherits the label of the default role with the same name, and
+     * its permissions replace the default list when given.
+     *
+     * @param array<mixed> $configuredRoles
+     * @return array<string, array<string, mixed>>
+     */
+    public static function withDefaults(array $configuredRoles): array
+    {
+        $roles = [];
+        foreach (self::DEFAULT_ROLES as $name => $definition) {
+            $roles[$name] = $definition;
+        }
+        foreach ($configuredRoles as $name => $definition) {
+            if (!is_array($definition)) {
+                $roles[$name] = $definition;
+                continue;
+            }
+            $merged = is_array($roles[$name] ?? null) ? $roles[$name] : [];
+            foreach (['label', 'labelKey', 'permissions'] as $key) {
+                if (array_key_exists($key, $definition)) {
+                    $merged[$key] = $definition[$key];
+                }
+            }
+            $roles[$name] = $merged;
+        }
+        return self::normalize($roles);
     }
 
     /**

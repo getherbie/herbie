@@ -31,6 +31,26 @@ final class AdminRoleServiceTest extends Unit
     }
 
     /**
+     * @covers ::withDefaults
+     */
+    public function testWithDefaultsMergesSiteRolesOverBuiltInDefaults(): void
+    {
+        $roles = RoleService::withDefaults([
+            'editor' => ['permissions' => ['pages.view']],
+            'reader' => ['label' => 'Reader', 'permissions' => ['data.view']],
+        ]);
+
+        // Configured permissions replace the default list for that role.
+        Assert::assertTrue(RoleService::can($roles, 'editor', 'pages.view'));
+        Assert::assertFalse(RoleService::can($roles, 'editor', 'pages.create'));
+        Assert::assertFalse(RoleService::can($roles, 'editor', 'trash.view'));
+        // Untouched defaults and new site roles are kept.
+        Assert::assertTrue(RoleService::can($roles, 'admin', 'users.delete'));
+        Assert::assertTrue(RoleService::can($roles, 'reader', 'data.view'));
+        Assert::assertSame('Reader', RoleService::label('reader', $roles['reader']));
+    }
+
+    /**
      * @covers ::normalize
      * @covers ::can
      */

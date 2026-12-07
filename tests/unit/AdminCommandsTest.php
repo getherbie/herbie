@@ -24,6 +24,7 @@ final class AdminCommandsTest extends Unit
         mkdir($this->root . '/site/config', 0755, true);
         mkdir($this->root . '/site/data', 0755, true);
         mkdir($this->root . '/site/media', 0755, true);
+        mkdir($this->root . '/site/runtime', 0755, true);
         $this->configPath = $this->root . '/site/config/main.php';
         $this->alias = new Alias(['@site' => $this->root . '/site']);
         $this->writeConfig([]);
@@ -38,6 +39,7 @@ final class AdminCommandsTest extends Unit
             $this->root . '/site/config',
             $this->root . '/site/data',
             $this->root . '/site/media',
+            $this->root . '/site/runtime',
             $this->root . '/site',
             $this->root,
         ] as $dir) {
@@ -152,6 +154,8 @@ final class AdminCommandsTest extends Unit
         $this->assertSame(0, $status);
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
         $this->assertStringContainsString('1 user(s) configured, including 1 admin(s).', $tester->getDisplay());
+        $this->assertStringContainsString('[OK] Trash directory', $tester->getDisplay());
+        $this->assertStringContainsString('[OK] Backups directory', $tester->getDisplay());
     }
 
     public function testDoctorReportsErrorWithoutUsers(): void

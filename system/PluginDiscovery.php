@@ -14,7 +14,8 @@ use Composer\InstalledVersions;
  * An optional config.php in the plugin directory returns the default values of the plugin.
  *
  * The result is cached in a file. The cache is renewed if a plugin directory or a Composer plugin is added,
- * removed or updated. It is not renewed if only the content of a file changes.
+ * removed or updated, or if a plugin config.php changes. It is not renewed if only the content of a
+ * plugin class file changes.
  */
 final readonly class PluginDiscovery
 {
@@ -57,14 +58,14 @@ final readonly class PluginDiscovery
     }
 
     /**
-     * @return array<int, array{string, string, string}> The location, directory and version of each plugin directory
+     * @return array<int, array{string, string, string, string}> The location, directory, version and config hash of each plugin directory
      */
     private function getSources(string $systemDir, string $localDir): array
     {
         $sources = [];
 
         foreach ($this->getSubDirectories($systemDir) as $dir) {
-            $sources[] = ['system', $dir, ''];
+            $sources[] = ['system', $dir, '', $this->configHash($dir)];
         }
 
         foreach (array_unique(InstalledVersions::getInstalledPackagesByType(self::COMPOSER_PACKAGE_TYPE)) as $package) {
@@ -73,14 +74,24 @@ final readonly class PluginDiscovery
             if ($path === false) {
                 continue;
             }
-            $sources[] = ['composer', $path, (string)InstalledVersions::getReference($package)];
+            $sources[] = ['composer', $path, (string)InstalledVersions::getReference($package), $this->configHash($path)];
         }
 
         foreach ($this->getSubDirectories($localDir) as $dir) {
-            $sources[] = ['local', $dir, ''];
+            $sources[] = ['local', $dir, '', $this->configHash($dir)];
         }
 
         return $sources;
+    }
+
+    private function configHash(string $dir): string
+    {
+        $file = $dir . '/' . self::CONFIG_FILE;
+        if (!is_file($file)) {
+            return '';
+        }
+        $hash = @md5_file($file);
+        return $hash === false ? '' : $hash;
     }
 
     /**
@@ -96,7 +107,7 @@ final readonly class PluginDiscovery
     }
 
     /**
-     * @param array<int, array{string, string, string}> $sources
+     * @param array<int, array{string, string, string, string}> $sources
      * @return array<int, array{info: array<string, string>, defaults: array<string, mixed>}>
      */
     private function scanSources(array $sources): array

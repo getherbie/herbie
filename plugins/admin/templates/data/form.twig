@@ -54,4 +54,5 @@
             <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
         </div>
     </form>
+    {{ include('@plugin/admin/templates/_backups.twig') }}
 {% endblock %}

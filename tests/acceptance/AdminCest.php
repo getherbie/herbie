@@ -402,10 +402,70 @@ final class AdminCest
             'id' => '@page/' . self::PAGE,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Seite wurde gelöscht.', '.alert-success');
+        $I->see('Seite wurde in den Papierkorb verschoben.', '.alert-success');
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->dontSee('Updated title');
         Assert::assertFileDoesNotExist($this->pagePath);
+    }
+
+    public function testPageBackupRestoreAndTrashRestore(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        file_put_contents($this->pagePath, "---\ntitle: Original title\nlayout: default\n---\nOriginal content\n");
+
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('form.admin-form[data-admin-autosave]');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+            'filename' => self::PAGE,
+            'parent' => '',
+            'data[title]' => 'Changed title',
+            'data[layout]' => 'default',
+            'data[type]' => 'page',
+            'segments[default][content]' => "Changed content\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde gespeichert.', '.alert-success');
+        Assert::assertStringContainsString('Changed title', (string)file_get_contents($this->pagePath));
+
+        // The overwrite created a backup that can be restored from the form.
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Versionen');
+        $I->seeElement('.admin-table .admin-backup-restore.admin-actions');
+        $backupForm = '//form[contains(concat(" ", normalize-space(@class), " "), " admin-backup-restore ")]';
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($backupForm, ['_csrf' => $token]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Sicherung wurde wiederhergestellt.', '.alert-success');
+        Assert::assertStringContainsString('Original title', (string)file_get_contents($this->pagePath));
+
+        // Deleting moves the page to the trash, from where it can be restored.
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $token = $I->grabValueFrom($this->deleteForm('@page/' . self::PAGE, 'id') . '//input[@name="_csrf"]');
+        $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde in den Papierkorb verschoben.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->pagePath);
+
+        $I->amOnPage('/index.php/admin/trash');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see(self::PAGE);
+        $I->seeElement('.admin-trash-restore');
+        $trashForm = '//form[contains(concat(" ", normalize-space(@class), " "), " admin-trash-restore ")]';
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($trashForm, ['_csrf' => $token]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Eintrag wurde wiederhergestellt.', '.alert-success');
+        Assert::assertFileExists($this->pagePath);
+        Assert::assertStringContainsString('Original title', (string)file_get_contents($this->pagePath));
     }
 
     public function testPageMoveAndBreadcrumb(AcceptanceTester $I): void
@@ -736,7 +796,7 @@ final class AdminCest
             'name' => self::DATA,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Datendatei wurde gelöscht.', '.alert-success');
+        $I->see('Datendatei wurde in den Papierkorb verschoben.', '.alert-success');
         Assert::assertFileDoesNotExist($this->dataPath);
 
         $jsonPath = substr($this->dataPath, 0, -3) . 'json';
@@ -1123,7 +1183,7 @@ final class AdminCest
             'name' => self::UPLOAD,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Datei oder Ordner wurde gelöscht.', '.alert-success');
+        $I->see('Datei oder Ordner wurde in den Papierkorb verschoben.', '.alert-success');
         Assert::assertFileDoesNotExist($uploaded);
 
         $I->amOnPage('/index.php/admin/media');
@@ -1157,7 +1217,7 @@ final class AdminCest
             'name' => self::FOLDER,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Datei oder Ordner wurde gelöscht.', '.alert-success');
+        $I->see('Datei oder Ordner wurde in den Papierkorb verschoben.', '.alert-success');
         Assert::assertDirectoryDoesNotExist($this->mediaDir . '/' . self::FOLDER);
     }
 
@@ -2479,7 +2539,69 @@ final class AdminCest
             'id' => '@page/' . self::PAGE,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Seite wurde gelöscht.', '.alert-success');
+        $I->see('Seite wurde in den Papierkorb verschoben.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->pagePath);
+
+        // Editors can restore the entry from the trash, but cannot purge it.
+        $I->amOnPage('/index.php/admin/trash');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see(self::PAGE);
+        $I->seeElement('.admin-trash-restore');
+        $I->dontSeeElement('.admin-trash-purge-all');
+        $I->dontSeeElement('.admin-trash-table form.admin-delete');
+        $trashForm = '//form[contains(concat(" ", normalize-space(@class), " "), " admin-trash-restore ")]';
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($trashForm, ['_csrf' => $token]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Eintrag wurde wiederhergestellt.', '.alert-success');
+        Assert::assertFileExists($this->pagePath);
+    }
+
+    public function testTrashRestoreRequiresDeletePermission(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $config = require $this->configPath;
+        $config['plugins']['admin']['roles']['author'] = [
+            'label' => 'Author',
+            'permissions' => ['pages.view', 'pages.update', 'trash.view', 'trash.update'],
+        ];
+        $config['plugins']['admin']['users']['author_user'] = [
+            'password' => password_hash('secret', PASSWORD_BCRYPT),
+            'language' => 'de',
+            'role' => 'author',
+        ];
+        file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
+
+        file_put_contents($this->pagePath, "---\ntitle: Restore guard\nlayout: default\n---\nGuarded\n");
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $token = $I->grabValueFrom($this->deleteForm('@page/' . self::PAGE, 'id') . '//input[@name="_csrf"]');
+        $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileDoesNotExist($this->pagePath);
+
+        $I->amOnPage('/index.php/admin/trash');
+        $trashId = $I->grabValueFrom(
+            '//form[contains(concat(" ", normalize-space(@class), " "), " admin-trash-restore ")]//input[@name="id"]',
+        );
+        $I->submitForm('form.admin-logout', []);
+
+        // The author may edit pages but not delete them, so the trashed page
+        // is neither listed for restore nor restorable via a crafted POST.
+        $this->login($I, 'author_user');
+        $I->amOnPage('/index.php/admin/trash');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Der Papierkorb ist leer.');
+        $I->dontSeeElement('.admin-trash-restore');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/trash/restore', [
+            '_csrf' => $token,
+            'id' => $trashId,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
         Assert::assertFileDoesNotExist($this->pagePath);
     }
 
@@ -2586,5 +2708,34 @@ final class AdminCest
             }
             rmdir($pages);
         }
+        $runtime = isset($this->pagePath) ? dirname(dirname($this->pagePath)) . '/runtime' : '';
+        if ($runtime !== '') {
+            $this->removeDirectoryTree($runtime . '/admin-trash');
+            if (!is_dir($runtime . '/admin-trash') && !@mkdir($runtime . '/admin-trash', 0755, true) && !is_dir($runtime . '/admin-trash')) {
+                // Runtime directory is not writable; nothing to clean up.
+            } else {
+                file_put_contents($runtime . '/admin-trash/.gitignore', "*\n!.gitignore\n");
+            }
+            $this->removeDirectoryTree($runtime . '/admin-backups/pages/' . self::PAGE);
+        }
+    }
+
+    private function removeDirectoryTree(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (scandir($dir) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $entry;
+            if (is_dir($path) && !is_link($path)) {
+                $this->removeDirectoryTree($path);
+            } else {
+                unlink($path);
+            }
+        }
+        rmdir($dir);
     }
 }

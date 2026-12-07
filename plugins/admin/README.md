@@ -93,6 +93,9 @@ valid hash.
 | `data` | `[]` | Site-specific record fields per data file name. |
 | `mediaExtensions` | `png,jpg,jpeg,gif,webp,svg,pdf,txt,md,zip` | Comma separated upload whitelist. |
 | `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. PHP `post_max_size` must be at least this value times the number of files uploaded at once. |
+| `trashRetentionDays` | `30` | Days deleted pages, data files and media items stay in the trash before they are purged automatically; `0` disables the purge. |
+| `backupKeep` | `5` | Backup versions kept per overwritten page or data file; `0` disables backups. |
+| `mediaBackupKeep` | `2` | Backup versions kept per overwritten media upload. |
 
 Never commit real credentials; store only hashes and read them from the
 environment in your site config. Deploy with HTTPS: sessions and passwords
@@ -100,19 +103,20 @@ otherwise travel in clear text.
 
 ## Roles
 
-Every account has exactly one role. Roles and their permissions are configuration
-data in `config.php` and can be extended or overridden per site in
-`site/config/main.php`. The two defaults are:
+Every account has exactly one role. The built-in roles are defined in
+`RoleService` (code, not in the cached plugin `config.php` defaults) and can
+be extended or overridden per site in `site/config/main.php`. The two defaults are:
 
 - `admin` – unrestricted access (`permissions => ['*']`), including fields,
   layouts, types, content types, users, data schemas and tools.
 - `editor` – pages, media and existing data records; it may change its own
-  password and use the frontend edit bar.
+  password, use the frontend edit bar and restore trash entries for the areas
+  it manages (`trash.view`, `trash.update`; purging stays admin-only).
 
 Permissions are grant keys. A key is either exact (`pages.create`), a namespace
 wildcard (`pages.*`) or `*` for everything. Available namespaces are `pages`,
-`media`, `data`, `fields`, `layouts`, `types`, `contenttypes`, `users` and
-`tools`. Access is checked server-side on every route, not only hidden in the
+`media`, `data`, `fields`, `layouts`, `types`, `contenttypes`, `users`, `tools`
+and `trash`. Access is checked server-side on every route, not only hidden in the
 sidebar: a denied request returns HTTP 403.
 
 Accounts created in the admin panel get `defaultRole` (`editor` by default);
@@ -282,8 +286,14 @@ With `niceUrls` disabled, all routes are prefixed with `index.php`.
 | `GET /admin/media?dir=...` | Browse media folder |
 | `POST /admin/media/folder` | Create folder |
 | `POST /admin/media/upload` | Upload files |
-| `POST /admin/media/delete` | Delete file or empty folder |
+| `POST /admin/media/delete` | Delete file or folder (to trash) |
 | `GET /admin/tools` | Cache and YAML tools |
+| `GET /admin/trash` | Trash (deleted pages, data files and media) |
+| `POST /admin/trash/restore` | Restore a trash entry |
+| `POST /admin/trash/purge` | Delete a trash entry permanently |
+| `POST /admin/trash/purge_all` | Empty the trash |
+| `POST /admin/pages/restore_backup` | Restore a backed-up page version |
+| `POST /admin/data/restore_backup` | Restore a backed-up data file version |
 
 Successful writes answer with `303 See Other` (POST/Redirect/GET).
 
@@ -361,6 +371,19 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
 - **Tools**: clear the system cache, Twig cache, image cache or published web
   assets individually or all at once, reformat a single data file (YAML or
   JSON) or all data files at once, and inspect paths and PHP version.
+- **Trash and backups**: deleting a page, a data file or a media item (file or
+  folder) moves it to the trash in `site/runtime/admin-trash/` instead of
+  unlinking it. Restoring a trash entry requires `trash.update` plus the
+  matching delete permission (`pages.delete`, `media.delete` or
+  `data.record.delete`); purging permanently stays behind `trash.delete`
+  (admins only). Restored entries land under a `-2` suffix when the original
+  path is taken again, and are purged automatically after
+  `trashRetentionDays`. Saving a page or data file and overwriting a media
+  upload first copy the current file to `site/runtime/admin-backups/`; the
+  page and data forms list the kept versions (`backupKeep`, `mediaBackupKeep`)
+  and can restore one — the current state is backed up again before a restore.
+  The page form also keeps a browser-local autosave draft and warns before
+  leaving with unsaved changes.
 - **Session auth**: regenerated session id, idle timeout, per-session CSRF
   token, hashed passwords only. Logged-in users can edit their own profile
   (first name, last name, avatar, language and password) from the user menu;

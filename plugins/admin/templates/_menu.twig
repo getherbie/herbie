@@ -7,6 +7,7 @@
 {% set canContentTypes = admin_can('contenttypes.view') %}
 {% set canUsers = admin_can('users.view') %}
 {% set canTools = admin_can('tools.view') %}
+{% set canTrash = admin_can('trash.view') %}
 <ul class="navbar-nav admin-menu{% if menuClass is defined and menuClass %} {{ menuClass }}{% endif %}">
     <li class="nav-item{% if active == '' or active == 'index' %} active{% endif %}">
         <a class="nav-link{% if active == '' or active == 'index' %} is-active{% endif %}" href="{{ urls.index }}">
@@ -14,7 +15,7 @@
             <span class="nav-link-title">{{ admin_t('dashboardTitle') }}</span>
         </a>
     </li>
-    {% if canPages or canData or canMedia %}
+    {% if canPages or canData or canMedia or canTrash %}
     <li class="nav-section-title">{{ admin_t('navSectionContent') }}</li>
     {% endif %}
     {% if canPages %}
@@ -38,6 +39,14 @@
         <a class="nav-link{% if active == 'media' %} is-active{% endif %}" href="{{ urls.media_index }}">
             <span class="nav-link-icon">{{ admin_icon('media') }}</span>
             <span class="nav-link-title">{{ admin_t('navMedia') }}</span>
+        </a>
+    </li>
+    {% endif %}
+    {% if canTrash %}
+    <li class="nav-item{% if active == 'trash' %} active{% endif %}">
+        <a class="nav-link{% if active == 'trash' %} is-active{% endif %}" href="{{ urls.trash_index }}">
+            <span class="nav-link-icon">{{ admin_icon('delete') }}</span>
+            <span class="nav-link-title">{{ admin_t('navTrash') }}</span>
         </a>
     </li>
     {% endif %}
