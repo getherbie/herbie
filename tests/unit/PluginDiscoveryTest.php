@@ -295,6 +295,86 @@ final class PluginDiscoveryTest extends Unit
         $this->assertSame('https://b.test/foo', $second['foo']['url']);
     }
 
+    public function testComposerPluginIsDiscovered(): void
+    {
+        $this->writePlugin('composer', 'foo', 'FooPlugin.php', $this->pluginCode('FooComposer'));
+        file_put_contents($this->root . '/composer/foo/config.php', "<?php\n\nreturn ['url' => 'https://example.test/foo'];\n");
+
+        $plugins = $this->discoverWithComposerPackages([
+            'acme/nopath' => [
+                'type' => 'herbie-plugin',
+                'reference' => 'zzz999',
+            ],
+            'acme/missing' => [
+                'type' => 'herbie-plugin',
+                'install_path' => $this->root . '/composer/missing',
+                'reference' => 'ghi789',
+            ],
+            'acme/foo' => [
+                'type' => 'herbie-plugin',
+                'install_path' => $this->root . '/composer/foo',
+                'reference' => 'abc123',
+            ],
+            'acme/library' => [
+                'type' => 'library',
+                'install_path' => $this->root . '/composer/foo',
+                'reference' => 'def456',
+            ],
+        ]);
+
+        $this->assertSame('composer', $plugins['foo']['location'] ?? null);
+        $this->assertSame('FooComposer', $plugins['foo']['pluginClass'] ?? null);
+        $this->assertSame('https://example.test/foo', $plugins['foo']['url'] ?? null);
+        $this->assertCount(1, $plugins);
+    }
+
+    public function testCacheIsRenewedWhenComposerReferenceChanges(): void
+    {
+        $cacheFile = $this->root . '/cache/plugins.php';
+        $this->writePlugin('composer', 'foo', 'FooPlugin.php', $this->pluginCode('FooV1'));
+        $packages = [
+            'acme/foo' => [
+                'type' => 'herbie-plugin',
+                'install_path' => $this->root . '/composer/foo',
+                'reference' => 'abc123',
+            ],
+        ];
+        $this->assertSame('FooV1', $this->discoverWithComposerPackages($packages, $cacheFile)['foo']['pluginClass']);
+
+        $this->writePlugin('composer', 'foo', 'FooPlugin.php', $this->pluginCode('FooV2'));
+        $packages['acme/foo']['reference'] = 'def456';
+        $this->assertSame('FooV2', $this->discoverWithComposerPackages($packages, $cacheFile)['foo']['pluginClass']);
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $packages
+     * @return array<string, array<string, mixed>>
+     */
+    private function discoverWithComposerPackages(array $packages, ?string $cacheFile = null): array
+    {
+        $class = new \ReflectionClass(\Composer\InstalledVersions::class);
+        $installed = $class->getProperty('installed');
+        $installedByVendor = $class->getProperty('installedByVendor');
+        $installedIsLocalDir = $class->getProperty('installedIsLocalDir');
+        $savedInstalled = $installed->getValue();
+        $savedByVendor = $installedByVendor->getValue();
+        $savedIsLocalDir = $installedIsLocalDir->getValue();
+
+        $dataset = ['root' => ['name' => 'test/root'], 'versions' => $packages];
+        $vendorDir = dirname((string)$class->getFileName(), 2);
+        try {
+            $installed->setValue(null, $dataset);
+            $installedByVendor->setValue(null, [$vendorDir => $dataset]);
+            $installedIsLocalDir->setValue(null, true);
+            return (new PluginDiscovery($cacheFile))
+                ->discover($this->root . '/system', $this->root . '/local');
+        } finally {
+            $installed->setValue(null, $savedInstalled);
+            $installedByVendor->setValue(null, $savedByVendor);
+            $installedIsLocalDir->setValue(null, $savedIsLocalDir);
+        }
+    }
+
     /**
      * @return array<string, array<string, mixed>>
      */
