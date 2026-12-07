@@ -51,6 +51,29 @@ final class AdminRoleServiceTest extends Unit
     }
 
     /**
+     * @covers ::withDefaults
+     */
+    public function testWithDefaultsRejectsNonArrayDefinition(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        RoleService::withDefaults(['reader' => 'string']);
+    }
+
+    /**
+     * @covers ::normalize
+     */
+    public function testNormalizeTrimsLabels(): void
+    {
+        $roles = RoleService::normalize([
+            'reader' => ['label' => ' Custom ', 'permissions' => ['pages.view']],
+            'other' => ['label' => '   ', 'permissions' => ['pages.view']],
+        ]);
+
+        Assert::assertSame('Custom', $roles['reader']['label'] ?? null);
+        Assert::assertArrayNotHasKey('label', $roles['other']);
+    }
+
+    /**
      * @covers ::normalize
      * @covers ::can
      */
@@ -101,6 +124,88 @@ final class AdminRoleServiceTest extends Unit
     {
         Assert::assertSame('Reader', RoleService::label('reader', ['label' => ' Reader ']));
         Assert::assertSame('Guest author', RoleService::label('guest_author', []));
+        Assert::assertSame('Custom', RoleService::label('guest_author', ['label' => ' Custom ']));
+        Assert::assertSame('Guest author', RoleService::label('guest_author', ['label' => '   ']));
+    }
+
+    /**
+     * @covers ::can
+     */
+    public function testCanWildcardDoesNotMatchBareNamespace(): void
+    {
+        $roles = RoleService::normalize([
+            'reader' => ['permissions' => ['pages.*']],
+        ]);
+
+        Assert::assertTrue(RoleService::can($roles, 'reader', 'pages.view'));
+        Assert::assertFalse(RoleService::can($roles, 'reader', 'pages'));
+        Assert::assertFalse(RoleService::can($roles, 'reader', 'pagesX.view'));
+    }
+
+    /**
+     * @covers ::normalize
+     * @covers ::validatePermission
+     */
+    public function testNormalizeRejectsUnknownWildcardNamespaces(): void
+    {
+        foreach (['pag.*', 'foo.*'] as $permission) {
+            try {
+                RoleService::normalize([
+                    'reader' => ['permissions' => [$permission]],
+                ]);
+                $this->fail('Expected InvalidArgumentException for permission ' . $permission);
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    /**
+     * @covers ::normalize
+     */
+    public function testNormalizeRejectsNonArrayDefinitionAndMissingPermissions(): void
+    {
+        foreach ([['reader' => 'string'], ['reader' => ['label' => 'Reader']]] as $roles) {
+            try {
+                RoleService::normalize($roles);
+                $this->fail('Expected InvalidArgumentException');
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    /**
+     * @covers ::normalize
+     * @covers ::can
+     */
+    public function testNormalizeTrimsRoleNamesAndPermissions(): void
+    {
+        $roles = RoleService::normalize([
+            ' reader ' => ['permissions' => [' pages.view ']],
+        ]);
+
+        Assert::assertArrayHasKey('reader', $roles);
+        Assert::assertTrue(RoleService::can($roles, 'reader', 'pages.view'));
+    }
+
+    /**
+     * @covers ::withDefaults
+     * @covers ::defaultRole
+     * @covers ::label
+     */
+    public function testWithDefaultsUsesConfiguredLabelAndTrimsNames(): void
+    {
+        $roles = RoleService::withDefaults([
+            ' editor ' => ['label' => 'Custom Editor', 'permissions' => ['pages.view']],
+            ' reader ' => ['permissions' => ['data.view']],
+        ]);
+
+        Assert::assertArrayHasKey('reader', $roles);
+        Assert::assertSame('Custom Editor', RoleService::label('editor', $roles['editor']));
+        Assert::assertSame('reader', RoleService::defaultRole($roles, ' reader '));
+        Assert::assertTrue(RoleService::can($roles, 'editor', 'pages.view'));
+        Assert::assertFalse(RoleService::can($roles, 'editor', 'pages.create'));
     }
 
     /**
