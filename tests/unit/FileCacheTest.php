@@ -83,6 +83,24 @@ final class FileCacheTest extends Unit
         $this->assertSame('default', $cache->get('key', 'default'));
     }
 
+    public function testGetDoesNotUnserializeObjectsFromCacheFile(): void
+    {
+        $cache = new FileCache($this->cachePath);
+        FileCacheWakeupProbe::$woken = false;
+        file_put_contents($this->cachePath . '/key', serialize([
+            'key' => 'key',
+            'value' => new FileCacheWakeupProbe(),
+            'ttl' => 0,
+            'ctime' => time(),
+        ]));
+
+        $value = $cache->get('key');
+
+        $this->assertFalse(FileCacheWakeupProbe::$woken);
+        $this->assertNotInstanceOf(FileCacheWakeupProbe::class, $value);
+        FileCacheWakeupProbe::$woken = false;
+    }
+
     public function testKeyIsUsedAsFilename(): void
     {
         $cache = new FileCache($this->cachePath);
@@ -231,5 +249,15 @@ final class FileCacheTest extends Unit
         $this->assertFalse($cache->has('other'));
 
         rmdir($this->cachePath . '/key');
+    }
+}
+
+final class FileCacheWakeupProbe
+{
+    public static bool $woken = false;
+
+    public function __wakeup(): void
+    {
+        self::$woken = true;
     }
 }
