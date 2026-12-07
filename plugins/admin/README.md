@@ -336,7 +336,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   format (JSON by default). Configured record lists can also be edited one
   record at a time (add, edit and delete per record) instead of in a single
   whole-file form; the mode can be switched per file in the UI
-  (`mode=records` / `mode=all` links in both views).
+  (`mode=records` / `mode=all` links in both views). Files whose format
+  differs from the configured data repository adapter are marked in the list
+  and are not loaded on the website.
 - **Media**: browse folders, create folders, upload with extension and size
   whitelist (optionally replacing existing files), rename files and folders
   in place, cut, copy and paste files and folders, preview images in a
