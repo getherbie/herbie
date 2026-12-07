@@ -252,4 +252,102 @@ final class AdminUserServiceTest extends Unit
             }
         }
     }
+
+    /**
+     * @covers ::isValidPasswordHash
+     */
+    public function testIsValidPasswordHashAcceptsArgon2AndRejectsPrefixedBcrypt(): void
+    {
+        if (!defined('PASSWORD_ARGON2ID')) {
+            $this->markTestSkipped('PASSWORD_ARGON2ID is not available.');
+        }
+
+        Assert::assertTrue(UserService::isValidPasswordHash(password_hash('secret', PASSWORD_ARGON2ID)));
+        Assert::assertFalse(UserService::isValidPasswordHash('x' . self::HASH));
+    }
+
+    /**
+     * @covers ::normalizeRole
+     */
+    public function testNormalizeRoleTrimsAndFallsBackToLegacyOrFirstRole(): void
+    {
+        Assert::assertSame('editor', UserService::normalizeRole(' editor '));
+
+        $withoutLegacy = [
+            'editor' => ['permissions' => ['pages.view']],
+            'reader' => ['permissions' => ['pages.view']],
+        ];
+        Assert::assertSame('editor', UserService::normalizeRole('', $withoutLegacy));
+
+        $withLegacy = [
+            'reader' => ['permissions' => ['pages.view']],
+            'admin' => ['permissions' => ['pages.view']],
+        ];
+        Assert::assertSame('admin', UserService::normalizeRole('', $withLegacy));
+        Assert::assertSame('admin', UserService::normalizeRole(null, $withLegacy));
+    }
+
+    /**
+     * @covers ::user
+     */
+    public function testUserTrimsLanguageBeforeCheckingSupport(): void
+    {
+        $user = UserService::user(['password' => self::HASH, 'language' => ' de ']);
+        Assert::assertSame('de', $user['language'] ?? null);
+    }
+
+    /**
+     * @covers ::fromForm
+     */
+    public function testFromFormTrimsLanguageAndUsesDefaultForBlankRole(): void
+    {
+        $roles = [
+            'reader' => ['permissions' => ['pages.view']],
+            'editor' => ['permissions' => ['pages.view']],
+        ];
+        [, $user] = UserService::fromForm([
+            'user' => 'editor',
+            'role' => '   ',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+            'language' => ' de ',
+        ], '', $roles, 'editor');
+
+        Assert::assertSame('editor', $user['role']);
+        Assert::assertSame('de', $user['language']);
+    }
+
+    /**
+     * @covers ::fromForm
+     */
+    public function testFromFormCastsScalarPasswordFields(): void
+    {
+        [, $user] = UserService::fromForm([
+            'user' => 'admin',
+            'password' => 12345,
+            'confirmPassword' => 12345,
+            'language' => 'de',
+        ]);
+
+        Assert::assertTrue(password_verify('12345', $user['password']));
+    }
+
+    /**
+     * @covers ::validateAvatar
+     */
+    public function testValidateAvatarAcceptsUppercaseSchemeAndRejectsBrokenPaths(): void
+    {
+        Assert::assertSame('HTTPS://example.org/ada.png', UserService::validateAvatar('HTTPS://example.org/ada.png'));
+        Assert::assertSame('avatars/ada.png', UserService::validateAvatar('avatars/ada.png'));
+        Assert::assertSame('', UserService::validateAvatar('   '));
+
+        foreach (['../evil.png', 'a/../../evil.png', 'a//b.png', 'a/./b.png', 'https://'] as $avatar) {
+            try {
+                UserService::validateAvatar($avatar);
+                $this->fail('Invalid avatar was accepted: ' . $avatar);
+            } catch (InvalidArgumentException $e) {
+                Assert::assertSame('Invalid avatar.', $e->getMessage());
+            }
+        }
+    }
 }
