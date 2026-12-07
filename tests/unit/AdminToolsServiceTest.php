@@ -234,4 +234,87 @@ final class AdminToolsServiceTest extends Unit
         $this->expectExceptionMessage('Invalid image cache path.');
         $service->clearImageCache();
     }
+
+    /**
+     * @covers ::clear
+     * @covers ::clearCache
+     * @covers ::clearWebAssets
+     */
+    public function testClearTouchesOnlyTheSelectedTarget(): void
+    {
+        $seed = function (): void {
+            file_put_contents($this->systemCacheDir . '/page.cache', 'cached');
+            file_put_contents($this->twigCacheDir . '/compiled.php', '<?php');
+            file_put_contents($this->imageCacheDir . '/thumb.jpg', 'image');
+            file_put_contents($this->assetsDir . '/app.css', 'css');
+        };
+
+        $seed();
+        $this->service->clear('twig');
+        $this->assertFileDoesNotExist($this->twigCacheDir . '/compiled.php');
+        $this->assertFileExists($this->systemCacheDir . '/page.cache');
+        $this->assertFileExists($this->imageCacheDir . '/thumb.jpg');
+        $this->assertFileExists($this->assetsDir . '/app.css');
+
+        $seed();
+        $this->service->clear('assets');
+        $this->assertFileDoesNotExist($this->assetsDir . '/app.css');
+        $this->assertFileExists($this->systemCacheDir . '/page.cache');
+        $this->assertFileExists($this->twigCacheDir . '/compiled.php');
+        $this->assertFileExists($this->imageCacheDir . '/thumb.jpg');
+
+        $seed();
+        $this->service->clear('system');
+        $this->assertFileDoesNotExist($this->systemCacheDir . '/page.cache');
+        $this->assertFileExists($this->twigCacheDir . '/compiled.php');
+        $this->assertFileExists($this->imageCacheDir . '/thumb.jpg');
+        $this->assertFileExists($this->assetsDir . '/app.css');
+
+        $seed();
+        $this->service->clearCache();
+        $this->assertFileDoesNotExist($this->systemCacheDir . '/page.cache');
+        $this->assertFileExists($this->assetsDir . '/app.css');
+
+        $this->service->clearWebAssets();
+        $this->assertFileDoesNotExist($this->assetsDir . '/app.css');
+        $this->assertDirectoryExists($this->assetsDir);
+    }
+
+    /**
+     * @covers ::cacheSizes
+     */
+    public function testCacheSizesHandlesMissingDirectoriesAndSumsMultipleFiles(): void
+    {
+        rmdir($this->twigCacheDir);
+        rmdir($this->assetsDir);
+        file_put_contents($this->systemCacheDir . '/page.cache', '1234');
+        file_put_contents($this->systemCacheDir . '/extra.cache', '123');
+        file_put_contents($this->imageCacheDir . '/thumb.jpg', '123456');
+
+        $this->assertSame(
+            ['system' => 7, 'twig' => 0, 'images' => 6, 'assets' => 0],
+            $this->service->cacheSizes(),
+        );
+    }
+
+    /**
+     * @covers ::dataFiles
+     * @covers ::reformat
+     */
+    public function testDataFilesListsFilesAndReformatFormatsSingleFile(): void
+    {
+        $dataDir = $this->root . '/data';
+        file_put_contents($dataDir . '/first.yml', "items: [one, two]\n");
+        file_put_contents($dataDir . '/second.yaml', "name: test\n");
+        file_put_contents($dataDir . '/third.json', '{}');
+
+        $this->assertSame(['first.yml', 'second.yaml', 'third.json'], $this->service->dataFiles());
+
+        $this->service->reformat('first.yml');
+
+        $this->assertSame(
+            "items:\n  - one\n  - two\n",
+            (string)file_get_contents($dataDir . '/first.yml'),
+        );
+    }
 }
