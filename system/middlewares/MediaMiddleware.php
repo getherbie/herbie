@@ -59,6 +59,7 @@ final readonly class MediaMiddleware implements MiddlewareInterface
         'json' => 'application/json',
         'mp3' => 'audio/mpeg',
         'mp4' => 'video/mp4',
+        'mov' => 'video/quicktime',
         'odp' => 'application/vnd.oasis.opendocument.presentation',
         'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
         'odt' => 'application/vnd.oasis.opendocument.text',
@@ -72,6 +73,7 @@ final readonly class MediaMiddleware implements MiddlewareInterface
         'tar' => 'application/x-tar',
         'tgz' => 'application/gzip',
         'txt' => 'text/plain',
+        'webm' => 'video/webm',
         'webp' => 'image/webp',
         'xls' => 'application/vnd.ms-excel',
         'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -86,7 +88,7 @@ final readonly class MediaMiddleware implements MiddlewareInterface
      * @var list<string>
      */
     private const array INLINE_EXTENSIONS = [
-        'avif', 'css', 'gif', 'ico', 'jpeg', 'jpg', 'js', 'json', 'mp3', 'mp4', 'pdf', 'png', 'txt', 'webp',
+        'avif', 'css', 'gif', 'ico', 'jpeg', 'jpg', 'js', 'json', 'mp3', 'mp4', 'mov', 'pdf', 'png', 'txt', 'webm', 'webp',
     ];
 
     /** Extensions of files that must never be delivered. */

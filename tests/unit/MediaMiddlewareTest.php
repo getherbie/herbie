@@ -62,6 +62,22 @@ final class MediaMiddlewareTest extends Unit
         $this->assertSame('image content', (string)$response->getBody());
     }
 
+    public function testWebmAndMovAreServedInlineAsVideo(): void
+    {
+        foreach (['clip.webm' => 'video/webm', 'clip.mov' => 'video/quicktime'] as $file => $contentType) {
+            file_put_contents($this->mediaDir . '/' . $file, 'video content');
+
+            $response = $this->createMiddleware()->process(
+                $this->requestFor('media/' . $file),
+                $this->terminalHandler(),
+            );
+
+            $this->assertSame(200, $response->getStatusCode(), $file);
+            $this->assertSame($contentType, $response->getHeaderLine('Content-Type'), $file);
+            $this->assertSame('', $response->getHeaderLine('Content-Disposition'), $file);
+        }
+    }
+
     public function testDownloadParameterForcesAnAttachment(): void
     {
         file_put_contents($this->mediaDir . '/über.pdf', '%PDF-1.4 test');
