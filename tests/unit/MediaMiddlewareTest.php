@@ -449,6 +449,58 @@ final class MediaMiddlewareTest extends Unit
         $this->assertSame('abcde', (string)$response->getBody());
     }
 
+    public function testConditionalRequestToleratesLowercaseMethodAndPaddedHeaders(): void
+    {
+        [$etag] = $this->createClip();
+
+        $response = $this->createMiddleware()->process(
+            $this->requestFor('media/clip.mp4')
+                ->withMethod('get')
+                ->withHeader('If-None-Match', '  *  '),
+            $this->terminalHandler(),
+        );
+
+        $this->assertSame(304, $response->getStatusCode());
+        $this->assertSame('', (string)$response->getBody());
+    }
+
+    public function testLowercaseHeadRequestHasEmptyBody(): void
+    {
+        $this->createClip();
+
+        $response = $this->createMiddleware()->process(
+            $this->requestFor('media/clip.mp4')->withMethod('head'),
+            $this->terminalHandler(),
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('13', $response->getHeaderLine('Content-Length'));
+        $this->assertSame('', (string)$response->getBody());
+    }
+
+    public function testRangeHeaderWithWhitespaceIsAcceptedAndPrefixedIsIgnored(): void
+    {
+        [$etag] = $this->createClip();
+
+        $response = $this->createMiddleware()->process(
+            $this->requestFor('media/clip.mp4')
+                ->withHeader('Range', '  bytes=0-4  ')
+                ->withHeader('If-Range', '  ' . $etag . '  '),
+            $this->terminalHandler(),
+        );
+
+        $this->assertSame(206, $response->getStatusCode());
+        $this->assertSame('abcde', (string)$response->getBody());
+
+        $response = $this->createMiddleware()->process(
+            $this->requestFor('media/clip.mp4')->withHeader('Range', 'garbage bytes=0-4'),
+            $this->terminalHandler(),
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('abcdefghijklm', (string)$response->getBody());
+    }
+
     public function testRangeOfAnEmptyFileSendsTheWholeFile(): void
     {
         file_put_contents($this->mediaDir . '/empty.mp3', '');

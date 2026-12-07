@@ -126,6 +126,47 @@ final class FileCacheTest extends Unit
         $this->assertFalse($cache->has('a'));
     }
 
+    public function testMultipleAcceptsTraversableKeys(): void
+    {
+        $cache = new FileCache($this->cachePath);
+        $cache->set('a', 1);
+        $cache->set('b', 2);
+
+        $this->assertSame(['a' => 1, 'b' => 2], $cache->getMultiple(new \ArrayIterator(['a', 'b'])));
+        $this->assertTrue($cache->deleteMultiple(new \ArrayIterator(['a', 'b'])));
+        $this->assertFalse($cache->has('a'));
+    }
+
+    public function testEntryWithoutTtlDoesNotExpire(): void
+    {
+        $cache = new FileCache($this->cachePath);
+        $cache->set('key', 'value');
+        $this->backdate('key', time() - 10000);
+
+        $this->assertSame('value', $cache->get('key'));
+    }
+
+    public function testEntryAtExactlyTtlAgeIsStillValid(): void
+    {
+        $cache = new FileCache($this->cachePath);
+        $cache->set('key', 'value', 10);
+
+        $this->backdate('key', time() - 10);
+        $this->assertSame('value', $cache->get('key'));
+
+        $this->backdate('key', time() - 11);
+        $this->assertNull($cache->get('key'));
+        $this->assertFileDoesNotExist($this->cachePath . '/key');
+    }
+
+    private function backdate(string $key, int $ctime): void
+    {
+        $file = $this->cachePath . '/' . $key;
+        $data = unserialize((string)file_get_contents($file), ['allowed_classes' => false]);
+        $data['ctime'] = $ctime;
+        file_put_contents($file, serialize($data));
+    }
+
     public function testIllegalKeysThrowForAllKeyMethods(): void
     {
         $cache = new FileCache($this->cachePath);
@@ -136,7 +177,7 @@ final class FileCacheTest extends Unit
             $cache->delete(...),
         ];
 
-        foreach (['', '.', '..', 'page-1', 'has space', 'a/b', 'a\\b', 'a@b', 'a:b', 'a{b', 'a}b', 'a(b', 'a)b', "a\0b", str_repeat('a', 65)] as $key) {
+        foreach (['', '.', '..', 'page-1', 'has space', 'a/b', 'a\\b', 'a@b', 'a:b', 'a{b', 'a}b', 'a(b', 'a)b', "a\0b", "key\n", str_repeat('a', 65)] as $key) {
             foreach ($operations as $operation) {
                 try {
                     $operation($key);
