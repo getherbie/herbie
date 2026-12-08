@@ -1,4 +1,8 @@
 {{ css_add(['@plugin/admin/assets/vendor/tabler.min.css', '@plugin/admin/assets/admin.css']) }}
+{% if milkdown|default(false) %}
+{{ css_add(['@plugin/admin/assets/vendor/milkdown/milkdown.min.css']) }}
+{{ js_add('@plugin/admin/assets/vendor/milkdown/milkdown.min.js') }}
+{% endif %}
 {{ js_add('@plugin/admin/assets/theme-init.js', {}, 'admin-theme-head') }}
 {{ js_add('@plugin/admin/assets/admin.js') }}
 <!doctype html>

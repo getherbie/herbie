@@ -122,6 +122,8 @@ return [
     'fileTooLarge' => 'The file was too large.',
     'fullscreen' => 'Fullscreen',
     'exitFullscreen' => 'Exit fullscreen',
+    'sourceCode' => 'Source code',
+    'showEditor' => 'Editor',
     'firstName' => 'First name',
     'folderCreateFailed' => 'Folder could not be created.',
     'folderCreated' => 'Folder created.',

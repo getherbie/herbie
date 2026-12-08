@@ -2281,7 +2281,67 @@ final class AdminPlugin extends AbstractPlugin
             'backups' => $id !== '' ? $this->pages->backups($id) : [],
             'backupRestoreUrl' => $this->url('pages/restore_backup'),
             'backupHidden' => ['id' => $id],
+            'milkdown' => $this->milkdownBundleAvailable() && $this->isMarkdownPage($values, $id),
+            'milkdownFlavor' => $this->milkdownFlavor(),
         ];
+    }
+
+    /**
+     * The Milkdown bundle is built on demand (see assets-src/milkdown) and
+     * is not part of the distributed files. Without it, the page forms fall
+     * back to plain textareas.
+     */
+    private function milkdownBundleAvailable(): bool
+    {
+        $dir = __DIR__ . '/assets/vendor/milkdown';
+
+        return is_file($dir . '/milkdown.min.js') && is_file($dir . '/milkdown.min.css');
+    }
+
+    /**
+     * Only Markdown pages may round-trip through the Milkdown editor. Other
+     * formats (txt, textile, rst, html, xml, ...) would be rewritten as
+     * Markdown on save and lose their native syntax.
+     *
+     * @param array<string, mixed> $values
+     */
+    private function isMarkdownPage(array $values, string $id): bool
+    {
+        $filename = $id !== '' ? $id : (is_string($values['filename'] ?? null) ? $values['filename'] : '');
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+        // New pages without a file name yet default to Markdown.
+        return $extension === '' || $extension === 'md' || $extension === 'markdown';
+    }
+
+    /**
+     * Resolves which Milkdown preset the editor must use so its dialect
+     * matches the website renderer: GFM when the Markdown plugin renders
+     * the GFM constructs (flavor or equivalent extensions), CommonMark
+     * otherwise. Unknown flavors fall back to CommonMark, mirroring
+     * MarkdownPlugin.
+     */
+    private function milkdownFlavor(): string
+    {
+        $flavor = $this->config->getAsString('plugins.markdown.flavor', 'commonmark');
+        if ($flavor === 'gfm') {
+            return 'gfm';
+        }
+
+        $extensions = $this->config->getAsArray('plugins.markdown.extensions');
+        $hasBundleExtension = in_array(
+            \League\CommonMark\Extension\GithubFlavoredMarkdownExtension::class,
+            $extensions,
+            true,
+        );
+        $hasIndividualExtensions = array_diff([
+            \League\CommonMark\Extension\Table\TableExtension::class,
+            \League\CommonMark\Extension\Strikethrough\StrikethroughExtension::class,
+            \League\CommonMark\Extension\TaskList\TaskListExtension::class,
+            \League\CommonMark\Extension\Autolink\AutolinkExtension::class,
+        ], $extensions) === [];
+
+        return ($hasBundleExtension || $hasIndividualExtensions) ? 'gfm' : 'commonmark';
     }
 
     private function previewToken(): string

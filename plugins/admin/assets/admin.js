@@ -488,7 +488,8 @@
         if (enterIcon) enterIcon.hidden = active;
         if (leaveIcon) leaveIcon.hidden = !active;
         if (active) {
-            textarea.focus();
+            const proseMirror = editor.querySelector('[data-milkdown-editor] .ProseMirror');
+            (proseMirror || textarea).focus();
         }
     });
 
@@ -609,6 +610,9 @@
                 } else if (values.length) {
                     element.value = values[0];
                 }
+                // Notify listeners (dirty tracking, Milkdown sync) about the
+                // restored value instead of only setting it silently.
+                element.dispatchEvent(new Event('input', { bubbles: true }));
             });
         }
 
@@ -675,6 +679,99 @@
             if (!submitted && !suppressUnloadWarning && autosaveSnapshot() !== initialSnapshot) {
                 event.preventDefault();
             }
+        });
+    }
+
+    // Milkdown progressive enhancement for page content editors. The
+    // textarea remains the form field (and the no-JS fallback); the editor
+    // mirrors its content back into the textarea on every change.
+    if (window.HerbieMilkdown && typeof window.HerbieMilkdown.create === 'function') {
+        document.querySelectorAll('.admin-content-editor').forEach(function (editor) {
+            const textarea = editor.querySelector('textarea.admin-page-content');
+            const container = editor.querySelector('[data-milkdown-editor]');
+            const toggle = editor.querySelector('[data-admin-source-toggle]');
+            if (!textarea || !container) return;
+
+            let instance = null;
+            let lastSynced = textarea.value;
+            let syncing = false;
+            let sourceMode = false;
+
+            textarea.addEventListener('input', function () {
+                if (syncing || !instance || sourceMode || textarea.value === lastSynced) return;
+                const markdown = textarea.value;
+                instance.setMarkdown(markdown);
+                lastSynced = markdown;
+            });
+
+            // Toggle between the Milkdown editor and the Markdown source
+            // in the textarea (the form field behind the editor). While
+            // the source is shown, edits are not mirrored into the editor;
+            // switching back applies them via setMarkdown.
+            if (toggle) {
+                toggle.addEventListener('click', function () {
+                    if (!instance) return;
+                    sourceMode = !sourceMode;
+                    if (sourceMode) {
+                        textarea.value = instance.getMarkdown();
+                        lastSynced = textarea.value;
+                    } else {
+                        instance.setMarkdown(textarea.value);
+                    }
+                    container.hidden = sourceMode;
+                    textarea.classList.toggle('d-none', !sourceMode);
+                    toggle.setAttribute('aria-pressed', String(sourceMode));
+                    const text = sourceMode
+                        ? toggle.getAttribute('data-admin-label-leave')
+                        : toggle.getAttribute('data-admin-label-enter');
+                    const label = toggle.querySelector('.admin-action-label');
+                    if (label && text) {
+                        label.textContent = text;
+                    }
+                    if (text) {
+                        toggle.setAttribute('aria-label', text);
+                        toggle.setAttribute('title', text);
+                    }
+                    const enterIcon = toggle.querySelector('[data-admin-icon-enter]');
+                    const leaveIcon = toggle.querySelector('[data-admin-icon-leave]');
+                    if (enterIcon) enterIcon.hidden = sourceMode;
+                    if (leaveIcon) leaveIcon.hidden = !sourceMode;
+                    if (sourceMode) {
+                        textarea.focus();
+                    } else {
+                        container.querySelector('.ProseMirror')?.focus();
+                    }
+                });
+            }
+
+            container.hidden = false;
+            textarea.classList.add('d-none');
+            window.HerbieMilkdown.create(container, textarea.value, function (markdown) {
+                lastSynced = markdown;
+                if (textarea.value === markdown) return;
+                syncing = true;
+                textarea.value = markdown;
+                textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                syncing = false;
+            }, container.dataset.milkdownFlavor).then(function (created) {
+                instance = created;
+                const form = textarea.closest('form');
+                if (form) {
+                    form.addEventListener('submit', function () {
+                        // Only overwrite when the textarea was not changed
+                        // externally (e.g. by autosave restore) since the
+                        // last editor sync.
+                        if (textarea.value === lastSynced) {
+                            textarea.value = instance.getMarkdown();
+                        }
+                    });
+                }
+            }).catch(function () {
+                container.hidden = true;
+                textarea.classList.remove('d-none');
+                if (toggle) toggle.hidden = true;
+                instance = null;
+            });
         });
     }
 })();

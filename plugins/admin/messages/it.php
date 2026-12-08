@@ -122,6 +122,8 @@ return [
     'fileTooLarge' => 'Il file era troppo grande.',
     'fullscreen' => 'Schermo intero',
     'exitFullscreen' => 'Esci dallo schermo intero',
+    'sourceCode' => 'Codice sorgente',
+    'showEditor' => 'Editor',
     'firstName' => 'Nome',
     'folderCreateFailed' => 'Impossibile creare la cartella.',
     'folderCreated' => 'Cartella creata.',

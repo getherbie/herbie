@@ -89,6 +89,15 @@ final class DoctorCommand extends Command
                 : 'No preview secret configured (preview links in the admin are disabled).',
         );
 
+        $bundle = __DIR__ . '/assets/vendor/milkdown/milkdown.min.js';
+        $report(
+            is_file($bundle) ? 'OK' : 'WARN',
+            is_file($bundle)
+                ? 'Milkdown editor bundle is built.'
+                : 'Milkdown editor bundle is not built (page forms use plain textareas). '
+                    . 'Build it with npm ci && npm run build in the admin plugin assets-src/milkdown directory.',
+        );
+
         return $failed ? Command::FAILURE : Command::SUCCESS;
     }
 }

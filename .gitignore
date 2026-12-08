@@ -29,3 +29,6 @@ AGENTS.md
 /website/site/runtime/admin-backups/
 /website/site/runtime/admin-login-throttle/
 /tests/_data/site/runtime/admin-login-throttle/
+# Milkdown editor bundle: built on demand from plugins/admin/assets-src/milkdown/
+/plugins/admin/assets/vendor/milkdown/
+/plugins/admin/assets-src/milkdown/node_modules/

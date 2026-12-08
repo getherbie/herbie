@@ -122,6 +122,8 @@ return [
     'fileTooLarge' => 'Die Datei war zu gross.',
     'fullscreen' => 'Vollbild',
     'exitFullscreen' => 'Vollbild verlassen',
+    'sourceCode' => 'Quelltext',
+    'showEditor' => 'Editor',
     'firstName' => 'Vorname',
     'folderCreateFailed' => 'Ordner konnte nicht angelegt werden.',
     'folderCreated' => 'Ordner wurde angelegt.',

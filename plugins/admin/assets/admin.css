@@ -1277,3 +1277,131 @@ html.admin-html[data-bs-theme='dark'] {
     background: var(--ab-accent-top);
     color: var(--ab-accent-color);
 }
+
+/* Milkdown editor (progressive enhancement over the segment textareas).
+   Map Crepe's theme variables onto Tabler's so the editor follows the
+   admin theme (fonts and colors) instead of Crepe's defaults. The
+   variables live on the .milkdown element itself, so the overrides have
+   to target it directly (ancestor variables would be shadowed). */
+.milkdown-editor {
+    border: 1px solid var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius);
+    background: var(--tblr-bg-surface);
+    /* Clip the square editor corners to the rounded border. */
+    overflow: hidden;
+}
+
+.milkdown-editor .milkdown {
+    /* Surface ladder follows the surrounding card: the editor body matches
+       the card surface, toolbars/popups/code blocks sit one step above it
+       (surface-secondary), and inset surfaces (the embedded code editor,
+       its panels) sit at editor-body level. All Tabler variables used here
+       resolve through light-dark() or the admin dark palette overrides, so
+       no per-theme values are needed. */
+    --crepe-color-background: var(--tblr-bg-surface);
+    --crepe-color-on-background: var(--tblr-body-color);
+    --crepe-color-surface: var(--tblr-bg-surface-secondary);
+    --crepe-color-surface-low: var(--tblr-bg-surface);
+    --crepe-color-on-surface: var(--tblr-body-color);
+    --crepe-color-on-surface-variant: var(--tblr-secondary-color);
+    --crepe-color-outline: var(--tblr-secondary-color);
+    --crepe-color-primary: var(--tblr-link-color);
+    --crepe-color-secondary: var(--tblr-primary-bg-subtle);
+    --crepe-color-on-secondary: var(--tblr-primary-text-emphasis);
+    --crepe-color-hover: color-mix(in srgb, var(--tblr-body-color) 8%, transparent);
+    --crepe-color-selected: color-mix(in srgb, var(--tblr-primary) 30%, transparent);
+    --crepe-color-inline-area: var(--tblr-code-bg, var(--tblr-tertiary-bg));
+    --crepe-color-inline-code: var(--tblr-code-color, var(--tblr-body-color));
+    --crepe-color-inverse: var(--tblr-body-color);
+    --crepe-color-on-inverse: var(--tblr-body-bg);
+    --crepe-color-error: var(--tblr-danger);
+    --crepe-color-diff-added: var(--tblr-success);
+    --crepe-color-diff-added-bg: color-mix(in srgb, var(--tblr-success) 12%, transparent);
+    --crepe-color-diff-added-text: var(--tblr-success-text-emphasis, var(--tblr-success));
+    --crepe-color-diff-removed: var(--tblr-danger);
+    --crepe-color-diff-removed-bg: color-mix(in srgb, var(--tblr-danger) 12%, transparent);
+    --crepe-color-diff-removed-text: var(--tblr-danger-text-emphasis, var(--tblr-danger));
+    --crepe-shadow-1: 0 2px 8px rgb(0 0 0 / 18%);
+    --crepe-shadow-2: 0 8px 24px rgb(0 0 0 / 28%);
+    --crepe-font-default: var(--tblr-font-sans-serif);
+    --crepe-font-title: var(--tblr-font-sans-serif);
+    --crepe-font-code: var(--tblr-font-monospace);
+    --crepe-base-font-size: var(--tblr-body-font-size);
+    color-scheme: light;
+}
+
+/* All colors above come from Tabler variables that already switch with the
+   admin theme; only the color-scheme (scrollbars, form controls, and
+   light-dark() resolution inside the editor) has to flip explicitly. */
+[data-bs-theme='dark'] .milkdown-editor .milkdown {
+    color-scheme: dark;
+}
+
+.admin-content-editor .milkdown-editor .milkdown .ProseMirror {
+    min-height: 20rem;
+    max-height: 32rem;
+    overflow-y: auto;
+    padding: 0.75rem 1rem;
+    outline: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tblr-border-color) transparent;
+}
+
+/* The embedded CodeMirror theme uses a fixed dark palette (#282c34 editor
+   background, light-grey text) in both color schemes. Tie its surfaces and
+   text to the Crepe variables so code blocks follow the admin theme. */
+.milkdown-editor .milkdown .milkdown-code-block .cm-editor {
+    background-color: var(--crepe-color-surface-low);
+}
+
+.milkdown-editor .milkdown .milkdown-code-block .cm-content {
+    color: var(--crepe-color-on-surface);
+}
+
+.milkdown-editor .milkdown .milkdown-code-block .cm-activeLine {
+    background-color: color-mix(in srgb, var(--crepe-color-on-surface) 6%, transparent);
+}
+
+.milkdown-editor .milkdown .milkdown-code-block .cm-gutters,
+.milkdown-editor .milkdown .milkdown-code-block .cm-gutter,
+.milkdown-editor .milkdown .milkdown-code-block .cm-gutterElement {
+    background-color: transparent;
+    color: var(--crepe-color-on-surface-variant);
+}
+
+.milkdown-editor .milkdown .milkdown-code-block .cm-cursor {
+    border-left-color: var(--crepe-color-primary);
+}
+
+.milkdown-editor .milkdown .milkdown-code-block .cm-selectionBackground {
+    background-color: color-mix(in srgb, var(--tblr-primary) 30%, transparent);
+}
+
+/* Crepe's virtual cursor replaces the native caret but positions itself
+   relative to the editor box. Inside our internally scrolling ProseMirror
+   it therefore drifts by exactly the scroll offset (the absolute element
+   scrolls with the content, double-counting the scroll). Use the native
+   caret instead, which the browser positions correctly when scrolled. */
+.milkdown-editor .milkdown .ProseMirror.virtual-cursor-enabled {
+    caret-color: var(--crepe-color-outline);
+}
+
+.milkdown-editor .milkdown .prosemirror-virtual-cursor {
+    display: none;
+}
+
+/* In fullscreen the editor chain fills the card height instead of
+   keeping the normal-mode max-height cap. */
+.admin-content-editor.is-fullscreen .milkdown-editor,
+.admin-content-editor.is-fullscreen .milkdown-editor .milkdown {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.admin-content-editor.is-fullscreen .milkdown-editor .milkdown .ProseMirror {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+}

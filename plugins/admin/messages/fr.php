@@ -122,6 +122,8 @@ return [
     'fileTooLarge' => 'Le fichier était trop volumineux.',
     'fullscreen' => 'Plein écran',
     'exitFullscreen' => 'Quitter le plein écran',
+    'sourceCode' => 'Code source',
+    'showEditor' => 'Éditeur',
     'firstName' => 'Prénom',
     'folderCreateFailed' => 'Impossible de créer le dossier.',
     'folderCreated' => 'Dossier créé.',

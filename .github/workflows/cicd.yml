@@ -43,6 +43,25 @@ jobs:
       - name: Install dependencies
         run: composer install --no-progress --prefer-dist --optimize-autoloader
 
+      # The Milkdown bundle is not committed; build it so the acceptance
+      # tests exercise the editor instead of the textarea fallback.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: plugins/admin/assets-src/milkdown/package-lock.json
+
+      - name: Build Milkdown editor bundle
+        working-directory: plugins/admin/assets-src/milkdown
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test Milkdown presets
+        working-directory: plugins/admin/assets-src/milkdown
+        run: node preset-test.mjs
+
       - name: Run static checks
         run: composer qa:check
 
@@ -87,6 +106,21 @@ jobs:
           done
           echo "Herbie $GITHUB_SHA was not installed" >&2
           exit 1
+
+      # Ship the Milkdown bundle with the deployed site (built from the
+      # sources contained in the installed Herbie package).
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: plugins/admin/assets-src/milkdown/package-lock.json
+
+      - name: Build Milkdown editor bundle
+        working-directory: website/vendor/getherbie/herbie/plugins/admin/assets-src/milkdown
+        run: |
+          npm ci
+          npm run build
 
       - name: Configure SMTP secrets
         env:
