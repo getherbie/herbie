@@ -1298,7 +1298,7 @@
                 }
             }
 
-            function prependLinkMediaOption(path, size) {
+            function prependLinkMediaOption(path, size, iconHtml) {
                 const list = linkModal?.querySelector('[data-editor-link-files-list]');
                 if (!list) return;
                 const exists = [...list.querySelectorAll('[data-editor-media-link-option]')]
@@ -1314,7 +1314,12 @@
                 button.dataset.path = path;
                 if (size) button.dataset.size = size;
                 button.dataset.label = path;
-                button.textContent = path;
+                if (iconHtml) {
+                    const icon = document.createElement('span');
+                    icon.innerHTML = iconHtml;
+                    button.append(icon);
+                }
+                button.append(document.createTextNode(path));
                 button.addEventListener('click', function () {
                     selectLinkFile(path, button);
                 });
@@ -1352,7 +1357,7 @@
                         }
                         return null;
                     }
-                    prependLinkMediaOption(paths[0], file.size);
+                    prependLinkMediaOption(paths[0], file.size, json?.files?.[0]?.icon);
                     return paths[0];
                 } catch {
                     if (errorsEl) errorsEl.textContent = form.getAttribute('data-error-label') || '';

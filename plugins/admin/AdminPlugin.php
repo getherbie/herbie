@@ -2390,6 +2390,8 @@ final class AdminPlugin extends AbstractPlugin
             $pages[] = [
                 'route' => $route,
                 'title' => trim((string)($page['title'] ?? '')) ?: $route,
+                'id' => (string)($page['id'] ?? ''),
+                'hasChildren' => (bool)($page['hasChildren'] ?? false),
             ];
         }
         usort($pages, static fn(array $a, array $b): int => strcmp($a['route'], $b['route']));
@@ -3575,7 +3577,11 @@ final class AdminPlugin extends AbstractPlugin
                     $uploadResult = $this->upload($dir, $request);
                     if ($wantsJson) {
                         $files = array_map(
-                            static fn(string $path): array => ['name' => basename($path), 'path' => $path],
+                            fn(string $path): array => [
+                                'name' => basename($path),
+                                'path' => $path,
+                                'icon' => $this->fileIcon($path),
+                            ],
                             $uploadResult['files'] ?? [],
                         );
                         return $this->jsonResponse(

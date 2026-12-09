@@ -195,7 +195,7 @@
                                                     <div class="admin-link-picker-list">
 {% for page in editorPages|default([]) %}
                                                 <button type="button" class="admin-link-picker-option" data-editor-page-option data-route="{{ page.route }}" data-title="{{ page.title }}" data-label="{{ page.title }} {{ page.route }}">
-                                                    <span>{{ page.title }}</span> <small class="text-muted">/{{ page.route }}</small>
+                                                    {{ page.hasChildren|default(false) ? admin_icon('folder') : admin_file_icon(page.id|default('')) }}<span>{{ page.title }}</span> <small class="text-muted">/{{ page.route }}</small>
                                                 </button>
 {% endfor %}
                                                     </div>
@@ -204,7 +204,7 @@
                                                     <div data-editor-link-pane="files" hidden>
                                                     <div class="admin-link-picker-list" data-editor-link-files-list>
 {% for file in editorMediaFiles|default([]) %}
-                                                <button type="button" class="admin-link-picker-option" data-editor-media-link-option data-path="{{ file.path }}" data-size="{{ file.size }}" data-label="{{ file.path }}">{{ file.path }}</button>
+                                                <button type="button" class="admin-link-picker-option" data-editor-media-link-option data-path="{{ file.path }}" data-size="{{ file.size }}" data-label="{{ file.path }}">{{ admin_file_icon(file.path) }}{{ file.path }}</button>
 {% endfor %}
                                                     </div>
                                                     <div class="text-muted small mt-2" data-editor-link-files-empty hidden>{{ admin_t('noFilesFound') }}</div>
