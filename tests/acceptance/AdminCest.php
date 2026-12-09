@@ -77,6 +77,7 @@ final class AdminCest
         $this->childPath = $this->pageFolder . '/' . self::CHILD_PAGE;
         $this->movedPath = $site . '/pages/' . self::MOVED_PAGE;
         $this->cleanup();
+        $this->resetLoginThrottle();
         file_put_contents($this->uploadPath, "Upload content\n");
     }
 
@@ -84,6 +85,7 @@ final class AdminCest
     {
         $this->restoreConfig();
         $this->cleanup();
+        $this->resetLoginThrottle();
     }
 
     public function testLoginIsRequired(AcceptanceTester $I): void
@@ -2748,8 +2750,23 @@ final class AdminCest
 
     private function restoreConfig(): void
     {
-        if (isset($this->configBackup) && is_file($this->configPath)) {
+        if (isset($this->configBackup) && $this->configBackup !== '') {
             file_put_contents($this->configPath, $this->configBackup);
+        }
+    }
+
+    /**
+     * Login failures are throttled persistently per user name and IP
+     * (site/runtime/admin-login-throttle/attempts.json). Without a reset,
+     * failed attempts accumulate across tests and runs in the shared
+     * test workspace until the IP lockout (30 attempts) trips mid-suite
+     * and every following login fails.
+     */
+    private function resetLoginThrottle(): void
+    {
+        $path = codecept_data_dir() . '/site/runtime/admin-login-throttle/attempts.json';
+        if (is_file($path)) {
+            unlink($path);
         }
     }
 
