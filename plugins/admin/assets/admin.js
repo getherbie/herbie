@@ -1932,6 +1932,16 @@
                 syncing = false;
             }, container.dataset.milkdownFlavor).then(function (created) {
                 instance = created;
+                // The textarea may have changed while create() was
+                // pending (e.g. an autosave restore, whose input event
+                // the handler above ignored because instance was still
+                // null). Reconcile: the editor starts from the value
+                // captured at create() time, so push any interim change
+                // into it instead of letting the stale content win.
+                if (textarea.value !== lastSynced) {
+                    instance.setMarkdown(textarea.value);
+                    lastSynced = textarea.value;
+                }
                 const form = textarea.closest('form');
                 if (form) {
                     form.addEventListener('submit', function () {
