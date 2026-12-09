@@ -38,7 +38,7 @@ return [
             'cache' => $isProduction,
         ],
         'urlManager' => [
-            'niceUrls' => $isProduction,
+            'niceUrls' => true,
             'rules' => [
                 /*['blog/author/{author}', 'blog'],
                 ['blog/category/{category}', 'blog'],
