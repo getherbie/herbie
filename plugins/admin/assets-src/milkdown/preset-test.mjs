@@ -311,6 +311,13 @@ for (const flavor of ['commonmark', 'gfm']) {
       .map((el) => el.getAttribute('aria-label'))
       .join(',') === 'Alt,URL,Title',
   );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  check(
+    'image popover autofocuses Alt with cursor at end',
+    document.activeElement?.getAttribute('aria-label') === 'Alt' &&
+      document.activeElement.selectionStart ===
+        document.activeElement.value.length,
+  );
 
   // Escape dismisses (suppressing reopen); Enter on the still-selected
   // image does not reopen it either — Enter stays a normal paragraph
@@ -338,6 +345,7 @@ for (const flavor of ['commonmark', 'gfm']) {
   await new Promise((resolve) => setTimeout(resolve, 20));
   const tabKey = (shiftKey = false) =>
     new dom.window.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+  document.querySelector('.milkdown-image-editor input[aria-label="Alt"]').focus();
   document.querySelector('.milkdown-image-editor input[aria-label="Alt"]')
     .dispatchEvent(tabKey());
   check(
@@ -374,6 +382,20 @@ for (const flavor of ['commonmark', 'gfm']) {
     overlay.style.display === 'none',
   );
 
+  // Simple deletion: the Delete button removes the image outright
+  // (keyboard deletion works too, since opening the popover no longer
+  // steals focus from the editor).
+  const imageDeleteButton = document.querySelector(
+    '.milkdown-image-editor button[aria-label="Delete"]',
+  );
+  imageDeleteButton?.dispatchEvent(mouse('click'));
+  check(
+    'Delete button deletes the image',
+    !!imageDeleteButton &&
+      !container.querySelector('.milkdown-image-inline img') &&
+      !editor.getMarkdown().includes('![Team]'),
+  );
+
   const chip = container.querySelector('span[data-type="twig_expression"]');
   pointTarget = chip;
   chip.dispatchEvent(mouse('mousedown'));
@@ -401,6 +423,26 @@ for (const flavor of ['commonmark', 'gfm']) {
     [...document.querySelectorAll('.milkdown-link-editor input')]
       .map((el) => el.getAttribute('aria-label'))
       .join(',') === 'Link text,URL,Title',
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  check(
+    'link popover autofocuses Link text with cursor at end',
+    document.activeElement?.getAttribute('aria-label') === 'Link text' &&
+      document.activeElement.selectionStart ===
+        document.activeElement.value.length,
+  );
+
+  // Same simple deletion for links: the Delete button removes the
+  // link but keeps its text.
+  const linkDeleteButton = document.querySelector(
+    '.milkdown-link-editor button[aria-label="Delete"]',
+  );
+  linkDeleteButton?.dispatchEvent(mouse('click'));
+  check(
+    'Delete button removes link, keeping text',
+    !!linkDeleteButton &&
+      !container.querySelector('.ProseMirror a') &&
+      editor.getMarkdown().includes('Link'),
   );
 
   editor.destroy();

@@ -39,8 +39,9 @@ same steps and removes `node_modules/` afterwards.
 
 Images (inline and block) are edited through one custom popover
 (`ImageEditorView` in `editor.js`) while an image is selected or the cursor
-sits next to an inline image: Alt, Title, URL, Replace, OK and Cancel.
-Emptying the URL field and confirming deletes the image. Crepe's own
+sits next to an inline image: Alt, Title, URL, Replace, Delete, OK and
+Cancel. Emptying the URL field and confirming — or clicking Delete —
+deletes the image. Crepe's own
 block-image controls (operation icon, resize handle, caption input and
 link importer) are hidden in `admin.css`; the popover is the single
 editing surface. Replace (via the popover button or the overlay button

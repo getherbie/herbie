@@ -190,6 +190,14 @@ html.admin-html span.avatar {
     cursor: pointer;
 }
 
+/* Dropdown entries stack as full-width rows: admin-icon-label's
+   inline-flex would otherwise flow direct menu children (copy-url
+   button, download link) side by side and overflow the menu. */
+.dropdown-menu .dropdown-item.admin-icon-label {
+    display: flex;
+    width: 100%;
+}
+
 /* Alerts are fixed toasts so messages never shift the page content. */
 .admin-toasts {
     position: fixed;
@@ -1109,12 +1117,12 @@ html.admin-html[data-bs-theme='dark'] {
 }
 
 .admin-media-folder {
-    flex: 1 1 260px;
+    flex: 0 1 280px;
+    margin-left: auto;
 }
 
 .admin-media-upload-button {
     flex: none;
-    margin-left: auto;
 }
 
 .admin-clipboard-bar {

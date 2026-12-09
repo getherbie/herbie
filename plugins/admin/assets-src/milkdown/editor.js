@@ -242,6 +242,13 @@ class ImageEditorView {
     replace.title = 'Replace';
     replace.setAttribute('aria-label', 'Replace');
 
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.innerHTML =
+      '<svg style="display:block" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+    deleteButton.title = 'Delete';
+    deleteButton.setAttribute('aria-label', 'Delete');
+
     const confirm = document.createElement('button');
     confirm.type = 'button';
     confirm.textContent = '✓';
@@ -278,6 +285,10 @@ class ImageEditorView {
 
     confirm.addEventListener('click', apply);
     cancel.addEventListener('click', dismiss);
+    deleteButton.addEventListener('click', () => {
+      srcInput.value = '';
+      apply();
+    });
     // Replace goes through the admin image picker (media library or
     // upload there), not a file dialog here: the admin listens for this
     // event, opens its picker modal for this editor's container, and
@@ -299,7 +310,7 @@ class ImageEditorView {
 
     const row = document.createElement('div');
     row.className = 'milkdown-image-editor-row';
-    row.append(replace, confirm, cancel);
+    row.append(replace, deleteButton, confirm, cancel);
     dom.append(altInput, srcInput, captionInput, row);
     // Custom Tab cycling within the popover so the per-field focus
     // selection rules (prose: cursor at end, URL: select all) hold for
@@ -347,14 +358,12 @@ class ImageEditorView {
       if (document.hidden) this.close();
     };
     document.addEventListener('visibilitychange', this.closeOnVisibility);
-    // Defer focus past the mousedown default action, which would
-    // otherwise move focus back into the editor after this handler
-    // (the popover is opened from within the mousedown handling). The
-    // focusin handlers above position the cursor/select the value.
+    // Autofocus is fine again now that the popover has an explicit
+    // Delete button: simple deletion no longer depends on the editor
+    // keeping keyboard focus. Defer past the mousedown default action;
+    // the focusin handlers position the cursor/select the value.
     window.setTimeout(() => {
-      if (this.dom === dom) {
-        altInput.focus();
-      }
+      this.dom?.querySelector('input[aria-label="Alt"]')?.focus();
     }, 0);
   }
 
@@ -782,6 +791,13 @@ class LinkEditorView {
     choose.title = 'Choose target';
     choose.setAttribute('aria-label', 'Choose target');
 
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.innerHTML =
+      '<svg style="display:block" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+    deleteButton.title = 'Delete';
+    deleteButton.setAttribute('aria-label', 'Delete');
+
     const confirm = document.createElement('button');
     confirm.type = 'button';
     confirm.textContent = '✓';
@@ -826,6 +842,10 @@ class LinkEditorView {
 
     confirm.addEventListener('click', apply);
     cancel.addEventListener('click', dismiss);
+    deleteButton.addEventListener('click', () => {
+      urlInput.value = '';
+      apply();
+    });
     choose.addEventListener('click', () => {
       this.requestEdit(
         urlInput.value.trim(),
@@ -847,7 +867,7 @@ class LinkEditorView {
 
     const row = document.createElement('div');
     row.className = 'milkdown-link-editor-row';
-    row.append(choose, confirm, cancel);
+    row.append(choose, deleteButton, confirm, cancel);
     dom.append(textInput, urlInput, titleInput, row);
     // Custom Tab cycling within the popover so the per-field focus
     // selection rules (prose: cursor at end, URL: select all) hold for
@@ -890,10 +910,11 @@ class LinkEditorView {
       if (document.hidden) this.close();
     };
     document.addEventListener('visibilitychange', this.closeOnVisibility);
+    // Autofocus like the image popover (deletion via the Delete button
+    // does not depend on editor focus); focusin handlers position the
+    // cursor/select the value.
     window.setTimeout(() => {
-      if (this.dom === dom) {
-        textInput.focus();
-      }
+      this.dom?.querySelector('input[aria-label="Link text"]')?.focus();
     }, 0);
   }
 
