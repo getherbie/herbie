@@ -127,7 +127,8 @@
         "start:test": "cd tests/_data/web/; php -S localhost:9999 index.php",
         "start:website": "cd website/web/; php -S localhost:9999 index.php",
         "debug:test": "cd tests/_data/web/; HERBIE_DEBUG=1 XDEBUG_MODE=debug php -S localhost:9999 index.php",
-        "debug:website": "cd website/web/; HERBIE_DEBUG=1 XDEBUG_MODE=debug php -S localhost:9999 index.php"
+        "debug:website": "cd website/web/; HERBIE_DEBUG=1 XDEBUG_MODE=debug php -S localhost:9999 index.php",
+        "admin:build-editor": "cd plugins/admin/assets-src/milkdown && npm ci && npm run build && rm -rf node_modules"
     },
     "bin": [
         "herbie"

@@ -596,12 +596,20 @@ final class DataSchemaService
         ];
     }
 
-    private function bracketDepth(string $source, int $start, int $end): int
+    /**
+     * Walks $source between $from (inclusive) and $to (exclusive),
+     * skipping line/block comments and quoted strings, and yields the
+     * significant characters plus quote delimiters with their content
+     * start offset. Shared scanner for the config-source helpers.
+     *
+     * @return iterable<array{type: string, index: int, char: string, quoteStart: int|null}>
+     */
+    private function scanSignificant(string $source, int $from, int $to): iterable
     {
-        $depth = 0;
         $quote = '';
+        $quoteStart = 0;
         $comment = '';
-        for ($i = $start; $i < $end; $i++) {
+        for ($i = $from; $i < $to; $i++) {
             $char = $source[$i];
             $next = $source[$i + 1] ?? '';
             if ($comment === 'line') {
@@ -623,7 +631,9 @@ final class DataSchemaService
                     continue;
                 }
                 if ($char === $quote) {
+                    $closing = $quote;
                     $quote = '';
+                    yield ['type' => 'quote-end', 'index' => $i, 'char' => $closing, 'quoteStart' => $quoteStart];
                 }
                 continue;
             }
@@ -643,13 +653,24 @@ final class DataSchemaService
             }
             if ($char === '\'' || $char === '"') {
                 $quote = $char;
+                $quoteStart = $i + 1;
+                yield ['type' => 'quote-start', 'index' => $i, 'char' => $char, 'quoteStart' => $quoteStart];
                 continue;
             }
-            if ($char === '[' || $char === '{' || $char === '(') {
+            yield ['type' => 'char', 'index' => $i, 'char' => $char, 'quoteStart' => null];
+        }
+    }
+
+    private function bracketDepth(string $source, int $start, int $end): int
+    {
+        $depth = 0;
+        foreach ($this->scanSignificant($source, $start, $end) as $event) {
+            if ($event['type'] !== 'char') {
+                continue;
+            }
+            if (in_array($event['char'], ['[', '{', '('], true)) {
                 $depth++;
-                continue;
-            }
-            if ($char === ']' || $char === '}' || $char === ')') {
+            } elseif (in_array($event['char'], [']', '}', ')'], true)) {
                 $depth--;
             }
         }
@@ -659,61 +680,16 @@ final class DataSchemaService
     private function arrayEnd(string $source, int $open): int
     {
         $depth = 0;
-        $length = strlen($source);
-        $quote = '';
-        $comment = '';
-        for ($i = $open; $i < $length; $i++) {
-            $char = $source[$i];
-            $next = $source[$i + 1] ?? '';
-            if ($comment === 'line') {
-                if ($char === "\n") {
-                    $comment = '';
-                }
+        foreach ($this->scanSignificant($source, $open, strlen($source)) as $event) {
+            if ($event['type'] !== 'char') {
                 continue;
             }
-            if ($comment === 'block') {
-                if ($char === '*' && $next === '/') {
-                    $comment = '';
-                    $i++;
-                }
-                continue;
-            }
-            if ($quote !== '') {
-                if ($char === '\\') {
-                    $i++;
-                    continue;
-                }
-                if ($char === $quote) {
-                    $quote = '';
-                }
-                continue;
-            }
-            if ($char === '/' && $next === '/') {
-                $comment = 'line';
-                $i++;
-                continue;
-            }
-            if ($char === '#') {
-                $comment = 'line';
-                continue;
-            }
-            if ($char === '/' && $next === '*') {
-                $comment = 'block';
-                $i++;
-                continue;
-            }
-            if ($char === '\'' || $char === '"') {
-                $quote = $char;
-                continue;
-            }
-            if ($char === '[') {
+            if ($event['char'] === '[') {
                 $depth++;
-                continue;
-            }
-            if ($char === ']') {
+            } elseif ($event['char'] === ']') {
                 $depth--;
                 if ($depth === 0) {
-                    return $i;
+                    return $event['index'];
                 }
             }
         }
@@ -725,71 +701,28 @@ final class DataSchemaService
     {
         $keys = [];
         $depth = 0;
-        $quote = '';
-        $keyStart = 0;
-        $comment = '';
-        for ($i = $open + 1; $i < $end; $i++) {
-            $char = $source[$i];
-            $next = $source[$i + 1] ?? '';
-            if ($comment === 'line') {
-                if ($char === "\n") {
-                    $comment = '';
-                }
-                continue;
-            }
-            if ($comment === 'block') {
-                if ($char === '*' && $next === '/') {
-                    $comment = '';
-                    $i++;
-                }
-                continue;
-            }
-            if ($quote !== '') {
-                if ($char === '\\') {
-                    $i++;
-                    continue;
-                }
-                if ($char === $quote) {
-                    if ($depth === 0) {
-                        $key = substr($source, $keyStart, $i - $keyStart);
-                        $j = $i + 1;
-                        while (isset($source[$j]) && ctype_space($source[$j])) {
-                            $j++;
-                        }
-                        if (($source[$j] ?? '') === '=' && ($source[$j + 1] ?? '') === '>') {
-                            $keys[] = $key;
-                        }
+        foreach ($this->scanSignificant($source, $open + 1, $end) as $event) {
+            if ($event['type'] === 'quote-end') {
+                if ($depth === 0 && $event['quoteStart'] !== null) {
+                    $i = $event['index'];
+                    $key = substr($source, $event['quoteStart'], $i - $event['quoteStart']);
+                    $j = $i + 1;
+                    while (isset($source[$j]) && ctype_space($source[$j])) {
+                        $j++;
                     }
-                    $quote = '';
+                    if (($source[$j] ?? '') === '=' && ($source[$j + 1] ?? '') === '>') {
+                        $keys[] = $key;
+                    }
                 }
                 continue;
             }
-            if ($char === '/' && $next === '/') {
-                $comment = 'line';
-                $i++;
+            if ($event['type'] !== 'char') {
                 continue;
             }
-            if ($char === '#') {
-                $comment = 'line';
-                continue;
-            }
-            if ($char === '/' && $next === '*') {
-                $comment = 'block';
-                $i++;
-                continue;
-            }
-            if ($char === '\'' || $char === '"') {
-                $quote = $char;
-                $keyStart = $i + 1;
-                continue;
-            }
-            if ($char === '[' || $char === '{' || $char === '(') {
+            if (in_array($event['char'], ['[', '{', '('], true)) {
                 $depth++;
-                continue;
-            }
-            if ($char === ']' || $char === '}' || $char === ')') {
+            } elseif (in_array($event['char'], [']', '}', ')'], true)) {
                 $depth--;
-                continue;
             }
         }
         return $keys;
@@ -799,68 +732,26 @@ final class DataSchemaService
     private function findKey(string $source, array $array, string $key): ?int
     {
         $depth = 0;
-        $quote = '';
-        $comment = '';
-        $keyStart = 0;
-        for ($i = $array['open'] + 1; $i < $array['end']; $i++) {
-            $char = $source[$i];
-            $next = $source[$i + 1] ?? '';
-            if ($comment === 'line') {
-                if ($char === "\n") {
-                    $comment = '';
-                }
-                continue;
-            }
-            if ($comment === 'block') {
-                if ($char === '*' && $next === '/') {
-                    $comment = '';
-                    $i++;
-                }
-                continue;
-            }
-            if ($quote !== '') {
-                if ($char === '\\') {
-                    $i++;
-                    continue;
-                }
-                if ($char === $quote) {
-                    if ($depth === 0 && substr($source, $keyStart, $i - $keyStart) === $key) {
-                        $j = $i + 1;
-                        while (isset($source[$j]) && ctype_space($source[$j])) {
-                            $j++;
-                        }
-                        if (($source[$j] ?? '') === '=' && ($source[$j + 1] ?? '') === '>') {
-                            return $keyStart - 1;
-                        }
+        foreach ($this->scanSignificant($source, $array['open'] + 1, $array['end']) as $event) {
+            if ($event['type'] === 'quote-end') {
+                if ($depth === 0 && $event['quoteStart'] !== null
+                    && substr($source, $event['quoteStart'], $event['index'] - $event['quoteStart']) === $key) {
+                    $j = $event['index'] + 1;
+                    while (isset($source[$j]) && ctype_space($source[$j])) {
+                        $j++;
                     }
-                    $quote = '';
+                    if (($source[$j] ?? '') === '=' && ($source[$j + 1] ?? '') === '>') {
+                        return $event['quoteStart'] - 1;
+                    }
                 }
                 continue;
             }
-            if ($char === '/' && $next === '/') {
-                $comment = 'line';
-                $i++;
+            if ($event['type'] !== 'char') {
                 continue;
             }
-            if ($char === '#') {
-                $comment = 'line';
-                continue;
-            }
-            if ($char === '/' && $next === '*') {
-                $comment = 'block';
-                $i++;
-                continue;
-            }
-            if ($char === '\'' || $char === '"') {
-                $quote = $char;
-                $keyStart = $i + 1;
-                continue;
-            }
-            if ($char === '[' || $char === '{' || $char === '(') {
+            if (in_array($event['char'], ['[', '{', '('], true)) {
                 $depth++;
-                continue;
-            }
-            if ($char === ']' || $char === '}' || $char === ')') {
+            } elseif (in_array($event['char'], [']', '}', ')'], true)) {
                 $depth--;
             }
         }
@@ -895,66 +786,25 @@ final class DataSchemaService
     private function valueEnd(string $source, int $start, int $limit): int
     {
         $depth = 0;
-        $quote = '';
-        $comment = '';
         $length = strlen($source);
-        for ($i = $start; $i <= $limit && $i < $length; $i++) {
-            $char = $source[$i];
-            $next = $source[$i + 1] ?? '';
-            if ($comment === 'line') {
-                if ($char === "\n") {
-                    $comment = '';
-                }
+        foreach ($this->scanSignificant($source, $start, min($limit + 1, $length)) as $event) {
+            if ($event['type'] !== 'char') {
                 continue;
             }
-            if ($comment === 'block') {
-                if ($char === '*' && $next === '/') {
-                    $comment = '';
-                    $i++;
-                }
-                continue;
-            }
-            if ($quote !== '') {
-                if ($char === '\\') {
-                    $i++;
-                    continue;
-                }
-                if ($char === $quote) {
-                    $quote = '';
-                }
-                continue;
-            }
-            if ($char === '/' && $next === '/') {
-                $comment = 'line';
-                $i++;
-                continue;
-            }
-            if ($char === '#') {
-                $comment = 'line';
-                continue;
-            }
-            if ($char === '/' && $next === '*') {
-                $comment = 'block';
-                $i++;
-                continue;
-            }
-            if ($char === '\'' || $char === '"') {
-                $quote = $char;
-                continue;
-            }
+            $char = $event['char'];
             if ($char === '[' || $char === '{' || $char === '(') {
                 $depth++;
                 continue;
             }
             if ($char === ']' || $char === '}' || $char === ')') {
                 if ($depth === 0) {
-                    return $i;
+                    return $event['index'];
                 }
                 $depth--;
                 continue;
             }
             if ($char === ',' && $depth === 0) {
-                return $i;
+                return $event['index'];
             }
         }
         return min($limit + 1, $length);

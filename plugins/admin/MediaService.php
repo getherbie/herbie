@@ -20,6 +20,8 @@ final class MediaService
 {
     private const array THUMBNAIL_EXTENSIONS = ['avif', 'gif', 'jpeg', 'jpg', 'png', 'webp'];
 
+    private const array IMAGE_EXTENSIONS = ['avif', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'];
+
     private const int THUMBNAIL_SIZE = 96;
 
     private const string THUMBNAIL_SUFFIX = '-admin-media-thumb';
@@ -119,27 +121,72 @@ final class MediaService
      */
     public function imageFiles(): array
     {
+        return array_column($this->imageFileEntries(), 'path');
+    }
+
+    /**
+     * Same files as imageFiles(), but each entry also carries the file
+     * size in bytes (for picker info lines), sorted by path.
+     *
+     * @return array<int, array{path: string, size: int}>
+     */
+    public function imageFileEntries(): array
+    {
         $images = [];
-        $this->collectImageFiles('', $images);
-        sort($images);
+        $this->collectFileEntries('', $images, self::IMAGE_EXTENSIONS);
+        usort($images, static fn(array $a, array $b): int => strcmp($a['path'], $b['path']));
         return $images;
     }
 
-    /** @param array<int, string> $images */
-    private function collectImageFiles(string $dir, array &$images): void
+    /**
+     * All media files below the media root, as media-relative paths.
+     *
+     * @return array<int, string>
+     */
+    public function allFiles(): array
+    {
+        return array_column($this->allFileEntries(), 'path');
+    }
+
+    /**
+     * Same files as allFiles(), but each entry also carries the file
+     * size in bytes (for picker info lines), sorted by path.
+     *
+     * @return array<int, array{path: string, size: int}>
+     */
+    public function allFileEntries(): array
+    {
+        $files = [];
+        $this->collectFileEntries('', $files, null);
+        usort($files, static fn(array $a, array $b): int => strcmp($a['path'], $b['path']));
+        return $files;
+    }
+
+    /**
+     * Recursively collects file entries below $dir, skipping symlinked
+     * folders. When $extensions is given, only files with one of those
+     * extensions are included.
+     *
+     * @param array<int, array{path: string, size: int}> $entries
+     * @param array<int, string>|null $extensions
+     */
+    private function collectFileEntries(string $dir, array &$entries, ?array $extensions): void
     {
         $listing = $this->all($dir);
         foreach ($listing['dirs'] as $subdir) {
             if (is_link($this->directory($dir) . '/' . $subdir)) {
                 continue;
             }
-            $this->collectImageFiles($dir === '' ? $subdir : $dir . '/' . $subdir, $images);
+            $this->collectFileEntries($dir === '' ? $subdir : $dir . '/' . $subdir, $entries, $extensions);
         }
         foreach ($listing['files'] as $file) {
-            $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($extension, ['avif', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'], true)) {
-                $images[] = $dir === '' ? $file['name'] : $dir . '/' . $file['name'];
+            if ($extensions !== null && !in_array(strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)), $extensions, true)) {
+                continue;
             }
+            $entries[] = [
+                'path' => $dir === '' ? $file['name'] : $dir . '/' . $file['name'],
+                'size' => $file['size'],
+            ];
         }
     }
 
@@ -471,7 +518,7 @@ final class MediaService
         return @rmdir($dir) && $removed;
     }
 
-    public function upload(string $dir, UploadedFileInterface $file, bool $overwrite = false, string $by = ''): void
+    public function upload(string $dir, UploadedFileInterface $file, bool $overwrite = false, string $by = ''): string
     {
         if ($file->getError() === UPLOAD_ERR_INI_SIZE) {
             throw new InvalidArgumentException('The file is too large.');
@@ -501,6 +548,7 @@ final class MediaService
         }
         $file->moveTo($target);
         clearstatcache(true, $target);
+        return $name;
     }
 
     private function directory(string $dir): string

@@ -16,6 +16,7 @@ use Symfony\Component\Yaml\Yaml;
 final class AdminCest
 {
     private const string PAGE = 'admin-acceptance.md';
+    private const string TEXT_PAGE = 'admin-acceptance.txt';
     private const string DATA = 'admin-acceptance.yml';
     private const string SCHEMA_DATA = 'admin-schema.yml';
     private const string ORPHAN_DATA = 'orphan.yml';
@@ -76,6 +77,7 @@ final class AdminCest
         $this->childPath = $this->pageFolder . '/' . self::CHILD_PAGE;
         $this->movedPath = $site . '/pages/' . self::MOVED_PAGE;
         $this->cleanup();
+        $this->resetLoginThrottle();
         file_put_contents($this->uploadPath, "Upload content\n");
     }
 
@@ -83,6 +85,7 @@ final class AdminCest
     {
         $this->restoreConfig();
         $this->cleanup();
+        $this->resetLoginThrottle();
     }
 
     public function testLoginIsRequired(AcceptanceTester $I): void
@@ -322,6 +325,8 @@ final class AdminCest
 
         $I->amOnPage('/index.php/admin/pages/new');
         $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('link[href*="milkdown.min.css"]');
+        $I->seeElement('script[src*="milkdown.min.js"]');
         $title = "A: \"B\" # C\nSecond line";
         $I->submitForm('form.admin-form', [
             'data[title]' => $title,
@@ -337,8 +342,9 @@ final class AdminCest
             'segments[default][content]' => "Hello\n",
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Neue Seite', 'a');
         $I->see('Seite wurde erstellt.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages');
+        $I->see('Neue Seite', 'a');
         Assert::assertFileExists($this->pagePath);
         [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
         $stored = Yaml::parse($yaml);
@@ -359,6 +365,13 @@ final class AdminCest
         $token = $I->grabValueFrom('input[name="_csrf"]');
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
         $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('[data-milkdown-editor]');
+        $I->seeElement('[data-milkdown-editor][data-milkdown-flavor="commonmark"]');
+        $I->seeElement('[data-admin-source-toggle]');
+        $I->seeElement('[data-editor-image-insert]');
+        $I->seeElement('[data-editor-link-insert]');
+        $I->seeElement('[data-editor-media-option][data-path="tulpen.jpg"]');
+        $I->seeElement('[data-editor-page-option]');
         $I->seeInField('input[name="data[title]"]', $title);
         $I->seeElement('form.admin-form .admin-field[data-type="date"] input[type="date"][name="data[date]"]');
         $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
@@ -435,6 +448,40 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->dontSee('Updated title');
         Assert::assertFileDoesNotExist($this->pagePath);
+    }
+
+    public function testTxtPageDoesNotUseMilkdownEditor(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $path = codecept_data_dir() . '/site/pages/' . self::TEXT_PAGE;
+        file_put_contents($path, "---\ntitle: Plain text\nlayout: default\n---\n# Not a heading\n**not bold**\n");
+
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::TEXT_PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->dontSeeElement('script[src*="milkdown.min.js"]');
+        $I->dontSeeElement('link[href*="milkdown.min.css"]');
+        $I->dontSeeElement('[data-admin-source-toggle]');
+        $I->dontSeeElement('[data-editor-image-insert]');
+        $I->dontSeeElement('[data-editor-link-insert]');
+        $I->seeElement('textarea[name="segments[default][content]"]');
+
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::TEXT_PAGE,
+            'filename' => self::TEXT_PAGE,
+            'parent' => '',
+            'data[title]' => 'Plain text',
+            'data[layout]' => 'default',
+            'data[type]' => 'page',
+            'segments[default][content]' => "# Still plain\n**literal**\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde gespeichert.', '.alert-success');
+
+        [, $segments] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+        Assert::assertSame("# Still plain\n**literal**\n", $segments['default'] ?? null);
     }
 
     public function testPageBackupRestoreAndTrashRestore(AcceptanceTester $I): void
@@ -2704,8 +2751,23 @@ final class AdminCest
 
     private function restoreConfig(): void
     {
-        if (isset($this->configBackup) && is_file($this->configPath)) {
+        if (isset($this->configBackup) && $this->configBackup !== '') {
             file_put_contents($this->configPath, $this->configBackup);
+        }
+    }
+
+    /**
+     * Login failures are throttled persistently per user name and IP
+     * (site/runtime/admin-login-throttle/attempts.json). Without a reset,
+     * failed attempts accumulate across tests and runs in the shared
+     * test workspace until the IP lockout (30 attempts) trips mid-suite
+     * and every following login fails.
+     */
+    private function resetLoginThrottle(): void
+    {
+        $path = codecept_data_dir() . '/site/runtime/admin-login-throttle/attempts.json';
+        if (is_file($path)) {
+            unlink($path);
         }
     }
 
@@ -2726,6 +2788,7 @@ final class AdminCest
             $this->childPath ?? '',
             $this->movedPath ?? '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::SPECIAL_PAGE : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::TEXT_PAGE : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_A : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_B : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/admin-search/index.md' : '',

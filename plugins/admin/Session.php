@@ -445,27 +445,7 @@ final class Session
         }
 
         $now = time();
-        $handle = @fopen($this->loginThrottlePath(), 'c+');
-        if ($handle === false) {
-            return;
-        }
-
-        try {
-            // Bounded lock acquisition: never block a login request forever
-            // on a contended throttle file (e.g. a leaked handle in a
-            // long-running single-threaded dev server). After ~1s give up
-            // locking and write best-effort without it.
-            $locked = false;
-            for ($attempt = 0; $attempt < 50 && !$locked; $attempt++) {
-                $locked = @flock($handle, LOCK_EX | LOCK_NB);
-                if (!$locked) {
-                    usleep(20_000);
-                }
-            }
-
-            rewind($handle);
-            $state = $this->decodeThrottleState((string)stream_get_contents($handle));
-
+        $this->updateThrottleState(function (array &$state) use ($username, $now): bool {
             // Drop expired locks and failure streaks outside the lockout window.
             foreach ($state as $key => $entry) {
                 $expired = $entry['lockedUntil'] > 0 && $entry['lockedUntil'] <= $now;
@@ -479,13 +459,13 @@ final class Session
             if (isset($state[$userKey]) && $state[$userKey]['lockedUntil'] > $now) {
                 // Already locked by a parallel request: neither extend nor
                 // overwrite the lock.
-                return;
+                return false;
             }
 
             $ip = $this->clientIp();
             $ipKey = $ip !== null && $this->maxLoginIpAttempts > 0 ? 'i#' . hash('sha256', $ip) : null;
             if ($ipKey !== null && isset($state[$ipKey]) && $state[$ipKey]['lockedUntil'] > $now) {
-                return;
+                return false;
             }
 
             if ($this->maxLoginAttempts > 0) {
@@ -495,16 +475,8 @@ final class Session
                 $state[$ipKey] = $this->nextThrottleEntry($state[$ipKey] ?? null, $this->maxLoginIpAttempts, $now);
             }
 
-            rewind($handle);
-            ftruncate($handle, 0);
-            fwrite($handle, (string)json_encode($state));
-            fflush($handle);
-        } finally {
-            if ($locked) {
-                flock($handle, LOCK_UN);
-            }
-            fclose($handle);
-        }
+            return true;
+        });
     }
 
     /**
@@ -528,8 +500,7 @@ final class Session
         if (!$this->loginThrottleEnabled()) {
             return;
         }
-        $path = $this->loginThrottlePath();
-        if (!file_exists($path)) {
+        if (!file_exists($this->loginThrottlePath())) {
             return;
         }
 
@@ -540,7 +511,25 @@ final class Session
             return;
         }
 
-        $handle = @fopen($path, 'c+');
+        $this->updateThrottleState(function (array &$state) use ($userKey): bool {
+            if (!isset($state[$userKey])) {
+                return false;
+            }
+            unset($state[$userKey]);
+
+            return true;
+        });
+    }
+
+    /**
+     * Runs $mutator against the decoded throttle state under the file
+     * lock and writes it back when the mutator returns true.
+     *
+     * @param callable(array<string, array{failures: int, lastFailure: int, lockedUntil: int}>): bool $mutator
+     */
+    private function updateThrottleState(callable $mutator): void
+    {
+        $handle = @fopen($this->loginThrottlePath(), 'c+');
         if ($handle === false) {
             return;
         }
@@ -560,10 +549,9 @@ final class Session
 
             rewind($handle);
             $state = $this->decodeThrottleState((string)stream_get_contents($handle));
-            if (!isset($state[$userKey])) {
+            if (!$mutator($state)) {
                 return;
             }
-            unset($state[$userKey]);
 
             rewind($handle);
             ftruncate($handle, 0);

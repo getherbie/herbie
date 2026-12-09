@@ -220,6 +220,88 @@ final class AdminPlugin extends AbstractPlugin
         'The new passwords do not match.' => 'confirmPassword',
     ];
 
+    /** @var array<string, string> SVG path markup by icon name. */
+    private const array ICON_PATHS = [
+        'pages' => '<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/>',
+        'home' => '<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
+        'fields' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+        'layout' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+        'types' => '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="3"/>',
+        'contenttypes' => '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+        'data' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+        'media' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+        'tools' => '<path d="M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4"/><path d="M14.5 5.5l4 4"/><path d="M12 8l-5 -5l-4 4l5 5"/><path d="M7 8l-1.5 1.5"/><path d="M16 12l5 5l-4 4l-5 -5"/><path d="M16 17l-1.5 1.5"/>',
+        'frontend' => '<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v6H4V5h6"/>',
+        'external' => '<path d="M12 6h-6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/><path d="M11 13l9-9"/><path d="M15 4h5v5"/>',
+        'expand' => '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>',
+        'shrink' => '<path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M4 15h4a1 1 0 0 1 1 1v4M15 20v-4a1 1 0 0 1 1-1h4"/>',
+        'eye' => '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4-5.4 6-9 6c-3.6 0-6.6-2-9-6c2.4-4 5.4-6 9-6c3.6 0 6.6 2 9 6"/>',
+        'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        'password' => '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'plus-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+        'dash-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+        'save' => '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
+        'save-close' => '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8.5 14.5l2.5 2.5 4.5-4.5"/>',
+        'search' => '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',
+        'cancel' => '<path d="M6 6l12 12M18 6L6 18"/>',
+        'edit' => '<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+        'rename' => '<path d="M7 20v-12a4 4 0 0 1 4 -4h2a4 4 0 0 1 4 4v12"/><path d="M7 13l10 0"/>',
+        'delete' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+        'back' => '<path d="M15 5l-7 7 7 7"/>',
+        'move' => '<path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/>',
+        'folder' => '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/>',
+        'cut' => '<path d="M3 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.6 8.6l10.4 10.4"/><path d="M8.6 15.4l10.4 -10.4"/>',
+        'copy-file' => '<path d="M15 3v4a1 1 0 0 0 1 1h4"/><path d="M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2"/><path d="M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2"/>',
+        'upload' => '<path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/>',
+        'download' => '<path d="M12 4v12m0 0l5-5m-5 5l-5-5M4 20h16"/>',
+        'copy' => '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+        'paste' => '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2"/>',
+        'cache' => '<path d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6"/>',
+        'code' => '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
+        'reformat' => '<path d="M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2"/>',
+        'logout' => '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
+        'login' => '<path d="M14 4h5v16h-5M10 8L6 12l4 4M6 12h10"/>',
+        // The 'folder', 'cut', 'copy-file' and 'paste' icons above and the file
+        // icons from here on ('file', 'filetype-*') are from Tabler Icons
+        // (https://tabler.io/icons): MIT License, Copyright (c) 2020-2026 Paweł Kuna.
+        // Source: https://github.com/tabler/tabler-icons (icons/outline).
+        'file' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/>',
+        'filetype-unknown' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M12 17v.01"/><path d="M12 14a1.5 1.5 0 1 0 -1.14 -2.474"/>',
+        'filetype-html' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M2 21v-6"/><path d="M5 15v6"/><path d="M2 18h3"/><path d="M20 15v6h2"/><path d="M13 21v-6l2 3l2 -3v6"/><path d="M7.5 15h3"/><path d="M9 15v6"/>',
+        'filetype-xml' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 15l4 6"/><path d="M4 21l4 -6"/><path d="M19 15v6h3"/><path d="M11 21v-6l2.5 3l2.5 -3v6"/>',
+        'filetype-markdown' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 17h6"/><path d="M9 13h6"/>',
+        'filetype-text' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M16.5 15h3"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4.5 15h3"/><path d="M6 15v6"/><path d="M18 15v6"/><path d="M10 15l4 6"/><path d="M10 21l4 -6"/>',
+        'filetype-yaml' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>',
+        'filetype-json' => '<path d="M10 12h-1v5h1"/><path d="M14 12h1v5h-1"/><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/>',
+        'filetype-pdf' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M17 18h2"/><path d="M20 15h-3v6"/><path d="M11 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/>',
+        'filetype-code' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M10 13l-1 2l1 2"/><path d="M14 13l1 2l-1 2"/>',
+        'filetype-php' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M17 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 21v-6"/><path d="M14 15v6"/><path d="M11 18h3"/>',
+        'filetype-css' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M8 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M11 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M17 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/>',
+        'filetype-sql' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M18 15v6h2"/><path d="M13 15a2 2 0 0 1 2 2v2a2 2 0 1 1 -4 0v-2a2 2 0 0 1 2 -2"/><path d="M14 20l1.5 1.5"/>',
+        'filetype-rs' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M9 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-1"/><path d="M3 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6m3 0l-2 -3"/>',
+        'filetype-doc' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/><path d="M20 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M12.5 15a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -3 0v-3a1.5 1.5 0 0 1 1.5 -1.5"/>',
+        'filetype-docx' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M2 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/><path d="M17 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M9.5 15a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -3 0v-3a1.5 1.5 0 0 1 1.5 -1.5"/><path d="M19.5 15l3 6"/><path d="M19.5 21l3 -6"/>',
+        'filetype-xls' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 15l4 6"/><path d="M4 21l4 -6"/><path d="M17 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M11 15v6h3"/>',
+        'filetype-csv' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M7 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M10 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M16 15l2 6l2 -6"/>',
+        'filetype-ppt' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M16.5 15h3"/><path d="M18 15v6"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/>',
+        'filetype-jpg' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M11 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/><path d="M5 15h3v4.5a1.5 1.5 0 0 1 -3 0"/>',
+        'filetype-png' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 21v-6l3 6v-6"/>',
+        'filetype-svg' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M10 15l2 6l2 -6"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/>',
+        'filetype-image' => '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
+        'filetype-audio' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M10 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 16l0 -5l2 1"/>',
+        'filetype-video' => '<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
+        'filetype-zip' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M16 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M12 15v6"/><path d="M5 15h3l-3 6h3"/>',
+        'filetype-archive' => '<path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10"/><path d="M10 12l4 0"/>',
+        'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+        'dots-vertical' => '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
+        'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+        'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+        'circle-check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+        'moon' => '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
+        'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    ];
+
     private Session $session;
     /** @var array<string, array<string, mixed>> */
     private readonly array $roles;
@@ -615,6 +697,62 @@ final class AdminPlugin extends AbstractPlugin
         return $this->redirect($route, $filter === 'all' ? [] : ['filter' => $filter]);
     }
 
+    private function mediaIndexRedirect(string $dir): ResponseInterface
+    {
+        return $this->redirect('media/index', ['dir' => $dir]);
+    }
+
+    /**
+     * Shared parse + guards for managed config forms: parse the posted
+     * definition and reject identity mismatches and duplicates.
+     * Returns the posted identity and definition for the caller's
+     * update-or-create branch.
+     *
+     * @template TDef of array<string, mixed>
+     *
+     * @param array<string, mixed> $body
+     * @param callable(array<string, mixed>): array{0: string, 1: TDef} $parse
+     * @return array{0: string, 1: TDef}
+     */
+    private function managedFormParse(
+        array $body,
+        bool $editing,
+        string $existing,
+        callable $parse,
+        string $section,
+        string $invalidMessage,
+        string $existsMessage,
+    ): array {
+        [$posted, $definition] = $parse($body);
+        if ($editing && $posted !== $existing) {
+            throw new InvalidArgumentException($invalidMessage);
+        }
+        if (!$editing && array_key_exists($posted, $this->managedConfig->entries($section))) {
+            throw new InvalidArgumentException($existsMessage);
+        }
+        return [$posted, $definition];
+    }
+
+    /**
+     * Success tail for managed config forms: flash, then back to the
+     * list (save & close) or to the edit form (save & continue).
+     *
+     * @param array<string, string|int> $editParams
+     */
+    private function managedSaveRedirect(
+        ServerRequestInterface $request,
+        string $flashKey,
+        string $listRoute,
+        string $filter,
+        string $editRoute,
+        array $editParams,
+    ): ResponseInterface {
+        $this->session->flash('success', $this->translate($flashKey));
+        return $this->saveCloseRequested($request)
+            ? $this->redirectToList($listRoute, $filter)
+            : $this->redirect($editRoute, $editParams + ($filter === 'all' ? [] : ['filter' => $filter]));
+    }
+
     /** @return array{definition: array<string, mixed>, default: bool, site: bool, override: bool, source: string, status: string}|null */
     private function managedEntry(string $section, string $key): ?array
     {
@@ -653,85 +791,7 @@ final class AdminPlugin extends AbstractPlugin
 
     public function icon(string $name): string
     {
-        $paths = [
-            'pages' => '<path d="M6 3h9l3 3v15H6z"/><path d="M14 3v4h4"/>',
-            'home' => '<path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/>',
-            'fields' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
-            'layout' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
-            'types' => '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="3"/>',
-            'contenttypes' => '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-            'data' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-            'media' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
-            'tools' => '<path d="M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4"/><path d="M14.5 5.5l4 4"/><path d="M12 8l-5 -5l-4 4l5 5"/><path d="M7 8l-1.5 1.5"/><path d="M16 12l5 5l-4 4l-5 -5"/><path d="M16 17l-1.5 1.5"/>',
-            'frontend' => '<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v6H4V5h6"/>',
-            'external' => '<path d="M12 6h-6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/><path d="M11 13l9-9"/><path d="M15 4h5v5"/>',
-            'expand' => '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>',
-            'shrink' => '<path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M4 15h4a1 1 0 0 1 1 1v4M15 20v-4a1 1 0 0 1 1-1h4"/>',
-            'eye' => '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4-5.4 6-9 6c-3.6 0-6.6-2-9-6c2.4-4 5.4-6 9-6c3.6 0 6.6 2 9 6"/>',
-            'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-            'password' => '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
-            'plus' => '<path d="M12 5v14M5 12h14"/>',
-            'plus-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
-            'dash-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
-            'save' => '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
-            'search' => '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',
-            'cancel' => '<path d="M6 6l12 12M18 6L6 18"/>',
-            'edit' => '<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/>',
-            'delete' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
-            'back' => '<path d="M15 5l-7 7 7 7"/>',
-            'move' => '<path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/>',
-            'folder' => '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/>',
-            'cut' => '<path d="M3 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.6 8.6l10.4 10.4"/><path d="M8.6 15.4l10.4 -10.4"/>',
-            'copy-file' => '<path d="M15 3v4a1 1 0 0 0 1 1h4"/><path d="M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2"/><path d="M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2"/>',
-            'upload' => '<path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/>',
-            'download' => '<path d="M12 4v12m0 0l5-5m-5 5l-5-5M4 20h16"/>',
-            'copy' => '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
-            'paste' => '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2"/>',
-            'cache' => '<path d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6"/>',
-            'code' => '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
-            'reformat' => '<path d="M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2"/>',
-            'logout' => '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
-            'login' => '<path d="M14 4h5v16h-5M10 8L6 12l4 4M6 12h10"/>',
-            // The 'folder', 'cut', 'copy-file' and 'paste' icons above and the file
-            // icons from here on ('file', 'filetype-*') are from Tabler Icons
-            // (https://tabler.io/icons): MIT License, Copyright (c) 2020-2026 Paweł Kuna.
-            // Source: https://github.com/tabler/tabler-icons (icons/outline).
-            'file' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/>',
-            'filetype-unknown' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M12 17v.01"/><path d="M12 14a1.5 1.5 0 1 0 -1.14 -2.474"/>',
-            'filetype-html' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M2 21v-6"/><path d="M5 15v6"/><path d="M2 18h3"/><path d="M20 15v6h2"/><path d="M13 21v-6l2 3l2 -3v6"/><path d="M7.5 15h3"/><path d="M9 15v6"/>',
-            'filetype-xml' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 15l4 6"/><path d="M4 21l4 -6"/><path d="M19 15v6h3"/><path d="M11 21v-6l2.5 3l2.5 -3v6"/>',
-            'filetype-markdown' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 17h6"/><path d="M9 13h6"/>',
-            'filetype-text' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M16.5 15h3"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4.5 15h3"/><path d="M6 15v6"/><path d="M18 15v6"/><path d="M10 15l4 6"/><path d="M10 21l4 -6"/>',
-            'filetype-yaml' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>',
-            'filetype-json' => '<path d="M10 12h-1v5h1"/><path d="M14 12h1v5h-1"/><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/>',
-            'filetype-pdf' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M17 18h2"/><path d="M20 15h-3v6"/><path d="M11 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/>',
-            'filetype-code' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M10 13l-1 2l1 2"/><path d="M14 13l1 2l-1 2"/>',
-            'filetype-php' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M17 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 21v-6"/><path d="M14 15v6"/><path d="M11 18h3"/>',
-            'filetype-css' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M8 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M11 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M17 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/>',
-            'filetype-sql' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M18 15v6h2"/><path d="M13 15a2 2 0 0 1 2 2v2a2 2 0 1 1 -4 0v-2a2 2 0 0 1 2 -2"/><path d="M14 20l1.5 1.5"/>',
-            'filetype-rs' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M9 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-1"/><path d="M3 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6m3 0l-2 -3"/>',
-            'filetype-doc' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M5 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/><path d="M20 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M12.5 15a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -3 0v-3a1.5 1.5 0 0 1 1.5 -1.5"/>',
-            'filetype-docx' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M2 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1"/><path d="M17 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M9.5 15a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -3 0v-3a1.5 1.5 0 0 1 1.5 -1.5"/><path d="M19.5 15l3 6"/><path d="M19.5 21l3 -6"/>',
-            'filetype-xls' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 15l4 6"/><path d="M4 21l4 -6"/><path d="M17 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M11 15v6h3"/>',
-            'filetype-csv' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M7 16.5a1.5 1.5 0 0 0 -3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M10 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M16 15l2 6l2 -6"/>',
-            'filetype-ppt' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M16.5 15h3"/><path d="M18 15v6"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/>',
-            'filetype-jpg' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M11 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/><path d="M5 15h3v4.5a1.5 1.5 0 0 1 -3 0"/>',
-            'filetype-png' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M11 21v-6l3 6v-6"/>',
-            'filetype-svg' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M4 20.25c0 .414 .336 .75 .75 .75h1.25a1 1 0 0 0 1 -1v-1a1 1 0 0 0 -1 -1h-1a1 1 0 0 1 -1 -1v-1a1 1 0 0 1 1 -1h1.25a.75 .75 0 0 1 .75 .75"/><path d="M10 15l2 6l2 -6"/><path d="M20 15h-1a2 2 0 0 0 -2 2v2a2 2 0 0 0 2 2h1v-3"/>',
-            'filetype-image' => '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12"/><path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5"/><path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3"/>',
-            'filetype-audio' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M10 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 16l0 -5l2 1"/>',
-            'filetype-video' => '<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
-            'filetype-zip' => '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4"/><path d="M16 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6"/><path d="M12 15v6"/><path d="M5 15h3l-3 6h3"/>',
-            'filetype-archive' => '<path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10"/><path d="M10 12l4 0"/>',
-            'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
-            'dots-vertical' => '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
-            'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
-            'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-            'circle-check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
-            'moon' => '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
-            'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-        ];
-        $path = $paths[$name] ?? $paths['pages'];
+        $path = self::ICON_PATHS[$name] ?? self::ICON_PATHS['pages'];
         return '<svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' . $path . '</svg>';
     }
 
@@ -840,7 +900,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function changeLanguage(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         if (!$this->session->setLanguage((string)($this->body($request)['language'] ?? ''))) {
@@ -859,7 +919,7 @@ final class AdminPlugin extends AbstractPlugin
         if ($request->getMethod() === 'GET') {
             return $this->render('login.twig', []);
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -884,7 +944,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function logout(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $this->session->logout();
@@ -896,8 +956,8 @@ final class AdminPlugin extends AbstractPlugin
     {
         return match ($action) {
             'index' => $this->pageFieldsIndex($request),
-            'new' => $this->pageFieldNew($request),
-            'edit' => $this->pageFieldEdit($request),
+            'new' => $this->pageFieldForm($request, ''),
+            'edit' => $this->pageFieldForm($request, $this->pageFieldKey($request)),
             'delete' => $this->pageFieldDelete($request),
             default => $this->error($this->translate('notFound'), 404),
         };
@@ -981,97 +1041,78 @@ final class AdminPlugin extends AbstractPlugin
         ];
     }
 
-    private function pageFieldNew(ServerRequestInterface $request): ResponseInterface
+    private function pageFieldKey(ServerRequestInterface $request): string
     {
-        $filter = $this->listFilter($request);
-        $action = $this->actionUrl('fields/new', [], $filter);
-        $heading = $this->translate('addField');
-        if ($request->getMethod() === 'GET') {
-            return $this->render('fields/form.twig', $this->pageFieldFormContext(
-                $this->pageFieldRow('', []),
-                [],
-                $action,
-                $heading,
-                false,
-                $filter,
-            ));
-        }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
-            return $this->error($this->translate('invalidCsrf'), 403);
-        }
-        $body = $this->body($request);
-        try {
-            [$key, $field] = $this->fields->pageField($body);
-            if ($this->managedEntry('fields', $key) !== null) {
-                throw new InvalidArgumentException('Duplicate field key.');
-            }
-            $this->dataSchema->savePageField($key, $field);
-        } catch (Throwable $e) {
-            return $this->render('fields/form.twig', $this->pageFieldFormContext(
-                $this->pageFieldRow((string)($body['key'] ?? ''), $body),
-                $this->pageFieldErrors($e),
-                $action,
-                $heading,
-                false,
-                $filter,
-            ), 400);
-        }
-        $this->session->flash('success', $this->translate('fieldSaved'));
-        return $this->redirectToList('fields/index', $filter);
+        return trim((string)($this->query($request)['key'] ?? $this->body($request)['key'] ?? ''));
     }
 
-    private function pageFieldEdit(ServerRequestInterface $request): ResponseInterface
+    private function pageFieldForm(ServerRequestInterface $request, string $key): ResponseInterface
     {
-        $key = trim((string)($this->query($request)['key'] ?? $this->body($request)['key'] ?? ''));
         $filter = $this->listFilter($request);
-        $managed = $this->managedEntry('fields', $key);
-        if ($managed === null) {
+        $editing = $key !== '';
+        $managed = $editing ? $this->managedEntry('fields', $key) : null;
+        if ($editing && $managed === null) {
             return $this->error($this->translate('fieldNotFound'), 404);
         }
-        $action = $this->actionUrl('fields/edit', ['key' => $key], $filter);
-        $heading = $this->translate($managed['site'] ? 'editField' : 'overwriteField');
+        $action = $this->actionUrl(
+            $editing ? 'fields/edit' : 'fields/new',
+            $editing ? ['key' => $key] : [],
+            $filter,
+        );
+        $heading = $this->translate($editing
+            ? ($managed['site'] ? 'editField' : 'overwriteField')
+            : 'addField');
         if ($request->getMethod() === 'GET') {
             return $this->render('fields/form.twig', $this->pageFieldFormContext(
-                $this->pageFieldRow($key, $managed['definition']),
+                $this->pageFieldRow($key, $editing ? $managed['definition'] : []),
                 [],
                 $action,
                 $heading,
-                true,
+                $editing,
                 $filter,
                 $managed,
             ));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
         try {
-            [$postedKey, $field] = $this->fields->pageField($body);
-            if ($postedKey !== $key) {
-                throw new InvalidArgumentException('Invalid field key.');
-            }
-            if ($managed['site']) {
-                $saved = $this->dataSchema->updatePageField($key, $field);
+            [$postedKey, $field] = $this->managedFormParse(
+                $body,
+                $editing,
+                $key,
+                fn(array $b): array => $this->fields->pageField($b),
+                'fields',
+                'Invalid field key.',
+                'Duplicate field key.',
+            );
+            if ($managed !== null && $managed['site']) {
+                if (!$this->dataSchema->updatePageField($key, $field)) {
+                    throw new RuntimeException('Site config section not found.');
+                }
             } else {
-                $this->dataSchema->savePageField($key, $field);
-                $saved = true;
-            }
-            if (!$saved) {
-                throw new RuntimeException('Site config section not found.');
+                $this->dataSchema->savePageField($postedKey, $field);
             }
         } catch (Throwable $e) {
             return $this->render('fields/form.twig', $this->pageFieldFormContext(
-                $this->pageFieldRow($key, $body),
+                $this->pageFieldRow($editing ? $key : (string)($body['key'] ?? ''), $body),
                 $this->pageFieldErrors($e),
                 $action,
                 $heading,
-                true,
+                $editing,
                 $filter,
                 $managed,
             ), 400);
         }
-        $this->session->flash('success', $this->translate('fieldSaved'));
-        return $this->redirectToList('fields/index', $filter);
+        return $this->managedSaveRedirect(
+            $request,
+            'fieldSaved',
+            'fields/index',
+            $filter,
+            'fields/edit',
+            ['key' => $postedKey],
+        );
     }
 
     /** @return array<string, string> */
@@ -1088,7 +1129,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function pageFieldDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $key = trim((string)($this->body($request)['key'] ?? ''));
@@ -1209,18 +1250,20 @@ final class AdminPlugin extends AbstractPlugin
                 $managed,
             ));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
         try {
-            [$postedFile, $layout] = $this->layoutService->layout($body);
-            if ($editing && $postedFile !== $file) {
-                throw new InvalidArgumentException('Invalid layout file name.');
-            }
-            if (!$editing && array_key_exists($postedFile, $this->managedConfig->entries('layouts'))) {
-                throw new InvalidArgumentException('Layout already exists.');
-            }
+            [$postedFile, $layout] = $this->managedFormParse(
+                $body,
+                $editing,
+                $file,
+                fn(array $b): array => $this->layoutService->layout($b),
+                'layouts',
+                'Invalid layout file name.',
+                'Layout already exists.',
+            );
             if ($managed !== null && $managed['site']) {
                 if (!$this->dataSchema->updateLayout($file, $layout)) {
                     throw new RuntimeException('Site config section not found.');
@@ -1240,8 +1283,14 @@ final class AdminPlugin extends AbstractPlugin
                 $managed,
             ), 400);
         }
-        $this->session->flash('success', $this->translate('layoutSaved'));
-        return $this->redirectToList('layouts/index', $filter);
+        return $this->managedSaveRedirect(
+            $request,
+            'layoutSaved',
+            'layouts/index',
+            $filter,
+            'layouts/edit',
+            ['file' => $postedFile],
+        );
     }
 
     /** @param array<string, mixed> $body */
@@ -1290,7 +1339,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function layoutDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $file = $this->layoutFile($request);
@@ -1412,18 +1461,20 @@ final class AdminPlugin extends AbstractPlugin
                 $managed,
             ));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
         try {
-            [$postedValue, $type] = $this->pageTypes->type($body);
-            if ($editing && $postedValue !== $value) {
-                throw new InvalidArgumentException('Invalid page type.');
-            }
-            if (!$editing && array_key_exists($postedValue, $this->managedConfig->entries('types'))) {
-                throw new InvalidArgumentException('Page type already exists.');
-            }
+            [$postedValue, $type] = $this->managedFormParse(
+                $body,
+                $editing,
+                $value,
+                fn(array $b): array => $this->pageTypes->type($b),
+                'types',
+                'Invalid page type.',
+                'Page type already exists.',
+            );
             if ($managed !== null && $managed['site']) {
                 if (!$this->dataSchema->updatePageType($value, $type)) {
                     throw new RuntimeException('Site config section not found.');
@@ -1443,8 +1494,14 @@ final class AdminPlugin extends AbstractPlugin
                 $managed,
             ), 400);
         }
-        $this->session->flash('success', $this->translate('typeSaved'));
-        return $this->redirectToList('types/index', $filter);
+        return $this->managedSaveRedirect(
+            $request,
+            'typeSaved',
+            'types/index',
+            $filter,
+            'types/edit',
+            ['value' => $postedValue],
+        );
     }
 
     /** @return array<string, string> */
@@ -1459,7 +1516,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function typeDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $value = $this->typeValue($request);
@@ -1574,18 +1631,20 @@ final class AdminPlugin extends AbstractPlugin
                 $managed,
             ));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
         try {
-            [$postedValue, $contentType] = $this->contentTypes->type($body);
-            if ($editing && $postedValue !== $value) {
-                throw new InvalidArgumentException('Invalid content type.');
-            }
-            if (!$editing && array_key_exists($postedValue, $this->managedConfig->entries('contentTypes'))) {
-                throw new InvalidArgumentException('Content type already exists.');
-            }
+            [$postedValue, $contentType] = $this->managedFormParse(
+                $body,
+                $editing,
+                $value,
+                fn(array $b): array => $this->contentTypes->type($b),
+                'contentTypes',
+                'Invalid content type.',
+                'Content type already exists.',
+            );
             if ($managed !== null && $managed['site']) {
                 if (!$this->dataSchema->updateContentType($value, $contentType)) {
                     throw new RuntimeException('Site config section not found.');
@@ -1605,8 +1664,14 @@ final class AdminPlugin extends AbstractPlugin
                 $managed,
             ), 400);
         }
-        $this->session->flash('success', $this->translate('contentTypeSaved'));
-        return $this->redirectToList('contenttypes/index', $filter);
+        return $this->managedSaveRedirect(
+            $request,
+            'contentTypeSaved',
+            'contenttypes/index',
+            $filter,
+            'contenttypes/edit',
+            ['value' => $postedValue],
+        );
     }
 
     /** @return array<string, string> */
@@ -1621,7 +1686,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function contentTypeDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $value = $this->contentTypeValue($request);
@@ -1762,6 +1827,47 @@ final class AdminPlugin extends AbstractPlugin
         ];
     }
 
+    /**
+     * Authorization and identity guards for the user form, in check
+     * order: role changes, last-admin protection, name identity and
+     * duplicates. Throws with the messages the form error mapping
+     * expects.
+     *
+     * @param array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}> $users
+     * @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user
+     */
+    private function assertUserFormGuards(bool $editing, string $username, array $users, array $user, string $postedUser): void
+    {
+        if (
+            $editing
+            && $user['role'] !== ($users[$username]['role'] ?? '')
+            && ($username === $this->session->user() || !$this->session->can('*'))
+        ) {
+            throw new InvalidArgumentException('Invalid role.');
+        }
+        if (
+            !$editing
+            && $user['role'] !== $this->defaultRole
+            && !$this->session->can('*')
+        ) {
+            throw new InvalidArgumentException('Invalid role.');
+        }
+        if (
+            $editing
+            && RoleService::can($this->roles, $users[$username]['role'], 'users.update')
+            && !RoleService::can($this->roles, $user['role'], 'users.update')
+            && $this->userManagerCount($users) <= 1
+        ) {
+            throw new InvalidArgumentException('Cannot remove last admin.');
+        }
+        if ($editing && $postedUser !== $username) {
+            throw new InvalidArgumentException('Invalid user name.');
+        }
+        if (!$editing && array_key_exists($postedUser, $users)) {
+            throw new InvalidArgumentException('User already exists.');
+        }
+    }
+
     private function userForm(ServerRequestInterface $request, string $username): ResponseInterface
     {
         $editing = $username !== '';
@@ -1792,7 +1898,7 @@ final class AdminPlugin extends AbstractPlugin
                 $editing,
             ));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -1803,34 +1909,7 @@ final class AdminPlugin extends AbstractPlugin
                 $this->roles,
                 $this->defaultRole,
             );
-            if (
-                $editing
-                && $user['role'] !== ($users[$username]['role'] ?? '')
-                && ($username === $this->session->user() || !$this->session->can('*'))
-            ) {
-                throw new InvalidArgumentException('Invalid role.');
-            }
-            if (
-                !$editing
-                && $user['role'] !== $this->defaultRole
-                && !$this->session->can('*')
-            ) {
-                throw new InvalidArgumentException('Invalid role.');
-            }
-            if (
-                $editing
-                && RoleService::can($this->roles, $users[$username]['role'], 'users.update')
-                && !RoleService::can($this->roles, $user['role'], 'users.update')
-                && $this->userManagerCount($users) <= 1
-            ) {
-                throw new InvalidArgumentException('Cannot remove last admin.');
-            }
-            if ($editing && $postedUser !== $username) {
-                throw new InvalidArgumentException('Invalid user name.');
-            }
-            if (!$editing && array_key_exists($postedUser, $users)) {
-                throw new InvalidArgumentException('User already exists.');
-            }
+            $this->assertUserFormGuards($editing, $username, $users, $user, $postedUser);
             if ($editing && !$this->dataSchema->updateUser($username, $user)) {
                 throw new RuntimeException('Site config section not found.');
             }
@@ -1854,7 +1933,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate('userSaved'));
-        return $this->redirect('users/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('users/index')
+            : $this->redirect('users/edit', ['user' => $postedUser]);
     }
 
     /** @return array<string, string> */
@@ -1874,7 +1955,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function userDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $username = trim((string)($this->body($request)['user'] ?? ''));
@@ -1916,7 +1997,7 @@ final class AdminPlugin extends AbstractPlugin
         if ($request->getMethod() === 'GET') {
             return $this->render('password.twig', $this->profileContext([], $row));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -1964,7 +2045,9 @@ final class AdminPlugin extends AbstractPlugin
         }
         $this->session->regenerate();
         $this->session->flash('success', $this->translate('profileChanged'));
-        return $this->redirect('index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('index')
+            : $this->redirect('password');
     }
 
     /**
@@ -2066,53 +2149,53 @@ final class AdminPlugin extends AbstractPlugin
         };
     }
 
-    /** @return array<string, mixed> */
-    private function pageIndexContext(ServerRequestInterface $request): array
+    /**
+     * Index page rows by id and group child ids by parent; pages
+     * without a parent are roots, pages whose parent is missing are
+     * orphans. Input order is preserved in every list.
+     *
+     * @param array<int, array<string, mixed>> $pages
+     * @return array{byId: array<string, array<string, mixed>>, children: array<string, array<int, string>>, roots: array<int, string>, orphans: array<int, string>}
+     */
+    private function pageTree(array $pages): array
     {
-        $query = $this->query($request);
-        $view = ($query['view'] ?? '') === 'flat' ? 'flat' : 'tree';
-        $originView = $view;
-        $parent = (string)($query['parent'] ?? '');
-        $search = trim((string)($query['q'] ?? ''));
-        $pages = $this->pages->all();
-        $previewToken = $this->previewToken();
-        foreach ($pages as &$page) {
-            $page['previewUrl'] = ($page['publicationState'] ?? 'published') !== 'published'
-                ? $this->previewUrl((string)($page['route'] ?? ''), $previewToken)
-                : '';
-        }
-        unset($page);
-
         $byId = [];
         foreach ($pages as $page) {
-            $byId[$page['id']] = $page;
+            $byId[(string)$page['id']] = $page;
         }
-
         $children = [];
         $roots = [];
         $orphans = [];
         foreach ($pages as $page) {
-            $parentId = $page['parentId'];
+            $parentId = (string)$page['parentId'];
             if ($parentId === '') {
-                $roots[] = $page['id'];
+                $roots[] = (string)$page['id'];
                 continue;
             }
             if (!isset($byId[$parentId])) {
-                $orphans[] = $page['id'];
+                $orphans[] = (string)$page['id'];
                 continue;
             }
-            $children[$parentId][] = $page['id'];
+            $children[$parentId][] = (string)$page['id'];
         }
-        // A single root page (usually the homepage) is an implementation detail
-        // of the file layout, not a real folder level. Skip it in tree view.
-        $implicitRoot = count($roots) === 1 ? $roots[0] : '';
-        if ($parent === $implicitRoot) {
-            $parent = '';
-        }
-        if ($parent !== '' && !isset($byId[$parent])) {
-            $parent = '';
-        }
+        return [
+            'byId' => $byId,
+            'children' => $children,
+            'roots' => $roots,
+            'orphans' => $orphans,
+        ];
+    }
 
+    /**
+     * Breadcrumb trail from the selected parent up to the topmost
+     * ancestor (the implicit root is skipped), guarded against
+     * parent cycles and capped at 20 entries.
+     *
+     * @param array<string, array<string, mixed>> $byId
+     * @return array<int, array{id: string, title: mixed}>
+     */
+    private function pageTrail(array $byId, string $parent, string $implicitRoot): array
+    {
         $trail = [];
         $seen = [];
         $cursor = $parent;
@@ -2121,9 +2204,33 @@ final class AdminPlugin extends AbstractPlugin
                 array_unshift($trail, ['id' => $cursor, 'title' => $byId[$cursor]['title']]);
             }
             $seen[$cursor] = true;
-            $cursor = $byId[$cursor]['parentId'];
+            $cursor = (string)$byId[$cursor]['parentId'];
         }
+        return $trail;
+    }
 
+    /**
+     * Rows shown in the page list plus the effective view: a search
+     * always shows the flat result (and reports view "flat"), flat
+     * view keeps every page, tree view drills into the selected
+     * parent (with the implicit root kept as a row at the top level).
+     *
+     * @param array<int, array<string, mixed>> $pages
+     * @param array<string, array<string, mixed>> $byId
+     * @param array<string, array<int, string>> $children
+     * @param array<int, string> $roots
+     * @return array{0: array<int, array<string, mixed>>, 1: string}
+     */
+    private function visiblePages(
+        array $pages,
+        array $byId,
+        array $children,
+        array $roots,
+        string $view,
+        string $parent,
+        string $implicitRoot,
+        string $search,
+    ): array {
         // Tree view is a folder drilldown: only direct children of the selected
         // parent are shown. Flat view keeps the full finder order.
         $visibleIds = $parent === ''
@@ -2150,6 +2257,40 @@ final class AdminPlugin extends AbstractPlugin
         if ($search !== '') {
             $view = 'flat';
         }
+        return [$visible, $view];
+    }
+
+    /** @return array<string, mixed> */
+    private function pageIndexContext(ServerRequestInterface $request): array
+    {
+        $query = $this->query($request);
+        $view = ($query['view'] ?? '') === 'flat' ? 'flat' : 'tree';
+        $originView = $view;
+        $parent = (string)($query['parent'] ?? '');
+        $search = trim((string)($query['q'] ?? ''));
+        $pages = $this->pages->all();
+        $previewToken = $this->previewToken();
+        foreach ($pages as &$page) {
+            $page['previewUrl'] = ($page['publicationState'] ?? 'published') !== 'published'
+                ? $this->previewUrl((string)($page['route'] ?? ''), $previewToken)
+                : '';
+        }
+        unset($page);
+
+        ['byId' => $byId, 'children' => $children, 'roots' => $roots, 'orphans' => $orphans] = $this->pageTree($pages);
+        // A single root page (usually the homepage) is an implementation detail
+        // of the file layout, not a real folder level. Skip it in tree view.
+        $implicitRoot = count($roots) === 1 ? $roots[0] : '';
+        if ($parent === $implicitRoot) {
+            $parent = '';
+        }
+        if ($parent !== '' && !isset($byId[$parent])) {
+            $parent = '';
+        }
+
+        $trail = $this->pageTrail($byId, $parent, $implicitRoot);
+
+        [$visible, $view] = $this->visiblePages($pages, $byId, $children, $roots, $view, $parent, $implicitRoot, $search);
 
         $listUrl = $this->url('pages/index');
         $flatUrl = $listUrl . '?view=flat';
@@ -2179,6 +2320,29 @@ final class AdminPlugin extends AbstractPlugin
         ];
     }
 
+    /**
+     * Required-field errors for the page form: a non-empty title is
+     * always required (under both error keys the template reads),
+     * a file name only when creating a page.
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    private function pageFormErrors(array $values, bool $isNew): array
+    {
+        $errors = [];
+        $required = $this->translate('requiredFields');
+        $title = $values['data']['title'] ?? '';
+        if (!is_string($title) || trim($title) === '') {
+            $errors['title'] = $required;
+            $errors['data[title]'] = $required;
+        }
+        if ($isNew && $values['filename'] === '') {
+            $errors['filename'] = $required;
+        }
+        return $errors;
+    }
+
     private function pageForm(ServerRequestInterface $request, string $id): ResponseInterface
     {
         $isNew = $id === '';
@@ -2192,7 +2356,7 @@ final class AdminPlugin extends AbstractPlugin
             }
             return $this->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -2212,16 +2376,7 @@ final class AdminPlugin extends AbstractPlugin
             }
             return $this->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
         }
-        $title = $values['data']['title'] ?? '';
-        $errors = [];
-        $required = $this->translate('requiredFields');
-        if (!is_string($title) || trim($title) === '') {
-            $errors['title'] = $required;
-            $errors['data[title]'] = $required;
-        }
-        if ($isNew && $values['filename'] === '') {
-            $errors['filename'] = $required;
-        }
+        $errors = $this->pageFormErrors($values, $isNew);
         if ($errors !== []) {
             return $this->render('pages/form.twig', $this->pageContext(
                 $values,
@@ -2233,9 +2388,10 @@ final class AdminPlugin extends AbstractPlugin
         try {
             $data = $this->pageData($values);
             if ($isNew) {
-                $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
+                $savedId = $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
             } else {
                 $this->pages->update($id, $data, $this->pageSegments($values), $this->session->user());
+                $savedId = $id;
             }
         } catch (Throwable $e) {
             return $this->render('pages/form.twig', $this->pageContext(
@@ -2246,7 +2402,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate($isNew ? 'pageCreated' : 'pageUpdated'));
-        return $this->redirect('pages/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('pages/index')
+            : $this->redirect('pages/edit', ['id' => $savedId]);
     }
 
     /**
@@ -2281,7 +2439,132 @@ final class AdminPlugin extends AbstractPlugin
             'backups' => $id !== '' ? $this->pages->backups($id) : [],
             'backupRestoreUrl' => $this->url('pages/restore_backup'),
             'backupHidden' => ['id' => $id],
+            'milkdown' => $this->milkdownBundleAvailable() && $this->isMarkdownPage($values, $id),
+            'milkdownFlavor' => $this->milkdownFlavor(),
+            'milkdownMediaPathBase' => $this->milkdownCanonicalBase('/media/'),
+            'milkdownRoutePathBase' => $this->milkdownCanonicalBase('/', true),
+            'editorImageFiles' => $this->media->imageFileEntries(),
+            'editorMediaFiles' => $this->media->allFileEntries(),
+            'uploadMaxSize' => $this->uploadMaxSize(),
+            'editorPages' => $this->editorPageOptions(),
         ];
+    }
+
+    /**
+     * The Milkdown bundle is built on demand (see assets-src/milkdown) and
+     * is not part of the distributed files. Without it, the page forms fall
+     * back to plain textareas.
+     */
+    private function milkdownBundleAvailable(): bool
+    {
+        $dir = __DIR__ . '/assets/vendor/milkdown';
+
+        return is_file($dir . '/milkdown.min.js') && is_file($dir . '/milkdown.min.css');
+    }
+
+    /**
+     * Only Markdown pages may round-trip through the Milkdown editor. Other
+     * formats (txt, textile, rst, html, xml, ...) would be rewritten as
+     * Markdown on save and lose their native syntax.
+     *
+     * @param array<string, mixed> $values
+     */
+    private function isMarkdownPage(array $values, string $id): bool
+    {
+        $filename = $id !== '' ? $id : (is_string($values['filename'] ?? null) ? $values['filename'] : '');
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+        // New pages without a file name yet default to Markdown.
+        return $extension === '' || $extension === 'md' || $extension === 'markdown';
+    }
+
+    /**
+     * Resolves which Milkdown preset the editor must use so its dialect
+     * matches the website renderer: GFM when the Markdown plugin renders
+     * the GFM constructs (flavor or equivalent extensions), CommonMark
+     * otherwise. Unknown flavors fall back to CommonMark, mirroring
+     * MarkdownPlugin.
+     */
+    private function milkdownFlavor(): string
+    {
+        $flavor = $this->config->getAsString('plugins.markdown.flavor', 'commonmark');
+        if ($flavor === 'gfm') {
+            return 'gfm';
+        }
+
+        $extensions = $this->config->getAsArray('plugins.markdown.extensions');
+        $hasBundleExtension = in_array(
+            \League\CommonMark\Extension\GithubFlavoredMarkdownExtension::class,
+            $extensions,
+            true,
+        );
+        $hasIndividualExtensions = array_diff([
+            \League\CommonMark\Extension\Table\TableExtension::class,
+            \League\CommonMark\Extension\Strikethrough\StrikethroughExtension::class,
+            \League\CommonMark\Extension\TaskList\TaskListExtension::class,
+            \League\CommonMark\Extension\Autolink\AutolinkExtension::class,
+        ], $extensions) === [];
+
+        return ($hasBundleExtension || $hasIndividualExtensions) ? 'gfm' : 'commonmark';
+    }
+
+    /**
+     * Canonical (script-name-free) base for path insertions by the editor
+     * picker: the media route (or page route) below the web root, e.g.
+     * "/media/" or, in a subdirectory installation, "/blog/media/".
+     */
+    private function milkdownCanonicalBase(string $fallback, bool $route = false): string
+    {
+        $sample = '__milkdown_preview__';
+        if ($route) {
+            $url = $this->urlManager->createWebUrl($sample);
+        } else {
+            $mediaRoute = trim(str_route_from_url(
+                $this->config->getAsString('urls.media'),
+                $this->config->getAsString('urls.web'),
+            ), '/');
+            if ($mediaRoute === '') {
+                return $fallback;
+            }
+            $url = $this->urlManager->createWebUrl($mediaRoute . '/' . $sample);
+        }
+        $base = str_ends_with($url, $sample) ? substr($url, 0, -strlen($sample)) : '';
+
+        return $base === '' ? $fallback : $base;
+    }
+
+    /**
+     * Pages offered by the editor link picker (route + title).
+     *
+     * @return array<int, array{route: string, title: string}>
+     */
+    private function editorPageOptions(): array
+    {
+        $pages = [];
+        foreach ($this->pages->all() as $page) {
+            $route = trim((string)($page['route'] ?? ''), '/');
+            if ($route === '') {
+                continue;
+            }
+            $pages[] = [
+                'route' => $route,
+                'title' => trim((string)($page['title'] ?? '')) ?: $route,
+                'id' => (string)($page['id'] ?? ''),
+                'hasChildren' => (bool)($page['hasChildren'] ?? false),
+            ];
+        }
+        usort($pages, static fn(array $a, array $b): int => strcmp($a['route'], $b['route']));
+
+        return $pages;
+    }
+
+    private function jsonResponse(array $data, int $status = 200): ResponseInterface
+    {
+        $body = json_encode($data, JSON_UNESCAPED_SLASHES) ?: '{}';
+        $response = $this->responseFactory->createResponse($status);
+        $response->getBody()->write($body);
+
+        return $response->withHeader('Content-Type', 'application/json');
     }
 
     private function previewToken(): string
@@ -2353,7 +2636,7 @@ final class AdminPlugin extends AbstractPlugin
                 'parentOptions' => $this->pages->parentOptions($id),
             ]);
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -2376,7 +2659,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function pageDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $id = (string)($this->body($request)['id'] ?? '');
@@ -2397,7 +2680,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function pageRestoreBackup(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -2690,7 +2973,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function dataRemoveOrphan(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $name = (string)($this->body($request)['name'] ?? '');
@@ -2712,7 +2995,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function dataCreateEmpty(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $name = (string)($this->body($request)['name'] ?? '');
@@ -2747,7 +3030,7 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('data/new.twig', $this->schemaFormContext($name, $schema, $types, [], true));
         }
 
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -2771,7 +3054,9 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('data/new.twig', $this->schemaFormContext($name, $rows, $types, $errors, true), 400);
         }
         $this->session->flash('success', $this->translate('orphanSchemaSaved', ['name' => $name]));
-        return $this->redirect('data/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/index')
+            : $this->redirect('data/edit_orphan', ['name' => $name]);
     }
 
     /**
@@ -2840,7 +3125,7 @@ final class AdminPlugin extends AbstractPlugin
         if ($request->getMethod() === 'GET') {
             return $this->render('data/new.twig', $this->schemaFormContext('', [], $types, [], false));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -2869,7 +3154,9 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('data/new.twig', $this->schemaFormContext($baseName, [], $types, $errors, false, $rows), 400);
         }
         $this->session->flash('success', $this->translate('dataCreated'));
-        return $this->redirect('data/edit', ['name' => $name]);
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/index')
+            : $this->redirect('data/edit', ['name' => $name]);
     }
 
     private function dataForm(ServerRequestInterface $request, string $name): ResponseInterface
@@ -2903,7 +3190,7 @@ final class AdminPlugin extends AbstractPlugin
             }
             return $this->render('data/form.twig', $this->dataContext($name, $records, '', $fields, $configured));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -2928,7 +3215,9 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('data/form.twig', $this->dataContext($name, $records, $yaml, $fields, $configured, $this->fieldErrors($e)), 400);
         }
         $this->session->flash('success', $this->translate('dataSaved'));
-        return $this->redirect('data/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/index')
+            : $this->redirect('data/edit', ['name' => $name]);
     }
 
     private function dataRecordNew(ServerRequestInterface $request): ResponseInterface
@@ -2948,7 +3237,7 @@ final class AdminPlugin extends AbstractPlugin
                 $this->url('data/record_new'),
             ));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         return $this->saveDataRecord($request, null);
@@ -2980,7 +3269,7 @@ final class AdminPlugin extends AbstractPlugin
                 $this->url('data/record_edit'),
             ));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         return $this->saveDataRecord($request, $this->recordIndex($request));
@@ -2988,7 +3277,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function dataRecordDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -3053,8 +3342,11 @@ final class AdminPlugin extends AbstractPlugin
                 $this->fieldErrors($e),
             ), 400);
         }
+        $recordIndex = $index ?? count($records) - 1;
         $this->session->flash('success', $this->translate('dataSaved'));
-        return $this->redirect('data/edit', ['name' => $name, 'mode' => 'records']);
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/edit', ['name' => $name, 'mode' => 'records'])
+            : $this->redirect('data/record_edit', ['name' => $name, 'index' => $recordIndex]);
     }
 
     private function recordIndex(ServerRequestInterface $request): ?int
@@ -3255,7 +3547,7 @@ final class AdminPlugin extends AbstractPlugin
             ]);
         }
 
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -3285,7 +3577,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function dataDelete(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         try {
@@ -3299,7 +3591,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function dataRestoreBackup(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -3360,7 +3652,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function trashRestore(ServerRequestInterface $request): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $trashId = (string)($this->body($request)['id'] ?? '');
@@ -3383,7 +3675,7 @@ final class AdminPlugin extends AbstractPlugin
 
     private function trashPurge(ServerRequestInterface $request, bool $all): ResponseInterface
     {
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         try {
@@ -3401,6 +3693,139 @@ final class AdminPlugin extends AbstractPlugin
         return $this->redirect('trash/index');
     }
 
+    /** @return array{isDir: bool, path: string}|null */
+    private function mediaEntry(string $dir, string $name): ?array
+    {
+        $listing = $this->media->all($dir);
+        $isDir = in_array($name, $listing['dirs'], true);
+        $exists = $isDir;
+        foreach ($listing['files'] as $listedFile) {
+            $exists = $exists || $listedFile['name'] === $name;
+        }
+        if ($name === '' || !$exists) {
+            return null;
+        }
+        return [
+            'isDir' => $isDir,
+            'path' => $dir === '' ? $name : $dir . '/' . $name,
+        ];
+    }
+
+    private function mediaUpload(ServerRequestInterface $request, string $dir, bool $postTooLarge): ResponseInterface
+    {
+        $wantsJson = str_contains($request->getHeaderLine('Accept'), 'application/json');
+        if ($postTooLarge) {
+            if ($wantsJson) {
+                return $this->jsonResponse(['files' => [], 'errors' => [$this->translate('fileTooLarge')]], 413);
+            }
+            $this->session->flash('danger', $this->translate('fileTooLarge'));
+            return $this->mediaIndexRedirect($dir);
+        }
+        try {
+            $uploadResult = $this->upload($dir, $request);
+        } catch (\InvalidArgumentException $e) {
+            if ($wantsJson) {
+                return $this->jsonResponse(['files' => [], 'errors' => [$this->translateException($e)]], 422);
+            }
+            throw $e;
+        }
+        if ($wantsJson) {
+            $fileIcon = $this->fileIcon(...);
+            $files = array_map(
+                fn(string $path): array => [
+                    'name' => basename($path),
+                    'path' => $path,
+                    'icon' => $fileIcon($path),
+                ],
+                $uploadResult['files'] ?? [],
+            );
+            return $this->jsonResponse(
+                ['files' => $files, 'errors' => $uploadResult['errors']],
+                $uploadResult['errors'] === [] ? 200 : 422,
+            );
+        }
+        if ($uploadResult['uploaded'] > 0) {
+            $this->session->flash('success', $this->translate('uploadSuccess'));
+        }
+        if ($uploadResult['errors'] !== []) {
+            $this->session->flash(
+                'danger',
+                $this->translate('uploadErrors') . ' ' . implode(', ', $uploadResult['errors']) . '.',
+            );
+        }
+        return $this->mediaIndexRedirect($dir);
+    }
+
+    private function mediaIndex(ServerRequestInterface $request, string $dir): ResponseInterface
+    {
+        $listing = $this->media->all($dir);
+        $query = trim((string)($this->query($request)['q'] ?? ''));
+        if ($query !== '') {
+            $listing['dirs'] = array_values(array_filter(
+                $listing['dirs'],
+                static fn(string $name): bool => mb_stripos($name, $query) !== false,
+            ));
+            $listing['files'] = array_values(array_filter(
+                $listing['files'],
+                static fn(array $file): bool => mb_stripos((string)$file['name'], $query) !== false,
+            ));
+        }
+        $uploadMaxSize = $this->uploadMaxSize();
+        $uploadPostMaxSize = $this->uploadPostMaxSize();
+        return $this->render('media/index.twig', [
+            'dir' => $dir,
+            'query' => $query,
+            'clipboard' => $this->session->mediaClipboard(),
+            'uploadMaxSize' => $uploadMaxSize,
+            'uploadPostMaxSize' => $uploadPostMaxSize,
+        ] + $listing);
+    }
+
+    private function mediaRename(ServerRequestInterface $request, string $dir): ResponseInterface
+    {
+        if ($request->getMethod() === 'GET') {
+            $name = (string)($this->query($request)['name'] ?? '');
+            $entry = $this->mediaEntry($dir, $name);
+            if ($entry === null) {
+                return $this->error($this->translate('notFound'), 404);
+            }
+            $actionUrl = $this->url('media/rename');
+            return $this->render('media/rename.twig', [
+                'dir' => $dir,
+                'name' => $name,
+                'isDir' => $entry['isDir'],
+                'action' => $actionUrl,
+            ]);
+        }
+        $this->media->rename(
+            $dir,
+            (string)($this->body($request)['name'] ?? ''),
+            (string)($this->body($request)['newName'] ?? ''),
+        );
+        $this->session->flash('success', $this->translate('mediaRenamed'));
+        return $this->mediaIndexRedirect($dir);
+    }
+
+    private function mediaReferences(ServerRequestInterface $request, string $dir): ResponseInterface
+    {
+        if ($request->getMethod() !== 'GET') {
+            return $this->error($this->translate('notFound'), 404);
+        }
+        $name = (string)($this->query($request)['name'] ?? '');
+        $entry = $this->mediaEntry($dir, $name);
+        if ($entry === null) {
+            return $this->error($this->translate('notFound'), 404);
+        }
+
+        return $this->render('media/references.twig', [
+            'dir' => $dir,
+            'name' => $name,
+            'isDir' => $entry['isDir'],
+            'path' => $entry['path'],
+            'references' => $this->media->references($entry['path']),
+        ]);
+    }
+
     private function mediaAction(ServerRequestInterface $request, string $action): ResponseInterface
     {
         // An oversized POST body is discarded by PHP including the CSRF token;
@@ -3412,7 +3837,7 @@ final class AdminPlugin extends AbstractPlugin
             && !($action === 'references' && $request->getMethod() === 'GET')
             && !$postTooLarge
         ) {
-            if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+            if (!$this->isPostWithValidCsrf($request)) {
                 return $this->error($this->translate('invalidCsrf'), 403);
             }
         }
@@ -3420,97 +3845,21 @@ final class AdminPlugin extends AbstractPlugin
         try {
             switch ($action) {
                 case 'index':
-                    $listing = $this->media->all($dir);
-                    $query = trim((string)($this->query($request)['q'] ?? ''));
-                    if ($query !== '') {
-                        $listing['dirs'] = array_values(array_filter(
-                            $listing['dirs'],
-                            static fn(string $name): bool => mb_stripos($name, $query) !== false,
-                        ));
-                        $listing['files'] = array_values(array_filter(
-                            $listing['files'],
-                            static fn(array $file): bool => mb_stripos((string)$file['name'], $query) !== false,
-                        ));
-                    }
-                    return $this->render('media/index.twig', [
-                        'dir' => $dir,
-                        'query' => $query,
-                        'clipboard' => $this->session->mediaClipboard(),
-                    ] + $listing);
+                    return $this->mediaIndex($request, $dir);
                 case 'folder':
                     $this->media->createFolder($dir, (string)($this->body($request)['name'] ?? ''));
                     $this->session->flash('success', $this->translate('folderCreated'));
-                    return $this->redirect('media/index', ['dir' => $dir]);
+                    return $this->mediaIndexRedirect($dir);
                 case 'upload':
-                    if ($postTooLarge) {
-                        $this->session->flash('danger', $this->translate('fileTooLarge'));
-                        return $this->redirect('media/index', ['dir' => $dir]);
-                    }
-                    $uploadResult = $this->upload($dir, $request);
-                    if ($uploadResult['uploaded'] > 0) {
-                        $this->session->flash('success', $this->translate('uploadSuccess'));
-                    }
-                    if ($uploadResult['errors'] !== []) {
-                        $this->session->flash(
-                            'danger',
-                            $this->translate('uploadErrors') . ' ' . implode(', ', $uploadResult['errors']) . '.',
-                        );
-                    }
-                    return $this->redirect('media/index', ['dir' => $dir]);
+                    return $this->mediaUpload($request, $dir, $postTooLarge);
                 case 'delete':
                     $this->media->delete($dir, (string)($this->body($request)['name'] ?? ''), $this->session->user());
                     $this->session->flash('success', $this->translate('mediaTrashed'));
-                    return $this->redirect('media/index', ['dir' => $dir]);
+                    return $this->mediaIndexRedirect($dir);
                 case 'references':
-                    if ($request->getMethod() !== 'GET') {
-                        return $this->error($this->translate('notFound'), 404);
-                    }
-                    $name = (string)($this->query($request)['name'] ?? '');
-                    $listing = $this->media->all($dir);
-                    $isDir = in_array($name, $listing['dirs'], true);
-                    $exists = $isDir;
-                    foreach ($listing['files'] as $listedFile) {
-                        $exists = $exists || $listedFile['name'] === $name;
-                    }
-                    if ($name === '' || !$exists) {
-                        return $this->error($this->translate('notFound'), 404);
-                    }
-                    $path = $dir === '' ? $name : $dir . '/' . $name;
-
-                    return $this->render('media/references.twig', [
-                        'dir' => $dir,
-                        'name' => $name,
-                        'isDir' => $isDir,
-                        'path' => $path,
-                        'references' => $this->media->references($path),
-                    ]);
+                    return $this->mediaReferences($request, $dir);
                 case 'rename':
-                    if ($request->getMethod() === 'GET') {
-                        $name = (string)($this->query($request)['name'] ?? '');
-                        $listing = $this->media->all($dir);
-                        $isDir = in_array($name, $listing['dirs'], true);
-                        $exists = $isDir;
-                        foreach ($listing['files'] as $listedFile) {
-                            $exists = $exists || $listedFile['name'] === $name;
-                        }
-                        if ($name === '' || !$exists) {
-                            return $this->error($this->translate('notFound'), 404);
-                        }
-                        $actionUrl = $this->url('media/rename');
-                        return $this->render('media/rename.twig', [
-                            'dir' => $dir,
-                            'name' => $name,
-                            'isDir' => $isDir,
-                            'action' => $actionUrl,
-                        ]);
-                    }
-                    $this->media->rename(
-                        $dir,
-                        (string)($this->body($request)['name'] ?? ''),
-                        (string)($this->body($request)['newName'] ?? ''),
-                    );
-                    $this->session->flash('success', $this->translate('mediaRenamed'));
-                    return $this->redirect('media/index', ['dir' => $dir]);
+                    return $this->mediaRename($request, $dir);
                 case 'clipboard':
                     $mode = (string)($this->body($request)['mode'] ?? '');
                     if ($mode === 'cut' || $mode === 'copy') {
@@ -3520,7 +3869,7 @@ final class AdminPlugin extends AbstractPlugin
                     } else {
                         $this->session->clearMediaClipboard();
                     }
-                    return $this->redirect('media/index', ['dir' => $dir]);
+                    return $this->mediaIndexRedirect($dir);
                 case 'paste':
                     $clipboard = $this->session->mediaClipboard();
                     if ($clipboard === null) {
@@ -3536,7 +3885,7 @@ final class AdminPlugin extends AbstractPlugin
                         $this->media->copy($clipboard['dir'], $clipboard['name'], $dir, $targetName);
                         $this->session->flash('success', $this->translate('mediaCopied'));
                     }
-                    return $this->redirect('media/index', ['dir' => $dir]);
+                    return $this->mediaIndexRedirect($dir);
                 default:
                     return $this->error($this->translate('notFound'), 404);
             }
@@ -3552,6 +3901,34 @@ final class AdminPlugin extends AbstractPlugin
             return false;
         }
         return (int)$length > $this->parseIniSize((string)ini_get('post_max_size'));
+    }
+
+    /**
+     * Effective per-file upload limit in bytes: the smallest of the app
+     * limit (when enabled) and the PHP ini limits, as enforced by
+     * MediaService::upload() plus the SAPI layer above it.
+     */
+    private function uploadMaxSize(): int
+    {
+        $limits = [
+            $this->parseIniSize((string)ini_get('upload_max_filesize')),
+            $this->parseIniSize((string)ini_get('post_max_size')),
+        ];
+        $appLimit = $this->config->getAsInt('plugins.admin.mediaMaxSize');
+        if ($appLimit > 0) {
+            $limits[] = $appLimit;
+        }
+        return min($limits);
+    }
+
+    /**
+     * Total request limit (post_max_size) in bytes for multi-file
+     * uploads, or 0 when unlimited.
+     */
+    private function uploadPostMaxSize(): int
+    {
+        $size = $this->parseIniSize((string)ini_get('post_max_size'));
+        return $size === PHP_INT_MAX ? 0 : $size;
     }
 
     private function parseIniSize(string $value): int
@@ -3584,14 +3961,15 @@ final class AdminPlugin extends AbstractPlugin
             throw new \InvalidArgumentException('No file uploaded.');
         }
         $overwrite = ($this->body($request)['overwrite'] ?? '') === '1';
-        $result = ['uploaded' => 0, 'errors' => []];
+        $result = ['uploaded' => 0, 'errors' => [], 'files' => []];
         foreach ($uploaded as $file) {
             if (!$file instanceof UploadedFileInterface) {
                 continue;
             }
             try {
-                $this->media->upload($dir, $file, $overwrite, $this->session->user());
+                $name = $this->media->upload($dir, $file, $overwrite, $this->session->user());
                 $result['uploaded']++;
+                $result['files'][] = $dir === '' ? $name : $dir . '/' . $name;
             } catch (Throwable $exception) {
                 $clientName = (string)$file->getClientFilename();
                 $result['errors'][] = ($clientName === '' ? 'file' : $clientName)
@@ -3609,7 +3987,7 @@ final class AdminPlugin extends AbstractPlugin
                 'allValue' => ToolsService::REFORMAT_ALL,
             ], $this->systemContext()));
         }
-        if ($request->getMethod() !== 'POST' || !$this->isCsrfValid($request)) {
+        if (!$this->isPostWithValidCsrf($request)) {
             return $this->error($this->translate('invalidCsrf'), 403);
         }
         $body = $this->body($request);
@@ -3685,7 +4063,12 @@ final class AdminPlugin extends AbstractPlugin
         return $response->withHeader('Content-Type', 'text/html; charset=utf-8');
     }
 
-    /** @param array<string, string> $params */
+    private function saveCloseRequested(ServerRequestInterface $request): bool
+    {
+        return ($this->body($request)['save_close'] ?? '') === '1';
+    }
+
+    /** @param array<string, string|int> $params */
     private function redirect(string $route, array $params = []): ResponseInterface
     {
         $url = $this->url($route);
@@ -3740,6 +4123,11 @@ final class AdminPlugin extends AbstractPlugin
     private function isCsrfValid(ServerRequestInterface $request): bool
     {
         return $this->session->isCsrfValid($this->body($request)['_csrf'] ?? null);
+    }
+
+    private function isPostWithValidCsrf(ServerRequestInterface $request): bool
+    {
+        return $request->getMethod() === 'POST' && $this->isCsrfValid($request);
     }
 
     public function onLayoutRendered(LayoutRenderedEvent $event): void
