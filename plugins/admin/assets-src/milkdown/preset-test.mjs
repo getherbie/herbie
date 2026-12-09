@@ -197,6 +197,35 @@ check(
   );
   blockEditor.destroy();
   blockContainer.remove();
+
+  // A selection spanning several blocks cannot be replaced inline or
+  // by a block node; inserting must collapse it instead of throwing.
+  const crossContainer = document.createElement('div');
+  document.body.appendChild(crossContainer);
+  const crossEditor = await window.HerbieMilkdown.create(
+    crossContainer,
+    'First paragraph.\n\nSecond paragraph.\n',
+    () => {},
+    'commonmark',
+  );
+  const proseMirror = crossContainer.querySelector('.ProseMirror');
+  proseMirror.focus();
+  window.getSelection().selectAllChildren(proseMirror);
+  document.dispatchEvent(new window.Event('selectionchange'));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  let threw = false;
+  try {
+    crossEditor.insertImage('/media/cross.jpg', 'Cross');
+  } catch {
+    threw = true;
+  }
+  check('insertImage with cross-block selection does not throw', !threw);
+  check(
+    'insertImage with cross-block selection inserts the image',
+    crossEditor.getMarkdown().includes('![Cross](/media/cross.jpg)'),
+  );
+  crossEditor.destroy();
+  crossContainer.remove();
 }
 
 // Twig expressions must round-trip verbatim as opaque atoms in both

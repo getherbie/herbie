@@ -1259,13 +1259,14 @@ export async function createEditor(root, initial, flavor, onChange) {
         const { state } = view;
         const parent = state.selection.$from.parent;
         const blockNode = state.schema.nodes['image-block'];
-        const insertInline = () => {
-          const node = state.schema.nodes.image.create({
+        const createInline = () =>
+          state.schema.nodes.image.create({
             src,
             alt: alt ?? '',
             title: caption ?? '',
           });
-          view.dispatch(view.state.tr.replaceSelectionWith(node));
+        const insertInline = () => {
+          view.dispatch(view.state.tr.replaceSelectionWith(createInline()));
         };
         const createBlock = () =>
           blockNode.create({
@@ -1291,35 +1292,52 @@ export async function createEditor(root, initial, flavor, onChange) {
           }
           if (pos !== null) ev.suppressAt(pos);
         };
-        if (!blockNode) {
-          insertInline();
-        } else if (
-          state.selection.empty &&
-          parent.type.name === 'paragraph' &&
-          parent.content.size === 0
-        ) {
-          // On an empty line, insert a block image on its own line.
-          const tr = state.tr.replaceWith(
-            state.selection.$from.before(),
-            state.selection.$from.after(),
-            createBlock(),
-          );
-          view.dispatch(tr);
-        } else if (parent.inlineContent) {
-          // Cursor in a text-bearing block (paragraph, heading, list
-          // item, ...): insert inline so the image stays in the text
-          // flow. Fall back to a block image if the inline insertion
-          // does not fit (e.g. a selection spanning several blocks).
-          try {
+        try {
+          if (!blockNode) {
             insertInline();
-          } catch {
-            view.dispatch(view.state.tr.replaceSelectionWith(createBlock()));
+          } else if (
+            state.selection.empty &&
+            parent.type.name === 'paragraph' &&
+            parent.content.size === 0
+          ) {
+            // On an empty line, insert a block image on its own line.
+            const tr = state.tr.replaceWith(
+              state.selection.$from.before(),
+              state.selection.$from.after(),
+              createBlock(),
+            );
+            view.dispatch(tr);
+          } else if (parent.inlineContent) {
+            // Cursor in a text-bearing block (paragraph, heading, list
+            // item, ...): insert inline so the image stays in the text
+            // flow. Fall back to a block image if the inline insertion
+            // does not fit (e.g. a selection spanning several blocks).
+            try {
+              insertInline();
+            } catch {
+              view.dispatch(view.state.tr.replaceSelectionWith(createBlock()));
+            }
+          } else {
+            try {
+              view.dispatch(view.state.tr.replaceSelectionWith(createBlock()));
+            } catch {
+              insertInline();
+            }
           }
-        } else {
+        } catch {
+          // Cross-block selection (or any other range the primary
+          // strategies cannot replace): collapse to the selection
+          // start and insert the inline image there. Never throw into
+          // the picker flow.
           try {
-            view.dispatch(view.state.tr.replaceSelectionWith(createBlock()));
+            const pos = state.selection.from;
+            view.dispatch(
+              state.tr
+                .delete(state.selection.from, state.selection.to)
+                .insert(pos, createInline()),
+            );
           } catch {
-            insertInline();
+            // Give up silently rather than break the picker.
           }
         }
         // The picker already confirmed the insertion; do not reopen the
