@@ -91,6 +91,29 @@ final class AdminMediaServiceTest extends Unit
     }
 
     /**
+     * @covers ::allFileEntries
+     */
+    public function testAllFileEntriesIncludeSizes(): void
+    {
+        $entries = $this->service->allFileEntries();
+
+        $this->assertSame(['note.txt', 'pics/pic.png'], array_column($entries, 'path'));
+        $this->assertSame(4, $entries[0]['size']);
+        $this->assertSame((int)filesize($this->dir . '/pics/pic.png'), $entries[1]['size']);
+    }
+
+    /**
+     * @covers ::imageFileEntries
+     */
+    public function testImageFileEntriesIncludeSizes(): void
+    {
+        $entries = $this->service->imageFileEntries();
+
+        $this->assertSame(['pics/pic.png'], array_column($entries, 'path'));
+        $this->assertSame((int)filesize($this->dir . '/pics/pic.png'), $entries[0]['size']);
+    }
+
+    /**
      * @covers ::imageFiles
      */
     public function testImageFilesSkipsSymlinkedFolders(): void

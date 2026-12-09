@@ -2285,8 +2285,8 @@ final class AdminPlugin extends AbstractPlugin
             'milkdownFlavor' => $this->milkdownFlavor(),
             'milkdownMediaPathBase' => $this->milkdownCanonicalBase('/media/'),
             'milkdownRoutePathBase' => $this->milkdownCanonicalBase('/', true),
-            'editorImageFiles' => $this->imageFiles(),
-            'editorMediaFiles' => $this->media->allFiles(),
+            'editorImageFiles' => $this->media->imageFileEntries(),
+            'editorMediaFiles' => $this->media->allFileEntries(),
             'editorPages' => $this->editorPageOptions(),
         ];
     }

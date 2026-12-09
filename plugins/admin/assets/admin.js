@@ -818,8 +818,9 @@
             }
 
             // Dimensions/format/size line under the preview name:
-            // dimensions come from the loaded preview image, size only
-            // from a locally chosen upload file.
+            // dimensions come from the loaded preview image, the size
+            // from the library entry or a locally chosen upload file
+            // (external URLs have no size).
             function updateImageInfo() {
                 const infoEl = imageModal?.querySelector('[data-editor-image-selected-info]');
                 if (!infoEl) return;
@@ -847,6 +848,9 @@
                 if (selectedImage.type === 'file') {
                     const size = formatImageFileSize(selectedImage.file.size);
                     if (size) parts.push(size);
+                } else if (selectedImage.type === 'library' && selectedImage.size) {
+                    const size = formatImageFileSize(selectedImage.size);
+                    if (size) parts.push(size);
                 }
                 infoEl.textContent = parts.join(' · ');
             }
@@ -870,7 +874,8 @@
             }
 
             function selectLibraryImage(path, option) {
-                selectedImage = path ? { type: 'library', path } : null;
+                const size = Number(option?.dataset?.size) || null;
+                selectedImage = path ? { type: 'library', path, size } : null;
                 imageModal?.querySelectorAll('[data-editor-media-option]').forEach(function (other) {
                     const active = other === option;
                     other.classList.toggle('is-selected', active);
@@ -1058,15 +1063,18 @@
                 insertImage(path, alt, caption);
             }
 
-            function insertLink(url, fallbackText) {
-                const selected = sourceMode
+            function insertLink(url, fallbackText, title, explicitText) {
+                const explicit = (explicitText || '').trim();
+                const selected = explicit || (sourceMode
                     ? textarea.value.slice(textarea.selectionStart, textarea.selectionEnd)
-                    : capturedSelection;
+                    : capturedSelection);
                 const text = (selected || '').trim() || fallbackText;
+                const linkTitle = (title || '').trim();
                 if (sourceMode || !instance || typeof instance.insertLink !== 'function') {
-                    insertSourceText('[' + text + '](' + url + ')');
+                    const titlePart = linkTitle ? ' "' + linkTitle.replace(/"/g, '\\"') + '"' : '';
+                    insertSourceText('[' + text + '](' + url + titlePart + ')');
                 } else {
-                    instance.insertLink(url, text);
+                    instance.insertLink(url, text, linkTitle || null);
                 }
             }
 
@@ -1080,21 +1088,402 @@
                 });
             });
 
+            // Link picker (pages/files/external URL/upload), two-step
+            // like the image picker: selecting only previews, the footer
+            // confirm inserts. The link text field is prefilled with the
+            // editor selection (if any) or the target's default and can
+            // be reset to that default; the title field is optional.
+            let selectedLink = null; // {type:'page',route,title} | {type:'file',path} | {type:'url',url} | {type:'upload',file}
+            let pendingLinkEdit = null; // {from,to} while picking a replacement target for an existing link
+            let linkTextTouched = false;
+            let linkPreviewObjectUrl = null;
+            const linkTextInput = linkModal?.querySelector('[data-editor-link-text]');
+            const linkTitleInput = linkModal?.querySelector('[data-editor-link-title]');
+            const linkUrlInput = linkModal?.querySelector('[data-editor-link-url]');
+            const linkUploadInput = linkModal?.querySelector('[data-editor-link-upload-input]');
+            const linkPreviewEmptyDefault = linkModal?.querySelector('[data-editor-link-preview-empty]')?.textContent || '';
+            const linkModalTitle = linkModal?.querySelector('.modal-title');
+            const linkModalTitleDefault = linkModalTitle?.textContent || '';
+
+            function linkDefaultText() {
+                if (!selectedLink) return '';
+                if (selectedLink.type === 'page') return selectedLink.title || selectedLink.route;
+                if (selectedLink.type === 'url') return selectedLink.url;
+                if (selectedLink.type === 'upload') return selectedLink.file.name;
+                return selectedLink.path.split('/').pop() || selectedLink.path;
+            }
+
+            function isImageLinkPath(value) {
+                return /\.(jpe?g|png|gif|webp|avif|svg)(\?|#|$)/i.test(value);
+            }
+
+            function refreshLinkConfirm() {
+                const confirmButton = linkModal?.querySelector('[data-editor-link-confirm]');
+                if (confirmButton) confirmButton.disabled = !selectedLink;
+                const resetButton = linkModal?.querySelector('[data-editor-link-text-reset]');
+                if (resetButton) resetButton.disabled = !linkDefaultText();
+            }
+
+            function showLinkPreview(imgSrc, placeholderText, isObjectUrl = false) {
+                if (linkPreviewObjectUrl) {
+                    URL.revokeObjectURL(linkPreviewObjectUrl);
+                    linkPreviewObjectUrl = null;
+                }
+                const img = linkModal?.querySelector('[data-editor-link-preview-img]');
+                const empty = linkModal?.querySelector('[data-editor-link-preview-empty]');
+                if (img) {
+                    if (imgSrc) {
+                        if (isObjectUrl) linkPreviewObjectUrl = imgSrc;
+                        img.src = imgSrc;
+                        img.hidden = false;
+                    } else {
+                        img.hidden = true;
+                        img.removeAttribute('src');
+                    }
+                }
+                if (empty) {
+                    empty.hidden = !!imgSrc;
+                    empty.textContent = placeholderText || linkPreviewEmptyDefault;
+                }
+            }
+
+            function updateLinkInfo() {
+                const nameEl = linkModal?.querySelector('[data-editor-link-selected-name]');
+                const infoEl = linkModal?.querySelector('[data-editor-link-selected-info]');
+                if (!nameEl || !infoEl) return;
+                if (!selectedLink) {
+                    nameEl.textContent = '';
+                    infoEl.textContent = '';
+                    return;
+                }
+                const parts = [];
+                if (selectedLink.type === 'page') {
+                    nameEl.textContent = selectedLink.title || selectedLink.route;
+                    parts.push('/' + selectedLink.route);
+                } else if (selectedLink.type === 'url') {
+                    nameEl.textContent = selectedLink.url;
+                } else {
+                    const source = selectedLink.type === 'upload' ? selectedLink.file.name : selectedLink.path;
+                    nameEl.textContent = source;
+                    const fileName = source.split(/[?#]/)[0].split('/').pop() || '';
+                    const extMatch = fileName.match(/\.([a-z0-9]+)$/i);
+                    if (extMatch) parts.push(extMatch[1].toUpperCase());
+                    if (selectedLink.type === 'upload') {
+                        const size = formatImageFileSize(selectedLink.file.size);
+                        if (size) parts.push(size);
+                    } else if (selectedLink.type === 'file' && selectedLink.size) {
+                        const size = formatImageFileSize(selectedLink.size);
+                        if (size) parts.push(size);
+                    }
+                }
+                infoEl.textContent = parts.join(' · ');
+            }
+
+            function markLinkOption(option) {
+                linkModal?.querySelectorAll('[data-editor-page-option], [data-editor-media-link-option]').forEach(function (other) {
+                    const active = other === option;
+                    other.classList.toggle('is-selected', active);
+                    if (active) other.setAttribute('aria-current', 'true');
+                    else other.removeAttribute('aria-current');
+                });
+            }
+
+            function applyLinkDefaultTextIfUntouched() {
+                if (!linkTextTouched && linkTextInput) {
+                    linkTextInput.value = linkDefaultText();
+                }
+            }
+
+            function afterLinkSelection() {
+                updateLinkInfo();
+                applyLinkDefaultTextIfUntouched();
+                refreshLinkConfirm();
+            }
+
+            function selectLinkPage(route, title, option) {
+                selectedLink = route ? { type: 'page', route, title } : null;
+                markLinkOption(option);
+                showLinkPreview(null, route ? '/' + route : '');
+                afterLinkSelection();
+            }
+
+            function selectLinkFile(path, option) {
+                const size = Number(option?.dataset?.size) || null;
+                selectedLink = path ? { type: 'file', path, size } : null;
+                markLinkOption(option);
+                if (path && isImageLinkPath(path)) {
+                    showLinkPreview(mediaPathBase + encodeSegments(path), '');
+                } else {
+                    const ext = (path.split('.').pop() || '').toUpperCase();
+                    showLinkPreview(null, ext || path);
+                }
+                afterLinkSelection();
+            }
+
+            function selectLinkUrl(url) {
+                selectedLink = url && !/\s/.test(url) ? { type: 'url', url } : null;
+                markLinkOption(null);
+                if (selectedLink && isImageLinkPath(url)) {
+                    showLinkPreview(url, '');
+                } else {
+                    showLinkPreview(null, selectedLink ? url : '');
+                }
+                afterLinkSelection();
+            }
+
+            function selectLinkUploadFile(file) {
+                if (!file) {
+                    selectedLink = null;
+                    markLinkOption(null);
+                    showLinkPreview(null);
+                    afterLinkSelection();
+                    return;
+                }
+                selectedLink = { type: 'upload', file };
+                markLinkOption(null);
+                if (file.type.startsWith('image/') || isImageLinkPath(file.name)) {
+                    showLinkPreview(URL.createObjectURL(file), '', true);
+                } else {
+                    const ext = (file.name.split('.').pop() || file.type.split('/').pop() || '').toUpperCase();
+                    showLinkPreview(null, ext);
+                }
+                afterLinkSelection();
+            }
+
+            function clearLinkSelection() {
+                selectedLink = null;
+                markLinkOption(null);
+                showLinkPreview(null);
+                updateLinkInfo();
+                refreshLinkConfirm();
+            }
+
+            function resetLinkPicker() {
+                pendingLinkEdit = null;
+                if (linkModalTitle) linkModalTitle.textContent = linkModalTitleDefault;
+                clearLinkSelection();
+                linkTextTouched = false;
+                if (linkTextInput) linkTextInput.value = '';
+                if (linkTitleInput) linkTitleInput.value = '';
+                if (linkUrlInput) linkUrlInput.value = '';
+                if (linkUploadInput) linkUploadInput.value = '';
+                const errorsEl = linkModal?.querySelector('[data-editor-link-upload-errors]');
+                if (errorsEl) errorsEl.textContent = '';
+                showLinkPane('pages');
+            }
+
+            function showLinkPane(name) {
+                if (!linkModal) return;
+                linkModal.querySelectorAll('[data-editor-link-tab]').forEach(function (tab) {
+                    const active = tab.dataset.editorLinkTab === name;
+                    tab.classList.toggle('active', active);
+                    tab.setAttribute('aria-selected', String(active));
+                });
+                linkModal.querySelectorAll('[data-editor-link-pane]').forEach(function (pane) {
+                    pane.hidden = pane.dataset.editorLinkPane !== name;
+                });
+                const searchWrap = linkModal.querySelector('[data-editor-link-search-wrap]');
+                if (searchWrap) searchWrap.hidden = name === 'url' || name === 'upload';
+            }
+
+            function refreshLinkEmptyHints() {
+                if (!linkModal) return;
+                const pagesEmpty = linkModal.querySelector('[data-editor-link-pages-empty]');
+                if (pagesEmpty) {
+                    pagesEmpty.hidden = [...linkModal.querySelectorAll('[data-editor-page-option]')].some(function (option) { return !option.hidden; });
+                }
+                const filesEmpty = linkModal.querySelector('[data-editor-link-files-empty]');
+                if (filesEmpty) {
+                    filesEmpty.hidden = [...linkModal.querySelectorAll('[data-editor-media-link-option]')].some(function (option) { return !option.hidden; });
+                }
+            }
+
+            function prependLinkMediaOption(path, size) {
+                const list = linkModal?.querySelector('[data-editor-link-files-list]');
+                if (!list) return;
+                const exists = [...list.querySelectorAll('[data-editor-media-link-option]')]
+                    .some(function (option) { return option.getAttribute('data-path') === path; });
+                if (exists) {
+                    refreshLinkEmptyHints();
+                    return;
+                }
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'admin-link-picker-option';
+                button.dataset.editorMediaLinkOption = '';
+                button.dataset.path = path;
+                if (size) button.dataset.size = size;
+                button.dataset.label = path;
+                button.textContent = path;
+                button.addEventListener('click', function () {
+                    selectLinkFile(path, button);
+                });
+                button.addEventListener('dblclick', function () {
+                    selectLinkFile(path, button);
+                    confirmLinkPicker();
+                });
+                list.prepend(button);
+                refreshLinkEmptyHints();
+            }
+
+            async function uploadLinkFile(file) {
+                const form = linkModal?.querySelector('[data-editor-upload-form]');
+                const errorsEl = linkModal?.querySelector('[data-editor-link-upload-errors]');
+                if (errorsEl) errorsEl.textContent = '';
+                if (!form || !file) return null;
+                const data = new FormData();
+                data.append('files[]', file);
+                const csrf = editor.closest('form')?.querySelector('input[name="_csrf"]')?.value;
+                if (csrf) data.append('_csrf', csrf);
+                try {
+                    const response = await fetch(form.dataset.editorUploadUrl, {
+                        method: 'POST',
+                        headers: { Accept: 'application/json' },
+                        body: data,
+                        credentials: 'same-origin',
+                    });
+                    const json = await response.json().catch(function () { return null; });
+                    const errors = json?.errors || [];
+                    if (errorsEl && errors.length) errorsEl.textContent = errors.join(' ');
+                    const paths = (json?.files || []).map(function (uploaded) { return uploaded.path; });
+                    if (!paths.length) {
+                        if (errorsEl && !errorsEl.textContent) {
+                            errorsEl.textContent = form.getAttribute('data-error-label') || '';
+                        }
+                        return null;
+                    }
+                    prependLinkMediaOption(paths[0], file.size);
+                    return paths[0];
+                } catch {
+                    if (errorsEl) errorsEl.textContent = form.getAttribute('data-error-label') || '';
+                    return null;
+                }
+            }
+
+            async function confirmLinkPicker() {
+                if (!selectedLink || !linkModal) return;
+                const explicitText = linkTextInput?.value || '';
+                const title = linkTitleInput?.value || '';
+                let targetUrl = null;
+                let defaultText = '';
+                if (selectedLink.type === 'upload') {
+                    const path = await uploadLinkFile(selectedLink.file);
+                    if (!path) return;
+                    targetUrl = mediaPathBase + encodeSegments(path);
+                    defaultText = selectedLink.file.name;
+                } else if (selectedLink.type === 'page') {
+                    targetUrl = routePathBase + encodeSegments(selectedLink.route);
+                    defaultText = selectedLink.title || selectedLink.route;
+                } else if (selectedLink.type === 'url') {
+                    targetUrl = selectedLink.url;
+                    defaultText = selectedLink.url;
+                } else {
+                    targetUrl = mediaPathBase + encodeSegments(selectedLink.path);
+                    defaultText = selectedLink.path.split('/').pop() || selectedLink.path;
+                }
+                if (pendingLinkEdit && instance && typeof instance.replaceLink === 'function') {
+                    const edit = pendingLinkEdit;
+                    pendingLinkEdit = null;
+                    const finalText = explicitText.trim() || defaultText;
+                    instance.replaceLink(edit.from, edit.to, targetUrl, finalText, title.trim() || null);
+                } else {
+                    insertLink(targetUrl, defaultText, title, explicitText);
+                }
+                closeModal(linkModal);
+            }
+
             linkModal?.querySelectorAll('[data-editor-page-option]').forEach(function (option) {
                 option.addEventListener('click', function () {
-                    const route = option.getAttribute('data-route') || '';
-                    insertLink(routePathBase + encodeSegments(route), option.getAttribute('data-title') || route);
-                    closeModal(linkModal);
+                    selectLinkPage(option.getAttribute('data-route') || '', option.getAttribute('data-title') || '', option);
+                });
+                option.addEventListener('dblclick', function () {
+                    selectLinkPage(option.getAttribute('data-route') || '', option.getAttribute('data-title') || '', option);
+                    confirmLinkPicker();
                 });
             });
 
             linkModal?.querySelectorAll('[data-editor-media-link-option]').forEach(function (option) {
                 option.addEventListener('click', function () {
-                    const path = option.getAttribute('data-path') || '';
-                    insertLink(mediaPathBase + encodeSegments(path), path.split('/').pop());
-                    closeModal(linkModal);
+                    selectLinkFile(option.getAttribute('data-path') || '', option);
+                });
+                option.addEventListener('dblclick', function () {
+                    selectLinkFile(option.getAttribute('data-path') || '', option);
+                    confirmLinkPicker();
                 });
             });
+
+            linkModal?.querySelectorAll('[data-editor-link-tab]').forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    showLinkPane(tab.dataset.editorLinkTab);
+                });
+            });
+
+            linkUrlInput?.addEventListener('input', function () {
+                selectLinkUrl(linkUrlInput.value.trim());
+            });
+            linkUrlInput?.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    confirmLinkPicker();
+                }
+            });
+
+            linkTextInput?.addEventListener('input', function () {
+                linkTextTouched = true;
+            });
+            linkModal?.querySelector('[data-editor-link-text-reset]')?.addEventListener('click', function () {
+                if (linkTextInput) {
+                    linkTextInput.value = linkDefaultText();
+                    linkTextTouched = false;
+                    linkTextInput.focus();
+                }
+            });
+
+            linkUploadInput?.addEventListener('change', function () {
+                selectLinkUploadFile(linkUploadInput.files?.[0] || null);
+            });
+            const linkDropzone = linkModal?.querySelector('[data-editor-link-upload-dropzone]');
+            linkDropzone?.addEventListener('click', function () {
+                linkUploadInput?.click();
+            });
+            linkDropzone?.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    linkUploadInput?.click();
+                }
+            });
+            ['dragover', 'dragenter'].forEach(function (type) {
+                linkDropzone?.addEventListener(type, function (event) {
+                    event.preventDefault();
+                    linkDropzone.classList.add('is-dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function (type) {
+                linkDropzone?.addEventListener(type, function (event) {
+                    event.preventDefault();
+                    linkDropzone.classList.remove('is-dragover');
+                    if (type !== 'drop') return;
+                    const file = event.dataTransfer?.files?.[0];
+                    if (!file) return;
+                    try {
+                        const transfer = new DataTransfer();
+                        transfer.items.add(file);
+                        if (linkUploadInput) linkUploadInput.files = transfer.files;
+                    } catch {
+                        // The selection below does not depend on the input.
+                    }
+                    selectLinkUploadFile(file);
+                });
+            });
+
+            linkModal?.querySelector('[data-editor-link-confirm]')?.addEventListener('click', confirmLinkPicker);
+
+            if (linkModal) {
+                new MutationObserver(function () {
+                    if (linkModal.hidden) resetLinkPicker();
+                }).observe(linkModal, { attributes: true, attributeFilter: ['hidden'] });
+            }
+            refreshLinkEmptyHints();
 
             editor.querySelectorAll('[data-editor-picker-search]').forEach(function (search) {
                 search.addEventListener('input', function () {
@@ -1103,10 +1492,11 @@
                         option.hidden = !(option.getAttribute('data-label') || '').toLowerCase().includes(query);
                     });
                     refreshMediaEmptyHint();
+                    refreshLinkEmptyHints();
                 });
             });
 
-            function prependMediaOption(modal, path) {
+            function prependMediaOption(modal, path, size) {
                 const grid = modal.querySelector('[data-editor-media-grid]');
                 if (!grid) return;
                 const exists = [...modal.querySelectorAll('[data-editor-media-option]')]
@@ -1117,6 +1507,7 @@
                 button.className = 'admin-media-picker-option';
                 button.dataset.editorMediaOption = '';
                 button.dataset.path = path;
+                if (size) button.dataset.size = size;
                 button.dataset.label = path;
                 button.setAttribute('aria-label', path);
                 const image = document.createElement('img');
@@ -1166,8 +1557,12 @@
                         errorsEl.textContent = errors.join(' ');
                     }
                     const paths = (json?.files || []).map(function (file) { return file.path; });
+                    const sizeByName = {};
+                    for (const uploadedFile of fileList) {
+                        sizeByName[uploadedFile.name] = uploadedFile.size;
+                    }
                     for (const path of paths) {
-                        prependMediaOption(imageModal, path);
+                        prependMediaOption(imageModal, path, sizeByName[path.split('/').pop()]);
                     }
                     if ((!response.ok || !json || !paths.length) && errorsEl && !errorsEl.textContent) {
                         errorsEl.textContent = uploadForm.getAttribute('data-error-label') || '';
@@ -1300,10 +1695,80 @@
                 instance?.closePopovers?.();
                 if (imageModal) openModal(imageModal, null);
             });
+            window.addEventListener('herbie:editor-link-edit-request', function (event) {
+                if (event.detail?.source !== container) return;
+                if (typeof event.detail?.from !== 'number' || typeof event.detail?.to !== 'number' || !instance || typeof instance.replaceLink !== 'function') return;
+                instance?.closePopovers?.();
+                resetLinkPicker();
+                pendingLinkEdit = { from: event.detail.from, to: event.detail.to };
+                if (linkModalTitle) linkModalTitle.textContent = linkModalTitle.dataset.editLabel || linkModalTitleDefault;
+                if (linkTextInput) {
+                    linkTextInput.value = event.detail.text || '';
+                    linkTextTouched = true;
+                }
+                if (linkTitleInput) linkTitleInput.value = event.detail.title || '';
+                const href = event.detail.href || '';
+                if (href.startsWith(mediaPathBase)) {
+                    let path = null;
+                    try {
+                        path = href.slice(mediaPathBase.length).split('/').map(decodeURIComponent).join('/');
+                    } catch {
+                        path = href.slice(mediaPathBase.length);
+                    }
+                    let found = null;
+                    if (path) {
+                        linkModal.querySelectorAll('[data-editor-media-link-option]').forEach(function (option) {
+                            if (option.getAttribute('data-path') === path) found = option;
+                        });
+                    }
+                    if (found) {
+                        showLinkPane('files');
+                        selectLinkFile(path, found);
+                    } else {
+                        showLinkPane('files');
+                        showLinkPreview(isImageLinkPath(path) ? href : null, path);
+                        const nameEl = linkModal.querySelector('[data-editor-link-selected-name]');
+                        if (nameEl) nameEl.textContent = path;
+                    }
+                } else if (href) {
+                    let route = null;
+                    if (href.startsWith(routePathBase) && routePathBase !== '/') {
+                        try {
+                            route = href.slice(routePathBase.length).split('/').map(decodeURIComponent).join('/');
+                        } catch {
+                            route = href.slice(routePathBase.length);
+                        }
+                    } else if (href.startsWith('/') && !href.startsWith('//')) {
+                        route = href.slice(1).split('/').map(function (segment) {
+                            try { return decodeURIComponent(segment); } catch { return segment; }
+                        }).join('/');
+                    }
+                    let found = null;
+                    if (route) {
+                        linkModal.querySelectorAll('[data-editor-page-option]').forEach(function (option) {
+                            if (option.getAttribute('data-route') === route) found = option;
+                        });
+                    }
+                    if (found) {
+                        showLinkPane('pages');
+                        selectLinkPage(route, found.getAttribute('data-title') || route, found);
+                    } else {
+                        showLinkPane('url');
+                        if (linkUrlInput) linkUrlInput.value = href;
+                        selectLinkUrl(href);
+                    }
+                }
+                if (linkModal) openModal(linkModal, null);
+            });
             window.addEventListener('herbie:editor-insert-link', function (event) {
                 if (event.detail?.source !== container) return;
                 capturedSelection = window.getSelection()?.toString() || '';
                 instance?.closePopovers?.();
+                resetLinkPicker();
+                if (capturedSelection && linkTextInput) {
+                    linkTextInput.value = capturedSelection;
+                    linkTextTouched = true;
+                }
                 if (linkModal) openModal(linkModal, null);
             });
             window.addEventListener('herbie:editor-image-files', async function (event) {

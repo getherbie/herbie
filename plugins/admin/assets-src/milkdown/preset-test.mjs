@@ -169,10 +169,10 @@ check(
       // line before/after the image as a block insertion would add).
       !editor.getMarkdown().includes('![Team](/media/team.jpg)\n\n'),
   );
-  editor.insertLink('/contact', 'Contact');
+  editor.insertLink('/contact', 'Contact', 'Der Titel');
   check(
-    'insertLink inserts a markdown link',
-    editor.getMarkdown().includes('[Contact](/contact)'),
+    'insertLink inserts a markdown link with title',
+    editor.getMarkdown().includes('[Contact](/contact "Der Titel")'),
   );
   editor.destroy();
   container.remove();
@@ -286,7 +286,7 @@ for (const flavor of ['commonmark', 'gfm']) {
   document.body.appendChild(container);
   const editor = await window.HerbieMilkdown.create(
     container,
-    "Text ![Team](/media/tulpen.jpg \"T\") after. {{ a * b }}\n",
+    "Text ![Team](/media/tulpen.jpg \"T\") after. {{ a * b }} [Link](https://example.com \"Titel\")\n",
     () => {},
     'commonmark',
   );
@@ -305,17 +305,70 @@ for (const flavor of ['commonmark', 'gfm']) {
     'image mousedown opens image popover with alt',
     document.querySelector('.milkdown-image-editor input')?.value === 'Team',
   );
+  check(
+    'image popover field order is Alt, URL, Title',
+    [...document.querySelectorAll('.milkdown-image-editor input')]
+      .map((el) => el.getAttribute('aria-label'))
+      .join(',') === 'Alt,URL,Title',
+  );
 
-  img.getBoundingClientRect = () => fakeRect(200, 100);
-  img.dispatchEvent(mouse('mousemove'));
+  // Escape dismisses (suppressing reopen); Enter on the still-selected
+  // image does not reopen it either — Enter stays a normal paragraph
+  // break (the Milkdown/PM default), popovers open on click only.
+  document
+    .querySelector('.milkdown-image-editor input')
+    .dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const afterEscape = !document.querySelector('.milkdown-image-editor');
+  pm.dispatchEvent(
+    new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+  );
+  check(
+    'Enter does not reopen image popover after Escape',
+    afterEscape && !document.querySelector('.milkdown-image-editor'),
+  );
+
+  // Reopen via click for the Tab checks below (Escape closed it above).
+  // Re-query the element: the Enter transaction may have replaced it.
+  const reopenImg = container.querySelector('.milkdown-image-inline img');
+  pointTarget = reopenImg;
+  reopenImg?.dispatchEvent(mouse('mousedown'));
+
+  // Tab cycles within the popover with per-field selection rules:
+  // URL gets select-all, prose fields (Title here) cursor-at-end.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const tabKey = (shiftKey = false) =>
+    new dom.window.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+  document.querySelector('.milkdown-image-editor input[aria-label="Alt"]')
+    .dispatchEvent(tabKey());
+  check(
+    'Tab from Alt moves to URL with all selected',
+    document.activeElement?.getAttribute('aria-label') === 'URL' &&
+      document.activeElement.selectionStart === 0 &&
+      document.activeElement.selectionEnd === document.activeElement.value.length,
+  );
+  document.activeElement.dispatchEvent(tabKey());
+  check(
+    'Tab from URL moves to Title with cursor at end',
+    document.activeElement?.getAttribute('aria-label') === 'Title' &&
+      document.activeElement.selectionStart === document.activeElement.value.length,
+  );
+  document.activeElement.dispatchEvent(tabKey(true));
+  check(
+    'Shift-Tab from Title moves back to URL with all selected',
+    document.activeElement?.getAttribute('aria-label') === 'URL' &&
+      document.activeElement.selectionStart === 0,
+  );
+
+  reopenImg.getBoundingClientRect = () => fakeRect(200, 100);
+  reopenImg.dispatchEvent(mouse('mousemove'));
   const overlay = document.querySelector('.milkdown-image-overlay');
   check(
     'overlay shown on hover over wide image',
     !!overlay && overlay.style.display !== 'none',
   );
 
-  img.getBoundingClientRect = () => fakeRect(40, 40);
-  img.dispatchEvent(mouse('mousemove'));
+  reopenImg.getBoundingClientRect = () => fakeRect(40, 40);
+  reopenImg.dispatchEvent(mouse('mousemove'));
   check(
     'overlay hidden on hover over narrow image',
     overlay.style.display === 'none',
@@ -330,6 +383,24 @@ for (const flavor of ['commonmark', 'gfm']) {
     'twig chip click opens twig editor with source',
     document.querySelector('.twig-expression-editor textarea')?.value ===
       '{{ a * b }}',
+  );
+
+  const anchor = container.querySelector('.ProseMirror a');
+  pointTarget = anchor;
+  anchor.dispatchEvent(mouse('mousedown'));
+  check(
+    'link mousedown opens link popover with href',
+    document.querySelector('.milkdown-link-editor input[aria-label="URL"]')?.value ===
+      'https://example.com' &&
+      document.querySelector('.milkdown-link-editor input[aria-label="Link text"]')?.value ===
+        'Link' &&
+      document.querySelector('.milkdown-link-editor input[aria-label="Title"]')?.value === 'Titel',
+  );
+  check(
+    'link popover field order is Link text, URL, Title',
+    [...document.querySelectorAll('.milkdown-link-editor input')]
+      .map((el) => el.getAttribute('aria-label'))
+      .join(',') === 'Link text,URL,Title',
   );
 
   editor.destroy();

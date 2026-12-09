@@ -31,7 +31,8 @@ async function create(root, initial, onChange, flavor) {
     insertImage: (src, alt, caption) => editor.insertImage(src, alt, caption),
     replaceImage: (pos, src, alt, caption) => editor.replaceImage?.(pos, src, alt, caption),
     closePopovers: () => editor.closePopovers?.(),
-    insertLink: (href, text) => editor.insertLink(href, text),
+    insertLink: (href, text, title) => editor.insertLink(href, text, title),
+    replaceLink: (from, to, href, text, title) => editor.replaceLink?.(from, to, href, text, title),
     destroy: () => editor.destroy(),
   };
 }

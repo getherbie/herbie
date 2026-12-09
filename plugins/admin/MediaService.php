@@ -119,9 +119,20 @@ final class MediaService
      */
     public function imageFiles(): array
     {
+        return array_column($this->imageFileEntries(), 'path');
+    }
+
+    /**
+     * Same files as imageFiles(), but each entry also carries the file
+     * size in bytes (for picker info lines), sorted by path.
+     *
+     * @return array<int, array{path: string, size: int}>
+     */
+    public function imageFileEntries(): array
+    {
         $images = [];
         $this->collectImageFiles('', $images);
-        sort($images);
+        usort($images, static fn(array $a, array $b): int => strcmp($a['path'], $b['path']));
         return $images;
     }
 
@@ -132,13 +143,24 @@ final class MediaService
      */
     public function allFiles(): array
     {
+        return array_column($this->allFileEntries(), 'path');
+    }
+
+    /**
+     * Same files as allFiles(), but each entry also carries the file
+     * size in bytes (for picker info lines), sorted by path.
+     *
+     * @return array<int, array{path: string, size: int}>
+     */
+    public function allFileEntries(): array
+    {
         $files = [];
         $this->collectFiles('', $files);
-        sort($files);
+        usort($files, static fn(array $a, array $b): int => strcmp($a['path'], $b['path']));
         return $files;
     }
 
-    /** @param array<int, string> $files */
+    /** @param array<int, array{path: string, size: int}> $files */
     private function collectFiles(string $dir, array &$files): void
     {
         $listing = $this->all($dir);
@@ -149,11 +171,14 @@ final class MediaService
             $this->collectFiles($dir === '' ? $subdir : $dir . '/' . $subdir, $files);
         }
         foreach ($listing['files'] as $file) {
-            $files[] = $dir === '' ? $file['name'] : $dir . '/' . $file['name'];
+            $files[] = [
+                'path' => $dir === '' ? $file['name'] : $dir . '/' . $file['name'],
+                'size' => $file['size'],
+            ];
         }
     }
 
-    /** @param array<int, string> $images */
+    /** @param array<int, array{path: string, size: int}> $images */
     private function collectImageFiles(string $dir, array &$images): void
     {
         $listing = $this->all($dir);
@@ -166,7 +191,10 @@ final class MediaService
         foreach ($listing['files'] as $file) {
             $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
             if (in_array($extension, ['avif', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp'], true)) {
-                $images[] = $dir === '' ? $file['name'] : $dir . '/' . $file['name'];
+                $images[] = [
+                    'path' => $dir === '' ? $file['name'] : $dir . '/' . $file['name'],
+                    'size' => $file['size'],
+                ];
             }
         }
     }

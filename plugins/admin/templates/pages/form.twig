@@ -119,9 +119,10 @@
                                                             <input class="form-control" id="admin-editor-image-search-{{ loop.index }}" type="search" data-editor-picker-search placeholder="{{ admin_t('searchImages') }}">
                                                         </div>
                                                         <div class="admin-media-picker-grid" data-editor-media-grid>
-                                                            {% for path in editorImageFiles|default([]) %}
+                                                            {% for file in editorImageFiles|default([]) %}
+                                                            {% set path = file.path %}
                                                             {% set parts = path|split('/') %}
-                                                            <button type="button" class="admin-media-picker-option" data-editor-media-option data-path="{{ path }}" data-label="{{ path }}" aria-label="{{ path }}">
+                                                            <button type="button" class="admin-media-picker-option" data-editor-media-option data-path="{{ path }}" data-size="{{ file.size }}" data-label="{{ path }}" aria-label="{{ path }}">
                                                         <img src="{{ admin_media_thumbnail(path) ?: admin_media_url(path) }}" alt="" loading="lazy">
                                                         <span class="admin-media-picker-option-name">{{ parts|last }}</span>
                                                                 {% if parts|length > 1 %}<small class="admin-media-picker-option-dir">{{ parts|slice(0, -1)|join('/') }}</small>{% endif %}
@@ -171,34 +172,79 @@
                                 </div>
                             </div>
                             <div class="modal admin-modal admin-media-picker-modal" id="admin-editor-link-modal-{{ loop.index }}" role="dialog" aria-modal="true" aria-labelledby="admin-editor-link-title-{{ loop.index }}" tabindex="-1" hidden>
-                                <div class="modal-dialog modal-lg" role="document">
+                                <div class="modal-dialog modal-xl" role="document">
                                     <div class="modal-content">
                                         <div class="modal-header">
-                                            <h2 class="modal-title" id="admin-editor-link-title-{{ loop.index }}">{{ admin_t('insertLink') }}</h2>
+                                            <h2 class="modal-title" id="admin-editor-link-title-{{ loop.index }}" data-edit-label="{{ admin_t('editLink') }}">{{ admin_t('insertLink') }}</h2>
                                             <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
                                         </div>
                                         <div class="modal-body">
-                                            <div class="mb-3">
-                                                <label class="visually-hidden" for="admin-editor-link-search-{{ loop.index }}">{{ admin_t('searchImages') }}</label>
-                                                <input class="form-control" id="admin-editor-link-search-{{ loop.index }}" type="search" data-editor-picker-search placeholder="{{ admin_t('insertLink') }}">
-                                            </div>
-                                            <h3 class="h6">{{ admin_t('allPages') }}</h3>
-                                            <div class="d-grid gap-1 mb-3">
-                                                {% for page in editorPages|default([]) %}
-                                                    <button type="button" class="btn btn-outline-secondary text-start" data-editor-page-option data-route="{{ page.route }}" data-title="{{ page.title }}" data-label="{{ page.title }} {{ page.route }}">
-                                                        <span>{{ page.title }}</span> <small class="text-muted">/{{ page.route }}</small>
-                                                    </button>
-                                                {% endfor %}
-                                            </div>
-                                            <h3 class="h6">{{ admin_t('mediaFiles') }}</h3>
-                                            <div class="d-grid gap-1">
-                                                {% for path in editorMediaFiles|default([]) %}
-                                                    <button type="button" class="btn btn-outline-secondary text-start" data-editor-media-link-option data-path="{{ path }}" data-label="{{ path }}">{{ path }}</button>
-                                                {% endfor %}
+                                            <ul class="nav nav-tabs mb-3" role="tablist" data-editor-link-tabs>
+                                                <li class="nav-item"><button type="button" class="nav-link active" role="tab" aria-selected="true" data-editor-link-tab="pages">{{ admin_t('allPages') }}</button></li>
+                                                <li class="nav-item"><button type="button" class="nav-link" role="tab" aria-selected="false" data-editor-link-tab="files">{{ admin_t('mediaFiles') }}</button></li>
+                                                <li class="nav-item"><button type="button" class="nav-link" role="tab" aria-selected="false" data-editor-link-tab="url">{{ admin_t('externalUrl') }}</button></li>
+                                                <li class="nav-item"><button type="button" class="nav-link" role="tab" aria-selected="false" data-editor-link-tab="upload">{{ admin_t('upload') }}</button></li>
+                                            </ul>
+                                            <div class="row g-3">
+                                                <div class="col-md-7">
+                                                    <div class="mb-3" data-editor-link-search-wrap>
+                                                    <label class="visually-hidden" for="admin-editor-link-search-{{ loop.index }}">{{ admin_t('search') }}</label>
+                                                    <input class="form-control" id="admin-editor-link-search-{{ loop.index }}" type="search" data-editor-picker-search placeholder="{{ admin_t('search') }}">
+                                                    </div>
+                                                    <div data-editor-link-pane="pages">
+                                                    <div class="admin-link-picker-list">
+{% for page in editorPages|default([]) %}
+                                                <button type="button" class="admin-link-picker-option" data-editor-page-option data-route="{{ page.route }}" data-title="{{ page.title }}" data-label="{{ page.title }} {{ page.route }}">
+                                                    <span>{{ page.title }}</span> <small class="text-muted">/{{ page.route }}</small>
+                                                </button>
+{% endfor %}
+                                                    </div>
+                                                    <div class="text-muted small mt-2" data-editor-link-pages-empty hidden>{{ admin_t('noPagesFound') }}</div>
+                                                    </div>
+                                                    <div data-editor-link-pane="files" hidden>
+                                                    <div class="admin-link-picker-list" data-editor-link-files-list>
+{% for file in editorMediaFiles|default([]) %}
+                                                <button type="button" class="admin-link-picker-option" data-editor-media-link-option data-path="{{ file.path }}" data-size="{{ file.size }}" data-label="{{ file.path }}">{{ file.path }}</button>
+{% endfor %}
+                                                    </div>
+                                                    <div class="text-muted small mt-2" data-editor-link-files-empty hidden>{{ admin_t('noFilesFound') }}</div>
+                                                    </div>
+                                                    <div data-editor-link-pane="url" hidden>
+                                                    <label class="form-label" for="admin-editor-link-url-{{ loop.index }}">{{ admin_t('externalUrl') }}</label>
+                                                    <input class="form-control" id="admin-editor-link-url-{{ loop.index }}" type="text" inputmode="url" data-editor-link-url placeholder="https://example.com" aria-label="{{ admin_t('externalUrl') }}">
+                                                    </div>
+                                                    <div data-editor-upload-form data-editor-upload-url="{{ urls.media_upload }}" data-error-label="{{ admin_t('uploadErrors') }}" data-editor-link-pane="upload" hidden>
+                                                    <div class="admin-upload-dropzone" data-editor-link-upload-dropzone tabindex="0" role="button">
+                                                {{ admin_icon('upload') }} <span>{{ admin_t('dropFilesHere') }}</span>
+                                                    </div>
+                                                    <input class="form-control form-control-sm mt-2" type="file" name="files[]" data-editor-link-upload-input>
+                                                    <div class="text-danger mt-2" data-editor-link-upload-errors></div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-5">
+                                                    <div class="admin-image-picker-preview" data-editor-link-preview>
+                                                    <img data-editor-link-preview-img alt="" hidden>
+                                                    <span class="text-muted text-break text-center px-2" data-editor-link-preview-empty>{{ admin_t('noLinkSelected') }}</span>
+                                                    </div>
+                                                    <div class="small text-break mt-2" data-editor-link-selected-name></div>
+                                                    <div class="small text-muted mt-1" data-editor-link-selected-info></div>
+                                                    <div class="mt-3">
+                                                    <div class="mb-3">
+                                                <label class="form-label" for="admin-editor-link-text-{{ loop.index }}">{{ admin_t('linkText') }}</label>
+                                                <button type="button" class="btn btn-sm btn-link p-0 ms-2" data-editor-link-text-reset disabled>{{ admin_t('useDefaultText') }}</button>
+                                                <input class="form-control" id="admin-editor-link-text-{{ loop.index }}" type="text" data-editor-link-text>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                <label class="form-label" for="admin-editor-link-title-{{ loop.index }}_field">{{ admin_t('title') }}</label>
+                                                <input class="form-control" id="admin-editor-link-title-{{ loop.index }}_field" type="text" data-editor-link-title>
+                                                    </div>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                         <div class="modal-footer">
                                             <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                                            <button type="button" class="btn btn-primary admin-button" data-editor-link-confirm disabled>{{ admin_icon('external') }} {{ admin_t('insertLink') }}</button>
                                         </div>
                                     </div>
                                 </div>

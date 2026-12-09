@@ -191,6 +191,9 @@ class TwigExpressionEditorView {
     input.wrap = 'soft';
     input.rows = Math.min(6, Math.max(1, Math.ceil(source.length / 52)));
     input.setAttribute('aria-label', 'Twig');
+    // The expression is one atomic value: select all on every focus
+    // entry (initial focus and Tab navigation alike).
+    input.addEventListener('focusin', () => input.select());
 
     const confirm = document.createElement('button');
     confirm.type = 'button';

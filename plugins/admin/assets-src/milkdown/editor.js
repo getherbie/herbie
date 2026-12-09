@@ -13,7 +13,6 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { codeMirror } from '@milkdown/crepe/feature/code-mirror';
 import { cursor } from '@milkdown/crepe/feature/cursor';
 import { imageBlock } from '@milkdown/crepe/feature/image-block';
-import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip';
 import { listItem } from '@milkdown/crepe/feature/list-item';
 import { placeholder } from '@milkdown/crepe/feature/placeholder';
 import { table } from '@milkdown/crepe/feature/table';
@@ -109,9 +108,27 @@ class ImageEditorView {
     window.addEventListener('blur', this.hideOverlayOnLeave);
     document.addEventListener('mouseleave', this.hideOverlayOnLeave);
     document.body.append(this.overlay);
+    this.openOnNextUpdate = false;
+    // Arm the popover for the selection transaction a real click on
+    // an image produces, even if our handleMouseDown prop is shadowed
+    // by an earlier plugin and never runs.
+    this.armOpenOnImageClick = (event) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        this.view.dom.contains(target) &&
+        target.closest('.milkdown-image-inline, .milkdown-image-block')
+      ) {
+        this.suppressedPos = null;
+        this.openOnNextUpdate = true;
+      }
+    };
+    document.addEventListener('mousedown', this.armOpenOnImageClick, true);
   }
 
   open(pos, attrs, kind) {
+    this.openOnNextUpdate = false;
+    if (this.dom) this.close();
     const dom = document.createElement('div');
     dom.className = 'milkdown-image-editor';
     this.reposition = () => {
@@ -208,6 +225,16 @@ class ImageEditorView {
     srcInput.setAttribute('aria-label', 'URL');
     srcInput.placeholder = 'URL';
 
+    // Focus handling per value type, on every focus entry (initial
+    // focus and Tab navigation alike): prose fields (Alt/Title) get
+    // the cursor at the end instead of a full selection, so typing
+    // appends; the URL is atomic and gets selected for replacement.
+    const focusToEnd = (input) => () =>
+      input.setSelectionRange(input.value.length, input.value.length);
+    altInput.addEventListener('focusin', focusToEnd(altInput));
+    captionInput.addEventListener('focusin', focusToEnd(captionInput));
+    srcInput.addEventListener('focusin', () => srcInput.select());
+
     const replace = document.createElement('button');
     replace.type = 'button';
     replace.textContent = '↻';
@@ -272,7 +299,25 @@ class ImageEditorView {
     const row = document.createElement('div');
     row.className = 'milkdown-image-editor-row';
     row.append(replace, confirm, cancel);
-    dom.append(altInput, captionInput, srcInput, row);
+    dom.append(altInput, srcInput, captionInput, row);
+    // Custom Tab cycling within the popover so the per-field focus
+    // selection rules (prose: cursor at end, URL: select all) hold for
+    // keyboard navigation too, not just on open. At the ends, Tab
+    // falls through to the default focus move out of the popover.
+    dom.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const focusables = [...dom.querySelectorAll('input, button')];
+      const index = focusables.indexOf(document.activeElement);
+      if (index === -1) return;
+      const next = event.shiftKey ? focusables[index - 1] : focusables[index + 1];
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+      if (next instanceof HTMLInputElement) {
+        if (next.getAttribute('aria-label') === 'URL') next.select();
+        else next.setSelectionRange(next.value.length, next.value.length);
+      }
+    });
     document.body.append(dom);
     this.dom = dom;
     this.pos = pos;
@@ -301,8 +346,15 @@ class ImageEditorView {
       if (document.hidden) this.close();
     };
     document.addEventListener('visibilitychange', this.closeOnVisibility);
-    altInput.focus();
-    altInput.select();
+    // Defer focus past the mousedown default action, which would
+    // otherwise move focus back into the editor after this handler
+    // (the popover is opened from within the mousedown handling). The
+    // focusin handlers above position the cursor/select the value.
+    window.setTimeout(() => {
+      if (this.dom === dom) {
+        altInput.focus();
+      }
+    }, 0);
   }
 
   close() {
@@ -328,6 +380,8 @@ class ImageEditorView {
   }
 
   update(view) {
+    const armOpen = this.openOnNextUpdate;
+    this.openOnNextUpdate = false;
     // The editor container is hidden in source mode; never show (or keep)
     // the popover while it is hidden.
     if (view.dom.closest('[hidden]')) {
@@ -344,8 +398,13 @@ class ImageEditorView {
     if (target.pos === this.pos || target.pos === this.suppressedPos) {
       return;
     }
+    // Selection moved without an explicit click (e.g. arrow-key
+    // navigation): close, but do not pop open. Only an armed click
+    // (armOpenOnImageClick) or Enter on the selected image opens it.
     this.close();
-    this.open(target.pos, target.node.attrs, target.kind);
+    if (armOpen) {
+      this.open(target.pos, target.node.attrs, target.kind);
+    }
   }
 
   resolveTarget(selection) {
@@ -448,6 +507,8 @@ class ImageEditorView {
     view.dispatch(
       view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)),
     );
+    this.close();
+    this.open(pos, node.attrs, node.type.name === 'image-block' ? 'block' : 'inline');
     return true;
   }
 
@@ -570,6 +631,7 @@ class ImageEditorView {
   }
 
   destroy() {
+    document.removeEventListener('mousedown', this.armOpenOnImageClick, true);
     this.close();
     window.removeEventListener('scroll', this.hideOverlayOnLeave, true);
     window.removeEventListener('resize', this.repositionOverlay);
@@ -612,6 +674,443 @@ const imageEditorPlugin = $prose((ctx) => {
         mouseout: (view, event) => editorView?.handleMouseOut(view, event) ?? false,
         mouseleave: (view, event) => editorView?.handleMouseLeave(view, event) ?? false,
       },
+    },
+  });
+});
+
+// Link editor popover, mirroring the image popover: shown while the
+// cursor is inside a link or the link is clicked. Link text, URL and
+// title are editable inline, the choose button opens the admin link
+// picker in edit mode, and confirming an empty URL removes the link
+// (the text stays). Crepe's built-in link tooltip is disabled in favor
+// of this unified handling.
+class LinkEditorView {
+  constructor(view, config = {}) {
+    this.view = view;
+    this.config = config;
+    this.dom = null;
+    this.range = null; // {from, to}
+    this.suppressedFrom = null;
+    this.openOnNextUpdate = false;
+    // An explicit click on a link re-arms the popover: PM's own
+    // mousedown handling (which sets the selection that update()
+    // reacts to) runs before our handleMouseDown prop ever sees the
+    // event, so clear the post-confirm suppression here, in capture
+    // phase, before that selection transaction.
+    this.clearSuppressionOnLinkClick = (event) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        this.view.dom.contains(target) &&
+        target.closest('a')
+      ) {
+        this.suppressedFrom = null;
+        this.openOnNextUpdate = true;
+      }
+    };
+    document.addEventListener('mousedown', this.clearSuppressionOnLinkClick, true);
+  }
+
+  rangeAt(pos) {
+    const doc = this.view.state.doc;
+    // At a link boundary $pos.marks() yields only marks common to both
+    // sides (i.e. none), so also probe the neighboring positions.
+    for (const candidate of [pos, pos + 1, pos - 1]) {
+      if (candidate < 0 || candidate > doc.content.size) continue;
+      const $pos = doc.resolve(candidate);
+      const mark = $pos.marks().find((m) => m.type.name === 'link');
+      if (!mark) continue;
+      let from = candidate;
+      let to = candidate;
+      doc.descendants((node, nodePos) => {
+        if (!node.isText || !node.marks.some((m) => m.eq(mark))) return;
+        const start = nodePos;
+        const end = nodePos + node.text.length;
+        if (end >= from && start <= to) {
+          from = Math.min(from, start);
+          to = Math.max(to, end);
+        }
+      });
+      return {
+        from,
+        to,
+        mark,
+        text: doc.textBetween(from, to),
+      };
+    }
+    return null;
+  }
+
+  open(range) {
+    this.openOnNextUpdate = false;
+    if (this.dom) this.close();
+    const dom = document.createElement('div');
+    dom.className = 'milkdown-link-editor';
+    this.range = range;
+
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    textInput.value = range.text;
+    textInput.setAttribute('aria-label', 'Link text');
+    textInput.placeholder = 'Link text';
+
+    const urlInput = document.createElement('input');
+    urlInput.type = 'text';
+    urlInput.value = range.mark.attrs.href ?? '';
+    urlInput.setAttribute('aria-label', 'URL');
+    urlInput.placeholder = 'URL';
+
+    const titleInput = document.createElement('input');
+    titleInput.type = 'text';
+    titleInput.value = range.mark.attrs.title ?? '';
+    titleInput.setAttribute('aria-label', 'Title');
+    titleInput.placeholder = 'Title';
+
+    // Focus handling per value type on every focus entry (initial
+    // focus and Tab navigation alike): prose fields (link text/title)
+    // get the cursor at the end, the atomic URL gets selected.
+    const focusLinkToEnd = (input) => () =>
+      input.setSelectionRange(input.value.length, input.value.length);
+    textInput.addEventListener('focusin', focusLinkToEnd(textInput));
+    titleInput.addEventListener('focusin', focusLinkToEnd(titleInput));
+    urlInput.addEventListener('focusin', () => urlInput.select());
+
+    const choose = document.createElement('button');
+    choose.type = 'button';
+    choose.textContent = '↻';
+    choose.title = 'Choose target';
+    choose.setAttribute('aria-label', 'Choose target');
+
+    const confirm = document.createElement('button');
+    confirm.type = 'button';
+    confirm.textContent = '✓';
+    confirm.setAttribute('aria-label', 'OK');
+
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = '✗';
+    cancel.setAttribute('aria-label', 'Cancel');
+
+    const apply = () => {
+      const href = urlInput.value.trim();
+      const text = textInput.value.trim();
+      const title = titleInput.value.trim();
+      const { from, to } = this.range;
+      this.suppressedFrom = from;
+      this.close();
+      const { state } = this.view;
+      const linkType = state.schema.marks.link;
+      let tr;
+      if (!href) {
+        tr = state.tr.removeMark(from, to, linkType);
+      } else if (text) {
+        const mark = linkType.create({ href, title: title || null });
+        tr = state.tr.replaceWith(from, to, state.schema.text(text, [mark]));
+      } else {
+        const mark = range.mark;
+        tr = state.tr.addMark(
+          from,
+          to,
+          linkType.create({ href, title: title || mark.attrs.title || null }),
+        );
+      }
+      this.view.dispatch(tr);
+      this.view.focus();
+    };
+    const dismiss = () => {
+      this.suppressedFrom = this.range.from;
+      this.close();
+      this.view.focus();
+    };
+
+    confirm.addEventListener('click', apply);
+    cancel.addEventListener('click', dismiss);
+    choose.addEventListener('click', () => {
+      this.requestEdit(
+        urlInput.value.trim(),
+        titleInput.value.trim(),
+        textInput.value.trim() || range.text,
+      );
+    });
+    for (const input of [textInput, urlInput, titleInput]) {
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          apply();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          dismiss();
+        }
+      });
+    }
+
+    const row = document.createElement('div');
+    row.className = 'milkdown-link-editor-row';
+    row.append(choose, confirm, cancel);
+    dom.append(textInput, urlInput, titleInput, row);
+    // Custom Tab cycling within the popover so the per-field focus
+    // selection rules (prose: cursor at end, URL: select all) hold for
+    // keyboard navigation too, not just on open. At the ends, Tab
+    // falls through to the default focus move out of the popover.
+    dom.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const focusables = [...dom.querySelectorAll('input, button')];
+      const index = focusables.indexOf(document.activeElement);
+      if (index === -1) return;
+      const next = event.shiftKey ? focusables[index - 1] : focusables[index + 1];
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+      if (next instanceof HTMLInputElement) {
+        if (next.getAttribute('aria-label') === 'URL') next.select();
+        else next.setSelectionRange(next.value.length, next.value.length);
+      }
+    });
+    document.body.append(dom);
+    this.dom = dom;
+    this.reposition();
+    this.repositionOnScroll = () => this.reposition();
+    window.addEventListener('scroll', this.repositionOnScroll, true);
+    window.addEventListener('resize', this.repositionOnScroll);
+    this.closeOnOutside = (event) => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        (this.dom?.contains(target) || this.view.dom.contains(target))
+      ) {
+        return;
+      }
+      this.close();
+    };
+    document.addEventListener('mousedown', this.closeOnOutside, true);
+    this.closeOnBlur = () => this.close();
+    window.addEventListener('blur', this.closeOnBlur);
+    this.closeOnVisibility = () => {
+      if (document.hidden) this.close();
+    };
+    document.addEventListener('visibilitychange', this.closeOnVisibility);
+    window.setTimeout(() => {
+      if (this.dom === dom) {
+        textInput.focus();
+      }
+    }, 0);
+  }
+
+  requestEdit(href, title, text) {
+    const range = this.range;
+    if (!range) return;
+    const source =
+      this.config.root || this.view.dom.closest('[data-milkdown-editor]');
+    this.suppressedFrom = range.from;
+    this.close();
+    window.dispatchEvent(
+      new CustomEvent('herbie:editor-link-edit-request', {
+        detail: {
+          source,
+          from: range.from,
+          to: range.to,
+          href,
+          title,
+          text,
+        },
+      }),
+    );
+  }
+
+  visibleEditorRect() {
+    const raw = this.view.dom.getBoundingClientRect();
+    let bottom = Math.min(raw.bottom, window.innerHeight);
+    const sticky = document.querySelector('.admin-actions-sticky');
+    if (sticky) {
+      const sr = sticky.getBoundingClientRect();
+      if (sr.bottom > 0 && sr.top < bottom && sr.left < raw.right && sr.right > raw.left) {
+        bottom = Math.max(raw.top, sr.top);
+      }
+    }
+    return {
+      top: Math.max(raw.top, 0),
+      bottom,
+      left: Math.max(raw.left, 0),
+      right: Math.min(raw.right, window.innerWidth),
+    };
+  }
+
+  reposition() {
+    if (!this.dom || !this.range) return;
+    try {
+      const start = this.view.coordsAtPos(this.range.from);
+      const end = this.view.coordsAtPos(this.range.to);
+      const coords = {
+        top: start.top,
+        bottom: end.bottom,
+        left: start.left,
+        right: end.right,
+      };
+      const editorRect = this.visibleEditorRect();
+      if (
+        coords.bottom <= editorRect.top ||
+        coords.top >= editorRect.bottom ||
+        coords.right <= editorRect.left ||
+        coords.left >= editorRect.right
+      ) {
+        this.dom.style.display = 'none';
+        return;
+      }
+      this.dom.style.display = '';
+      this.dom.style.maxWidth = `${Math.max(200, editorRect.right - editorRect.left - 16)}px`;
+      this.dom.style.left = `${Math.max(editorRect.left + 8, Math.min(coords.left, editorRect.right - this.dom.offsetWidth - 8))}px`;
+      const below = coords.bottom + 8;
+      if (below + this.dom.offsetHeight <= editorRect.bottom) {
+        this.dom.style.top = `${below}px`;
+      } else {
+        const above = coords.top - this.dom.offsetHeight - 8;
+        this.dom.style.top = `${
+          above >= editorRect.top
+            ? above
+            : Math.max(editorRect.top + 8, editorRect.bottom - this.dom.offsetHeight - 8)
+        }px`;
+      }
+      const popRect = this.dom.getBoundingClientRect();
+      if (popRect.height > editorRect.bottom - editorRect.top - 16) {
+        this.dom.style.display = 'none';
+        return;
+      }
+      if (popRect.bottom > editorRect.bottom) {
+        this.dom.style.top = `${editorRect.bottom - popRect.height - 8}px`;
+      }
+      if (popRect.top < editorRect.top) {
+        this.dom.style.top = `${editorRect.top + 8}px`;
+      }
+      if (popRect.right > editorRect.right) {
+        this.dom.style.left = `${Math.max(editorRect.left + 8, editorRect.right - popRect.width - 8)}px`;
+      }
+      if (popRect.left < editorRect.left) {
+        this.dom.style.left = `${editorRect.left + 8}px`;
+      }
+    } catch {
+      this.dom.style.display = 'none';
+    }
+  }
+
+  close() {
+    if (this.closeOnOutside) {
+      document.removeEventListener('mousedown', this.closeOnOutside, true);
+      this.closeOnOutside = null;
+    }
+    if (this.closeOnBlur) {
+      window.removeEventListener('blur', this.closeOnBlur);
+      this.closeOnBlur = null;
+    }
+    if (this.closeOnVisibility) {
+      document.removeEventListener('visibilitychange', this.closeOnVisibility);
+      this.closeOnVisibility = null;
+    }
+    if (this.repositionOnScroll) {
+      window.removeEventListener('scroll', this.repositionOnScroll, true);
+      window.removeEventListener('resize', this.repositionOnScroll);
+      this.repositionOnScroll = null;
+    }
+    this.dom?.remove();
+    this.dom = null;
+    this.range = null;
+  }
+
+  closePopovers() {
+    const range = this.range || this.rangeAt(this.view.state.selection.$from.pos);
+    if (range) {
+      this.suppressedFrom = range.from;
+    }
+    this.close();
+  }
+
+  update(view) {
+    const armOpen = this.openOnNextUpdate;
+    this.openOnNextUpdate = false;
+    if (view.dom.closest('[hidden]')) {
+      this.close();
+      return;
+    }
+    if (view.state.selection instanceof NodeSelection) {
+      this.suppressedFrom = null;
+      this.close();
+      return;
+    }
+    const range = this.rangeAt(view.state.selection.$from.pos);
+    if (!range) {
+      this.suppressedFrom = null;
+      this.close();
+      return;
+    }
+    if (
+      (this.range && range.from === this.range.from && range.to === this.range.to) ||
+      range.from === this.suppressedFrom
+    ) {
+      return;
+    }
+    // Selection moved without an explicit click (e.g. arrow-key
+    // navigation): close, but do not pop open — the popover opens on
+    // click (armed in the constructor) or Enter inside the link.
+    this.close();
+    if (armOpen) {
+      this.open(range);
+    }
+  }
+
+  handleMouseDown(view, event) {
+    const target = event.target;
+    if (!(target instanceof Element)) return false;
+    const linkEl = target.closest('a');
+    if (!linkEl || !view.dom.contains(linkEl)) return false;
+    let pos;
+    try {
+      pos = view.posAtDOM(linkEl);
+    } catch {
+      return false;
+    }
+    const range = this.rangeAt(pos);
+    if (!range) return false;
+    this.suppressedFrom = null;
+    this.open(range);
+    return true;
+  }
+
+  destroy() {
+    document.removeEventListener('mousedown', this.clearSuppressionOnLinkClick, true);
+    this.close();
+  }
+}
+
+const linkEditorViews = new WeakMap();
+
+function closeLinkPopovers(editor) {
+  try {
+    linkEditorViews.get(editor)?.closePopovers();
+  } catch {
+    // Best-effort only.
+  }
+}
+
+const linkEditorPlugin = $prose((ctx) => {
+  let editorView = null;
+  let config = { root: null };
+  try {
+    config = { root: ctx.get(rootCtx) || null };
+  } catch {
+    // The popover falls back to locating the editor container in the DOM.
+  }
+  return new Plugin({
+    key: new PluginKey('milkdown-link-editor'),
+    view: (view) => {
+      editorView = new LinkEditorView(view, config);
+      try {
+        linkEditorViews.set(ctx.get(editorCtx), editorView);
+      } catch {
+        // Closing via the editor API is best-effort only.
+      }
+      return editorView;
+    },
+    props: {
+      handleMouseDown: (view, event) => editorView?.handleMouseDown(view, event) ?? false,
     },
   });
 });
@@ -680,13 +1179,13 @@ export async function createEditor(root, initial, flavor, onChange) {
   editor.use(twigExpressionEditorPlugin);
 
   editor.use(imageEditorPlugin);
+  editor.use(linkEditorPlugin);
 
   // Feature set mirroring Crepe's defaults with our entry toggles applied
   // (TopBar on; Toolbar, BlockEdit, Latex and AI off). The CodeMirror
   // theme/languages mirror Crepe's applyConfig defaults.
   codeMirror(editor, { theme: oneDark, languages: [...languages] });
   listItem(editor);
-  linkTooltip(editor);
   imageBlock(editor);
   cursor(editor);
   placeholder(editor);
@@ -835,12 +1334,30 @@ export async function createEditor(root, initial, flavor, onChange) {
     closePopovers: () => {
       imageEditorViews.get(editor)?.closePopovers();
       closeTwigExpressionPopovers(editor);
+      closeLinkPopovers(editor);
     },
-    insertLink: (href, text) =>
+    replaceLink: (from, to, href, text, title) =>
       editor.action((ctx) => {
         const view = ctx.get(editorViewCtx);
         const { state } = view;
-        const linkMark = state.schema.marks.link.create({ href, title: null });
+        const linkType = state.schema.marks.link;
+        const mark = linkType.create({ href, title: title || null });
+        let tr;
+        if (!href) {
+          tr = state.tr.removeMark(from, to, linkType);
+        } else if (text) {
+          tr = state.tr.replaceWith(from, to, state.schema.text(text, [mark]));
+        } else {
+          tr = state.tr.addMark(from, to, mark);
+        }
+        view.dispatch(tr);
+        view.focus();
+      }),
+    insertLink: (href, text, title) =>
+      editor.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        const { state } = view;
+        const linkMark = state.schema.marks.link.create({ href, title: title || null });
         let tr = null;
         if (!state.selection.empty) {
           tr = state.tr.addMark(state.selection.from, state.selection.to, linkMark);
