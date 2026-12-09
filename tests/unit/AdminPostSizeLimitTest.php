@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\AdminPlugin;
-use ReflectionClass;
-use ReflectionMethod;
+use herbie\plugins\admin\UploadLimits;
 
 /**
  * @coversNothing
@@ -19,10 +17,7 @@ final class AdminPostSizeLimitTest extends Unit
      */
     public function testParseIniSize(string $value, int $expected): void
     {
-        $plugin = (new ReflectionClass(AdminPlugin::class))->newInstanceWithoutConstructor();
-        $method = new ReflectionMethod(AdminPlugin::class, 'parseIniSize');
-
-        $this->assertSame($expected, $method->invoke($plugin, $value));
+        $this->assertSame($expected, UploadLimits::parseIniSize($value));
     }
 
     /** @return array<string, array{string, int}> */
