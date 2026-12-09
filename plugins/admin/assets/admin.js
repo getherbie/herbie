@@ -151,6 +151,40 @@
         });
     });
 
+    // Shared upload POST for the media modal and both editor pickers:
+    // sends FormData as JSON request and normalizes the response to
+    // {status, ok, json, files, errors}; callers keep their own
+    // error/success handling and side effects.
+    async function postUpload(url, data) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { Accept: 'application/json' },
+            body: data,
+            credentials: 'same-origin',
+        });
+        const json = await response.json().catch(function () { return null; });
+        return {
+            status: response.status,
+            ok: response.ok,
+            json,
+            files: json?.files || [],
+            errors: json?.errors || [],
+        };
+    }
+
+    // Fallback error text when the server response carries no detail:
+    // the too-large sentence for 413, else the generic failure sentence
+    // (with HTTP status when known) from the container's data labels.
+    function uploadFallbackText(container, status) {
+        if (status === 413) {
+            const sizeText = container.getAttribute('data-error-size-label');
+            if (sizeText) return sizeText + ' (' + status + ')';
+        }
+        const text = container.getAttribute('data-error-fallback-label')
+            || container.getAttribute('data-error-label') || '';
+        return status ? text + ' (' + status + ')' : text;
+    }
+
     // Media modal upload like the pickers: confirm uploads via fetch,
     // server errors stay inline in the modal (selection preserved), a
     // fully successful upload reloads so the listing shows the files.
@@ -161,15 +195,6 @@
         const uploadErrors = mediaUploadForm.querySelector('[data-admin-upload-errors]');
         const refreshUploadSubmit = function () {
             if (uploadSubmit) uploadSubmit.disabled = !uploadInput?.files?.length;
-        };
-        const fallbackText = function (status) {
-            if (status === 413) {
-                const sizeText = mediaUploadForm.getAttribute('data-error-size-label');
-                if (sizeText) return sizeText + ' (' + status + ')';
-            }
-            const text = mediaUploadForm.getAttribute('data-error-fallback-label')
-                || mediaUploadForm.getAttribute('data-error-label') || '';
-            return status ? text + ' (' + status + ')' : text;
         };
         const uploadSelected = mediaUploadForm.querySelector('[data-admin-upload-selected]');
         const formatUploadSize = function (bytes) {
@@ -211,20 +236,13 @@
             if (uploadSubmit) uploadSubmit.disabled = true;
             if (uploadErrors) uploadErrors.textContent = '';
             try {
-                const response = await fetch(mediaUploadForm.action, {
-                    method: 'POST',
-                    headers: { Accept: 'application/json' },
-                    body: new FormData(mediaUploadForm),
-                    credentials: 'same-origin',
-                });
-                const json = await response.json().catch(function () { return null; });
-                const errors = json?.errors || [];
-                const paths = (json?.files || []).map(function (file) { return file.path; });
-                if (errors.length || !paths.length) {
+                const upload = await postUpload(mediaUploadForm.action, new FormData(mediaUploadForm));
+                const paths = upload.files.map(function (file) { return file.path; });
+                if (upload.errors.length || !paths.length) {
                     if (uploadErrors) {
-                        uploadErrors.textContent = errors.length
-                            ? errors.join(' ')
-                            : fallbackText(response.status);
+                        uploadErrors.textContent = upload.errors.length
+                            ? upload.errors.join(' ')
+                            : uploadFallbackText(mediaUploadForm, upload.status);
                     }
                     refreshUploadSubmit();
                     return;
@@ -232,7 +250,7 @@
                 window.location.reload();
             } catch {
                 if (uploadErrors) {
-                    uploadErrors.textContent = fallbackText();
+                    uploadErrors.textContent = uploadFallbackText(mediaUploadForm);
                 }
                 refreshUploadSubmit();
             }
@@ -921,6 +939,66 @@
             let selectedImage = null; // {type:'library',path} | {type:'url',url} | {type:'file',file}
             let previewObjectUrl = null;
 
+            // Shared picker primitives for the image and link pickers:
+            // option marking, tab/pane switching, preview display and
+            // the file-info line parts behave identically in both.
+            function markPickerOption(modal, selector, option) {
+                modal?.querySelectorAll(selector).forEach(function (other) {
+                    const active = other === option;
+                    other.classList.toggle('is-selected', active);
+                    if (active) other.setAttribute('aria-current', 'true');
+                    else other.removeAttribute('aria-current');
+                });
+            }
+
+            function showPickerPane(modal, name, tabAttribute, paneAttribute) {
+                if (!modal) return;
+                modal.querySelectorAll('[' + tabAttribute + ']').forEach(function (tab) {
+                    const active = tab.getAttribute(tabAttribute) === name;
+                    tab.classList.toggle('active', active);
+                    tab.setAttribute('aria-selected', String(active));
+                });
+                modal.querySelectorAll('[' + paneAttribute + ']').forEach(function (pane) {
+                    pane.hidden = pane.getAttribute(paneAttribute) !== name;
+                });
+            }
+
+            // Shows/hides preview image + empty placeholder and returns
+            // the object URL to remember for revocation (the previous
+            // one is revoked here).
+            function updatePickerPreview(modal, imgSelector, emptySelector, src, objectUrl, isObjectUrl = false) {
+                if (objectUrl) URL.revokeObjectURL(objectUrl);
+                let nextObjectUrl = null;
+                const img = modal?.querySelector(imgSelector);
+                if (img) {
+                    if (src) {
+                        if (isObjectUrl) nextObjectUrl = src;
+                        img.src = src;
+                        img.hidden = false;
+                    } else {
+                        img.hidden = true;
+                        img.removeAttribute('src');
+                    }
+                }
+                const empty = modal?.querySelector(emptySelector);
+                if (empty) empty.hidden = !!src;
+                return nextObjectUrl;
+            }
+
+            function pickerFileInfoParts(source, sizeBytes, fallbackType) {
+                const parts = [];
+                const fileName = source.split(/[?#]/)[0].split('/').pop() || '';
+                const extMatch = fileName.match(/\.([a-z0-9]+)$/i);
+                if (extMatch) {
+                    parts.push(extMatch[1].toUpperCase());
+                } else if (fallbackType) {
+                    parts.push(fallbackType.split('/').pop().toUpperCase());
+                }
+                const size = formatImageFileSize(sizeBytes);
+                if (size) parts.push(size);
+                return parts;
+            }
+
             function refreshImagePickerConfirm() {
                 const confirmButton = imageModal?.querySelector('[data-editor-image-confirm]');
                 if (confirmButton) confirmButton.disabled = !selectedImage;
@@ -941,24 +1019,9 @@
             }
 
             function showImagePreview(src, name, isObjectUrl = false) {
-                if (previewObjectUrl) {
-                    URL.revokeObjectURL(previewObjectUrl);
-                    previewObjectUrl = null;
-                }
-                const img = imageModal?.querySelector('[data-editor-image-preview-img]');
-                const empty = imageModal?.querySelector('[data-editor-image-preview-empty]');
+                previewObjectUrl = updatePickerPreview(
+                    imageModal, '[data-editor-image-preview-img]', '[data-editor-image-preview-empty]', src, previewObjectUrl, isObjectUrl);
                 const nameEl = imageModal?.querySelector('[data-editor-image-selected-name]');
-                if (img) {
-                    if (src) {
-                        if (isObjectUrl) previewObjectUrl = src;
-                        img.src = src;
-                        img.hidden = false;
-                    } else {
-                        img.hidden = true;
-                        img.removeAttribute('src');
-                    }
-                }
-                if (empty) empty.hidden = !!src;
                 if (nameEl) nameEl.textContent = name || '';
                 updateImageInfo();
             }
@@ -991,20 +1054,13 @@
                     : selectedImage.type === 'file'
                         ? selectedImage.file.name
                         : selectedImage.url;
-                const fileName = source.split(/[?#]/)[0].split('/').pop() || '';
-                const extMatch = fileName.match(/\.([a-z0-9]+)$/i);
-                if (extMatch) {
-                    parts.push(extMatch[1].toUpperCase());
-                } else if (selectedImage.type === 'file' && selectedImage.file.type) {
-                    parts.push(selectedImage.file.type.split('/').pop().toUpperCase());
-                }
-                if (selectedImage.type === 'file') {
-                    const size = formatImageFileSize(selectedImage.file.size);
-                    if (size) parts.push(size);
-                } else if (selectedImage.type === 'library' && selectedImage.size) {
-                    const size = formatImageFileSize(selectedImage.size);
-                    if (size) parts.push(size);
-                }
+                const sizeBytes = selectedImage.type === 'file'
+                    ? selectedImage.file.size
+                    : selectedImage.type === 'library'
+                        ? selectedImage.size
+                        : null;
+                const fallbackType = selectedImage.type === 'file' ? selectedImage.file.type : null;
+                parts.push(...pickerFileInfoParts(source, sizeBytes, fallbackType));
                 infoEl.textContent = parts.join(' · ');
             }
 
@@ -1018,10 +1074,7 @@
 
             function clearImageSelection() {
                 selectedImage = null;
-                imageModal?.querySelectorAll('[data-editor-media-option]').forEach(function (option) {
-                    option.classList.remove('is-selected');
-                    option.removeAttribute('aria-current');
-                });
+                markPickerOption(imageModal, '[data-editor-media-option]', null);
                 showImagePreview(null);
                 refreshImagePickerConfirm();
             }
@@ -1029,12 +1082,7 @@
             function selectLibraryImage(path, option) {
                 const size = Number(option?.dataset?.size) || null;
                 selectedImage = path ? { type: 'library', path, size } : null;
-                imageModal?.querySelectorAll('[data-editor-media-option]').forEach(function (other) {
-                    const active = other === option;
-                    other.classList.toggle('is-selected', active);
-                    if (active) other.setAttribute('aria-current', 'true');
-                    else other.removeAttribute('aria-current');
-                });
+                markPickerOption(imageModal, '[data-editor-media-option]', option);
                 showImagePreview(path ? imageSrc(path) : null, path);
                 refreshImagePickerConfirm();
             }
@@ -1096,15 +1144,7 @@
             }
 
             function showImagePane(name) {
-                if (!imageModal) return;
-                imageModal.querySelectorAll('[data-editor-image-tab]').forEach(function (tab) {
-                    const active = tab.dataset.editorImageTab === name;
-                    tab.classList.toggle('active', active);
-                    tab.setAttribute('aria-selected', String(active));
-                });
-                imageModal.querySelectorAll('[data-editor-image-pane]').forEach(function (pane) {
-                    pane.hidden = pane.dataset.editorImagePane !== name;
-                });
+                showPickerPane(imageModal, name, 'data-editor-image-tab', 'data-editor-image-pane');
             }
 
             // In replace mode the picker is honest about what happens:
@@ -1278,24 +1318,10 @@
             }
 
             function showLinkPreview(imgSrc, placeholderText, isObjectUrl = false) {
-                if (linkPreviewObjectUrl) {
-                    URL.revokeObjectURL(linkPreviewObjectUrl);
-                    linkPreviewObjectUrl = null;
-                }
-                const img = linkModal?.querySelector('[data-editor-link-preview-img]');
+                linkPreviewObjectUrl = updatePickerPreview(
+                    linkModal, '[data-editor-link-preview-img]', '[data-editor-link-preview-empty]', imgSrc, linkPreviewObjectUrl, isObjectUrl);
                 const empty = linkModal?.querySelector('[data-editor-link-preview-empty]');
-                if (img) {
-                    if (imgSrc) {
-                        if (isObjectUrl) linkPreviewObjectUrl = imgSrc;
-                        img.src = imgSrc;
-                        img.hidden = false;
-                    } else {
-                        img.hidden = true;
-                        img.removeAttribute('src');
-                    }
-                }
                 if (empty) {
-                    empty.hidden = !!imgSrc;
                     empty.textContent = placeholderText || linkPreviewEmptyDefault;
                 }
             }
@@ -1318,27 +1344,14 @@
                 } else {
                     const source = selectedLink.type === 'upload' ? selectedLink.file.name : selectedLink.path;
                     nameEl.textContent = source;
-                    const fileName = source.split(/[?#]/)[0].split('/').pop() || '';
-                    const extMatch = fileName.match(/\.([a-z0-9]+)$/i);
-                    if (extMatch) parts.push(extMatch[1].toUpperCase());
-                    if (selectedLink.type === 'upload') {
-                        const size = formatImageFileSize(selectedLink.file.size);
-                        if (size) parts.push(size);
-                    } else if (selectedLink.type === 'file' && selectedLink.size) {
-                        const size = formatImageFileSize(selectedLink.size);
-                        if (size) parts.push(size);
-                    }
+                    const sizeBytes = selectedLink.type === 'upload' ? selectedLink.file.size : selectedLink.size;
+                    parts.push(...pickerFileInfoParts(source, sizeBytes, null));
                 }
                 infoEl.textContent = parts.join(' · ');
             }
 
             function markLinkOption(option) {
-                linkModal?.querySelectorAll('[data-editor-page-option], [data-editor-media-link-option]').forEach(function (other) {
-                    const active = other === option;
-                    other.classList.toggle('is-selected', active);
-                    if (active) other.setAttribute('aria-current', 'true');
-                    else other.removeAttribute('aria-current');
-                });
+                markPickerOption(linkModal, '[data-editor-page-option], [data-editor-media-link-option]', option);
             }
 
             function applyLinkDefaultTextIfUntouched() {
@@ -1427,14 +1440,7 @@
 
             function showLinkPane(name) {
                 if (!linkModal) return;
-                linkModal.querySelectorAll('[data-editor-link-tab]').forEach(function (tab) {
-                    const active = tab.dataset.editorLinkTab === name;
-                    tab.classList.toggle('active', active);
-                    tab.setAttribute('aria-selected', String(active));
-                });
-                linkModal.querySelectorAll('[data-editor-link-pane]').forEach(function (pane) {
-                    pane.hidden = pane.dataset.editorLinkPane !== name;
-                });
+                showPickerPane(linkModal, name, 'data-editor-link-tab', 'data-editor-link-pane');
                 const searchWrap = linkModal.querySelector('[data-editor-link-search-wrap]');
                 if (searchWrap) searchWrap.hidden = name === 'url' || name === 'upload';
             }
@@ -1489,40 +1495,24 @@
                 const errorsEl = linkModal?.querySelector('[data-editor-link-upload-errors]');
                 if (errorsEl) errorsEl.textContent = '';
                 if (!form || !file) return null;
-                const fallbackText = function (status) {
-                    if (status === 413) {
-                        const sizeText = form.getAttribute('data-error-size-label');
-                        if (sizeText) return sizeText + ' (' + status + ')';
-                    }
-                    const text = form.getAttribute('data-error-fallback-label')
-                        || form.getAttribute('data-error-label') || '';
-                    return status ? text + ' (' + status + ')' : text;
-                };
                 const data = new FormData();
                 data.append('files[]', file);
                 const csrf = editor.closest('form')?.querySelector('input[name="_csrf"]')?.value;
                 if (csrf) data.append('_csrf', csrf);
                 try {
-                    const response = await fetch(form.dataset.editorUploadUrl, {
-                        method: 'POST',
-                        headers: { Accept: 'application/json' },
-                        body: data,
-                        credentials: 'same-origin',
-                    });
-                    const json = await response.json().catch(function () { return null; });
-                    const errors = json?.errors || [];
-                    if (errorsEl && errors.length) errorsEl.textContent = errors.join(' ');
-                    const paths = (json?.files || []).map(function (uploaded) { return uploaded.path; });
+                    const upload = await postUpload(form.dataset.editorUploadUrl, data);
+                    if (errorsEl && upload.errors.length) errorsEl.textContent = upload.errors.join(' ');
+                    const paths = upload.files.map(function (uploaded) { return uploaded.path; });
                     if (!paths.length) {
                         if (errorsEl && !errorsEl.textContent) {
-                            errorsEl.textContent = fallbackText(response.status);
+                            errorsEl.textContent = uploadFallbackText(form, upload.status);
                         }
                         return null;
                     }
-                    prependLinkMediaOption(paths[0], file.size, json?.files?.[0]?.icon);
+                    prependLinkMediaOption(paths[0], file.size, upload.files[0]?.icon);
                     return paths[0];
                 } catch {
-                    if (errorsEl) errorsEl.textContent = fallbackText();
+                    if (errorsEl) errorsEl.textContent = uploadFallbackText(form);
                     return null;
                 }
             }
@@ -1697,18 +1687,9 @@
             async function uploadImageFiles(fileList) {
                 const errorsEl = imageModal?.querySelector('[data-editor-upload-errors]');
                 if (errorsEl) errorsEl.textContent = '';
-                const fallbackText = function (status) {
-                    if (status === 413) {
-                        const sizeText = uploadForm.getAttribute('data-error-size-label');
-                        if (sizeText) return sizeText + ' (' + status + ')';
-                    }
-                    const text = uploadForm.getAttribute('data-error-fallback-label')
-                        || uploadForm.getAttribute('data-error-label') || '';
-                    return status ? text + ' (' + status + ')' : text;
-                };
                 if (!fileList?.length) {
                     if (errorsEl) {
-                        errorsEl.textContent = fallbackText();
+                        errorsEl.textContent = uploadFallbackText(uploadForm);
                     }
                     return [];
                 }
@@ -1721,18 +1702,11 @@
                     data.append('_csrf', csrf);
                 }
                 try {
-                    const response = await fetch(uploadForm.dataset.editorUploadUrl, {
-                        method: 'POST',
-                        headers: { Accept: 'application/json' },
-                        body: data,
-                        credentials: 'same-origin',
-                    });
-                    const json = await response.json().catch(function () { return null; });
-                    const errors = json?.errors || [];
-                    if (errorsEl && errors.length) {
-                        errorsEl.textContent = errors.join(' ');
+                    const upload = await postUpload(uploadForm.dataset.editorUploadUrl, data);
+                    if (errorsEl && upload.errors.length) {
+                        errorsEl.textContent = upload.errors.join(' ');
                     }
-                    const paths = (json?.files || []).map(function (file) { return file.path; });
+                    const paths = upload.files.map(function (file) { return file.path; });
                     const sizeByName = {};
                     for (const uploadedFile of fileList) {
                         sizeByName[uploadedFile.name] = uploadedFile.size;
@@ -1740,13 +1714,13 @@
                     for (const path of paths) {
                         prependMediaOption(imageModal, path, sizeByName[path.split('/').pop()]);
                     }
-                    if ((!response.ok || !json || !paths.length) && errorsEl && !errorsEl.textContent) {
-                        errorsEl.textContent = fallbackText(response.status);
+                    if ((!upload.ok || !upload.json || !paths.length) && errorsEl && !errorsEl.textContent) {
+                        errorsEl.textContent = uploadFallbackText(uploadForm, upload.status);
                     }
                     return paths;
                 } catch {
                     if (errorsEl) {
-                        errorsEl.textContent = fallbackText();
+                        errorsEl.textContent = uploadFallbackText(uploadForm);
                     }
                     return [];
                 }

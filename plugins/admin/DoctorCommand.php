@@ -34,24 +34,7 @@ final class DoctorCommand extends Command
             $output->writeln(sprintf('[%s] %s', $level, $message));
         };
 
-        $users = $this->createDataSchemaService($this->config, $this->alias)->users();
-        if ($users === []) {
-            $report('ERROR', 'No users configured. Create one with admin:create-user.');
-        } else {
-            $admins = count(array_filter($users, static fn(array $user): bool => ($user['role'] ?? '') === 'admin'));
-            $report('OK', sprintf('%d user(s) configured, including %d admin(s).', count($users), $admins));
-            if ($admins === 0) {
-                $report('WARN', 'No user with the admin role exists.');
-            }
-        }
-
-        $rawUsers = $this->config->getAsArray('plugins.admin.users');
-        if (count($rawUsers) > count($users)) {
-            $report('ERROR', sprintf(
-                '%d configured user(s) have an invalid password hash or role and are ignored.',
-                count($rawUsers) - count($users),
-            ));
-        }
+        $this->reportUsers($report);
 
         $configPath = $this->alias->get('@site/config/main.php');
         $report(
@@ -99,5 +82,28 @@ final class DoctorCommand extends Command
         );
 
         return $failed ? Command::FAILURE : Command::SUCCESS;
+    }
+
+    /** @param callable(string, string): void $report */
+    private function reportUsers(callable $report): void
+    {
+        $users = $this->createDataSchemaService($this->config, $this->alias)->users();
+        if ($users === []) {
+            $report('ERROR', 'No users configured. Create one with admin:create-user.');
+        } else {
+            $admins = count(array_filter($users, static fn(array $user): bool => ($user['role'] ?? '') === 'admin'));
+            $report('OK', sprintf('%d user(s) configured, including %d admin(s).', count($users), $admins));
+            if ($admins === 0) {
+                $report('WARN', 'No user with the admin role exists.');
+            }
+        }
+
+        $rawUsers = $this->config->getAsArray('plugins.admin.users');
+        if (count($rawUsers) > count($users)) {
+            $report('ERROR', sprintf(
+                '%d configured user(s) have an invalid password hash or role and are ignored.',
+                count($rawUsers) - count($users),
+            ));
+        }
     }
 }
