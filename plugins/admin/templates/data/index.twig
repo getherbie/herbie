@@ -21,13 +21,14 @@
 
 {% block content %}
     {% if mismatchedFiles %}
-        <div class="alert alert-warning mb-3" role="alert">
+        <div class="alert alert-warning alert-dismissible mb-3" role="alert">
             {{ admin_t('dataFormatMismatch') }}
             <ul class="mb-0 mt-1">
                 {% for name in mismatchedFiles %}
                     <li><code>{{ name }}</code></li>
                 {% endfor %}
             </ul>
+            <button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button>
         </div>
     {% endif %}
 
@@ -90,7 +91,7 @@
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_edit }}?name={{ file.name|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
-                                    <a class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}" href="{{ urls.data_rename }}?name={{ file.name|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('rename') }}</span></a>
+                                    <a class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}" href="{{ urls.data_rename }}?name={{ file.name|url_encode }}">{{ admin_icon('rename') }} <span class="admin-action-label">{{ admin_t('rename') }}</span></a>
                                     <form method="post" action="{{ urls.data_delete }}" class="admin-inline admin-delete">
                                         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                         <input type="hidden" name="name" value="{{ file.name }}">

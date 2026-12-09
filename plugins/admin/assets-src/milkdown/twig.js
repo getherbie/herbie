@@ -239,7 +239,7 @@ class TwigExpressionEditorView {
       }
     });
 
-    dom.append(input, confirm, cancel);
+    dom.append(input, cancel, confirm);
     document.body.append(dom);
     this.dom = dom;
     this.pos = pos;

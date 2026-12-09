@@ -674,9 +674,11 @@ final class AdminPlugin extends AbstractPlugin
             'plus-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
             'dash-circle-fill' => '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
             'save' => '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',
+            'save-close' => '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8.5 14.5l2.5 2.5 4.5-4.5"/>',
             'search' => '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>',
             'cancel' => '<path d="M6 6l12 12M18 6L6 18"/>',
             'edit' => '<path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+            'rename' => '<path d="M7 20v-12a4 4 0 0 1 4 -4h2a4 4 0 0 1 4 4v12"/><path d="M7 13l10 0"/>',
             'delete' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
             'back' => '<path d="M15 5l-7 7 7 7"/>',
             'move' => '<path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/>',
@@ -1017,7 +1019,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate('fieldSaved'));
-        return $this->redirectToList('fields/index', $filter);
+        return $this->saveCloseRequested($request)
+            ? $this->redirectToList('fields/index', $filter)
+            : $this->redirect('fields/edit', ['key' => $key] + ($filter === 'all' ? [] : ['filter' => $filter]));
     }
 
     private function pageFieldEdit(ServerRequestInterface $request): ResponseInterface
@@ -1071,7 +1075,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate('fieldSaved'));
-        return $this->redirectToList('fields/index', $filter);
+        return $this->saveCloseRequested($request)
+            ? $this->redirectToList('fields/index', $filter)
+            : $this->redirect('fields/edit', ['key' => $key] + ($filter === 'all' ? [] : ['filter' => $filter]));
     }
 
     /** @return array<string, string> */
@@ -1241,7 +1247,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate('layoutSaved'));
-        return $this->redirectToList('layouts/index', $filter);
+        return $this->saveCloseRequested($request)
+            ? $this->redirectToList('layouts/index', $filter)
+            : $this->redirect('layouts/edit', ['file' => $postedFile] + ($filter === 'all' ? [] : ['filter' => $filter]));
     }
 
     /** @param array<string, mixed> $body */
@@ -1444,7 +1452,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate('typeSaved'));
-        return $this->redirectToList('types/index', $filter);
+        return $this->saveCloseRequested($request)
+            ? $this->redirectToList('types/index', $filter)
+            : $this->redirect('types/edit', ['value' => $postedValue] + ($filter === 'all' ? [] : ['filter' => $filter]));
     }
 
     /** @return array<string, string> */
@@ -1606,7 +1616,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate('contentTypeSaved'));
-        return $this->redirectToList('contenttypes/index', $filter);
+        return $this->saveCloseRequested($request)
+            ? $this->redirectToList('contenttypes/index', $filter)
+            : $this->redirect('contenttypes/edit', ['value' => $postedValue] + ($filter === 'all' ? [] : ['filter' => $filter]));
     }
 
     /** @return array<string, string> */
@@ -1854,7 +1866,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate('userSaved'));
-        return $this->redirect('users/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('users/index')
+            : $this->redirect('users/edit', ['user' => $postedUser]);
     }
 
     /** @return array<string, string> */
@@ -1964,7 +1978,9 @@ final class AdminPlugin extends AbstractPlugin
         }
         $this->session->regenerate();
         $this->session->flash('success', $this->translate('profileChanged'));
-        return $this->redirect('index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('index')
+            : $this->redirect('password');
     }
 
     /**
@@ -2233,9 +2249,10 @@ final class AdminPlugin extends AbstractPlugin
         try {
             $data = $this->pageData($values);
             if ($isNew) {
-                $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
+                $savedId = $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
             } else {
                 $this->pages->update($id, $data, $this->pageSegments($values), $this->session->user());
+                $savedId = $id;
             }
         } catch (Throwable $e) {
             return $this->render('pages/form.twig', $this->pageContext(
@@ -2246,7 +2263,9 @@ final class AdminPlugin extends AbstractPlugin
             ), 400);
         }
         $this->session->flash('success', $this->translate($isNew ? 'pageCreated' : 'pageUpdated'));
-        return $this->redirect('pages/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('pages/index')
+            : $this->redirect('pages/edit', ['id' => $savedId]);
     }
 
     /**
@@ -2896,7 +2915,9 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('data/new.twig', $this->schemaFormContext($name, $rows, $types, $errors, true), 400);
         }
         $this->session->flash('success', $this->translate('orphanSchemaSaved', ['name' => $name]));
-        return $this->redirect('data/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/index')
+            : $this->redirect('data/edit_orphan', ['name' => $name]);
     }
 
     /**
@@ -2994,7 +3015,9 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('data/new.twig', $this->schemaFormContext($baseName, [], $types, $errors, false, $rows), 400);
         }
         $this->session->flash('success', $this->translate('dataCreated'));
-        return $this->redirect('data/edit', ['name' => $name]);
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/index')
+            : $this->redirect('data/edit', ['name' => $name]);
     }
 
     private function dataForm(ServerRequestInterface $request, string $name): ResponseInterface
@@ -3053,7 +3076,9 @@ final class AdminPlugin extends AbstractPlugin
             return $this->render('data/form.twig', $this->dataContext($name, $records, $yaml, $fields, $configured, $this->fieldErrors($e)), 400);
         }
         $this->session->flash('success', $this->translate('dataSaved'));
-        return $this->redirect('data/index');
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/index')
+            : $this->redirect('data/edit', ['name' => $name]);
     }
 
     private function dataRecordNew(ServerRequestInterface $request): ResponseInterface
@@ -3178,8 +3203,11 @@ final class AdminPlugin extends AbstractPlugin
                 $this->fieldErrors($e),
             ), 400);
         }
+        $recordIndex = $index ?? count($records) - 1;
         $this->session->flash('success', $this->translate('dataSaved'));
-        return $this->redirect('data/edit', ['name' => $name, 'mode' => 'records']);
+        return $this->saveCloseRequested($request)
+            ? $this->redirect('data/edit', ['name' => $name, 'mode' => 'records'])
+            : $this->redirect('data/record_edit', ['name' => $name, 'index' => $recordIndex]);
     }
 
     private function recordIndex(ServerRequestInterface $request): ?int
@@ -3869,7 +3897,12 @@ final class AdminPlugin extends AbstractPlugin
         return $response->withHeader('Content-Type', 'text/html; charset=utf-8');
     }
 
-    /** @param array<string, string> $params */
+    private function saveCloseRequested(ServerRequestInterface $request): bool
+    {
+        return ($this->body($request)['save_close'] ?? '') === '1';
+    }
+
+    /** @param array<string, string|int> $params */
     private function redirect(string $route, array $params = []): ResponseInterface
     {
         $url = $this->url($route);

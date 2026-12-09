@@ -320,6 +320,7 @@ return [
     'requiredFields' => 'Bitte alle Pflichtfelder ausfüllen.',
     'route' => 'Route',
     'save' => 'Speichern',
+    'saveAndClose' => 'Speichern & schließen',
     'schemaEmpty' => 'Es muss mindestens ein Feld definiert werden.',
     'schemaExists' => 'Eine Datenstruktur mit diesem Namen existiert bereits.',
     'segmentKey' => 'Segmentname',

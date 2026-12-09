@@ -320,6 +320,7 @@ return [
     'requiredFields' => 'Please fill in all required fields.',
     'route' => 'Route',
     'save' => 'Save',
+    'saveAndClose' => 'Save & close',
     'schemaEmpty' => 'At least one field must be defined.',
     'schemaExists' => 'A data schema with this name already exists.',
     'segmentKey' => 'Segment key',

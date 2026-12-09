@@ -78,8 +78,8 @@
                         <td></td>
                         <td class="text-end">
                             <div class="admin-actions">
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}" aria-label="{{ admin_t('mediaReferences') }}" title="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }}<span class="visually-hidden"> {{ admin_t('mediaReferences') }}</span></a>
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ folder }}" data-admin-rename-path="{{ (dir ? dir ~ '/' : '') ~ folder }}" data-admin-rename-label="{{ admin_t('folderName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('edit') }}<span class="visually-hidden"> {{ admin_t('rename') }}</span></a>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}" aria-label="{{ admin_t('mediaReferences') }}" title="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }}<span class="admin-action-label"> {{ admin_t('mediaReferences') }}</span></a>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ folder }}" data-admin-rename-path="{{ (dir ? dir ~ '/' : '') ~ folder }}" data-admin-rename-label="{{ admin_t('folderName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('rename') }}<span class="admin-action-label"> {{ admin_t('rename') }}</span></a>
                                 <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
                                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                     <input type="hidden" name="dir" value="{{ dir }}">
@@ -134,8 +134,8 @@
                         <td>{{ file.modified|date('d.m.y H:i') }}</td>
                         <td class="text-end">
                             <div class="admin-actions">
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}" aria-label="{{ admin_t('mediaReferences') }}" title="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }}<span class="visually-hidden"> {{ admin_t('mediaReferences') }}</span></a>
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ file.name }}" data-admin-rename-path="{{ path }}" data-admin-rename-label="{{ admin_t('fileName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('edit') }}<span class="visually-hidden"> {{ admin_t('rename') }}</span></a>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}" aria-label="{{ admin_t('mediaReferences') }}" title="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }}<span class="admin-action-label"> {{ admin_t('mediaReferences') }}</span></a>
+                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ file.name }}" data-admin-rename-path="{{ path }}" data-admin-rename-label="{{ admin_t('fileName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('rename') }}<span class="admin-action-label"> {{ admin_t('rename') }}</span></a>
                                 <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
                                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                     <input type="hidden" name="dir" value="{{ dir }}">
@@ -211,8 +211,8 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('edit') }} {{ admin_t('rename') }}</button>
                     <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                    <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('rename') }} {{ admin_t('rename') }}</button>
                 </div>
             </form>
         </div>
@@ -242,8 +242,8 @@
                     <div class="text-danger mt-2" data-admin-upload-errors></div>
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary admin-button" disabled>{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
                     <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                    <button type="submit" class="btn btn-primary admin-button" disabled>{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
                 </div>
             </form>
         </div>

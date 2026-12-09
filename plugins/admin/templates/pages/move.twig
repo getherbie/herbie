@@ -28,7 +28,7 @@
         <div class="card">
             <div class="card-body">
                 {% if hasDescendants %}
-                    <div class="alert alert-warning">{{ admin_t('pageHasChildrenMove') }}</div>
+                    <div class="alert alert-warning alert-dismissible" role="alert">{{ admin_t('pageHasChildrenMove') }}<button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button></div>
                 {% endif %}
                 <div class="mb-3">
                     <span class="text-muted">{{ admin_t('path') }}:</span>
@@ -54,8 +54,8 @@
                 </div>
             </div>
             <div class="card-footer admin-actions">
-                <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('move') }} {{ admin_t('move') }}</button>
                 <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('move') }} {{ admin_t('move') }}</button>
             </div>
         </div>
     </form>

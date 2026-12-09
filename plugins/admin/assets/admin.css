@@ -139,6 +139,13 @@ html.admin-html span.avatar {
     height: 1rem;
 }
 
+/* Large buttons get larger icons than the 1em default
+   (small buttons stay at 1rem above). */
+.btn:not(.btn-sm) .admin-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
 /* The shell itself comes from Tabler; only these small controls are ours. */
 .admin-brand,
 .admin-brand:hover,
@@ -215,6 +222,17 @@ html.admin-html span.avatar {
     width: var(--admin-toast-width, min(var(--admin-content-width), 100vw));
 }
 
+/* With JS, stay hidden until syncToasts() has positioned the container
+   on the content column — otherwise the pre-JS geometry (viewport-wide,
+   viewport-centered) flashes briefly before correcting itself. */
+.js .admin-toasts {
+    visibility: hidden;
+}
+
+.js .admin-toasts.is-positioned {
+    visibility: visible;
+}
+
 .admin-toasts .alert {
     --tblr-alert-bg: color-mix(
         in srgb,
@@ -287,13 +305,13 @@ html.admin-html span.avatar {
 .admin-pages-table td:nth-child(4) { width: 36%; }
 
 .admin-files-table th:nth-child(2),
-.admin-files-table td:nth-child(2) { width: 40%; }
+.admin-files-table td:nth-child(2) { width: 32%; }
 .admin-files-table th:nth-child(3),
 .admin-files-table td:nth-child(3) { width: 12%; }
 .admin-files-table th:nth-child(4),
 .admin-files-table td:nth-child(4) { width: 20%; }
 .admin-files-table th:nth-child(5),
-.admin-files-table td:nth-child(5) { width: 28%; }
+.admin-files-table td:nth-child(5) { width: 36%; }
 
 .admin-records-table th:nth-child(1),
 .admin-records-table td:nth-child(1) { width: 3.5rem; }
@@ -908,12 +926,17 @@ html.admin-content-fullscreen {
 }
 
 @media (max-width: 767.98px) {
-    .btn-sm .admin-action-label {
-        display: none;
-    }
-
     .admin-table .admin-actions {
         gap: 0.25rem;
+    }
+}
+
+/* Small button labels only on wide screens: below the xl breakpoint
+   the tables stay compact with icon-only row actions (title and
+   aria-label still carry the text). */
+@media (max-width: 1199.98px) {
+    .btn-sm .admin-action-label {
+        display: none;
     }
 }
 

@@ -310,7 +310,7 @@ class ImageEditorView {
 
     const row = document.createElement('div');
     row.className = 'milkdown-image-editor-row';
-    row.append(replace, deleteButton, confirm, cancel);
+    row.append(replace, deleteButton, cancel, confirm);
     dom.append(altInput, srcInput, captionInput, row);
     // Custom Tab cycling within the popover so the per-field focus
     // selection rules (prose: cursor at end, URL: select all) hold for
@@ -867,7 +867,7 @@ class LinkEditorView {
 
     const row = document.createElement('div');
     row.className = 'milkdown-link-editor-row';
-    row.append(choose, deleteButton, confirm, cancel);
+    row.append(choose, deleteButton, cancel, confirm);
     dom.append(textInput, urlInput, titleInput, row);
     // Custom Tab cycling within the popover so the per-field focus
     // selection rules (prose: cursor at end, URL: select all) hold for

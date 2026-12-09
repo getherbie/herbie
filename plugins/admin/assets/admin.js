@@ -340,6 +340,7 @@
             const width = rect.width - paddingLeft - paddingRight;
             root.style.setProperty('--admin-toast-width', `${width}px`);
             root.style.setProperty('--admin-toast-left', `${rect.left + paddingLeft + width / 2}px`);
+            document.querySelector('.admin-toasts')?.classList.add('is-positioned');
         }
     }
     syncToasts();
@@ -390,6 +391,18 @@
             dismissToast(alert);
         }, Math.max(remaining, 0));
     }
+
+    // Every alert carries a close button: dismissing on click instead
+    // of waiting for the auto-dismiss timer (toasts and inline alerts).
+    document.addEventListener('click', function (event) {
+        const closeButton = event.target instanceof Element
+            ? event.target.closest('.alert .btn-close')
+            : null;
+        if (closeButton) {
+            const alert = closeButton.closest('.alert');
+            if (alert) dismissToast(alert);
+        }
+    });
 
     if (toastContainer) {
         readToasts().filter(function (item) {

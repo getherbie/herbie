@@ -342,8 +342,9 @@ final class AdminCest
             'segments[default][content]' => "Hello\n",
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Neue Seite', 'a');
         $I->see('Seite wurde erstellt.', '.alert-success');
+        $I->amOnPage('/index.php/admin/pages');
+        $I->see('Neue Seite', 'a');
         Assert::assertFileExists($this->pagePath);
         [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
         $stored = Yaml::parse($yaml);

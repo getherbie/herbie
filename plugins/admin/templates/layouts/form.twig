@@ -70,8 +70,14 @@
                 </fieldset>
                 {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
                 <div class="admin-actions mt-4">
-                    <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
                     <a class="btn btn-outline-secondary admin-icon-label" href="{{ indexUrl }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                    <div class="btn-group dropup">
+                        <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+                        <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>
+                        <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                            <button type="submit" name="save_close" value="1" class="dropdown-item admin-icon-label">{{ admin_icon('save-close') }} {{ admin_t('saveAndClose') }}</button>
+                        </div>
+                    </div>
                 </div>
             </form>
         </div>
