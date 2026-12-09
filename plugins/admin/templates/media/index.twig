@@ -45,17 +45,7 @@
                 <input class="form-control form-control-sm" id="admin-folder-name" type="text" name="name" placeholder="{{ admin_t('folderName') }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*">
                 <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('folder') }} {{ admin_t('createFolder') }}</button>
             </form>
-            <form method="post" action="{{ urls.media_upload }}" enctype="multipart/form-data" class="admin-upload admin-media-upload">
-                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                <input type="hidden" name="dir" value="{{ dir }}">
-                <label class="visually-hidden" for="admin-upload">{{ admin_t('upload') }}</label>
-                <input class="form-control form-control-sm" id="admin-upload" type="file" name="files[]" multiple required>
-                <label class="admin-inline-checkbox">
-                    <input class="form-check-input" type="checkbox" id="admin-upload-overwrite" name="overwrite" value="1">
-                    <span class="form-check-label">{{ admin_t('overwriteExisting') }}</span>
-                </label>
-                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
-            </form>
+            <button type="button" class="btn btn-sm btn-primary admin-button admin-media-upload-button" data-admin-modal-open="#admin-media-upload-modal">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
         </div>
         {% if clipboard %}
             <form method="post" action="{{ urls.media_paste }}" class="admin-paste admin-clipboard-bar">
@@ -222,6 +212,37 @@
                 </div>
                 <div class="modal-footer">
                     <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('edit') }} {{ admin_t('rename') }}</button>
+                    <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal admin-modal admin-upload-modal" id="admin-media-upload-modal" role="dialog" aria-modal="true" aria-labelledby="admin-media-upload-title" tabindex="-1" hidden>
+        <div class="modal-dialog" role="document">
+            <form method="post" action="{{ urls.media_upload }}" enctype="multipart/form-data" class="modal-content admin-upload" data-error-label="{{ admin_t('uploadErrors') }}" data-error-fallback-label="{{ admin_t('uploadFailed') }}" data-error-size-label="{{ admin_t('fileTooLarge') }}">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="{{ dir }}">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="admin-media-upload-title">{{ admin_t('upload') }}</h2>
+                    <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="admin-upload-dropzone" data-admin-upload-dropzone tabindex="0" role="button" aria-label="{{ admin_t('dropFilesHereGeneric') }}">
+                        {{ admin_icon('upload') }} <span>{{ admin_t('dropFilesHereGeneric') }}</span>
+                    </div>
+                    <label class="visually-hidden" for="admin-upload">{{ admin_t('upload') }}</label>
+                    <input class="visually-hidden" id="admin-upload" type="file" name="files[]" multiple data-admin-upload-input>
+                    <div class="small text-muted mt-1">{{ admin_t('maxFileSize', {size: uploadMaxSize|format_bytes}) }}{% if uploadPostMaxSize|default(0) > 0 %} · {{ admin_t('totalMaxSize', {size: uploadPostMaxSize|format_bytes}) }}{% endif %}</div>
+                    <ul class="list-unstyled small mb-0 mt-2" data-admin-upload-selected hidden></ul>
+                    <label class="admin-inline-checkbox mt-3">
+                        <input class="form-check-input" type="checkbox" id="admin-upload-overwrite" name="overwrite" value="1">
+                        <span class="form-check-label">{{ admin_t('overwriteExisting') }}</span>
+                    </label>
+                    <div class="text-danger mt-2" data-admin-upload-errors></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary admin-button" disabled>{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
                     <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
                 </div>
             </form>

@@ -2287,6 +2287,7 @@ final class AdminPlugin extends AbstractPlugin
             'milkdownRoutePathBase' => $this->milkdownCanonicalBase('/', true),
             'editorImageFiles' => $this->media->imageFileEntries(),
             'editorMediaFiles' => $this->media->allFileEntries(),
+            'uploadMaxSize' => $this->uploadMaxSize(),
             'editorPages' => $this->editorPageOptions(),
         ];
     }
@@ -3556,10 +3557,14 @@ final class AdminPlugin extends AbstractPlugin
                             static fn(array $file): bool => mb_stripos((string)$file['name'], $query) !== false,
                         ));
                     }
+                    $uploadMaxSize = $this->uploadMaxSize();
+                    $uploadPostMaxSize = $this->uploadPostMaxSize();
                     return $this->render('media/index.twig', [
                         'dir' => $dir,
                         'query' => $query,
                         'clipboard' => $this->session->mediaClipboard(),
+                        'uploadMaxSize' => $uploadMaxSize,
+                        'uploadPostMaxSize' => $uploadPostMaxSize,
                     ] + $listing);
                 case 'folder':
                     $this->media->createFolder($dir, (string)($this->body($request)['name'] ?? ''));
@@ -3574,13 +3579,21 @@ final class AdminPlugin extends AbstractPlugin
                         $this->session->flash('danger', $this->translate('fileTooLarge'));
                         return $this->redirect('media/index', ['dir' => $dir]);
                     }
-                    $uploadResult = $this->upload($dir, $request);
+                    try {
+                        $uploadResult = $this->upload($dir, $request);
+                    } catch (\InvalidArgumentException $e) {
+                        if ($wantsJson) {
+                            return $this->jsonResponse(['files' => [], 'errors' => [$this->translateException($e)]], 422);
+                        }
+                        throw $e;
+                    }
                     if ($wantsJson) {
+                        $fileIcon = $this->fileIcon(...);
                         $files = array_map(
                             fn(string $path): array => [
                                 'name' => basename($path),
                                 'path' => $path,
-                                'icon' => $this->fileIcon($path),
+                                'icon' => $fileIcon($path),
                             ],
                             $uploadResult['files'] ?? [],
                         );
@@ -3694,6 +3707,34 @@ final class AdminPlugin extends AbstractPlugin
             return false;
         }
         return (int)$length > $this->parseIniSize((string)ini_get('post_max_size'));
+    }
+
+    /**
+     * Effective per-file upload limit in bytes: the smallest of the app
+     * limit (when enabled) and the PHP ini limits, as enforced by
+     * MediaService::upload() plus the SAPI layer above it.
+     */
+    private function uploadMaxSize(): int
+    {
+        $limits = [
+            $this->parseIniSize((string)ini_get('upload_max_filesize')),
+            $this->parseIniSize((string)ini_get('post_max_size')),
+        ];
+        $appLimit = $this->config->getAsInt('plugins.admin.mediaMaxSize');
+        if ($appLimit > 0) {
+            $limits[] = $appLimit;
+        }
+        return min($limits);
+    }
+
+    /**
+     * Total request limit (post_max_size) in bytes for multi-file
+     * uploads, or 0 when unlimited.
+     */
+    private function uploadPostMaxSize(): int
+    {
+        $size = $this->parseIniSize((string)ini_get('post_max_size'));
+        return $size === PHP_INT_MAX ? 0 : $size;
     }
 
     private function parseIniSize(string $value): int

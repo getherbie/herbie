@@ -135,11 +135,12 @@
                                                         <label class="form-label" for="admin-editor-image-url-{{ loop.index }}">{{ admin_t('externalImageUrl') }}</label>
                                                         <input class="form-control" id="admin-editor-image-url-{{ loop.index }}" type="text" inputmode="url" data-editor-image-url placeholder="https://example.com/image.jpg" aria-label="{{ admin_t('externalImageUrl') }}">
                                                     </div>
-                                                    <div data-editor-upload-form data-editor-upload-url="{{ urls.media_upload }}" data-error-label="{{ admin_t('uploadErrors') }}" data-editor-image-pane="upload" hidden>
+                                                    <div data-editor-upload-form data-editor-upload-url="{{ urls.media_upload }}" data-error-label="{{ admin_t('uploadErrors') }}" data-error-fallback-label="{{ admin_t('uploadFailed') }}" data-error-size-label="{{ admin_t('fileTooLarge') }}" data-editor-image-pane="upload" hidden>
                                                         <div class="admin-upload-dropzone" data-editor-upload-dropzone tabindex="0" role="button">
                                                             {{ admin_icon('upload') }} <span>{{ admin_t('dropFilesHere') }}</span>
                                                         </div>
                                                         <input class="form-control form-control-sm mt-2" type="file" name="files[]" accept="image/*" data-editor-upload-input>
+                                                        <div class="small text-muted mt-1">{{ admin_t('maxFileSize', {size: uploadMaxSize|format_bytes}) }}</div>
                                                         <div class="text-danger mt-2" data-editor-upload-errors></div>
                                                     </div>
                                                 </div>
@@ -213,11 +214,12 @@
                                                     <label class="form-label" for="admin-editor-link-url-{{ loop.index }}">{{ admin_t('externalUrl') }}</label>
                                                     <input class="form-control" id="admin-editor-link-url-{{ loop.index }}" type="text" inputmode="url" data-editor-link-url placeholder="https://example.com" aria-label="{{ admin_t('externalUrl') }}">
                                                     </div>
-                                                    <div data-editor-upload-form data-editor-upload-url="{{ urls.media_upload }}" data-error-label="{{ admin_t('uploadErrors') }}" data-editor-link-pane="upload" hidden>
+                                                    <div data-editor-upload-form data-editor-upload-url="{{ urls.media_upload }}" data-error-label="{{ admin_t('uploadErrors') }}" data-error-fallback-label="{{ admin_t('uploadFailed') }}" data-error-size-label="{{ admin_t('fileTooLarge') }}" data-editor-link-pane="upload" hidden>
                                                     <div class="admin-upload-dropzone" data-editor-link-upload-dropzone tabindex="0" role="button">
                                                 {{ admin_icon('upload') }} <span>{{ admin_t('dropFilesHere') }}</span>
                                                     </div>
                                                     <input class="form-control form-control-sm mt-2" type="file" name="files[]" data-editor-link-upload-input>
+                                                    <div class="small text-muted mt-1">{{ admin_t('maxFileSize', {size: uploadMaxSize|format_bytes}) }}</div>
                                                     <div class="text-danger mt-2" data-editor-link-upload-errors></div>
                                                     </div>
                                                 </div>

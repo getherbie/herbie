@@ -33,6 +33,7 @@ import { indent, indentConfig } from '@milkdown/kit/plugin/indent';
 import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { trailing } from '@milkdown/kit/plugin/trailing';
 import { Plugin, PluginKey, NodeSelection } from '@milkdown/kit/prose/state';
+import { Decoration } from '@milkdown/kit/prose/view';
 import { upload, uploadConfig } from '@milkdown/kit/plugin/upload';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm, strikethroughSchema } from '@milkdown/kit/preset/gfm';
@@ -1136,22 +1137,17 @@ export async function createEditor(root, initial, flavor, onChange) {
       }));
       ctx.update(uploadConfig.key, (prev) => ({
         ...prev,
-        // Dropped/pasted image files go to the admin media upload (via
-        // event) instead of becoming blob: URLs in the document.
-        uploader: async (files) => {
-          const images = [];
-          for (let i = 0; i < files.length; i++) {
-            const file = files.item(i);
-            if (file && file.type.includes('image')) images.push(file);
-          }
-          if (images.length) {
-            window.dispatchEvent(
-              new CustomEvent('herbie:editor-image-files', {
-                detail: { source: root, files: images },
-              }),
-            );
-          }
-          return [];
+        // Paste/drop file upload is intentionally disabled: uploads
+        // only happen through the pickers, where selection preview,
+        // validation feedback and confirmation live. Returning no
+        // nodes also prevents Crepe's default blob: URLs.
+        uploader: async () => [],
+        // No visible placeholder either: the default widget would flash
+        // "Upload in progress..." although nothing is uploaded.
+        uploadWidgetFactory: (pos, spec) => {
+          const widgetDOM = document.createElement('span');
+          widgetDOM.style.display = 'none';
+          return Decoration.widget(pos, widgetDOM, spec);
         },
       }));
     })

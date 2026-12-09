@@ -99,6 +99,146 @@
         });
     });
 
+    // Media upload modal dropzone (same affordance as the picker
+    // dropzones): dropping or clicking fills the modal's file input;
+    // the modal's Upload button submits it (fetch handled below, like
+    // the pickers). The page-wide preventDefault keeps a missed drop
+    // from navigating to the file instead of losing the module page.
+    const uploadDropzones = document.querySelectorAll('[data-admin-upload-dropzone]');
+    if (uploadDropzones.length) {
+        ['dragover', 'drop'].forEach(function (type) {
+            document.addEventListener(type, function (event) {
+                event.preventDefault();
+            });
+        });
+    }
+    uploadDropzones.forEach(function (dropzone) {
+        const input = dropzone.closest('form')?.querySelector('input[type="file"]')
+            || document.querySelector('[data-admin-upload-input]');
+        if (!input) return;
+        dropzone.addEventListener('click', function () {
+            input.click();
+        });
+        dropzone.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                input.click();
+            }
+        });
+        ['dragover', 'dragenter'].forEach(function (type) {
+            dropzone.addEventListener(type, function (event) {
+                event.preventDefault();
+                dropzone.classList.add('is-dragover');
+            });
+        });
+        dropzone.addEventListener('dragleave', function (event) {
+            if (dropzone.contains(event.relatedTarget)) return;
+            dropzone.classList.remove('is-dragover');
+        });
+        dropzone.addEventListener('drop', function (event) {
+            event.preventDefault();
+            dropzone.classList.remove('is-dragover');
+            const files = event.dataTransfer?.files;
+            if (!files?.length) return;
+            try {
+                const transfer = new DataTransfer();
+                for (const file of files) transfer.items.add(file);
+                input.files = transfer.files;
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            } catch {
+                // Without DataTransfer support the input cannot be filled.
+            }
+        });
+    });
+
+    // Media modal upload like the pickers: confirm uploads via fetch,
+    // server errors stay inline in the modal (selection preserved), a
+    // fully successful upload reloads so the listing shows the files.
+    const mediaUploadForm = document.querySelector('form.admin-upload[data-error-label]');
+    if (mediaUploadForm) {
+        const uploadInput = mediaUploadForm.querySelector('input[type="file"]');
+        const uploadSubmit = mediaUploadForm.querySelector('button[type="submit"]');
+        const uploadErrors = mediaUploadForm.querySelector('[data-admin-upload-errors]');
+        const refreshUploadSubmit = function () {
+            if (uploadSubmit) uploadSubmit.disabled = !uploadInput?.files?.length;
+        };
+        const fallbackText = function (status) {
+            if (status === 413) {
+                const sizeText = mediaUploadForm.getAttribute('data-error-size-label');
+                if (sizeText) return sizeText + ' (' + status + ')';
+            }
+            const text = mediaUploadForm.getAttribute('data-error-fallback-label')
+                || mediaUploadForm.getAttribute('data-error-label') || '';
+            return status ? text + ' (' + status + ')' : text;
+        };
+        const uploadSelected = mediaUploadForm.querySelector('[data-admin-upload-selected]');
+        const formatUploadSize = function (bytes) {
+            if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '';
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        };
+        const renderUploadSelection = function () {
+            if (!uploadSelected) return;
+            const files = uploadInput?.files ? [...uploadInput.files] : [];
+            uploadSelected.replaceChildren(...files.map(function (file) {
+                const item = document.createElement('li');
+                const size = formatUploadSize(file.size);
+                item.textContent = size ? `${file.name} (${size})` : file.name;
+                return item;
+            }));
+            uploadSelected.hidden = files.length === 0;
+        };
+        uploadInput?.addEventListener('change', function () {
+            if (uploadErrors) uploadErrors.textContent = '';
+            renderUploadSelection();
+            refreshUploadSubmit();
+        });
+        renderUploadSelection();
+        refreshUploadSubmit();
+        const uploadModal = mediaUploadForm.closest('.admin-modal');
+        if (uploadModal) {
+            new MutationObserver(function () {
+                if (!uploadModal.hidden) return;
+                if (uploadInput) uploadInput.value = '';
+                if (uploadErrors) uploadErrors.textContent = '';
+                renderUploadSelection();
+                refreshUploadSubmit();
+            }).observe(uploadModal, { attributes: true, attributeFilter: ['hidden'] });
+        }
+        mediaUploadForm.addEventListener('submit', async function (event) {
+            event.preventDefault();
+            if (uploadSubmit) uploadSubmit.disabled = true;
+            if (uploadErrors) uploadErrors.textContent = '';
+            try {
+                const response = await fetch(mediaUploadForm.action, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json' },
+                    body: new FormData(mediaUploadForm),
+                    credentials: 'same-origin',
+                });
+                const json = await response.json().catch(function () { return null; });
+                const errors = json?.errors || [];
+                const paths = (json?.files || []).map(function (file) { return file.path; });
+                if (errors.length || !paths.length) {
+                    if (uploadErrors) {
+                        uploadErrors.textContent = errors.length
+                            ? errors.join(' ')
+                            : fallbackText(response.status);
+                    }
+                    refreshUploadSubmit();
+                    return;
+                }
+                window.location.reload();
+            } catch {
+                if (uploadErrors) {
+                    uploadErrors.textContent = fallbackText();
+                }
+                refreshUploadSubmit();
+            }
+        });
+    }
+
     // Tabler's collapse and dropdown behavior without loading Bootstrap's JS.
     document.querySelectorAll('[data-bs-toggle="collapse"][data-bs-target]').forEach(function (button) {
         const target = document.querySelector(button.getAttribute('data-bs-target'));
@@ -1336,6 +1476,15 @@
                 const errorsEl = linkModal?.querySelector('[data-editor-link-upload-errors]');
                 if (errorsEl) errorsEl.textContent = '';
                 if (!form || !file) return null;
+                const fallbackText = function (status) {
+                    if (status === 413) {
+                        const sizeText = form.getAttribute('data-error-size-label');
+                        if (sizeText) return sizeText + ' (' + status + ')';
+                    }
+                    const text = form.getAttribute('data-error-fallback-label')
+                        || form.getAttribute('data-error-label') || '';
+                    return status ? text + ' (' + status + ')' : text;
+                };
                 const data = new FormData();
                 data.append('files[]', file);
                 const csrf = editor.closest('form')?.querySelector('input[name="_csrf"]')?.value;
@@ -1353,14 +1502,14 @@
                     const paths = (json?.files || []).map(function (uploaded) { return uploaded.path; });
                     if (!paths.length) {
                         if (errorsEl && !errorsEl.textContent) {
-                            errorsEl.textContent = form.getAttribute('data-error-label') || '';
+                            errorsEl.textContent = fallbackText(response.status);
                         }
                         return null;
                     }
                     prependLinkMediaOption(paths[0], file.size, json?.files?.[0]?.icon);
                     return paths[0];
                 } catch {
-                    if (errorsEl) errorsEl.textContent = form.getAttribute('data-error-label') || '';
+                    if (errorsEl) errorsEl.textContent = fallbackText();
                     return null;
                 }
             }
@@ -1535,9 +1684,18 @@
             async function uploadImageFiles(fileList) {
                 const errorsEl = imageModal?.querySelector('[data-editor-upload-errors]');
                 if (errorsEl) errorsEl.textContent = '';
+                const fallbackText = function (status) {
+                    if (status === 413) {
+                        const sizeText = uploadForm.getAttribute('data-error-size-label');
+                        if (sizeText) return sizeText + ' (' + status + ')';
+                    }
+                    const text = uploadForm.getAttribute('data-error-fallback-label')
+                        || uploadForm.getAttribute('data-error-label') || '';
+                    return status ? text + ' (' + status + ')' : text;
+                };
                 if (!fileList?.length) {
                     if (errorsEl) {
-                        errorsEl.textContent = uploadForm.getAttribute('data-error-label') || '';
+                        errorsEl.textContent = fallbackText();
                     }
                     return [];
                 }
@@ -1570,12 +1728,12 @@
                         prependMediaOption(imageModal, path, sizeByName[path.split('/').pop()]);
                     }
                     if ((!response.ok || !json || !paths.length) && errorsEl && !errorsEl.textContent) {
-                        errorsEl.textContent = uploadForm.getAttribute('data-error-label') || '';
+                        errorsEl.textContent = fallbackText(response.status);
                     }
                     return paths;
                 } catch {
                     if (errorsEl) {
-                        errorsEl.textContent = uploadForm.getAttribute('data-error-label') || '';
+                        errorsEl.textContent = fallbackText();
                     }
                     return [];
                 }
@@ -1776,17 +1934,6 @@
                 }
                 if (linkModal) openModal(linkModal, null);
             });
-            window.addEventListener('herbie:editor-image-files', async function (event) {
-                if (event.detail?.source !== container) return;
-                capturedSelection = window.getSelection()?.toString() || '';
-                const paths = await uploadImageFiles(event.detail.files || []);
-                if (!paths.length) {
-                    if (imageModal) openModal(imageModal, null);
-                    return;
-                }
-                insertImage(paths[0], '');
-            });
-
             container.hidden = false;
             textarea.classList.add('d-none');
             window.HerbieMilkdown.create(container, textarea.value, function (markdown) {

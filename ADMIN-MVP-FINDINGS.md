@@ -100,6 +100,8 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 #### P0-6 Upload-Whitelist per Default zu eng
 
 > **Status 2026-12-07: umgesetzt.** Der Default enthält jetzt zusätzlich AVIF/CSV, Video (MP4/WebM/MOV) und Office (DOCX/XLSX/PPTX/ODT/ODS); die `MediaMiddleware` liefert WebM/MOV inline mit korrektem MIME-Typ, Office-Dateien weiterhin als Download. Tests: `AdminConfigTest`, `AdminMediaServiceTest::testUploadAcceptsVideoAndOfficeFilesWithPluginDefaults`, `MediaMiddlewareTest::testWebmAndMovAreServedInlineAsVideo`.
+>
+> **Ergänzung 2026-12-09:** Der wirksame Upload-Limit (Minimum aus `mediaMaxSize`, `upload_max_filesize` und `post_max_size`) wird im Medien-Upload-Modal und in den Picker-Upload-Tabs angezeigt (pro Datei, im Medien-Modal zusätzlich gesamt). Uploads laufen im Medien-Modal wie in den Pickern per Fetch mit Inline-Fehlern; Paste/Drop direkt in den Milkdown-Editor ist deaktiviert (Upload nur über Picker/Modal).
 
 - `mediaExtensions` Default: `png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods`.
 - Für weitere Formate muss die Whitelist per Config erweitert werden (`plugins/admin/config.php`).

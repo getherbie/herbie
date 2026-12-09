@@ -59,10 +59,9 @@ current image (preview plus library selection or prefilled URL tab,
 where applicable); confirming replaces
 the whole image (src, alt and title — an emptied alt falls back to the
 new file name, and a reset button sets the alt from the selected file
-name). Dropped or pasted
-image files are routed
-to the same admin upload (`herbie:editor-image-files`) instead of becoming
-`blob:` URLs.
+name). Paste/drop file upload into the editor is intentionally
+disabled (the uploader returns no nodes, so no `blob:` URLs either);
+uploads happen through the pickers only.
 
 Note on "Caption" vs. Title: Markdown has no image caption. Both the
 inline image title and the Crepe block caption serialize to the Markdown

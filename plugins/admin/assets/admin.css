@@ -806,6 +806,12 @@ html.admin-content-fullscreen {
     padding: 1rem 1.25rem 1.25rem;
 }
 
+/* Upload modal: fixed standard width (the --tblr-modal-width cap alone
+   would shrink-to-fit the content instead of using it). */
+.admin-modal.admin-upload-modal .modal-dialog {
+    width: min(var(--tblr-modal-width), 100%);
+}
+
 .admin-modal .admin-system-info th {
     white-space: nowrap;
 }
@@ -1106,8 +1112,8 @@ html.admin-html[data-bs-theme='dark'] {
     flex: 1 1 260px;
 }
 
-.admin-media-upload {
-    flex: 1 1 300px;
+.admin-media-upload-button {
+    flex: none;
     margin-left: auto;
 }
 
@@ -1339,8 +1345,7 @@ html.admin-html[data-bs-theme='dark'] {
 }
 
 @media (max-width: 767.98px) {
-    .admin-media-folder,
-    .admin-media-upload {
+    .admin-media-folder {
         flex-basis: 100%;
         max-width: none;
         margin-left: 0;
@@ -1489,6 +1494,12 @@ html.admin-html[data-bs-theme='dark'] {
 .milkdown-editor .milkdown .milkdown-image-block .image-resize-handle,
 .milkdown-editor .milkdown .milkdown-image-block .image-edit,
 .milkdown-editor .milkdown .milkdown-image-block .caption-input {
+    display: none !important;
+}
+
+/* Paste/drop file upload is disabled (see editor.js uploader), so the
+   drop indicator line must not promise a drop target either. */
+.milkdown-editor .milkdown .crepe-drop-cursor {
     display: none !important;
 }
 
