@@ -85,18 +85,125 @@
                 {% for segment in values.segments %}
                     <div class="admin-content-editor">
                         <div class="card mb-3">
-                            <div class="card-header"><h2 class="card-title">{{ segment.label }}{% if segment.orphan|default(false) %} <span class="text-muted small fw-normal">({{ admin_t('segmentNotInLayout') }})</span>{% endif %}</h2>{% if milkdown|default(false) %}<button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label ms-auto" data-admin-source-toggle data-admin-label-enter="{{ admin_t('sourceCode') }}" data-admin-label-leave="{{ admin_t('showEditor') }}" aria-pressed="false" aria-label="{{ admin_t('sourceCode') }}" title="{{ admin_t('sourceCode') }}"><span data-admin-icon-enter>{{ admin_icon('code') }}</span><span data-admin-icon-leave hidden>{{ admin_icon('edit') }}</span><span class="admin-action-label">{{ admin_t('sourceCode') }}</span></button>{% endif %}<button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label ms-2" data-admin-content-fullscreen data-admin-label-enter="{{ admin_t('fullscreen') }}" data-admin-label-leave="{{ admin_t('exitFullscreen') }}" aria-pressed="false" aria-label="{{ admin_t('fullscreen') }}" title="{{ admin_t('fullscreen') }}"><span data-admin-icon-enter>{{ admin_icon('expand') }}</span><span data-admin-icon-leave hidden>{{ admin_icon('shrink') }}</span><span class="admin-action-label">{{ admin_t('fullscreen') }}</span></button></div>
+                            <div class="card-header"><h2 class="card-title">{{ segment.label }}{% if segment.orphan|default(false) %} <span class="text-muted small fw-normal">({{ admin_t('segmentNotInLayout') }})</span>{% endif %}</h2>{% if milkdown|default(false) %}<div class="d-flex gap-2 ms-auto"><button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-editor-image-insert data-admin-modal-open="#admin-editor-image-modal-{{ loop.index }}" aria-label="{{ admin_t('insertImage') }}" title="{{ admin_t('insertImage') }}">{{ admin_icon('media') }} <span class="admin-action-label">{{ admin_t('insertImage') }}</span></button><button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-editor-link-insert data-admin-modal-open="#admin-editor-link-modal-{{ loop.index }}" aria-label="{{ admin_t('insertLink') }}" title="{{ admin_t('insertLink') }}">{{ admin_icon('external') }} <span class="admin-action-label">{{ admin_t('insertLink') }}</span></button><button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-admin-source-toggle data-admin-label-enter="{{ admin_t('sourceCode') }}" data-admin-label-leave="{{ admin_t('showEditor') }}" aria-pressed="false" aria-label="{{ admin_t('sourceCode') }}" title="{{ admin_t('sourceCode') }}"><span data-admin-icon-enter>{{ admin_icon('code') }}</span><span data-admin-icon-leave hidden>{{ admin_icon('edit') }}</span><span class="admin-action-label">{{ admin_t('sourceCode') }}</span></button></div>{% endif %}<button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label{{ milkdown|default(false) ? ' ms-2' : ' ms-auto' }}" data-admin-content-fullscreen data-admin-label-enter="{{ admin_t('fullscreen') }}" data-admin-label-leave="{{ admin_t('exitFullscreen') }}" aria-pressed="false" aria-label="{{ admin_t('fullscreen') }}" title="{{ admin_t('fullscreen') }}"><span data-admin-icon-enter>{{ admin_icon('expand') }}</span><span data-admin-icon-leave hidden>{{ admin_icon('shrink') }}</span><span class="admin-action-label">{{ admin_t('fullscreen') }}</span></button></div>
                             <div class="card-body">
                                 {% if segment.orphan|default(false) %}<div class="admin-hint mb-2">{{ admin_t('segmentNotInLayoutHint') }}</div>{% endif %}
                                 <label class="visually-hidden" for="admin-segment-{{ loop.index }}">{{ segment.label }}</label>
                                 <textarea class="form-control admin-code admin-page-content{% if errors.segments is defined %} is-invalid{% endif %}" id="admin-segment-{{ loop.index }}" name="segments[{{ segment.key }}][content]" rows="16" {% if errors.segments is defined %}aria-invalid="true" aria-describedby="admin-segment-{{ loop.index }}-error"{% endif %}>{{ segment.content }}</textarea>
-                                <div class="milkdown-editor" data-milkdown-editor data-milkdown-flavor="{{ milkdownFlavor|default('commonmark') }}" hidden></div>
+                                <div class="milkdown-editor" data-milkdown-editor data-milkdown-flavor="{{ milkdownFlavor|default('commonmark') }}" data-milkdown-media-path-base="{{ milkdownMediaCanonicalBase|default('/media/') }}" data-milkdown-route-path-base="{{ milkdownRouteCanonicalBase|default('/') }}" data-milkdown-upload-url="{{ urls.media_upload }}" hidden></div>
                                 {% if errors.segments is defined %}<div class="invalid-feedback d-block admin-field-error" id="admin-segment-{{ loop.index }}-error">{{ errors.segments }}</div>{% endif %}
                                 <input type="hidden" name="segments[{{ segment.key }}][label]" value="{{ segment.label }}">
                                 {% if showRawData %}
                                     <pre class="admin-raw mt-3">{{ segment.content|e }}</pre>
                                 {% endif %}
                             </div>
+                            {% if milkdown|default(false) %}
+                            <div class="modal admin-modal admin-media-picker-modal" id="admin-editor-image-modal-{{ loop.index }}" role="dialog" aria-modal="true" aria-labelledby="admin-editor-image-title-{{ loop.index }}" tabindex="-1" hidden>
+                                <div class="modal-dialog modal-xl" role="document">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h2 class="modal-title" id="admin-editor-image-title-{{ loop.index }}" data-select-label="{{ admin_t('selectImage') }}" data-replace-label="{{ admin_t('replaceImage') }}">{{ admin_t('selectImage') }}</h2>
+                                            <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <ul class="nav nav-tabs mb-3" role="tablist" data-editor-image-tabs>
+                                                <li class="nav-item"><button type="button" class="nav-link active" role="tab" aria-selected="true" data-editor-image-tab="library">{{ admin_t('mediaFiles') }}</button></li>
+                                                <li class="nav-item"><button type="button" class="nav-link" role="tab" aria-selected="false" data-editor-image-tab="url">{{ admin_t('externalImageUrl') }}</button></li>
+                                                <li class="nav-item"><button type="button" class="nav-link" role="tab" aria-selected="false" data-editor-image-tab="upload">{{ admin_t('upload') }}</button></li>
+                                            </ul>
+                                            <div class="row g-3">
+                                                <div class="col-md-7">
+                                                    <div data-editor-image-pane="library">
+                                                        <div class="mb-3">
+                                                            <label class="visually-hidden" for="admin-editor-image-search-{{ loop.index }}">{{ admin_t('searchImages') }}</label>
+                                                            <input class="form-control" id="admin-editor-image-search-{{ loop.index }}" type="search" data-editor-picker-search placeholder="{{ admin_t('searchImages') }}">
+                                                        </div>
+                                                        <div class="admin-media-picker-grid" data-editor-media-grid>
+                                                            {% for path in editorImageFiles|default([]) %}
+                                                            {% set parts = path|split('/') %}
+                                                            <button type="button" class="admin-media-picker-option" data-editor-media-option data-path="{{ path }}" data-label="{{ path }}" aria-label="{{ path }}">
+                                                        <img src="{{ admin_media_thumbnail(path) ?: admin_media_url(path) }}" alt="" loading="lazy">
+                                                        <span class="admin-media-picker-option-name">{{ parts|last }}</span>
+                                                                {% if parts|length > 1 %}<small class="admin-media-picker-option-dir">{{ parts|slice(0, -1)|join('/') }}</small>{% endif %}
+                                                            </button>
+                                                            {% endfor %}
+                                                            <div class="text-muted" data-editor-media-empty hidden>{{ admin_t('noImagesFound') }}</div>
+                                                        </div>
+                                                    </div>
+                                                    <div data-editor-image-pane="url" hidden>
+                                                        <label class="form-label" for="admin-editor-image-url-{{ loop.index }}">{{ admin_t('externalImageUrl') }}</label>
+                                                        <input class="form-control" id="admin-editor-image-url-{{ loop.index }}" type="text" inputmode="url" data-editor-image-url placeholder="https://example.com/image.jpg" aria-label="{{ admin_t('externalImageUrl') }}">
+                                                    </div>
+                                                    <div data-editor-upload-form data-editor-upload-url="{{ urls.media_upload }}" data-error-label="{{ admin_t('uploadErrors') }}" data-editor-image-pane="upload" hidden>
+                                                        <div class="admin-upload-dropzone" data-editor-upload-dropzone tabindex="0" role="button">
+                                                            {{ admin_icon('upload') }} <span>{{ admin_t('dropFilesHere') }}</span>
+                                                        </div>
+                                                        <input class="form-control form-control-sm mt-2" type="file" name="files[]" accept="image/*" data-editor-upload-input>
+                                                        <div class="text-danger mt-2" data-editor-upload-errors></div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-5">
+                                                    <div class="admin-image-picker-preview" data-editor-image-preview>
+                                                        <img data-editor-image-preview-img alt="" hidden>
+                                                        <span class="text-muted" data-editor-image-preview-empty>{{ admin_t('noImageSelected') }}</span>
+                                                    </div>
+                                                    <div class="small text-break mt-2" data-editor-image-selected-name></div>
+                                                    <div class="small text-muted mt-1" data-editor-image-selected-info></div>
+                                                    <div data-editor-image-meta class="mt-3">
+                                                        <div class="mb-3">
+                                                            <label class="form-label" for="admin-editor-image-alt-{{ loop.index }}">{{ admin_t('altText') }}</label>
+                                                            <button type="button" class="btn btn-sm btn-link p-0 ms-2" data-editor-image-alt-reset disabled>{{ admin_t('useFileNameAsAlt') }}</button>
+                                                            <input class="form-control" id="admin-editor-image-alt-{{ loop.index }}" type="text" data-editor-image-alt>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label" for="admin-editor-image-caption-{{ loop.index }}">{{ admin_t('title') }}</label>
+                                                            <input class="form-control" id="admin-editor-image-caption-{{ loop.index }}" type="text" data-editor-image-caption>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                                            <button type="button" class="btn btn-primary admin-button" data-editor-image-confirm disabled>{{ admin_icon('media') }} <span class="admin-action-label" data-insert-label="{{ admin_t('insertImage') }}" data-replace-label="{{ admin_t('replaceImage') }}">{{ admin_t('insertImage') }}</span></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal admin-modal admin-media-picker-modal" id="admin-editor-link-modal-{{ loop.index }}" role="dialog" aria-modal="true" aria-labelledby="admin-editor-link-title-{{ loop.index }}" tabindex="-1" hidden>
+                                <div class="modal-dialog modal-lg" role="document">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h2 class="modal-title" id="admin-editor-link-title-{{ loop.index }}">{{ admin_t('insertLink') }}</h2>
+                                            <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <div class="mb-3">
+                                                <label class="visually-hidden" for="admin-editor-link-search-{{ loop.index }}">{{ admin_t('searchImages') }}</label>
+                                                <input class="form-control" id="admin-editor-link-search-{{ loop.index }}" type="search" data-editor-picker-search placeholder="{{ admin_t('insertLink') }}">
+                                            </div>
+                                            <h3 class="h6">{{ admin_t('allPages') }}</h3>
+                                            <div class="d-grid gap-1 mb-3">
+                                                {% for page in editorPages|default([]) %}
+                                                    <button type="button" class="btn btn-outline-secondary text-start" data-editor-page-option data-route="{{ page.route }}" data-title="{{ page.title }}" data-label="{{ page.title }} {{ page.route }}">
+                                                        <span>{{ page.title }}</span> <small class="text-muted">/{{ page.route }}</small>
+                                                    </button>
+                                                {% endfor %}
+                                            </div>
+                                            <h3 class="h6">{{ admin_t('mediaFiles') }}</h3>
+                                            <div class="d-grid gap-1">
+                                                {% for path in editorMediaFiles|default([]) %}
+                                                    <button type="button" class="btn btn-outline-secondary text-start" data-editor-media-link-option data-path="{{ path }}" data-label="{{ path }}">{{ path }}</button>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
                         </div>
                     </div>
                 {% endfor %}

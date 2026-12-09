@@ -11,7 +11,7 @@
 
 **Der MVP-Kern ist erreicht.** Inhalte, Medien und strukturierte Daten lassen sich vollständig über den Browser pflegen – ohne FTP oder Git. Ein Projekt kann damit umgesetzt werden.
 
-**Einschränkung:** Für eine Produktiv-Redaktion ohne Entwicklerbetreuung fehlen noch Schutzmechanismen, vor allem gegen Datenverlust. Kein WYSIWYG- und kein Bildeditor sind bewusst gesetzt (siehe `plugins/admin/README.md`, Abschnitt „Scope").
+**Einschränkung:** Für eine Produktiv-Redaktion ohne Entwicklerbetreuung fehlen noch Schutzmechanismen, vor allem gegen Datenverlust. Kein eigenständiger Bildeditor (Crop/Resize) ist bewusst gesetzt; für Markdown-Seiten gibt es einen Milkdown-WYSIWYG-Editor als Progressive Enhancement (siehe `plugins/admin/README.md`, Abschnitt „Scope", und `plugins/admin/assets-src/milkdown/README.md`).
 
 ---
 
@@ -40,7 +40,7 @@ Relevante Permissions-Defaults (siehe `plugins/admin/config.php`):
 
 1. **Entwickler (einmalig):** Starter-Theme installieren, Twig-Layouts anlegen, Page Fields und Daten-Schemata in `site/config/main.php` definieren (Beispiel: `website/site/config/main.dist.php`), Benutzer anlegen, Plugins aktivieren (`twig,markdown,imagine,search,contact,admin`).
 2. **Redaktion (laufend):** Seiten/Medien/Daten pflegen, als Entwurf speichern, per Preview-Link teilen, terminieren oder publizieren.
-3. **Grenze:** Wer kein Markdown schreiben kann, ist verloren. Der Content-Editor ist eine reine Textarea (`plugins/admin/templates/pages/form.twig`) – ohne Toolbar, Link-/Bild-Einfügehilfe oder Live-Vorschau.
+3. **Grenze:** Markdown-Grundkenntnisse bleiben nötig. Für Markdown-Seiten gibt es einen Milkdown-WYSIWYG-Editor mit Toolbar sowie Link-/Bild-Pickern (Progressive Enhancement über der Textarea in `plugins/admin/templates/pages/form.twig`); andere Formate bleiben reine Textareas ohne Toolbar oder Einfügehilfen. Eine Live-Vorschau gibt es weiterhin nicht.
 
 **Geeignet für:** kleine Firmenwebsite (Start, Leistungen, Team über Daten-Records, News als Seiten, Kontakt per Mail).
 
@@ -114,11 +114,11 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 - **Menüführung implizit:** Navigation entsteht aus Baumstruktur + `menu_title`/`hidden` + Dateinamenreihenfolge oder einer manuellen Menu-Datendatei – kein Menü-Builder.
 - **Mehrsprachige Inhalte nicht vorgesehen:** Die Admin-Oberfläche kann DE/EN/IT/FR, Inhalte müssen aber als getrennte Seitenstrukturen je Sprache gepflegt werden (keine Content-i18n-Unterstützung, kein Hreflang-Helfer).
 - **SEO nur als Baukasten:** Per Default enthält das Feldschema `excerpt`, Tags/Kategorien/Autoren, aber keine Meta-Titel-/Description-/OG-Felder. Diese müssen als Site-Felder nachgerüstet werden (über die verwaltete Fields-Liste möglich).
-- **Begrenzter Feldkatalog:** `text`, `textarea`, `date`, `datetime`, `checkbox`, `multitext`, `yaml`, `label`, `pagelayout`, `pagetype`, `contenttype`, `pageformat`, `mediaimage` (plus Daten-Typen `dropdownlist`, `checkboxlist`, `radiolist`, `matrix`). Kein dedizierter Seiten-/Link-Picker, kein Rich-Text – interne Verlinkung erfolgt manuell in Markdown.
+- **Begrenzter Feldkatalog:** `text`, `textarea`, `date`, `datetime`, `checkbox`, `multitext`, `yaml`, `label`, `pagelayout`, `pagetype`, `contenttype`, `pageformat`, `mediaimage` (plus Daten-Typen `dropdownlist`, `checkboxlist`, `radiolist`, `matrix`). Kein dedizierter Seiten-/Link-Picker in Datenfeldern — im Markdown-Editor gibt es einen Link-Picker (Seiten/Medien) und Rich-Text über Milkdown.
 
 ### P2 – bewusst nicht im MVP / später
 
-- Kein WYSIWYG-Editor und kein Bildeditor/Crop (expliziter Scope im README).
+- Kein eigenständiger Bildeditor/Crop (expliziter Scope im README); WYSIWYG gibt es nur als Milkdown-Editor für Markdown-Segmente.
 - Kein Twig-/Template-Editor, kein Plugin-/Theme-Installer.
 - Keine allgemeine Settings-Oberfläche (Site-Name, Sprache, URLs, Theme-Wechsel bleiben `main.php`/Deploy-Sache).
 - Kein Backup-/Export-/Import-Knopf im Admin (Umweg über Git/Filesystem).
@@ -131,7 +131,7 @@ Priorität: **P0** = vor erstem echten Kundenprojekt/Golive, **P1** = wichtiger 
 | Aufgabe | Geht? | Hinweis |
 |---|---|---|
 | Neue Seite anlegen (inkl. Unterordner) | ✅ | Startet als Entwurf |
-| Text/Bilder/Bereiche bearbeiten | ✅ | Markdown-Textarea, Segmente je Layout, Fullscreen-Button |
+| Text/Bilder/Bereiche bearbeiten | ✅ | Milkdown-Editor für Markdown (Toolbar, Bild-/Link-Picker), Segmente je Layout, Fullscreen-Button; andere Formate als Textarea |
 | Vorschau vor Publikation | ✅ (eingeschränkt) | Nur nach Speichern (P0-2) |
 | Publikation terminieren (von/bis) | ✅ | `publish_at`/`unpublish_at` |
 | Bilder hochladen, Ordner ordnen | ✅ | Whitelist beachten (P0-6), kein ALT-Text (P0-3) |

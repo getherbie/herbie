@@ -2283,6 +2283,11 @@ final class AdminPlugin extends AbstractPlugin
             'backupHidden' => ['id' => $id],
             'milkdown' => $this->milkdownBundleAvailable() && $this->isMarkdownPage($values, $id),
             'milkdownFlavor' => $this->milkdownFlavor(),
+            'milkdownMediaPathBase' => $this->milkdownCanonicalBase('/media/'),
+            'milkdownRoutePathBase' => $this->milkdownCanonicalBase('/', true),
+            'editorImageFiles' => $this->imageFiles(),
+            'editorMediaFiles' => $this->media->allFiles(),
+            'editorPages' => $this->editorPageOptions(),
         ];
     }
 
@@ -2342,6 +2347,63 @@ final class AdminPlugin extends AbstractPlugin
         ], $extensions) === [];
 
         return ($hasBundleExtension || $hasIndividualExtensions) ? 'gfm' : 'commonmark';
+    }
+
+    /**
+     * Canonical (script-name-free) base for path insertions by the editor
+     * picker: the media route (or page route) below the web root, e.g.
+     * "/media/" or, in a subdirectory installation, "/blog/media/".
+     */
+    private function milkdownCanonicalBase(string $fallback, bool $route = false): string
+    {
+        $sample = '__milkdown_preview__';
+        if ($route) {
+            $url = $this->urlManager->createWebUrl($sample);
+        } else {
+            $mediaRoute = trim(str_route_from_url(
+                $this->config->getAsString('urls.media'),
+                $this->config->getAsString('urls.web'),
+            ), '/');
+            if ($mediaRoute === '') {
+                return $fallback;
+            }
+            $url = $this->urlManager->createWebUrl($mediaRoute . '/' . $sample);
+        }
+        $base = str_ends_with($url, $sample) ? substr($url, 0, -strlen($sample)) : '';
+
+        return $base === '' ? $fallback : $base;
+    }
+
+    /**
+     * Pages offered by the editor link picker (route + title).
+     *
+     * @return array<int, array{route: string, title: string}>
+     */
+    private function editorPageOptions(): array
+    {
+        $pages = [];
+        foreach ($this->pages->all() as $page) {
+            $route = trim((string)($page['route'] ?? ''), '/');
+            if ($route === '') {
+                continue;
+            }
+            $pages[] = [
+                'route' => $route,
+                'title' => trim((string)($page['title'] ?? '')) ?: $route,
+            ];
+        }
+        usort($pages, static fn(array $a, array $b): int => strcmp($a['route'], $b['route']));
+
+        return $pages;
+    }
+
+    private function jsonResponse(array $data, int $status = 200): ResponseInterface
+    {
+        $body = json_encode($data, JSON_UNESCAPED_SLASHES) ?: '{}';
+        $response = $this->responseFactory->createResponse($status);
+        $response->getBody()->write($body);
+
+        return $response->withHeader('Content-Type', 'application/json');
     }
 
     private function previewToken(): string
@@ -3502,11 +3564,25 @@ final class AdminPlugin extends AbstractPlugin
                     $this->session->flash('success', $this->translate('folderCreated'));
                     return $this->redirect('media/index', ['dir' => $dir]);
                 case 'upload':
+                    $wantsJson = str_contains($request->getHeaderLine('Accept'), 'application/json');
                     if ($postTooLarge) {
+                        if ($wantsJson) {
+                            return $this->jsonResponse(['files' => [], 'errors' => [$this->translate('fileTooLarge')]], 413);
+                        }
                         $this->session->flash('danger', $this->translate('fileTooLarge'));
                         return $this->redirect('media/index', ['dir' => $dir]);
                     }
                     $uploadResult = $this->upload($dir, $request);
+                    if ($wantsJson) {
+                        $files = array_map(
+                            static fn(string $path): array => ['name' => basename($path), 'path' => $path],
+                            $uploadResult['files'] ?? [],
+                        );
+                        return $this->jsonResponse(
+                            ['files' => $files, 'errors' => $uploadResult['errors']],
+                            $uploadResult['errors'] === [] ? 200 : 422,
+                        );
+                    }
                     if ($uploadResult['uploaded'] > 0) {
                         $this->session->flash('success', $this->translate('uploadSuccess'));
                     }
@@ -3644,14 +3720,15 @@ final class AdminPlugin extends AbstractPlugin
             throw new \InvalidArgumentException('No file uploaded.');
         }
         $overwrite = ($this->body($request)['overwrite'] ?? '') === '1';
-        $result = ['uploaded' => 0, 'errors' => []];
+        $result = ['uploaded' => 0, 'errors' => [], 'files' => []];
         foreach ($uploaded as $file) {
             if (!$file instanceof UploadedFileInterface) {
                 continue;
             }
             try {
-                $this->media->upload($dir, $file, $overwrite, $this->session->user());
+                $name = $this->media->upload($dir, $file, $overwrite, $this->session->user());
                 $result['uploaded']++;
+                $result['files'][] = $dir === '' ? $name : $dir . '/' . $name;
             } catch (Throwable $exception) {
                 $clientName = (string)$file->getClientFilename();
                 $result['errors'][] = ($clientName === '' ? 'file' : $clientName)

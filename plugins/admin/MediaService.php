@@ -125,6 +125,34 @@ final class MediaService
         return $images;
     }
 
+    /**
+     * All media files below the media root, as media-relative paths.
+     *
+     * @return array<int, string>
+     */
+    public function allFiles(): array
+    {
+        $files = [];
+        $this->collectFiles('', $files);
+        sort($files);
+        return $files;
+    }
+
+    /** @param array<int, string> $files */
+    private function collectFiles(string $dir, array &$files): void
+    {
+        $listing = $this->all($dir);
+        foreach ($listing['dirs'] as $subdir) {
+            if (is_link($this->directory($dir) . '/' . $subdir)) {
+                continue;
+            }
+            $this->collectFiles($dir === '' ? $subdir : $dir . '/' . $subdir, $files);
+        }
+        foreach ($listing['files'] as $file) {
+            $files[] = $dir === '' ? $file['name'] : $dir . '/' . $file['name'];
+        }
+    }
+
     /** @param array<int, string> $images */
     private function collectImageFiles(string $dir, array &$images): void
     {
@@ -471,7 +499,7 @@ final class MediaService
         return @rmdir($dir) && $removed;
     }
 
-    public function upload(string $dir, UploadedFileInterface $file, bool $overwrite = false, string $by = ''): void
+    public function upload(string $dir, UploadedFileInterface $file, bool $overwrite = false, string $by = ''): string
     {
         if ($file->getError() === UPLOAD_ERR_INI_SIZE) {
             throw new InvalidArgumentException('The file is too large.');
@@ -501,6 +529,7 @@ final class MediaService
         }
         $file->moveTo($target);
         clearstatcache(true, $target);
+        return $name;
     }
 
     private function directory(string $dir): string

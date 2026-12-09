@@ -365,6 +365,10 @@ final class AdminCest
         $I->seeElement('[data-milkdown-editor]');
         $I->seeElement('[data-milkdown-editor][data-milkdown-flavor="commonmark"]');
         $I->seeElement('[data-admin-source-toggle]');
+        $I->seeElement('[data-editor-image-insert]');
+        $I->seeElement('[data-editor-link-insert]');
+        $I->seeElement('[data-editor-media-option][data-path="tulpen.jpg"]');
+        $I->seeElement('[data-editor-page-option]');
         $I->seeInField('input[name="data[title]"]', $title);
         $I->seeElement('form.admin-form .admin-field[data-type="date"] input[type="date"][name="data[date]"]');
         $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
@@ -455,6 +459,8 @@ final class AdminCest
         $I->dontSeeElement('script[src*="milkdown.min.js"]');
         $I->dontSeeElement('link[href*="milkdown.min.css"]');
         $I->dontSeeElement('[data-admin-source-toggle]');
+        $I->dontSeeElement('[data-editor-image-insert]');
+        $I->dontSeeElement('[data-editor-link-insert]');
         $I->seeElement('textarea[name="segments[default][content]"]');
 
         $token = $I->grabValueFrom('input[name="_csrf"]');

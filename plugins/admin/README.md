@@ -431,5 +431,11 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
 
 ## Scope
 
-The plugin intentionally has no image editor and no WYSIWYG editor. The 2.x admin panel branch served as a reference for
+The plugin intentionally has no standalone image editor (no cropping, resizing or file manipulation); images are
+inserted and referenced via the media library pickers. For Markdown segment pages it provides a Milkdown-based
+WYSIWYG editor as progressive enhancement over the plain textarea (bundle built on demand, see
+`assets-src/milkdown/README.md`); all other formats keep their plain textareas. The Milkdown editor deliberately
+handles standard Markdown only — the sole Twig concession is displaying `{{ … }}`/`{% … %}` as editable chips that
+round-trip verbatim; Twig is never evaluated or resolved in the editor (no `file_url()`/`page_url()` destination
+previews, pickers insert plain paths). The 2.x admin panel branch served as a reference for
 the field schema; the plugin itself is implemented against the 3.x core APIs.

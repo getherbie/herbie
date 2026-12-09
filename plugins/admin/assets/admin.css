@@ -1157,6 +1157,42 @@ html.admin-html[data-bs-theme='dark'] {
     margin-top: 4vh;
 }
 
+/* Image picker: source tabs left, preview and details right. The
+   library grid keeps its base rule (height: min(60vh, 560px) with
+   native internal scrolling) — see .admin-media-picker-grid below. */
+
+.admin-image-picker-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 180px;
+    padding: 0.75rem;
+    border: 1px solid var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius);
+    background: var(--tblr-bg-surface-secondary);
+}
+
+.admin-image-picker-preview img {
+    max-width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+}
+
+.admin-upload-dropzone {
+    padding: 2rem 1rem;
+    border: 2px dashed var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius);
+    color: var(--tblr-muted);
+    text-align: center;
+    cursor: pointer;
+}
+
+.admin-upload-dropzone.is-dragover {
+    border-color: var(--ab-accent-border-hover);
+    color: var(--tblr-body-color);
+    background: var(--tblr-bg-surface-secondary);
+}
+
 .admin-media-picker-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
@@ -1164,6 +1200,26 @@ html.admin-html[data-bs-theme='dark'] {
     align-content: start;
     height: min(60vh, 560px);
     overflow-y: auto;
+}
+
+/* Empty-state hint centered over the grid area instead of below it. */
+.admin-media-picker-grid {
+    position: relative;
+}
+
+.admin-media-picker-grid [data-editor-media-empty] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    text-align: center;
+    pointer-events: none;
+}
+
+.admin-media-picker-grid [data-editor-media-empty][hidden] {
+    display: none;
 }
 
 .admin-media-picker-option {
@@ -1345,6 +1401,155 @@ html.admin-html[data-bs-theme='dark'] {
     outline: none;
     scrollbar-width: thin;
     scrollbar-color: var(--tblr-border-color) transparent;
+}
+
+/* Twig expressions are opaque atoms in the editor. Style them as
+   code-like chips so they read as embedded expressions, not prose. */
+.milkdown-editor .milkdown .twig-expression {
+    display: inline-block;
+    max-width: min(24rem, 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    font-family: var(--crepe-font-code);
+    font-size: 0.875em;
+    background: var(--crepe-color-surface-low);
+    color: var(--crepe-color-on-surface);
+    border: 1px solid var(--crepe-color-outline);
+    border-radius: 4px;
+    padding: 0 0.35em;
+    white-space: nowrap;
+    user-select: all;
+}
+
+/* The image editor popover (editor.js) is the single editing surface
+   for images; hide Crepe's competing block controls (operation icon,
+   resize handle, caption editor). */
+.milkdown-editor .milkdown .milkdown-image-block .operation,
+.milkdown-editor .milkdown .milkdown-image-block .image-resize-handle,
+.milkdown-editor .milkdown .milkdown-image-block .image-edit,
+.milkdown-editor .milkdown .milkdown-image-block .caption-input {
+    display: none !important;
+}
+
+/* The header image/link buttons duplicate the editor TopBar pickers;
+   only show them in source mode, where no TopBar is available. */
+.admin-content-editor:not(.is-source-mode) [data-editor-image-insert],
+.admin-content-editor:not(.is-source-mode) [data-editor-link-insert] {
+    display: none;
+}
+
+.milkdown-editor .milkdown .milkdown-image-inline img,
+.milkdown-editor .milkdown .milkdown-image-block img {
+    cursor: pointer;
+}
+
+/* Inline images have no built-in editing affordance; hint clickability. */
+.milkdown-editor .milkdown .milkdown-image-inline:hover {
+    outline: 2px solid var(--crepe-color-primary);
+    outline-offset: 2px;
+}
+
+/* Alt/URL editor popover for a selected inline image (see editor.js). */
+.milkdown-image-editor {
+    position: fixed;
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 16rem;
+    max-width: calc(100vw - 16px);
+    padding: 0.375rem;
+    background: var(--tblr-bg-surface);
+    border: 1px solid var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+
+.milkdown-image-editor input {
+    width: 100%;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    color: var(--tblr-body-color);
+    background: var(--tblr-bg-surface-secondary);
+    border: 1px solid var(--tblr-border-color);
+    border-radius: 0.25rem;
+}
+
+.milkdown-image-editor-row {
+    display: flex;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+
+/* Direct replace shortcut on the hovered image's corner (shown only
+   for images at least 64px wide, see editor.js positionOverlay()). */
+.milkdown-image-overlay {
+    position: fixed;
+    z-index: 1099;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--tblr-body-color);
+    background: var(--tblr-bg-surface);
+    border: 1px solid var(--tblr-border-color);
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+    cursor: pointer;
+}
+
+.milkdown-image-editor button {
+    padding: 0.25rem 0.5rem;
+    color: var(--tblr-body-color);
+    background: transparent;
+    border: 1px solid var(--tblr-border-color);
+    border-radius: 0.25rem;
+    cursor: pointer;
+}
+
+/* Inline editor popover for a selected Twig atom (see twig.js). */
+.twig-expression-editor {
+    position: fixed;
+    z-index: 1100;
+    display: flex;
+    gap: 0.25rem;
+    align-items: flex-start;
+    width: min(94vw, 44rem);
+    max-width: calc(100vw - 16px);
+    padding: 0.375rem;
+    background: var(--tblr-bg-surface);
+    border: 1px solid var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+
+.twig-expression-editor textarea {
+    flex: 1;
+    min-width: 0;
+    max-height: 10rem;
+    padding: 0.25rem 0.5rem;
+    font-family: var(--tblr-font-monospace);
+    font-size: 0.875rem;
+    color: var(--tblr-body-color);
+    background: var(--tblr-bg-surface-secondary);
+    border: 1px solid var(--tblr-border-color);
+    border-radius: 0.25rem;
+    resize: vertical;
+}
+
+.twig-expression-editor button {
+    flex: none;
+    padding: 0.25rem 0.5rem;
+    color: var(--tblr-body-color);
+    background: transparent;
+    border: 1px solid var(--tblr-border-color);
+    border-radius: 0.25rem;
+    cursor: pointer;
 }
 
 /* The embedded CodeMirror theme uses a fixed dark palette (#282c34 editor

@@ -713,12 +713,16 @@
                     if (!instance) return;
                     sourceMode = !sourceMode;
                     if (sourceMode) {
+                        instance.closePopovers?.();
+                    }
+                    if (sourceMode) {
                         textarea.value = instance.getMarkdown();
                         lastSynced = textarea.value;
                     } else {
                         instance.setMarkdown(textarea.value);
                     }
                     container.hidden = sourceMode;
+                    editor.classList.toggle('is-source-mode', sourceMode);
                     textarea.classList.toggle('d-none', !sourceMode);
                     toggle.setAttribute('aria-pressed', String(sourceMode));
                     const text = sourceMode
@@ -744,6 +748,575 @@
                 });
             }
 
+            // Insert images and links via pickers. Inserted references use
+            // the canonical media/route paths; no Twig helpers are needed
+            // in the source, and the editor previews them natively.
+            const mediaPathBase = container.dataset.milkdownMediaPathBase || '/media/';
+            const routePathBase = container.dataset.milkdownRoutePathBase || '/';
+            const imageButton = editor.querySelector('[data-editor-image-insert]');
+            const linkButton = editor.querySelector('[data-editor-link-insert]');
+            const imageModal = imageButton ? document.querySelector(imageButton.getAttribute('data-admin-modal-open')) : null;
+            const linkModal = linkButton ? document.querySelector(linkButton.getAttribute('data-admin-modal-open')) : null;
+            let capturedSelection = '';
+            // Position of the image whose popover Replace button opened
+            // the picker; null while picking for a plain insertion.
+            let pendingReplacePos = null;
+
+            // Two-step picker: choosing a thumbnail, entering a URL or
+            // picking a file only selects and previews; the footer
+            // confirm button applies the selection.
+            let selectedImage = null; // {type:'library',path} | {type:'url',url} | {type:'file',file}
+            let previewObjectUrl = null;
+
+            function refreshImagePickerConfirm() {
+                const confirmButton = imageModal?.querySelector('[data-editor-image-confirm]');
+                if (confirmButton) confirmButton.disabled = !selectedImage;
+                const resetButton = imageModal?.querySelector('[data-editor-image-alt-reset]');
+                if (resetButton) resetButton.disabled = !selectedImageAltFallback();
+            }
+
+            // Alt text derived from the current selection's file name
+            // (empty when the selection has no usable file name).
+            function selectedImageAltFallback() {
+                if (!selectedImage) return '';
+                const value = selectedImage.type === 'library'
+                    ? selectedImage.path
+                    : selectedImage.type === 'file'
+                        ? selectedImage.file.name
+                        : selectedImage.url;
+                return imageAltText(value, '');
+            }
+
+            function showImagePreview(src, name, isObjectUrl = false) {
+                if (previewObjectUrl) {
+                    URL.revokeObjectURL(previewObjectUrl);
+                    previewObjectUrl = null;
+                }
+                const img = imageModal?.querySelector('[data-editor-image-preview-img]');
+                const empty = imageModal?.querySelector('[data-editor-image-preview-empty]');
+                const nameEl = imageModal?.querySelector('[data-editor-image-selected-name]');
+                if (img) {
+                    if (src) {
+                        if (isObjectUrl) previewObjectUrl = src;
+                        img.src = src;
+                        img.hidden = false;
+                    } else {
+                        img.hidden = true;
+                        img.removeAttribute('src');
+                    }
+                }
+                if (empty) empty.hidden = !!src;
+                if (nameEl) nameEl.textContent = name || '';
+                updateImageInfo();
+            }
+
+            function formatImageFileSize(bytes) {
+                if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '';
+                if (bytes < 1024) return `${bytes} B`;
+                if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+                return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+            }
+
+            // Dimensions/format/size line under the preview name:
+            // dimensions come from the loaded preview image, size only
+            // from a locally chosen upload file.
+            function updateImageInfo() {
+                const infoEl = imageModal?.querySelector('[data-editor-image-selected-info]');
+                if (!infoEl) return;
+                if (!selectedImage) {
+                    infoEl.textContent = '';
+                    return;
+                }
+                const parts = [];
+                const img = imageModal.querySelector('[data-editor-image-preview-img]');
+                if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    parts.push(`${img.naturalWidth} × ${img.naturalHeight}`);
+                }
+                const source = selectedImage.type === 'library'
+                    ? selectedImage.path
+                    : selectedImage.type === 'file'
+                        ? selectedImage.file.name
+                        : selectedImage.url;
+                const fileName = source.split(/[?#]/)[0].split('/').pop() || '';
+                const extMatch = fileName.match(/\.([a-z0-9]+)$/i);
+                if (extMatch) {
+                    parts.push(extMatch[1].toUpperCase());
+                } else if (selectedImage.type === 'file' && selectedImage.file.type) {
+                    parts.push(selectedImage.file.type.split('/').pop().toUpperCase());
+                }
+                if (selectedImage.type === 'file') {
+                    const size = formatImageFileSize(selectedImage.file.size);
+                    if (size) parts.push(size);
+                }
+                infoEl.textContent = parts.join(' · ');
+            }
+
+            function refreshMediaEmptyHint() {
+                const emptyEl = imageModal?.querySelector('[data-editor-media-empty]');
+                if (!emptyEl) return;
+                const anyVisible = [...imageModal.querySelectorAll('[data-editor-media-option]')]
+                    .some(function (option) { return !option.hidden; });
+                emptyEl.hidden = anyVisible;
+            }
+
+            function clearImageSelection() {
+                selectedImage = null;
+                imageModal?.querySelectorAll('[data-editor-media-option]').forEach(function (option) {
+                    option.classList.remove('is-selected');
+                    option.removeAttribute('aria-current');
+                });
+                showImagePreview(null);
+                refreshImagePickerConfirm();
+            }
+
+            function selectLibraryImage(path, option) {
+                selectedImage = path ? { type: 'library', path } : null;
+                imageModal?.querySelectorAll('[data-editor-media-option]').forEach(function (other) {
+                    const active = other === option;
+                    other.classList.toggle('is-selected', active);
+                    if (active) other.setAttribute('aria-current', 'true');
+                    else other.removeAttribute('aria-current');
+                });
+                showImagePreview(path ? imageSrc(path) : null, path);
+                refreshImagePickerConfirm();
+            }
+
+            function selectExternalImage(url) {
+                selectedImage = isExternalImageUrl(url) ? { type: 'url', url } : null;
+                showImagePreview(selectedImage ? url : null, selectedImage ? url : '');
+                refreshImagePickerConfirm();
+            }
+
+            function selectUploadFile(file) {
+                if (!file) {
+                    selectedImage = null;
+                    showImagePreview(null);
+                    refreshImagePickerConfirm();
+                    return;
+                }
+                selectedImage = { type: 'file', file };
+                showImagePreview(URL.createObjectURL(file), file.name, true);
+                refreshImagePickerConfirm();
+            }
+
+            // Start a replace from the current image: preview it and,
+            // where it belongs to a source, preselect it there (library
+            // selection or prefilled URL tab) so confirming without a
+            // change simply keeps the image with the edited fields.
+            function initReplaceImageSelection(src) {
+                if (!src) return;
+                let localPath = null;
+                if (src.startsWith(mediaPathBase)) {
+                    const relative = src.slice(mediaPathBase.length);
+                    try {
+                        localPath = relative.split('/').map(decodeURIComponent).join('/');
+                    } catch {
+                        localPath = relative;
+                    }
+                }
+                let found = null;
+                if (localPath) {
+                    imageModal?.querySelectorAll('[data-editor-media-option]').forEach(function (option) {
+                        if (option.getAttribute('data-path') === localPath) found = option;
+                    });
+                }
+                if (found) {
+                    showImagePane('library');
+                    selectLibraryImage(localPath, found);
+                } else if (isExternalImageUrl(src)) {
+                    showImagePane('url');
+                    const urlInput = imageModal.querySelector('[data-editor-image-url]');
+                    if (urlInput) urlInput.value = src;
+                    selectExternalImage(src);
+                } else {
+                    // Not in the picker (e.g. a manually typed path):
+                    // preview only, no selection to confirm yet.
+                    showImagePane('library');
+                    showImagePreview(src, src);
+                    refreshImagePickerConfirm();
+                }
+            }
+
+            function showImagePane(name) {
+                if (!imageModal) return;
+                imageModal.querySelectorAll('[data-editor-image-tab]').forEach(function (tab) {
+                    const active = tab.dataset.editorImageTab === name;
+                    tab.classList.toggle('active', active);
+                    tab.setAttribute('aria-selected', String(active));
+                });
+                imageModal.querySelectorAll('[data-editor-image-pane]').forEach(function (pane) {
+                    pane.hidden = pane.dataset.editorImagePane !== name;
+                });
+            }
+
+            // In replace mode the picker is honest about what happens:
+            // the title switches and the confirm button is labeled
+            // accordingly. The Alt/Title fields stay visible (prefilled
+            // with the current image's values by the replace handler)
+            // and apply to the new image. Closing resets to insert mode.
+            function setImagePickerReplaceMode(replace) {
+                if (!imageModal) return;
+                const title = imageModal.querySelector('.modal-title');
+                if (title) {
+                    const label = replace ? title.dataset.replaceLabel : title.dataset.selectLabel;
+                    if (label) title.textContent = label;
+                }
+                const confirmLabel = imageModal.querySelector('[data-editor-image-confirm] .admin-action-label');
+                if (confirmLabel) {
+                    const label = replace ? confirmLabel.dataset.replaceLabel : confirmLabel.dataset.insertLabel;
+                    if (label) confirmLabel.textContent = label;
+                }
+            }
+
+            if (imageModal) {
+                // Closing the picker without a choice (close button,
+                // backdrop, Escape) cancels a pending replace and clears
+                // the selection, too.
+                new MutationObserver(function () {
+                    if (imageModal.hidden) {
+                        pendingReplacePos = null;
+                        setImagePickerReplaceMode(false);
+                        clearImageSelection();
+                        showImagePane('library');
+                        const urlInput = imageModal.querySelector('[data-editor-image-url]');
+                        if (urlInput) urlInput.value = '';
+                        const fileInput = imageModal.querySelector('[data-editor-upload-input]');
+                        if (fileInput) fileInput.value = '';
+                        const altInput = imageModal.querySelector('[data-editor-image-alt]');
+                        if (altInput) altInput.value = '';
+                        const captionInput = imageModal.querySelector('[data-editor-image-caption]');
+                        if (captionInput) captionInput.value = '';
+                    }
+                }).observe(imageModal, { attributes: true, attributeFilter: ['hidden'] });
+            }
+
+            [imageButton, linkButton].forEach(function (button) {
+                button?.addEventListener('mousedown', function () {
+                    capturedSelection = window.getSelection()?.toString() || '';
+                });
+            });
+
+            function encodeSegments(path) {
+                return path.split('/').filter(function (segment) { return segment !== ''; })
+                    .map(encodeURIComponent).join('/');
+            }
+
+            function insertSourceText(text) {
+                const start = textarea.selectionStart ?? textarea.value.length;
+                const end = textarea.selectionEnd ?? start;
+                textarea.setRangeText(text, start, end, 'end');
+                textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                textarea.focus();
+            }
+
+            // Absolute or protocol-relative URLs are used as the image src
+            // verbatim; everything else is a local media path below the
+            // media base. Inline data: URIs are intentionally not accepted.
+            function isExternalImageUrl(value) {
+                return /^(?:https?:)?\/\/\S+$/i.test(value);
+            }
+
+            function imageSrc(value) {
+                return isExternalImageUrl(value) ? value : mediaPathBase + encodeSegments(value);
+            }
+
+            // Fall back to the file name as alt text only when the last
+            // segment looks like a file name (has an extension).
+            // External URLs often end in an id/size segment
+            // (e.g. https://picsum.photos/200), which is not alt text.
+            function imageAltText(path, alt) {
+                const fileName = path.split(/[?#]/)[0].split('/').pop() || '';
+                return (alt || '').trim()
+                    || (/\.[a-z0-9]+$/i.test(fileName) ? fileName.replace(/\.[^.]+$/, '') : '');
+            }
+
+            function insertImage(path, alt, caption) {
+                const src = imageSrc(path);
+                const altText = imageAltText(path, alt);
+                const captionText = (caption || '').trim();
+                if (sourceMode || !instance || typeof instance.insertImage !== 'function') {
+                    const title = captionText ? ' "' + captionText.replace(/"/g, '\\"') + '"' : '';
+                    insertSourceText('![' + altText + '](' + src + title + ')');
+                } else {
+                    instance.insertImage(src, altText, captionText);
+                }
+            }
+
+            // Picker choice: replace the whole pending image (src, alt
+            // and title from the new image — the picker's Alt/Title
+            // fields, prefilled with the current values in replace mode,
+            // win; an empty alt falls back to the new file name) or
+            // insert a new image, as requested.
+            function chooseImage(path, alt, caption) {
+                if (pendingReplacePos !== null && !sourceMode && instance && typeof instance.replaceImage === 'function') {
+                    const pos = pendingReplacePos;
+                    pendingReplacePos = null;
+                    instance.replaceImage(pos, imageSrc(path), imageAltText(path, alt), (caption || '').trim());
+                    return;
+                }
+                pendingReplacePos = null;
+                insertImage(path, alt, caption);
+            }
+
+            function insertLink(url, fallbackText) {
+                const selected = sourceMode
+                    ? textarea.value.slice(textarea.selectionStart, textarea.selectionEnd)
+                    : capturedSelection;
+                const text = (selected || '').trim() || fallbackText;
+                if (sourceMode || !instance || typeof instance.insertLink !== 'function') {
+                    insertSourceText('[' + text + '](' + url + ')');
+                } else {
+                    instance.insertLink(url, text);
+                }
+            }
+
+            imageModal?.querySelectorAll('[data-editor-media-option]').forEach(function (option) {
+                option.addEventListener('click', function () {
+                    selectLibraryImage(option.getAttribute('data-path') || '', option);
+                });
+                option.addEventListener('dblclick', function () {
+                    selectLibraryImage(option.getAttribute('data-path') || '', option);
+                    confirmImagePicker();
+                });
+            });
+
+            linkModal?.querySelectorAll('[data-editor-page-option]').forEach(function (option) {
+                option.addEventListener('click', function () {
+                    const route = option.getAttribute('data-route') || '';
+                    insertLink(routePathBase + encodeSegments(route), option.getAttribute('data-title') || route);
+                    closeModal(linkModal);
+                });
+            });
+
+            linkModal?.querySelectorAll('[data-editor-media-link-option]').forEach(function (option) {
+                option.addEventListener('click', function () {
+                    const path = option.getAttribute('data-path') || '';
+                    insertLink(mediaPathBase + encodeSegments(path), path.split('/').pop());
+                    closeModal(linkModal);
+                });
+            });
+
+            editor.querySelectorAll('[data-editor-picker-search]').forEach(function (search) {
+                search.addEventListener('input', function () {
+                    const query = search.value.toLowerCase();
+                    search.closest('.admin-modal')?.querySelectorAll('[data-editor-media-option], [data-editor-page-option], [data-editor-media-link-option]').forEach(function (option) {
+                        option.hidden = !(option.getAttribute('data-label') || '').toLowerCase().includes(query);
+                    });
+                    refreshMediaEmptyHint();
+                });
+            });
+
+            function prependMediaOption(modal, path) {
+                const grid = modal.querySelector('[data-editor-media-grid]');
+                if (!grid) return;
+                const exists = [...modal.querySelectorAll('[data-editor-media-option]')]
+                    .some(function (option) { return option.getAttribute('data-path') === path; });
+                if (exists) return;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'admin-media-picker-option';
+                button.dataset.editorMediaOption = '';
+                button.dataset.path = path;
+                button.dataset.label = path;
+                button.setAttribute('aria-label', path);
+                const image = document.createElement('img');
+                image.src = mediaPathBase + encodeSegments(path);
+                image.alt = '';
+                image.loading = 'lazy';
+                const name = document.createElement('span');
+                name.className = 'admin-media-picker-option-name';
+                name.textContent = path.split('/').pop();
+                button.append(image, name);
+                button.addEventListener('click', function () {
+                    selectLibraryImage(path, button);
+                });
+                grid.prepend(button);
+                refreshMediaEmptyHint();
+            }
+
+            const uploadForm = imageModal?.querySelector('[data-editor-upload-form]');
+
+            async function uploadImageFiles(fileList) {
+                const errorsEl = imageModal?.querySelector('[data-editor-upload-errors]');
+                if (errorsEl) errorsEl.textContent = '';
+                if (!fileList?.length) {
+                    if (errorsEl) {
+                        errorsEl.textContent = uploadForm.getAttribute('data-error-label') || '';
+                    }
+                    return [];
+                }
+                const data = new FormData();
+                for (const file of fileList) {
+                    data.append('files[]', file);
+                }
+                const csrf = editor.closest('form')?.querySelector('input[name="_csrf"]')?.value;
+                if (csrf) {
+                    data.append('_csrf', csrf);
+                }
+                try {
+                    const response = await fetch(uploadForm.dataset.editorUploadUrl, {
+                        method: 'POST',
+                        headers: { Accept: 'application/json' },
+                        body: data,
+                        credentials: 'same-origin',
+                    });
+                    const json = await response.json().catch(function () { return null; });
+                    const errors = json?.errors || [];
+                    if (errorsEl && errors.length) {
+                        errorsEl.textContent = errors.join(' ');
+                    }
+                    const paths = (json?.files || []).map(function (file) { return file.path; });
+                    for (const path of paths) {
+                        prependMediaOption(imageModal, path);
+                    }
+                    if ((!response.ok || !json || !paths.length) && errorsEl && !errorsEl.textContent) {
+                        errorsEl.textContent = uploadForm.getAttribute('data-error-label') || '';
+                    }
+                    return paths;
+                } catch {
+                    if (errorsEl) {
+                        errorsEl.textContent = uploadForm.getAttribute('data-error-label') || '';
+                    }
+                    return [];
+                }
+            }
+
+            // Upload tab: choosing or dropping a file only selects it
+            // (with preview); the upload happens on confirm.
+            const uploadInput = uploadForm?.querySelector('[data-editor-upload-input]');
+            uploadInput?.addEventListener('change', function () {
+                selectUploadFile(uploadInput.files?.[0] || null);
+            });
+            const dropzone = imageModal?.querySelector('[data-editor-upload-dropzone]');
+            dropzone?.addEventListener('click', function () {
+                uploadInput?.click();
+            });
+            dropzone?.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    uploadInput?.click();
+                }
+            });
+            ['dragover', 'dragenter'].forEach(function (type) {
+                dropzone?.addEventListener(type, function (event) {
+                    event.preventDefault();
+                    dropzone.classList.add('is-dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function (type) {
+                dropzone?.addEventListener(type, function (event) {
+                    event.preventDefault();
+                    dropzone.classList.remove('is-dragover');
+                    if (type !== 'drop') return;
+                    const file = event.dataTransfer?.files?.[0];
+                    if (!file) return;
+                    try {
+                        const transfer = new DataTransfer();
+                        transfer.items.add(file);
+                        if (uploadInput) uploadInput.files = transfer.files;
+                    } catch {
+                        // The selection below does not depend on the input.
+                    }
+                    selectUploadFile(file);
+                });
+            });
+
+            // External image URL: absolute/protocol-relative URLs are
+            // selected (and previewed) as-is, without going through the
+            // media library or an upload.
+            const urlInput = imageModal?.querySelector('[data-editor-image-url]');
+            urlInput?.addEventListener('input', function () {
+                selectExternalImage(urlInput.value.trim());
+            });
+            urlInput?.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    confirmImagePicker();
+                }
+            });
+
+            imageModal?.querySelectorAll('[data-editor-image-tab]').forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    showImagePane(tab.dataset.editorImageTab);
+                });
+            });
+
+            // Footer confirm: apply the current selection (uploading a
+            // chosen file first, if needed) as insertion or replacement.
+            async function confirmImagePicker() {
+                if (!selectedImage || !imageModal) return;
+                const altInput = imageModal.querySelector('[data-editor-image-alt]');
+                const captionInput = imageModal.querySelector('[data-editor-image-caption]');
+                const alt = altInput?.value || '';
+                const caption = captionInput?.value || '';
+                if (selectedImage.type === 'file') {
+                    const paths = await uploadImageFiles([selectedImage.file]);
+                    if (!paths.length) return;
+                    chooseImage(paths[0], alt, caption);
+                } else if (selectedImage.type === 'url') {
+                    chooseImage(selectedImage.url, alt, caption);
+                } else {
+                    chooseImage(selectedImage.path, alt, caption);
+                }
+                closeModal(imageModal);
+            }
+            imageModal?.querySelector('[data-editor-image-confirm]')?.addEventListener('click', confirmImagePicker);
+            imageModal?.querySelector('[data-editor-image-preview-img]')?.addEventListener('load', updateImageInfo);
+            refreshMediaEmptyHint();
+
+            // Reset the Alt field to the selected file's name (useful
+            // when replacing an image whose motif changed).
+            imageModal?.querySelector('[data-editor-image-alt-reset]')?.addEventListener('click', function () {
+                const fallback = selectedImageAltFallback();
+                const altInput = imageModal.querySelector('[data-editor-image-alt]');
+                if (altInput && fallback) {
+                    altInput.value = fallback;
+                    altInput.focus();
+                }
+            });
+
+            // The editor's own image/link buttons (TopBar and dropped or
+            // pasted files) route through the same pickers as the header
+            // buttons. Events carry their source container, so multiple
+            // segment editors on one page do not interfere.
+            window.addEventListener('herbie:editor-image-request', function (event) {
+                if (event.detail?.source !== container) return;
+                pendingReplacePos = null;
+                setImagePickerReplaceMode(false);
+                capturedSelection = window.getSelection()?.toString() || '';
+                instance?.closePopovers?.();
+                if (imageModal) openModal(imageModal, null);
+            });
+            window.addEventListener('herbie:editor-image-replace-request', function (event) {
+                if (event.detail?.source !== container) return;
+                if (typeof event.detail?.pos !== 'number' || !instance || typeof instance.replaceImage !== 'function') return;
+                pendingReplacePos = event.detail.pos;
+                setImagePickerReplaceMode(true);
+                const altInput = imageModal?.querySelector('[data-editor-image-alt]');
+                if (altInput) altInput.value = event.detail.alt || '';
+                const captionInput = imageModal?.querySelector('[data-editor-image-caption]');
+                if (captionInput) captionInput.value = event.detail.title || '';
+                initReplaceImageSelection(event.detail.src || '');
+                instance?.closePopovers?.();
+                if (imageModal) openModal(imageModal, null);
+            });
+            window.addEventListener('herbie:editor-insert-link', function (event) {
+                if (event.detail?.source !== container) return;
+                capturedSelection = window.getSelection()?.toString() || '';
+                instance?.closePopovers?.();
+                if (linkModal) openModal(linkModal, null);
+            });
+            window.addEventListener('herbie:editor-image-files', async function (event) {
+                if (event.detail?.source !== container) return;
+                capturedSelection = window.getSelection()?.toString() || '';
+                const paths = await uploadImageFiles(event.detail.files || []);
+                if (!paths.length) {
+                    if (imageModal) openModal(imageModal, null);
+                    return;
+                }
+                insertImage(paths[0], '');
+            });
+
             container.hidden = false;
             textarea.classList.add('d-none');
             window.HerbieMilkdown.create(container, textarea.value, function (markdown) {
@@ -768,6 +1341,7 @@
                 }
             }).catch(function () {
                 container.hidden = true;
+                editor.classList.add('is-source-mode');
                 textarea.classList.remove('d-none');
                 if (toggle) toggle.hidden = true;
                 instance = null;

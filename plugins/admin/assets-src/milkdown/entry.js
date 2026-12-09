@@ -1,4 +1,5 @@
 import { createEditor } from './editor.js';
+
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/classic.css';
 
@@ -27,6 +28,10 @@ async function create(root, initial, onChange, flavor) {
   return {
     getMarkdown: () => editor.getMarkdown(),
     setMarkdown: (markdown) => editor.setMarkdown(normalizeHardBreaks(markdown)),
+    insertImage: (src, alt, caption) => editor.insertImage(src, alt, caption),
+    replaceImage: (pos, src, alt, caption) => editor.replaceImage?.(pos, src, alt, caption),
+    closePopovers: () => editor.closePopovers?.(),
+    insertLink: (href, text) => editor.insertLink(href, text),
     destroy: () => editor.destroy(),
   };
 }
