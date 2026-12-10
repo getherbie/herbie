@@ -93,6 +93,7 @@ return [
     'delete' => 'Delete',
     'directoryOutsideRoot' => 'Directory does not exist or is outside of the media root.',
     'duplicateFieldKey' => 'This field key is already in use.',
+    'duplicatePage' => 'Duplicate page',
     'edit' => 'Edit',
     'editAllRecords' => 'Edit all records',
     'editPerRecord' => 'Edit per record',

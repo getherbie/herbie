@@ -327,6 +327,33 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeElement('link[href*="milkdown.min.css"]');
         $I->seeElement('script[src*="milkdown.min.js"]');
+        $I->seeElement('textarea[name="segments[default][content]"]');
+        $I->seeElement('[data-milkdown-editor]');
+
+        // A not-yet-saved page previews under a virtual route; previewing
+        // must not create the page file.
+        $I->fillField('input[name="data[title]"]', 'New page preview');
+        $I->fillField('input[name="filename"]', self::PAGE);
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'layout_preview' => '1',
+            'data[title]' => 'New page preview',
+            'data[layout]' => 'default',
+            'filename' => self::PAGE,
+            'parent' => '',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->fillField('textarea[name="segments[default][content]"]', "# New preview heading\n\nUnsaved **new** text\n");
+        $I->seeElement('button[formaction*="pages/preview"]');
+        $I->click('button[formaction*="pages/preview"]');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('New preview heading');
+        $I->seeInSource('<strong>new</strong>');
+        $I->dontSeeInSource('**new**');
+        Assert::assertFileDoesNotExist($this->pagePath);
+        $I->amOnPage('/index.php/admin/pages/new');
+
         $title = "A: \"B\" # C\nSecond line";
         $I->submitForm('form.admin-form', [
             'data[title]' => $title,
@@ -361,6 +388,35 @@ final class AdminCest
         // An unconfigured front matter value must survive an edit.
         $stored['custom'] = 42;
         file_put_contents($this->pagePath, "---\n" . Yaml::dump($stored) . "---\nHello\n--- sidebar ---\nSide\n");
+
+        // Duplicating opens a prefilled new-page form with a "-copy"
+        // file name and the source segments; saving it creates an
+        // independent draft copy.
+        $copyPath = dirname($this->pagePath) . '/admin-acceptance-copy.md';
+        $I->amOnPage('/index.php/admin/pages');
+        $I->click('a[href*="duplicate=%40page%2Fadmin-acceptance.md"]');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="data[title]"]', $title);
+        $I->seeInField('input[name="filename"]', 'admin-acceptance-copy.md');
+        $I->seeInField('textarea[name="segments[default][content]"]', 'Hello');
+        $I->seeInField('textarea[name="segments[sidebar][content]"]', "Side\n");
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Copied title',
+            'data[layout]' => 'default',
+            'filename' => 'admin-acceptance-copy.md',
+            'parent' => '',
+            'segments[default][content]' => "Copied\n",
+            'segments[sidebar][content]' => "Copied side\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde erstellt.', '.alert-success');
+        Assert::assertFileExists($copyPath);
+        [$copyYaml, $copySegments] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($copyPath));
+        Assert::assertSame('Copied title', Yaml::parse($copyYaml)['title'] ?? null);
+        Assert::assertSame('draft', Yaml::parse($copyYaml)['status'] ?? null);
+        Assert::assertSame('Copied', $copySegments['default'] ?? null);
+        Assert::assertSame("\nCopied side\n", $copySegments['sidebar'] ?? null);
+        unlink($copyPath);
 
         $token = $I->grabValueFrom('input[name="_csrf"]');
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));

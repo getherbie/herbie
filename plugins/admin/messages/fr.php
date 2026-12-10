@@ -93,6 +93,7 @@ return [
     'delete' => 'Supprimer',
     'directoryOutsideRoot' => 'Le répertoire n\'existe pas ou se trouve en dehors du répertoire des médias.',
     'duplicateFieldKey' => 'Cette clé de champ est déjà utilisée.',
+    'duplicatePage' => 'Dupliquer la page',
     'edit' => 'Modifier',
     'editAllRecords' => 'Modifier toutes les entrées',
     'editPerRecord' => 'Modifier par entrée',

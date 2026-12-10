@@ -265,11 +265,25 @@ final class PageController
         $isNew = $id === '';
         if ($request->getMethod() === 'GET') {
             $values = $isNew ? $this->emptyPageValues() : $this->pageValues($id);
+            if ($isNew) {
+                $duplicateId = (string)($this->responder->query($request)['duplicate'] ?? '');
+                if ($duplicateId !== '') {
+                    $values = $this->pageValues($duplicateId);
+                    if ($values !== null) {
+                        $values['filename'] = $this->copyFilename($values);
+                    }
+                }
+            }
             if ($values === null) {
                 return $this->responder->error($this->responder->translate('pageNotFound'), 404);
             }
             if ($isNew && array_key_exists('status', $values['data'])) {
                 $values['data']['status'] = 'draft';
+            }
+            if ($isNew && $values['segments'] === []) {
+                // Show the content editor right away instead of only after
+                // a layout change rebuilds the segment set.
+                $values['segments'] = $this->segmentsForLayout($values);
             }
             return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
         }
@@ -305,7 +319,7 @@ final class PageController
         try {
             $data = $this->pageData($values);
             if ($isNew) {
-                $savedId = $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
+                $savedId = $this->pages->create($values['parent'], $values['filename'], $data, $this->pageSegments($values));
             } else {
                 $this->pages->update($id, $data, $this->pageSegments($values), $this->session->user());
                 $savedId = $id;
@@ -394,8 +408,11 @@ final class PageController
     /**
      * Preview the current form state without saving: the posted values
      * are stored as a preview payload and the browser is redirected to
-     * the frontend page carrying a preview token. Only existing pages
-     * can be previewed this way (they have a route to resolve against).
+     * the frontend page carrying a preview token. New pages have no
+     * route to resolve against yet, so they preview under the virtual
+     * "new-page" route instead of a predicted one. (Previews created
+     * within the same second share a payload file, since preview
+     * tokens are deterministic per expiry second.)
      */
     public function preview(ServerRequestInterface $request): ResponseInterface
     {
@@ -404,37 +421,46 @@ final class PageController
         }
         $body = $this->responder->body($request);
         $id = (string)($body['id'] ?? '');
-        $page = $id !== '' ? $this->pages->find($id) : null;
-        if ($page === null) {
+        $isNew = $id === '';
+        $page = $isNew ? null : $this->pages->find($id);
+        if (!$isNew && $page === null) {
             return $this->responder->error($this->responder->translate('pageNotFound'), 404);
         }
-        $original = $this->pageValues($id);
+        $original = $isNew ? null : $this->pageValues($id);
         $legacyType = $this->legacyPageValue($body, $original, 'type');
         $legacyContentType = $this->legacyPageValue($body, $original, 'content_type');
         $values = $this->pageFormValues($body, $legacyType, $legacyContentType);
-        $errors = $this->pageFormErrors($values, false);
+        $errors = $this->pageFormErrors($values, $isNew);
         if ($errors !== []) {
-            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, $errors, false), 400);
+            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, $errors, $isNew), 400);
         }
         try {
             $data = $this->pageData($values);
             // Mirror the persistence layer: the format comes from the
-            // file extension unless the front matter sets it explicitly.
-            $data['format'] ??= pathinfo($id, PATHINFO_EXTENSION);
+            // file extension unless the front matter sets it explicitly;
+            // new pages take it from the posted file name instead.
+            $data['format'] ??= pathinfo($isNew ? $values['filename'] : $id, PATHINFO_EXTENSION);
+            if ($isNew && $data['format'] === '') {
+                $data['format'] = 'md';
+            }
             $segments = $this->pageSegments($values);
         } catch (Throwable $e) {
             return $this->responder->render('pages/form.twig', $this->pageContext(
                 $values,
                 $id,
                 $this->responder->fieldErrors($e),
-                false,
+                $isNew,
             ), 400);
         }
-        $route = '';
-        foreach ($this->pages->all() as $candidate) {
-            if (($candidate['id'] ?? null) === $id) {
-                $route = (string)($candidate['route'] ?? '');
-                break;
+        if ($isNew) {
+            $route = 'new-page';
+        } else {
+            $route = '';
+            foreach ($this->pages->all() as $candidate) {
+                if (($candidate['id'] ?? null) === $id) {
+                    $route = (string)($candidate['route'] ?? '');
+                    break;
+                }
             }
         }
         $token = $this->previewPayloads->store($route, $data, $segments);
@@ -454,6 +480,36 @@ final class PageController
             }
         }
         return '';
+    }
+
+    /**
+     * Suggest a collision-free "-copy" file name for a duplicated page
+     * in the same parent folder.
+     *
+     * @param array<string, mixed> $values
+     */
+    private function copyFilename(array $values): string
+    {
+        $filename = (string)($values['filename'] ?? '');
+        $parent = trim((string)($values['parent'] ?? ''), '/');
+        $stem = pathinfo($filename, PATHINFO_FILENAME);
+        $extension = pathinfo($filename, PATHINFO_EXTENSION);
+        if ($stem === '') {
+            return $filename;
+        }
+        $existing = [];
+        foreach ($this->pages->all() as $page) {
+            $existing[(string)$page['id']] = true;
+        }
+        $prefix = $parent !== '' ? $parent . '/' : '';
+        $suffix = $extension !== '' ? '.' . $extension : '';
+        $candidate = $stem . '-copy' . $suffix;
+        $number = 2;
+        while (isset($existing['@page/' . $prefix . $candidate])) {
+            $candidate = $stem . '-copy-' . $number . $suffix;
+            $number++;
+        }
+        return $candidate;
     }
 
     /** @return array{filename: string, parent: string} */

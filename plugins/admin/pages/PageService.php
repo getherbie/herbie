@@ -266,10 +266,17 @@ final class PageService
         return $parents;
     }
 
-    /** @param array<string, mixed> $data */
-    public function create(string $parent, string $filename, array $data, string $content): string
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, string> $segments
+     */
+    public function create(string $parent, string $filename, array $data, array $segments): string
     {
-        return $this->pageWriter->create($parent, $filename, $data, $content);
+        $savedId = $this->pageWriter->create($parent, $filename, $data, $segments['default'] ?? '');
+        if (count($segments) > 1 || ($segments !== [] && !array_key_exists('default', $segments))) {
+            $this->pageWriter->update($savedId, $data, $segments, true);
+        }
+        return $savedId;
     }
 
     /**

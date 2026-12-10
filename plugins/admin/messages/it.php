@@ -93,6 +93,7 @@ return [
     'delete' => 'Elimina',
     'directoryOutsideRoot' => 'La directory non esiste o si trova al di fuori della directory dei media.',
     'duplicateFieldKey' => 'Questa chiave di campo è già in uso.',
+    'duplicatePage' => 'Duplica pagina',
     'edit' => 'Modifica',
     'editAllRecords' => 'Modifica tutte le voci',
     'editPerRecord' => 'Modifica per voce',

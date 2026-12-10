@@ -93,6 +93,7 @@ return [
     'delete' => 'Löschen',
     'directoryOutsideRoot' => 'Verzeichnis existiert nicht oder liegt ausserhalb des Medienverzeichnisses.',
     'duplicateFieldKey' => 'Dieser Feldname ist bereits vergeben.',
+    'duplicatePage' => 'Seite duplizieren',
     'edit' => 'Bearbeiten',
     'editAllRecords' => 'Alle Einträge bearbeiten',
     'editPerRecord' => 'Pro Eintrag bearbeiten',

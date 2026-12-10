@@ -118,9 +118,31 @@ final class AdminPageServiceTest extends Unit
         $writer->expects($this->once())->method('delete')->with('@page/1-about/team.md');
         $service = $this->service($repository, $writer);
 
-        $this->assertSame('@page/1-about/team.md', $service->create('1-about', 'team.md', ['title' => 'Team'], 'Hello'));
+        $this->assertSame('@page/1-about/team.md', $service->create('1-about', 'team.md', ['title' => 'Team'], ['default' => 'Hello']));
         $service->update('@page/1-about/team.md', ['title' => 'New'], ['default' => 'Updated']);
         $service->delete('@page/1-about/team.md');
+    }
+
+    /**
+     * @covers ::create
+     */
+    public function testCreateWritesAdditionalSegments(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $writer = $this->createMock(PageWriterInterface::class);
+        $writer->expects($this->once())
+            ->method('create')
+            ->with('1-about', 'team.md', ['title' => 'Team'], 'Hello')
+            ->willReturn('@page/1-about/team.md');
+        $writer->expects($this->once())
+            ->method('update')
+            ->with('@page/1-about/team.md', ['title' => 'Team'], ['default' => 'Hello', 'sidebar' => 'Side'], true);
+        $service = $this->service($repository, $writer);
+
+        $this->assertSame(
+            '@page/1-about/team.md',
+            $service->create('1-about', 'team.md', ['title' => 'Team'], ['default' => 'Hello', 'sidebar' => 'Side']),
+        );
     }
 
     /**
