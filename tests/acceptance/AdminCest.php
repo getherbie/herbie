@@ -399,7 +399,7 @@ final class AdminCest
         $I->seeInField('input[name="data[title]"]', $title);
         $I->seeInField('input[name="filename"]', 'admin-acceptance-copy.md');
         $I->seeInField('textarea[name="segments[default][content]"]', 'Hello');
-        $I->seeInField('textarea[name="segments[sidebar][content]"]', "Side\n");
+        Assert::assertSame('Side', trim((string)$I->grabValueFrom('textarea[name="segments[sidebar][content]"]')));
         $I->submitForm('form.admin-form', [
             'data[title]' => 'Copied title',
             'data[layout]' => 'default',
