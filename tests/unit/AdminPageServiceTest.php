@@ -468,7 +468,7 @@ final class AdminPageServiceTest extends Unit
             $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
             $alias = new Alias(['@page' => $root . '/pages', '@site' => $root]);
             $safety = new TrashService($alias, $safetyRoot . '/trash', $safetyRoot . '/backups');
-            $service = new PageService($repository, $writer, $persistence, $clock, $alias, $safety);
+            $service = new PageService($repository, $writer, $persistence, $clock, $safety, $alias);
 
             for ($i = 0; $i < 6; $i++) {
                 $service->update('@page/1-about/team.md', ['title' => 'Team'], ['default' => 'Text'], 'ada');
@@ -496,7 +496,7 @@ final class AdminPageServiceTest extends Unit
      * @covers ::update
      * @covers ::delete
      */
-    public function testUpdateAndDeleteSkipSafetyNetWhenAliasOrSafetyIsMissing(): void
+    public function testUpdateAndDeleteWithoutExistingFileCreateNoSafetyEntries(): void
     {
         $repository = $this->createMock(PageRepositoryInterface::class);
         $repository->method('findAll')->willReturn(new PageList([]));
@@ -506,37 +506,24 @@ final class AdminPageServiceTest extends Unit
         $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
 
         $safetyRoot = sys_get_temp_dir() . '/herbie-admin-page-guard-' . bin2hex(random_bytes(8));
+        $alias = new Alias(['@page' => sys_get_temp_dir()]);
         $safety = new TrashService(
-            new Alias(['@page' => sys_get_temp_dir()]),
+            $alias,
             $safetyRoot . '/trash',
             $safetyRoot . '/backups',
         );
         $writer = $this->createMock(PageWriterInterface::class);
         $writer->expects($this->once())->method('update');
         $writer->expects($this->once())->method('delete');
-        $withoutAlias = new PageService($repository, $writer, $persistence, $clock, null, $safety);
-        $withoutAlias->update('@page/team.md', ['title' => 'Team'], ['default' => 'Text']);
-        $withoutAlias->delete('@page/team.md');
+        $service = new PageService($repository, $writer, $persistence, $clock, $safety, $alias);
+        $service->update('@page/team.md', ['title' => 'Team'], ['default' => 'Text']);
+        $service->delete('@page/team.md');
         $this->assertSame([], $safety->entries());
         $this->assertSame([], $safety->backups('pages', 'team.md'));
+        $this->assertSame([], $service->backups('@page/team.md'));
         if (is_dir($safetyRoot)) {
             $this->removeDirectory($safetyRoot);
         }
-
-        $writer2 = $this->createMock(PageWriterInterface::class);
-        $writer2->expects($this->once())->method('update');
-        $writer2->expects($this->once())->method('delete');
-        $withoutSafety = new PageService(
-            $repository,
-            $writer2,
-            $persistence,
-            $clock,
-            new Alias(['@page' => sys_get_temp_dir()]),
-            null,
-        );
-        $withoutSafety->update('@page/team.md', ['title' => 'Team'], ['default' => 'Text']);
-        $withoutSafety->delete('@page/team.md');
-        $this->assertSame([], $withoutSafety->backups('@page/team.md'));
     }
 
     /**
@@ -573,11 +560,15 @@ final class AdminPageServiceTest extends Unit
         $clock = $this->createMock(ClockInterface::class);
         $clock->method('now')->willReturn($now ?? new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
 
+        $alias = new Alias(['@site' => sys_get_temp_dir(), '@page' => sys_get_temp_dir()]);
+
         return new PageService(
             $repository,
             $writer ?? $this->createMock(PageWriterInterface::class),
             $persistence,
             $clock,
+            new TrashService($alias),
+            $alias,
         );
     }
 }

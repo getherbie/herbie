@@ -187,6 +187,12 @@ final readonly class ContainerBuilder
             $c->get(ClockInterface::class),
         ));
 
+        $c->set(PreviewPayloadStore::class, fn(ContainerInterface $c): \herbie\PreviewPayloadStore => new PreviewPayloadStore(
+            $c->get(Alias::class),
+            $c->get(PreviewToken::class),
+            $c->get(ClockInterface::class),
+        ));
+
         $c->set(PageVisibility::class, fn(ContainerInterface $c): \herbie\PageVisibility => new PageVisibility(
             $c->get(ClockInterface::class),
             $c->get(PreviewToken::class),
@@ -281,6 +287,7 @@ final readonly class ContainerBuilder
             $c->get(PageRepositoryInterface::class),
             $c->get(UrlManager::class),
             $c->get(PageVisibility::class),
+            $c->get(PreviewPayloadStore::class),
         ));
 
         $c->set(PluginManager::class, fn(ContainerInterface $c): \herbie\PluginManager => new PluginManager(

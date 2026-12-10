@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\pages;
 
-use herbie\plugins\admin\trash\TrashService;
-
 use herbie\Alias;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
+use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 
@@ -20,8 +19,8 @@ final class PageService
         private readonly PageWriterInterface $pageWriter,
         private readonly PagePersistenceInterface $pagePersistence,
         private readonly ClockInterface $clock,
-        private readonly ?Alias $alias = null,
-        private readonly ?TrashService $safety = null,
+        private readonly TrashService $safety,
+        private readonly Alias $alias,
         private readonly int $backupKeep = 5,
     ) {}
 
@@ -290,9 +289,7 @@ final class PageService
 
     public function delete(string $id, string $by = ''): void
     {
-        if ($this->safety !== null && $this->alias !== null) {
-            $this->safety->trash($id, 'page', $by);
-        }
+        $this->safety->trash($id, 'page', $by);
         $this->pageWriter->delete($id);
     }
 
@@ -311,14 +308,11 @@ final class PageService
     /** @return array<int, array{id: string, createdAt: string, by: string, size: int}> */
     public function backups(string $id): array
     {
-        return $this->safety?->backups('pages', $this->relative($id)) ?? [];
+        return $this->safety->backups('pages', $this->relative($id));
     }
 
     public function restoreBackup(string $id, string $backupId, string $by = ''): void
     {
-        if ($this->safety === null || $this->alias === null) {
-            throw new InvalidArgumentException('Backup not found.');
-        }
         $this->safety->restoreBackup(
             $this->alias->get($id),
             'pages',
@@ -332,15 +326,13 @@ final class PageService
 
     private function backupPage(string $id, string $by): void
     {
-        if ($this->safety !== null && $this->alias !== null) {
-            $this->safety->backup(
-                $this->alias->get($id),
-                'pages',
-                $this->relative($id),
-                $by,
-                $this->backupKeep,
-            );
-        }
+        $this->safety->backup(
+            $this->alias->get($id),
+            'pages',
+            $this->relative($id),
+            $by,
+            $this->backupKeep,
+        );
     }
 
     private function relative(string $id): string

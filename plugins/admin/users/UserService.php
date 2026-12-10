@@ -6,7 +6,6 @@ namespace herbie\plugins\admin\users;
 
 use herbie\plugins\admin\support\Languages;
 use herbie\plugins\admin\users\RoleService;
-
 use InvalidArgumentException;
 
 use function array_key_first;

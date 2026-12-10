@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\media;
 
-use herbie\plugins\admin\support\ImageCachePath;
-use herbie\plugins\admin\trash\TrashService;
-
 use herbie\Alias;
 use herbie\Config;
+use herbie\plugins\admin\support\ImageCachePath;
+use herbie\plugins\admin\trash\TrashService;
 use Imagine\Gd\Imagine;
 use Imagine\Image\Box;
 use Imagine\Image\ImageInterface;
@@ -41,7 +40,7 @@ final class MediaService
     public function __construct(
         private readonly Alias $alias,
         private readonly Config $config,
-        private readonly ?TrashService $safety = null,
+        private readonly TrashService $safety,
         private readonly int $mediaBackupKeep = 2,
     ) {
         $root = realpath($alias->get('@media')) ?: $alias->get('@media');
@@ -340,7 +339,7 @@ final class MediaService
     public function delete(string $dir, string $name, string $by = ''): void
     {
         $path = $this->directory($dir) . '/' . $this->fileName($name);
-        if ($this->safety !== null && !is_link($path)) {
+        if (!is_link($path)) {
             $prefix = trim(str_replace('\\', '/', $dir), '/');
             $relative = $prefix === '' ? $name : $prefix . '/' . $name;
             $this->safety->trash('@media/' . $relative, 'media', $by);
@@ -534,7 +533,7 @@ final class MediaService
         if (is_file($target) && !$overwrite) {
             throw new InvalidArgumentException('A file with this name already exists.');
         }
-        if ($overwrite && $this->safety !== null && is_file($target)) {
+        if ($overwrite && is_file($target)) {
             $prefix = trim(str_replace('\\', '/', $dir), '/');
             $relative = $prefix === '' ? $name : $prefix . '/' . $name;
             $this->safety->backup($target, 'media', $relative, $by, $this->mediaBackupKeep);

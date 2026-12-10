@@ -4,24 +4,24 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\pages;
 
-use herbie\plugins\admin\support\MilkdownContext;
-use herbie\plugins\admin\support\UploadLimits;
-
 use herbie\Config;
-use herbie\PreviewToken;
-use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\fields\FieldService;
 use herbie\plugins\admin\media\MediaService;
+use herbie\plugins\admin\support\MilkdownContext;
+use herbie\plugins\admin\support\Responder;
+use herbie\plugins\admin\support\UploadLimits;
 use herbie\plugins\admin\users\Session;
+use herbie\PreviewPayloadStore;
+use herbie\PreviewToken;
 use herbie\UrlManager;
-
-use function herbie\str_route_from_url;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 use Throwable;
+
+use function herbie\str_route_from_url;
 
 final class PageController
 {
@@ -33,6 +33,7 @@ final class PageController
         private readonly Config $config,
         private readonly UrlManager $urlManager,
         private readonly ClockInterface $clock,
+        private readonly PreviewPayloadStore $previewPayloads,
         private readonly MilkdownContext $milkdown,
         private readonly UploadLimits $uploadLimits,
         private readonly Responder $responder,
@@ -53,6 +54,8 @@ final class PageController
                 return $this->delete($request);
             case 'restore_backup':
                 return $this->restoreBackup($request);
+            case 'preview':
+                return $this->preview($request);
             default:
                 return $this->responder->error($this->responder->translate('notFound'), 404);
         }
@@ -350,6 +353,7 @@ final class PageController
             'showRawData' => $this->fields->showRawData(),
             'parentOptions' => $this->pages->parentOptions($isNew ? '' : $id),
             'previewUrl' => $this->pagePreviewUrl($id),
+            'previewConfigured' => $this->previewToken() !== '',
             'backups' => $id !== '' ? $this->pages->backups($id) : [],
             'backupRestoreUrl' => $this->responder->url('pages/restore_backup'),
             'backupHidden' => ['id' => $id],
@@ -385,6 +389,56 @@ final class PageController
         $url = $this->urlManager->createUrl($route);
         $separator = str_contains($url, '?') ? '&' : '?';
         return $url . $separator . 'preview=' . rawurlencode($token);
+    }
+
+    /**
+     * Preview the current form state without saving: the posted values
+     * are stored as a preview payload and the browser is redirected to
+     * the frontend page carrying a preview token. Only existing pages
+     * can be previewed this way (they have a route to resolve against).
+     */
+    public function preview(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $body = $this->responder->body($request);
+        $id = (string)($body['id'] ?? '');
+        $page = $id !== '' ? $this->pages->find($id) : null;
+        if ($page === null) {
+            return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+        }
+        $original = $this->pageValues($id);
+        $legacyType = $this->legacyPageValue($body, $original, 'type');
+        $legacyContentType = $this->legacyPageValue($body, $original, 'content_type');
+        $values = $this->pageFormValues($body, $legacyType, $legacyContentType);
+        $errors = $this->pageFormErrors($values, false);
+        if ($errors !== []) {
+            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, $errors, false), 400);
+        }
+        try {
+            $data = $this->pageData($values);
+            // Mirror the persistence layer: the format comes from the
+            // file extension unless the front matter sets it explicitly.
+            $data['format'] ??= pathinfo($id, PATHINFO_EXTENSION);
+            $segments = $this->pageSegments($values);
+        } catch (Throwable $e) {
+            return $this->responder->render('pages/form.twig', $this->pageContext(
+                $values,
+                $id,
+                $this->responder->fieldErrors($e),
+                false,
+            ), 400);
+        }
+        $route = '';
+        foreach ($this->pages->all() as $candidate) {
+            if (($candidate['id'] ?? null) === $id) {
+                $route = (string)($candidate['route'] ?? '');
+                break;
+            }
+        }
+        $token = $this->previewPayloads->store($route, $data, $segments);
+        return $this->responder->redirectToUrl($this->previewUrl($route, $token));
     }
 
     private function pagePreviewUrl(string $id): string

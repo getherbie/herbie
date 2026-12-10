@@ -276,7 +276,7 @@
                     <button type="submit" name="save_close" value="1" class="dropdown-item admin-icon-label">{{ admin_icon('save-close') }} {{ admin_t('saveAndClose') }}</button>
                 </div>
             </div>
-            {% if previewUrl|default('') != '' %}<a class="btn btn-outline-secondary admin-icon-label ms-auto" href="{{ previewUrl }}" target="_blank" rel="noopener">{{ admin_icon('eye') }} {{ admin_t('preview') }}</a>{% endif %}
+            {% if previewConfigured|default(false) and id %}<button type="submit" class="btn btn-outline-secondary admin-icon-label ms-auto" formaction="{{ urls.pages_preview }}" formtarget="_blank">{{ admin_icon('eye') }} {{ admin_t('preview') }}</button>{% endif %}
         </div>
     </form>
     {{ include('@plugin/admin/templates/_backups.twig') }}

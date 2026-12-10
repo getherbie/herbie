@@ -7,7 +7,6 @@ namespace herbie\plugins\admin\users;
 use herbie\plugins\admin\support\Languages;
 use herbie\plugins\admin\users\RoleService;
 use herbie\plugins\admin\users\UserService;
-
 use RuntimeException;
 
 use function bin2hex;

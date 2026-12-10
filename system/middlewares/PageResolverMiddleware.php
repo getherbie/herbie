@@ -6,6 +6,7 @@ namespace herbie\middlewares;
 
 use herbie\PageRepositoryInterface;
 use herbie\PageVisibility;
+use herbie\PreviewPayloadStore;
 use herbie\UrlManager;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -26,6 +27,7 @@ final readonly class PageResolverMiddleware implements MiddlewareInterface
         private PageRepositoryInterface $pageRepository,
         private UrlManager $urlManager,
         private PageVisibility $pageVisibility,
+        private PreviewPayloadStore $previewPayloads,
     ) {}
 
     #[\Override]
@@ -36,6 +38,10 @@ final readonly class PageResolverMiddleware implements MiddlewareInterface
         $page = $this->pageRepository->findAll()->getItem($route);
 
         $isPreview = $this->pageVisibility->isPreview($request);
+
+        if ($isPreview) {
+            $page = $this->previewPayloads->load($request, $route) ?? $page;
+        }
 
         $request = $request
             ->withAttribute(self::HERBIE_REQUEST_ATTRIBUTE_PAGE, $page)

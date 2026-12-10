@@ -4,26 +4,7 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin;
 
-use herbie\plugins\admin\users\Session;
-use herbie\plugins\admin\data\DataSchemaService;
-use herbie\plugins\admin\data\DataService;
-use herbie\plugins\admin\contenttypes\ContentTypeService;
-use herbie\plugins\admin\fields\FieldService;
-use herbie\plugins\admin\layouts\LayoutService;
-use herbie\plugins\admin\support\ManagedConfigService;
-use herbie\plugins\admin\types\PageTypeService;
-use herbie\plugins\admin\media\MediaService;
-use herbie\plugins\admin\pages\PageService;
-use herbie\plugins\admin\support\Languages;
-use herbie\plugins\admin\users\RoleService;
-use herbie\plugins\admin\tools\DoctorCommand;
-use herbie\plugins\admin\tools\ToolsService;
-use herbie\plugins\admin\trash\TrashService;
-use herbie\plugins\admin\users\CreateUserCommand;
-use herbie\plugins\admin\users\ListUsersCommand;
-use herbie\plugins\admin\users\ResetPasswordCommand;
-use herbie\plugins\admin\users\UserService;
-
+use Closure;
 use herbie\AbstractPlugin;
 use herbie\Alias;
 use herbie\Application;
@@ -34,28 +15,47 @@ use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
 use herbie\Plugin;
+use herbie\plugins\admin\contenttypes\ContentTypesController;
+use herbie\plugins\admin\contenttypes\ContentTypeService;
+use herbie\plugins\admin\data\DataController;
+use herbie\plugins\admin\data\DataSchemaService;
+use herbie\plugins\admin\data\DataService;
+use herbie\plugins\admin\fields\FieldsController;
+use herbie\plugins\admin\fields\FieldService;
+use herbie\plugins\admin\layouts\LayoutsController;
+use herbie\plugins\admin\layouts\LayoutService;
+use herbie\plugins\admin\media\MediaController;
+use herbie\plugins\admin\media\MediaService;
+use herbie\plugins\admin\pages\PageController;
+use herbie\plugins\admin\pages\PageService;
+use herbie\plugins\admin\support\FrontendBar;
+use herbie\plugins\admin\support\IconRenderer;
+use herbie\plugins\admin\support\Languages;
+use herbie\plugins\admin\support\ManagedConfigService;
+use herbie\plugins\admin\support\MilkdownContext;
+use herbie\plugins\admin\support\Responder;
+use herbie\plugins\admin\support\UploadLimits;
+use herbie\plugins\admin\tools\DashboardController;
+use herbie\plugins\admin\tools\DoctorCommand;
+use herbie\plugins\admin\tools\ToolsController;
+use herbie\plugins\admin\tools\ToolsService;
+use herbie\plugins\admin\trash\TrashController;
+use herbie\plugins\admin\trash\TrashService;
+use herbie\plugins\admin\types\PageTypeService;
+use herbie\plugins\admin\types\TypesController;
+use herbie\plugins\admin\users\AuthController;
+use herbie\plugins\admin\users\CreateUserCommand;
+use herbie\plugins\admin\users\ListUsersCommand;
+use herbie\plugins\admin\users\ResetPasswordCommand;
+use herbie\plugins\admin\users\RoleService;
+use herbie\plugins\admin\users\Session;
+use herbie\plugins\admin\users\UserController;
+use herbie\plugins\admin\users\UserService;
+use herbie\PreviewPayloadStore;
 use herbie\PreviewToken;
 use herbie\Translator;
 use herbie\TwigRenderer;
 use herbie\UrlManager;
-use herbie\plugins\admin\media\MediaController;
-use herbie\plugins\admin\fields\FieldsController;
-use herbie\plugins\admin\layouts\LayoutsController;
-use herbie\plugins\admin\types\TypesController;
-use herbie\plugins\admin\contenttypes\ContentTypesController;
-use herbie\plugins\admin\users\UserController;
-use herbie\plugins\admin\users\AuthController;
-use herbie\plugins\admin\trash\TrashController;
-use herbie\plugins\admin\data\DataController;
-use herbie\plugins\admin\pages\PageController;
-use herbie\plugins\admin\tools\ToolsController;
-use herbie\plugins\admin\tools\DashboardController;
-use herbie\plugins\admin\support\IconRenderer;
-use herbie\plugins\admin\support\FrontendBar;
-use herbie\plugins\admin\support\MilkdownContext;
-use herbie\plugins\admin\support\Responder;
-use herbie\plugins\admin\support\UploadLimits;
-use Closure;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -74,7 +74,6 @@ use function herbie\str_route_from_url;
 #[Plugin('admin')]
 final class AdminPlugin extends AbstractPlugin
 {
-
     private readonly Responder $responder;
     private readonly FrontendBar $frontendBarRenderer;
     private readonly IconRenderer $iconRenderer;
@@ -90,8 +89,6 @@ final class AdminPlugin extends AbstractPlugin
     private readonly DataController $dataController;
     private readonly PageController $pageController;
     private readonly ToolsController $toolsController;
-    /** @var array<class-string, object> */
-    private readonly array $controllers;
     private readonly DashboardController $dashboardController;
     private Session $session;
     /** @var array<string, array<string, mixed>> */
@@ -154,14 +151,14 @@ final class AdminPlugin extends AbstractPlugin
             $pageWriter,
             $pagePersistence,
             $this->clock,
-            $alias,
             $this->safety,
+            $alias,
             $backupKeep,
         );
         $this->data = new DataService(
             $alias,
-            $config->getAsString('components.dataRepository.adapter') === 'json' ? 'json' : 'yml',
             $this->safety,
+            $config->getAsString('components.dataRepository.adapter') === 'json' ? 'json' : 'yml',
             $backupKeep,
         );
         $this->dataSchema = new DataSchemaService($alias, $this->roles);
@@ -214,21 +211,9 @@ final class AdminPlugin extends AbstractPlugin
         $this->authController = new AuthController($this->session, $this->responder);
         $this->trashController = new TrashController($this->safety, $this->session, $this->pages, $this->trashRetentionDays, $this->responder);
         $this->dataController = new DataController($this->data, $this->dataSchema, $this->fields, $this->session, $this->media, $this->responder);
-        $this->pageController = new PageController($this->pages, $this->fields, $this->media, $this->session, $this->config, $this->urlManager, $this->clock, new MilkdownContext($this->config, $this->urlManager, $this->pages), $this->uploadLimits, $this->responder);
+        $this->pageController = new PageController($this->pages, $this->fields, $this->media, $this->session, $this->config, $this->urlManager, $this->clock, new PreviewPayloadStore($alias, new PreviewToken($config, $this->clock), $this->clock), new MilkdownContext($this->config, $this->urlManager, $this->pages), $this->uploadLimits, $this->responder);
         $this->toolsController = new ToolsController($this->tools, $this->session, $this->config, $this->responder);
         $this->dashboardController = new DashboardController($this->media, $this->pages, $this->data, $this->session, $this->trashController, $this->toolsController, $this->responder);
-        $this->controllers = [
-            PageController::class => $this->pageController,
-            FieldsController::class => $this->fieldsController,
-            LayoutsController::class => $this->layoutsController,
-            TypesController::class => $this->typesController,
-            ContentTypesController::class => $this->contentTypesController,
-            UserController::class => $this->userController,
-            DataController::class => $this->dataController,
-            MediaController::class => $this->mediaController,
-            ToolsController::class => $this->toolsController,
-            TrashController::class => $this->trashController,
-        ];
         $this->frontendBarRenderer = new FrontendBar($this->frontendBar, $this->session, $this->responder, $this->iconRenderer, $this->urlManager, $this->pageRepository);
     }
 
@@ -392,8 +377,24 @@ final class AdminPlugin extends AbstractPlugin
             return $this->error($this->translate('notFound'), 404);
         }
         [$controllerClass, $method] = $route;
-        $controller = $this->controllers[$controllerClass];
-        return $controller->{$method}($request, $segments[1] ?? 'index');
+        $subAction = $segments[1] ?? 'index';
+
+        // Concrete calls per arm: a typo in a controller or method name here
+        // is caught by PHPStan instead of failing at request time. A route
+        // whose [class, method] pair matches no arm falls through to 404.
+        return match ([$controllerClass, $method]) {
+            [PageController::class, 'handle'] => $this->pageController->handle($request, $subAction),
+            [FieldsController::class, 'fields'] => $this->fieldsController->fields($request, $subAction),
+            [LayoutsController::class, 'layouts'] => $this->layoutsController->layouts($request, $subAction),
+            [TypesController::class, 'types'] => $this->typesController->types($request, $subAction),
+            [ContentTypesController::class, 'contentTypes'] => $this->contentTypesController->contentTypes($request, $subAction),
+            [UserController::class, 'handle'] => $this->userController->handle($request, $subAction),
+            [DataController::class, 'handle'] => $this->dataController->handle($request, $subAction),
+            [MediaController::class, 'handle'] => $this->mediaController->handle($request, $subAction),
+            [ToolsController::class, 'handle'] => $this->toolsController->handle($request, $subAction),
+            [TrashController::class, 'handle'] => $this->trashController->handle($request, $subAction),
+            default => $this->error($this->translate('notFound'), 404),
+        };
     }
 
 }

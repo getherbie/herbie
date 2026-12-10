@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\tools;
 
-use herbie\plugins\admin\users\AdminCommandTrait;
-
 use herbie\Alias;
 use herbie\Config;
+use herbie\plugins\admin\users\AdminCommandTrait;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;

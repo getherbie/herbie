@@ -25,7 +25,8 @@ final class AdminDataServiceTest extends Unit
         $this->root = sys_get_temp_dir() . '/herbie-admin-data-' . bin2hex(random_bytes(8));
         $this->dir = $this->root . '/data';
         mkdir($this->dir, 0755, true);
-        $this->service = new DataService(new Alias(['@site' => $this->root]));
+        $alias = new Alias(['@site' => $this->root]);
+        $this->service = new DataService($alias, new TrashService($alias));
     }
 
     protected function _after(): void
@@ -34,6 +35,15 @@ final class AdminDataServiceTest extends Unit
             unlink($file);
         }
         rmdir($this->dir);
+        $remove = static function (string $dir) use (&$remove): void {
+            foreach (glob($dir . '/*') ?: [] as $file) {
+                is_dir($file) ? $remove($file) : unlink($file);
+            }
+            rmdir($dir);
+        };
+        if (is_dir($this->root . '/runtime')) {
+            $remove($this->root . '/runtime');
+        }
         rmdir($this->root);
     }
 
@@ -61,7 +71,7 @@ final class AdminDataServiceTest extends Unit
 
         $this->assertSame(['c.json'], $this->service->mismatchedFiles());
 
-        $jsonService = new DataService(new Alias(['@site' => $this->root]), 'json');
+        $jsonService = new DataService($alias = new Alias(['@site' => $this->root]), new TrashService($alias), 'json');
         $this->assertSame(['a.yml', 'b.yaml'], $jsonService->mismatchedFiles());
     }
 
@@ -73,7 +83,7 @@ final class AdminDataServiceTest extends Unit
     {
         $this->assertSame('yml', $this->service->defaultExtension());
 
-        $jsonService = new DataService(new Alias(['@site' => $this->root]), 'json');
+        $jsonService = new DataService($alias = new Alias(['@site' => $this->root]), new TrashService($alias), 'json');
         $this->assertSame('json', $jsonService->defaultExtension());
 
         $jsonService->create('empty.' . $jsonService->defaultExtension());
@@ -274,7 +284,7 @@ final class AdminDataServiceTest extends Unit
             '' => 'yml',
         ];
         foreach ($cases as $configured => $expected) {
-            $service = new DataService(new Alias(['@site' => $this->root]), $configured);
+            $service = new DataService($alias = new Alias(['@site' => $this->root]), new TrashService($alias), $configured);
             $this->assertSame($expected, $service->defaultExtension(), $configured);
         }
     }
@@ -362,7 +372,7 @@ final class AdminDataServiceTest extends Unit
         $safetyRoot = $this->root . '-safety';
         $alias = new Alias(['@site' => $this->root]);
         $safety = new TrashService($alias, $safetyRoot . '/trash', $safetyRoot . '/backups');
-        $service = new DataService($alias, 'yml', $safety);
+        $service = new DataService($alias, $safety, 'yml');
 
         try {
             $this->assertSame([], $this->service->backups('new.yml'));
@@ -401,7 +411,7 @@ final class AdminDataServiceTest extends Unit
         symlink($this->dir, $linkRoot . '/data');
 
         try {
-            $service = new DataService(new Alias(['@site' => $linkRoot]));
+            $service = new DataService($alias = new Alias(['@site' => $linkRoot]), new TrashService($alias));
             $service->create('linked.yml');
 
             $this->assertFileExists($this->dir . '/linked.yml');

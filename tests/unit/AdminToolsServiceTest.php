@@ -12,6 +12,7 @@ use herbie\FileCache;
 use herbie\NullCache;
 use herbie\plugins\admin\data\DataService;
 use herbie\plugins\admin\tools\ToolsService;
+use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -44,7 +45,7 @@ final class AdminToolsServiceTest extends Unit
         $this->alias = new Alias(['@site' => $this->root, '@web' => $this->root . '/web']);
         $this->service = new ToolsService(
             new Cache(new FileCache($this->systemCacheDir)),
-            new DataService($this->alias),
+            new DataService($this->alias, new TrashService($this->alias)),
             $this->alias,
             new Config(['plugins' => ['imagine' => ['cachePath' => 'cache/imagine']]]),
         );
@@ -160,7 +161,7 @@ final class AdminToolsServiceTest extends Unit
     {
         $service = new ToolsService(
             new Cache(new NullCache()),
-            new DataService($this->alias),
+            new DataService($this->alias, new TrashService($this->alias)),
             $this->alias,
             new Config(['plugins' => ['imagine' => ['cachePath' => '../outside']]]),
         );
@@ -225,7 +226,7 @@ final class AdminToolsServiceTest extends Unit
     {
         $service = new ToolsService(
             new Cache(new NullCache()),
-            new DataService($this->alias),
+            new DataService($this->alias, new TrashService($this->alias)),
             $this->alias,
             new Config(['plugins' => ['imagine' => ['cachePath' => '../outside']]]),
         );

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\users;
 
-use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\data\DataSchemaService;
 use herbie\plugins\admin\support\Languages;
+use herbie\plugins\admin\support\Responder;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -26,7 +26,7 @@ final class UserController
         private readonly Responder $responder,
     ) {}
 
-public function handle(ServerRequestInterface $request, string $action): ResponseInterface
+    public function handle(ServerRequestInterface $request, string $action): ResponseInterface
     {
         switch ($action) {
             case 'index':

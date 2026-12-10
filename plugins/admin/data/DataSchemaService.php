@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\data;
 
+use herbie\Alias;
 use herbie\plugins\admin\support\Languages;
 use herbie\plugins\admin\users\RoleService;
 use herbie\plugins\admin\users\UserService;
-
-use herbie\Alias;
 use InvalidArgumentException;
 use RuntimeException;
 

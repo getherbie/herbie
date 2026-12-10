@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\data;
 
-use herbie\plugins\admin\media\MediaService;
-
-use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\fields\FieldService;
+use herbie\plugins\admin\media\MediaService;
+use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\users\Session;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
@@ -26,7 +25,7 @@ final class DataController
         private readonly Responder $responder,
     ) {}
 
-public function handle(ServerRequestInterface $request, string $action): ResponseInterface
+    public function handle(ServerRequestInterface $request, string $action): ResponseInterface
     {
         switch ($action) {
             case 'index':

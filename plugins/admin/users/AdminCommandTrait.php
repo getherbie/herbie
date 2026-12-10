@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\users;
 
-use herbie\plugins\admin\data\DataSchemaService;
-use herbie\plugins\admin\users\RoleService;
-
 use herbie\Alias;
 use herbie\Config;
+use herbie\plugins\admin\data\DataSchemaService;
+use herbie\plugins\admin\users\RoleService;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;

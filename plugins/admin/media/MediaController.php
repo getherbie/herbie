@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\media;
 
-use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\media\MediaService;
-use herbie\plugins\admin\users\Session;
 use herbie\plugins\admin\support\IconRenderer;
+use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\support\UploadLimits;
+use herbie\plugins\admin\users\Session;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;

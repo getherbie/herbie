@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\fields;
 
+use herbie\plugins\admin\data\DataSchemaService;
 use herbie\plugins\admin\support\ManagedConfigService;
 use herbie\plugins\admin\support\ManagedControllerBase;
-
-use herbie\plugins\admin\data\DataSchemaService;
 use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\users\Session;
 use InvalidArgumentException;

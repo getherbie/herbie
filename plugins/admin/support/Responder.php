@@ -6,12 +6,12 @@ namespace herbie\plugins\admin\support;
 
 use herbie\Application;
 use herbie\Config;
-use Psr\Http\Message\ResponseFactoryInterface;
+use herbie\plugins\admin\support\ManagedConfigService;
+use herbie\plugins\admin\users\Session;
 use herbie\Translator;
 use herbie\TwigRenderer;
 use herbie\UrlManager;
-use herbie\plugins\admin\support\ManagedConfigService;
-use herbie\plugins\admin\users\Session;
+use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
@@ -273,6 +273,13 @@ final class Responder
         return $this->redirect($route, $filter === 'all' ? [] : ['filter' => $filter]);
     }
 
+    public function redirectToUrl(string $url): ResponseInterface
+    {
+        return $this->responseFactory
+            ->createResponse(303)
+            ->withHeader('Location', $url);
+    }
+
     public function jsonResponse(array $data, int $status = 200): ResponseInterface
     {
         $body = json_encode($data, JSON_UNESCAPED_SLASHES) ?: '{}';
@@ -286,7 +293,7 @@ final class Responder
     public function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/references', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_all', 'pages/restore_backup', 'data/restore_backup'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/references', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_all', 'pages/preview', 'pages/restore_backup', 'data/restore_backup'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

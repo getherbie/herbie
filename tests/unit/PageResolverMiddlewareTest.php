@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use DateTimeZone;
+use herbie\Alias;
 use herbie\Config;
 use herbie\middlewares\PageResolverMiddleware;
 use herbie\Page;
 use herbie\PageList;
 use herbie\PageRepositoryInterface;
 use herbie\PageVisibility;
+use herbie\PreviewPayloadStore;
 use herbie\PreviewToken;
+use herbie\SystemClock;
 use herbie\UrlManager;
 use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
@@ -98,7 +102,14 @@ final class PageResolverMiddlewareTest extends Unit
             }
         };
 
-        return new PageResolverMiddleware($pageRepository, $this->createUrlManager($route), $this->createPageVisibility());
+        $clock = new SystemClock(new DateTimeZone('UTC'));
+        $store = new PreviewPayloadStore(
+            new Alias(['@site' => sys_get_temp_dir()]),
+            new PreviewToken(new Config(['pages' => ['preview' => ['secret' => 'secret', 'ttl' => 3600]]]), $clock),
+            $clock,
+        );
+
+        return new PageResolverMiddleware($pageRepository, $this->createUrlManager($route), $this->createPageVisibility(), $store);
     }
 
     /**

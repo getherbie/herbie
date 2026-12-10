@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\data;
 
-use herbie\plugins\admin\trash\TrashService;
-
 use herbie\Alias;
+use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
@@ -16,13 +15,13 @@ final class DataService
 {
     private string $root;
     private readonly string $defaultExtension;
-    private readonly ?TrashService $safety;
+    private readonly TrashService $safety;
     private readonly int $backupKeep;
 
     public function __construct(
         Alias $alias,
+        TrashService $safety,
         string $defaultExtension = 'yml',
-        ?TrashService $safety = null,
         int $backupKeep = 5,
     ) {
         $root = realpath($alias->get('@site/data')) ?: $alias->get('@site/data');
@@ -142,21 +141,18 @@ final class DataService
         if (!is_file($path)) {
             throw new InvalidArgumentException('Data file not found.');
         }
-        $this->safety?->backup($path, 'data', $name, $by, $this->backupKeep);
+        $this->safety->backup($path, 'data', $name, $by, $this->backupKeep);
         $this->writeFile($path, $this->encode($name, $data));
     }
 
     /** @return array<int, array{id: string, createdAt: string, by: string, size: int}> */
     public function backups(string $name): array
     {
-        return $this->safety?->backups('data', $name) ?? [];
+        return $this->safety->backups('data', $name);
     }
 
     public function restoreBackup(string $name, string $backupId, string $by = ''): void
     {
-        if ($this->safety === null) {
-            throw new InvalidArgumentException('Backup not found.');
-        }
         $this->safety->restoreBackup($this->path($name), 'data', $name, $backupId, $by, $this->backupKeep);
     }
 
@@ -185,7 +181,7 @@ final class DataService
     public function delete(string $name, string $by = ''): void
     {
         $path = $this->path($name);
-        $this->safety?->trash('@site/data/' . $name, 'data', $by);
+        $this->safety->trash('@site/data/' . $name, 'data', $by);
         if (!is_file($path) || !@unlink($path)) {
             throw new InvalidArgumentException('Data file could not be deleted.');
         }

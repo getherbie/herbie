@@ -6,7 +6,6 @@ namespace herbie\plugins\admin\tools;
 
 use herbie\Application;
 use herbie\Config;
-
 use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\users\Session;
 use Psr\Http\Message\ResponseInterface;
@@ -22,7 +21,7 @@ final class ToolsController
         private readonly Responder $responder,
     ) {}
 
-public function handle(ServerRequestInterface $request, string $action): ResponseInterface
+    public function handle(ServerRequestInterface $request, string $action): ResponseInterface
     {
         if ($action === 'index') {
             return $this->index();

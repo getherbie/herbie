@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\trash;
 
-use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\pages\PageService;
+use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\users\Session;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -21,7 +21,7 @@ final class TrashController
         private readonly Responder $responder,
     ) {}
 
-public function handle(ServerRequestInterface $request, string $action): ResponseInterface
+    public function handle(ServerRequestInterface $request, string $action): ResponseInterface
     {
         switch ($action) {
             case 'index':

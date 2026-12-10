@@ -41,9 +41,11 @@ final class AdminMediaServiceTest extends Unit
                 ],
             ],
         ]);
+        $mediaAlias = new Alias(['@media' => $this->dir, '@web' => $this->webDir]);
         $this->service = new MediaService(
-            new Alias(['@media' => $this->dir, '@web' => $this->webDir]),
+            $mediaAlias,
             $config,
+            new TrashService($mediaAlias, $this->dir . '-trash', $this->dir . '-backups'),
         );
     }
 
@@ -51,6 +53,12 @@ final class AdminMediaServiceTest extends Unit
     {
         $this->removeDirectory($this->dir);
         $this->removeDirectory($this->webDir);
+        if (is_dir($this->dir . '-trash')) {
+            $this->removeDirectory($this->dir . '-trash');
+        }
+        if (is_dir($this->dir . '-backups')) {
+            $this->removeDirectory($this->dir . '-backups');
+        }
     }
 
     /**
@@ -721,7 +729,7 @@ final class AdminMediaServiceTest extends Unit
             'urls' => ['web' => '/'],
             'plugins' => ['admin' => ['mediaExtensions' => ' TXT, , PnG ', 'mediaMaxSize' => 0]],
         ]);
-        $service = new MediaService(new Alias(['@media' => $this->dir, '@web' => $this->webDir]), $config);
+        $service = new MediaService($alias = new Alias(['@media' => $this->dir, '@web' => $this->webDir]), $config, new TrashService($alias, $this->dir . '-trash', $this->dir . '-backups'));
 
         $source = $this->dir . '/upload-big.txt';
         file_put_contents($source, str_repeat('a', 100));
@@ -737,12 +745,14 @@ final class AdminMediaServiceTest extends Unit
     {
         /** @var array<string, mixed> $pluginConfig */
         $pluginConfig = require __DIR__ . '/../../plugins/admin/config.php';
+        $alias = new Alias(['@media' => $this->dir, '@web' => $this->webDir]);
         $service = new MediaService(
-            new Alias(['@media' => $this->dir, '@web' => $this->webDir]),
+            $alias,
             new Config(['plugins' => ['admin' => [
                 'mediaExtensions' => (string)($pluginConfig['mediaExtensions'] ?? ''),
                 'mediaMaxSize' => 0,
             ]]]),
+            new TrashService($alias, $this->dir . '-trash', $this->dir . '-backups'),
         );
 
         foreach (['clip.mp4', 'clip.webm', 'clip.mov', 'document.docx', 'sheet.xlsx', 'slides.pptx', 'notes.odt'] as $index => $clientName) {
@@ -809,12 +819,14 @@ final class AdminMediaServiceTest extends Unit
         file_put_contents($this->dir . '/pics/note.txt', "pic.png in der Mediendatei selbst\n");
 
         try {
+            $alias = new Alias(['@media' => $this->dir, '@web' => $this->webDir, '@site' => $site]);
             $service = new MediaService(
-                new Alias(['@media' => $this->dir, '@web' => $this->webDir, '@site' => $site]),
+                $alias,
                 new Config([
                     'urls' => ['web' => '/'],
                     'plugins' => ['admin' => ['mediaExtensions' => 'txt,png', 'mediaMaxSize' => 5]],
                 ]),
+                new TrashService($alias),
             );
 
             $this->assertSame(
@@ -824,11 +836,12 @@ final class AdminMediaServiceTest extends Unit
 
             // The global fileExtensions.pages setting wins over the fallback list.
             $markdownOnly = new MediaService(
-                new Alias(['@media' => $this->dir, '@web' => $this->webDir, '@site' => $site]),
+                $alias,
                 new Config([
                     'fileExtensions' => ['pages' => 'md'],
                     'plugins' => ['admin' => ['mediaExtensions' => 'txt,png', 'mediaMaxSize' => 5]],
                 ]),
+                new TrashService($alias),
             );
             $this->assertSame(
                 ['@page/1-about/2-team.md', '@page/notes.md', '@site/data/info.json', '@site/data/menu.yml'],

@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace herbie\plugins\admin\support;
 
-use herbie\plugins\admin\media\MediaService;
-
 use herbie\Config;
+use herbie\plugins\admin\media\MediaService;
 use Psr\Http\Message\ServerRequestInterface;
 
 final class UploadLimits
