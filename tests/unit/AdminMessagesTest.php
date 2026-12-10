@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\AdminPlugin;
+use herbie\plugins\admin\support\Responder;
 use PHPUnit\Framework\Assert;
 use ReflectionClass;
 
@@ -37,7 +37,7 @@ final class AdminMessagesTest extends Unit
 
     public function testAllMappedLabelsAndMessagesAreTranslated(): void
     {
-        $plugin = new ReflectionClass(AdminPlugin::class);
+        $plugin = new ReflectionClass(Responder::class);
         $keys = array_merge(
             array_values($plugin->getReflectionConstant('LABEL_KEYS')->getValue()),
             array_values($plugin->getReflectionConstant('MESSAGE_KEYS')->getValue()),

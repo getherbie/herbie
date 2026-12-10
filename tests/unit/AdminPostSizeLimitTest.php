@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\UploadLimits;
+use herbie\plugins\admin\support\UploadLimits;
 
 /**
  * @coversNothing

@@ -10,14 +10,14 @@ use herbie\Cache;
 use herbie\Config;
 use herbie\FileCache;
 use herbie\NullCache;
-use herbie\plugins\admin\DataService;
-use herbie\plugins\admin\ToolsService;
+use herbie\plugins\admin\data\DataService;
+use herbie\plugins\admin\tools\ToolsService;
 use InvalidArgumentException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\ToolsService
+ * @coversDefaultClass \herbie\plugins\admin\tools\ToolsService
  */
 final class AdminToolsServiceTest extends Unit
 {

@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\Languages;
+use herbie\plugins\admin\support\Languages;
 use PHPUnit\Framework\Assert;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\Languages
+ * @coversDefaultClass \herbie\plugins\admin\support\Languages
  */
 final class AdminLanguagesTest extends Unit
 {

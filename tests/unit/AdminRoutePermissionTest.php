@@ -6,9 +6,10 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use herbie\plugins\admin\AdminPlugin;
-use herbie\plugins\admin\RoleService;
+use herbie\plugins\admin\users\RoleService;
 use PHPUnit\Framework\Assert;
 use ReflectionClass;
+use ReflectionClassConstant;
 use ReflectionMethod;
 
 /**
@@ -21,38 +22,51 @@ use ReflectionMethod;
 final class AdminRoutePermissionTest extends Unit
 {
     /** Routes handled for every authenticated user, before the permission gate. */
-    private const array UNRESTRICTED_ACTIONS = ['index', 'password'];
+    private const array UNRESTRICTED_ACTIONS = ['', 'index', 'password'];
 
     public function testEveryDispatchedSectionHasAPermissionMapping(): void
     {
-        $dispatched = $this->matchActions(new ReflectionMethod(AdminPlugin::class, 'handle'));
+        $routes = (new ReflectionClass(AdminPlugin::class))
+            ->getConstants(ReflectionClassConstant::IS_PRIVATE)['ROUTES'] ?? [];
+        $dispatched = array_merge(['', 'index', 'password'], array_keys($routes));
         $restricted = array_values(array_diff($dispatched, self::UNRESTRICTED_ACTIONS));
 
         Assert::assertEqualsCanonicalizing(
             array_keys(RoleService::ROUTE_PERMISSIONS),
             $restricted,
-            'AdminPlugin::handle() dispatches a section that is missing in RoleService::ROUTE_PERMISSIONS.',
+            'AdminPlugin::ROUTES dispatches a section that is missing in RoleService::ROUTE_PERMISSIONS.',
         );
     }
 
     public function testEveryHandlerActionHasAPermissionMapping(): void
     {
-        $plugin = new ReflectionClass(AdminPlugin::class);
+        $pluginClass = new ReflectionClass(AdminPlugin::class);
+        $routes = $pluginClass->getConstants(ReflectionClassConstant::IS_PRIVATE)['ROUTES'] ?? [];
 
         foreach (RoleService::ROUTE_PERMISSIONS as $section => $permissions) {
-            $method = $section . 'Action';
-            Assert::assertTrue(
-                $plugin->hasMethod($method),
-                sprintf('Missing handler method %s::%s().', AdminPlugin::class, $method),
+            Assert::assertArrayHasKey(
+                $section,
+                $routes,
+                sprintf('Missing route for section %s in AdminPlugin::ROUTES.', $section),
             );
-            $handled = $this->routeActions($plugin->getMethod($method));
+            [$class, $method] = $routes[$section];
+            if (!class_exists($class)) {
+                self::fail(sprintf('Property %s::$%s references unknown class %s.', AdminPlugin::class, $property, $class));
+            }
+            $reflection = new ReflectionClass($class);
+
+            Assert::assertTrue(
+                $reflection->hasMethod($method),
+                sprintf('Missing handler method %s::%s().', $class, $method),
+            );
+            $handled = $this->routeActions($reflection->getMethod($method));
 
             Assert::assertEqualsCanonicalizing(
                 array_keys($permissions),
                 $handled,
                 sprintf(
                     'Actions of %s::%s() and RoleService::ROUTE_PERMISSIONS[%s] differ.',
-                    AdminPlugin::class,
+                    $class,
                     $method,
                     $section,
                 ),
@@ -128,20 +142,6 @@ final class AdminRoutePermissionTest extends Unit
                 sprintf('Unexpected editor access to data/%s (%s).', $action, $permission),
             );
         }
-    }
-
-    /**
-     * Extracts quoted keys of a match expression that dispatch to a method,
-     * for example "'pages' => $this->pagesAction(...)".
-     *
-     * @return string[]
-     */
-    private function matchActions(ReflectionMethod $method): array
-    {
-        $source = $this->source($method);
-        preg_match_all('/\'([^\']*)\'\s*=>\s*\$this->[A-Za-z0-9_]+\(/', $source, $matches);
-
-        return array_values(array_unique($matches[1]));
     }
 
     /**

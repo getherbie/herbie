@@ -6,13 +6,13 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use herbie\Alias;
-use herbie\plugins\admin\DataService;
-use herbie\plugins\admin\TrashService;
+use herbie\plugins\admin\data\DataService;
+use herbie\plugins\admin\trash\TrashService;
 use herbie\Yaml;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\DataService
+ * @coversDefaultClass \herbie\plugins\admin\data\DataService
  */
 final class AdminDataServiceTest extends Unit
 {

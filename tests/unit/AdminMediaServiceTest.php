@@ -8,12 +8,12 @@ use Codeception\Test\Unit;
 use GuzzleHttp\Psr7\UploadedFile;
 use herbie\Alias;
 use herbie\Config;
-use herbie\plugins\admin\MediaService;
-use herbie\plugins\admin\TrashService;
+use herbie\plugins\admin\media\MediaService;
+use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\MediaService
+ * @coversDefaultClass \herbie\plugins\admin\media\MediaService
  */
 final class AdminMediaServiceTest extends Unit
 {

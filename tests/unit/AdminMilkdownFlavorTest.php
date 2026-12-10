@@ -6,7 +6,7 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use herbie\Config;
-use herbie\plugins\admin\AdminPlugin;
+use herbie\plugins\admin\support\MilkdownContext;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
@@ -27,10 +27,10 @@ final class AdminMilkdownFlavorTest extends Unit
      */
     public function testMilkdownFlavor(array $markdownConfig, string $expected): void
     {
-        $plugin = (new ReflectionClass(AdminPlugin::class))->newInstanceWithoutConstructor();
-        $property = new ReflectionProperty(AdminPlugin::class, 'config');
+        $plugin = (new ReflectionClass(MilkdownContext::class))->newInstanceWithoutConstructor();
+        $property = new ReflectionProperty(MilkdownContext::class, 'config');
         $property->setValue($plugin, new Config(['plugins' => ['markdown' => $markdownConfig]]));
-        $method = new ReflectionMethod(AdminPlugin::class, 'milkdownFlavor');
+        $method = new ReflectionMethod(MilkdownContext::class, 'flavor');
 
         $this->assertSame($expected, $method->invoke($plugin));
     }

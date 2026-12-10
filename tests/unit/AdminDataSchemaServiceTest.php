@@ -6,13 +6,13 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use herbie\Alias;
-use herbie\plugins\admin\DataSchemaService;
+use herbie\plugins\admin\data\DataSchemaService;
 use InvalidArgumentException;
 use PHPUnit\Framework\Assert;
 use RuntimeException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\DataSchemaService
+ * @coversDefaultClass \herbie\plugins\admin\data\DataSchemaService
  */
 final class AdminDataSchemaServiceTest extends Unit
 {

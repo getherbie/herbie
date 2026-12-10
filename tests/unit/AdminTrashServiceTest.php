@@ -6,11 +6,11 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use herbie\Alias;
-use herbie\plugins\admin\TrashService;
+use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\TrashService
+ * @coversDefaultClass \herbie\plugins\admin\trash\TrashService
  */
 final class AdminTrashServiceTest extends Unit
 {

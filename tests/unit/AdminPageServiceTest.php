@@ -12,12 +12,12 @@ use herbie\PageList;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
-use herbie\plugins\admin\PageService;
-use herbie\plugins\admin\TrashService;
+use herbie\plugins\admin\pages\PageService;
+use herbie\plugins\admin\trash\TrashService;
 use Psr\Clock\ClockInterface;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\PageService
+ * @coversDefaultClass \herbie\plugins\admin\pages\PageService
  */
 final class AdminPageServiceTest extends Unit
 {

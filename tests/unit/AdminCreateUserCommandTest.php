@@ -7,11 +7,11 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\Config;
-use herbie\plugins\admin\CreateUserCommand;
+use herbie\plugins\admin\users\CreateUserCommand;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\CreateUserCommand
+ * @coversDefaultClass \herbie\plugins\admin\users\CreateUserCommand
  */
 final class AdminCreateUserCommandTest extends Unit
 {

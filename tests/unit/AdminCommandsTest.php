@@ -7,9 +7,9 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\Config;
-use herbie\plugins\admin\DoctorCommand;
-use herbie\plugins\admin\ListUsersCommand;
-use herbie\plugins\admin\ResetPasswordCommand;
+use herbie\plugins\admin\tools\DoctorCommand;
+use herbie\plugins\admin\users\ListUsersCommand;
+use herbie\plugins\admin\users\ResetPasswordCommand;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class AdminCommandsTest extends Unit

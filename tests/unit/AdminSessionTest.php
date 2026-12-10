@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\Session;
+use herbie\plugins\admin\users\Session;
 use PHPUnit\Framework\Assert;
 use ReflectionMethod;
 use ReflectionProperty;
 use RuntimeException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\Session
+ * @coversDefaultClass \herbie\plugins\admin\users\Session
  */
 final class AdminSessionTest extends Unit
 {
@@ -38,7 +38,7 @@ final class AdminSessionTest extends Unit
             string $errfile,
             int $errline,
         ) use (&$previous): bool {
-            if (str_contains($errfile, 'plugins/admin/Session.php') && stripos($errstr, 'session') !== false) {
+            if (str_contains($errfile, 'plugins/admin/users/Session.php') && stripos($errstr, 'session') !== false) {
                 return true;
             }
             return $previous !== null ? (bool)$previous($errno, $errstr, $errfile, $errline) : false;

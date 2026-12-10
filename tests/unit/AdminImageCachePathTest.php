@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\ImageCachePath;
+use herbie\plugins\admin\support\ImageCachePath;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\ImageCachePath
+ * @coversDefaultClass \herbie\plugins\admin\support\ImageCachePath
  */
 final class AdminImageCachePathTest extends Unit
 {

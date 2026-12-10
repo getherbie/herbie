@@ -7,11 +7,11 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\Config;
-use herbie\plugins\admin\LayoutService;
+use herbie\plugins\admin\layouts\LayoutService;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\LayoutService
+ * @coversDefaultClass \herbie\plugins\admin\layouts\LayoutService
  */
 final class AdminLayoutServiceTest extends Unit
 {

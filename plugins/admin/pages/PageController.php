@@ -1,0 +1,727 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\plugins\admin\pages;
+
+use herbie\plugins\admin\support\MilkdownContext;
+use herbie\plugins\admin\support\UploadLimits;
+
+use herbie\Config;
+use herbie\PreviewToken;
+use herbie\plugins\admin\support\Responder;
+use herbie\plugins\admin\fields\FieldService;
+use herbie\plugins\admin\media\MediaService;
+use herbie\plugins\admin\users\Session;
+use herbie\UrlManager;
+
+use function herbie\str_route_from_url;
+use InvalidArgumentException;
+use Psr\Clock\ClockInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
+use Throwable;
+
+final class PageController
+{
+    public function __construct(
+        private readonly PageService $pages,
+        private readonly FieldService $fields,
+        private readonly MediaService $media,
+        private readonly Session $session,
+        private readonly Config $config,
+        private readonly UrlManager $urlManager,
+        private readonly ClockInterface $clock,
+        private readonly MilkdownContext $milkdown,
+        private readonly UploadLimits $uploadLimits,
+        private readonly Responder $responder,
+    ) {}
+
+    public function handle(ServerRequestInterface $request, string $action): ResponseInterface
+    {
+        switch ($action) {
+            case 'index':
+                return $this->index($request);
+            case 'new':
+                return $this->form($request, '');
+            case 'edit':
+                return $this->form($request, (string)($this->responder->query($request)['id'] ?? $this->responder->body($request)['id'] ?? ''));
+            case 'move':
+                return $this->move($request);
+            case 'delete':
+                return $this->delete($request);
+            case 'restore_backup':
+                return $this->restoreBackup($request);
+            default:
+                return $this->responder->error($this->responder->translate('notFound'), 404);
+        }
+    }
+
+    public function index(ServerRequestInterface $request): ResponseInterface
+    {
+        return $this->responder->render('pages/index.twig', $this->pageIndexContext($request));
+    }
+
+    /**
+     * Index page rows by id and group child ids by parent; pages
+     * without a parent are roots, pages whose parent is missing are
+     * orphans. Input order is preserved in every list.
+     *
+     * @param array<int, array<string, mixed>> $pages
+     * @return array{byId: array<string, array<string, mixed>>, children: array<string, array<int, string>>, roots: array<int, string>, orphans: array<int, string>}
+     */
+    private function pageTree(array $pages): array
+    {
+        $byId = [];
+        foreach ($pages as $page) {
+            $byId[(string)$page['id']] = $page;
+        }
+        $children = [];
+        $roots = [];
+        $orphans = [];
+        foreach ($pages as $page) {
+            $parentId = (string)$page['parentId'];
+            if ($parentId === '') {
+                $roots[] = (string)$page['id'];
+                continue;
+            }
+            if (!isset($byId[$parentId])) {
+                $orphans[] = (string)$page['id'];
+                continue;
+            }
+            $children[$parentId][] = (string)$page['id'];
+        }
+        return [
+            'byId' => $byId,
+            'children' => $children,
+            'roots' => $roots,
+            'orphans' => $orphans,
+        ];
+    }
+
+    /**
+     * Breadcrumb trail from the selected parent up to the topmost
+     * ancestor (the implicit root is skipped), guarded against
+     * parent cycles and capped at 20 entries.
+     *
+     * @param array<string, array<string, mixed>> $byId
+     * @return array<int, array{id: string, title: mixed}>
+     */
+    private function pageTrail(array $byId, string $parent, string $implicitRoot): array
+    {
+        $trail = [];
+        $seen = [];
+        $cursor = $parent;
+        while ($cursor !== '' && isset($byId[$cursor]) && !isset($seen[$cursor]) && count($trail) < 20) {
+            if ($cursor !== $implicitRoot) {
+                array_unshift($trail, ['id' => $cursor, 'title' => $byId[$cursor]['title']]);
+            }
+            $seen[$cursor] = true;
+            $cursor = (string)$byId[$cursor]['parentId'];
+        }
+        return $trail;
+    }
+
+    /**
+     * Rows shown in the page list plus the effective view: a search
+     * always shows the flat result (and reports view "flat"), flat
+     * view keeps every page, tree view drills into the selected
+     * parent (with the implicit root kept as a row at the top level).
+     *
+     * @param array<int, array<string, mixed>> $pages
+     * @param array<string, array<string, mixed>> $byId
+     * @param array<string, array<int, string>> $children
+     * @param array<int, string> $roots
+     * @return array{0: array<int, array<string, mixed>>, 1: string}
+     */
+    private function visiblePages(
+        array $pages,
+        array $byId,
+        array $children,
+        array $roots,
+        string $view,
+        string $parent,
+        string $implicitRoot,
+        string $search,
+    ): array {
+        // Tree view is a folder drilldown: only direct children of the selected
+        // parent are shown. Flat view keeps the full finder order.
+        $visibleIds = $parent === ''
+            ? ($implicitRoot !== '' ? ($children[$implicitRoot] ?? []) : $roots)
+            : ($children[$parent] ?? []);
+        // The implicit root is still a real page, so keep it reachable in tree
+        // view as a normal row above its children.
+        if ($view === 'tree' && $parent === '' && $implicitRoot !== '') {
+            array_unshift($visibleIds, $implicitRoot);
+        }
+        $visible = $search !== ''
+            ? array_values(array_filter(
+                $pages,
+                static fn(array $page): bool => mb_stripos((string)($page['title'] ?? ''), $search) !== false
+                    || mb_stripos((string)($page['route'] ?? ''), $search) !== false,
+            ))
+            : ($view === 'flat'
+                ? $pages
+                : array_map(static function (string $id) use ($byId): array {
+                    $page = $byId[$id];
+                    $page['depth'] = 0;
+                    return $page;
+                }, $visibleIds));
+        if ($search !== '') {
+            $view = 'flat';
+        }
+        return [$visible, $view];
+    }
+
+    /** @return array<string, mixed> */
+    private function pageIndexContext(ServerRequestInterface $request): array
+    {
+        $query = $this->responder->query($request);
+        $view = ($query['view'] ?? '') === 'flat' ? 'flat' : 'tree';
+        $originView = $view;
+        $parent = (string)($query['parent'] ?? '');
+        $search = trim((string)($query['q'] ?? ''));
+        $pages = $this->pages->all();
+        $previewToken = $this->previewToken();
+        foreach ($pages as &$page) {
+            $page['previewUrl'] = ($page['publicationState'] ?? 'published') !== 'published'
+                ? $this->previewUrl((string)($page['route'] ?? ''), $previewToken)
+                : '';
+        }
+        unset($page);
+
+        ['byId' => $byId, 'children' => $children, 'roots' => $roots, 'orphans' => $orphans] = $this->pageTree($pages);
+        // A single root page (usually the homepage) is an implementation detail
+        // of the file layout, not a real folder level. Skip it in tree view.
+        $implicitRoot = count($roots) === 1 ? $roots[0] : '';
+        if ($parent === $implicitRoot) {
+            $parent = '';
+        }
+        if ($parent !== '' && !isset($byId[$parent])) {
+            $parent = '';
+        }
+
+        $trail = $this->pageTrail($byId, $parent, $implicitRoot);
+
+        [$visible, $view] = $this->visiblePages($pages, $byId, $children, $roots, $view, $parent, $implicitRoot, $search);
+
+        $listUrl = $this->responder->url('pages/index');
+        $flatUrl = $listUrl . '?view=flat';
+        $treeUrl = $listUrl . '?view=tree' . ($parent === '' ? '' : '&parent=' . rawurlencode($parent));
+        $upParent = $parent === '' ? '' : $byId[$parent]['parentId'];
+        $upParam = $upParent === '' || $upParent === $implicitRoot || !isset($byId[$upParent])
+            ? ''
+            : '&parent=' . rawurlencode($upParent);
+
+        return [
+            'pages' => $visible,
+            'view' => $view,
+            'parent' => $parent,
+            'parentTitle' => $parent === '' ? '' : $byId[$parent]['title'],
+            'homepageId' => $view === 'tree' ? $implicitRoot : '',
+            'breadcrumb' => $trail,
+            'flatUrl' => $flatUrl,
+            'treeUrl' => $treeUrl,
+            'upUrl' => $listUrl . '?view=tree' . $upParam,
+            // Resetting a search returns to the view it was started from.
+            'returnUrl' => $originView === 'tree' ? $treeUrl : $flatUrl,
+            'originView' => $originView,
+            'originParent' => $originView === 'tree' ? $parent : '',
+            'query' => $search,
+            'orphanPages' => array_map(static fn(string $id): array => $byId[$id], $orphans),
+            'duplicateRoutes' => $this->pages->duplicateRoutes(),
+        ];
+    }
+
+    /**
+     * Required-field errors for the page form: a non-empty title is
+     * always required (under both error keys the template reads),
+     * a file name only when creating a page.
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    private function pageFormErrors(array $values, bool $isNew): array
+    {
+        $errors = [];
+        $required = $this->responder->translate('requiredFields');
+        $title = $values['data']['title'] ?? '';
+        if (!is_string($title) || trim($title) === '') {
+            $errors['title'] = $required;
+            $errors['data[title]'] = $required;
+        }
+        if ($isNew && $values['filename'] === '') {
+            $errors['filename'] = $required;
+        }
+        return $errors;
+    }
+
+    public function form(ServerRequestInterface $request, string $id): ResponseInterface
+    {
+        $isNew = $id === '';
+        if ($request->getMethod() === 'GET') {
+            $values = $isNew ? $this->emptyPageValues() : $this->pageValues($id);
+            if ($values === null) {
+                return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+            }
+            if ($isNew && array_key_exists('status', $values['data'])) {
+                $values['data']['status'] = 'draft';
+            }
+            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
+        }
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $body = $this->responder->body($request);
+        $original = $isNew ? null : $this->pageValues($id);
+        $legacyType = $this->legacyPageValue($body, $original, 'type');
+        $legacyContentType = $this->legacyPageValue($body, $original, 'content_type');
+        $values = $this->pageFormValues($body, $legacyType, $legacyContentType);
+        if (!$isNew && $this->pages->find($id) === null) {
+            return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+        }
+        if (($body['layout_preview'] ?? '') === '1') {
+            $values['segments'] = $this->segmentsForLayout($values);
+            foreach ($values['segments'] as $segment) {
+                if ($segment['key'] === 'default') {
+                    $values['content'] = $segment['content'];
+                }
+            }
+            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
+        }
+        $errors = $this->pageFormErrors($values, $isNew);
+        if ($errors !== []) {
+            return $this->responder->render('pages/form.twig', $this->pageContext(
+                $values,
+                $id,
+                $errors,
+                $isNew,
+            ), 400);
+        }
+        try {
+            $data = $this->pageData($values);
+            if ($isNew) {
+                $savedId = $this->pages->create($values['parent'], $values['filename'], $data, $values['content']);
+            } else {
+                $this->pages->update($id, $data, $this->pageSegments($values), $this->session->user());
+                $savedId = $id;
+            }
+        } catch (Throwable $e) {
+            return $this->responder->render('pages/form.twig', $this->pageContext(
+                $values,
+                $id,
+                $this->responder->fieldErrors($e),
+                $isNew,
+            ), 400);
+        }
+        $this->session->flash('success', $this->responder->translate($isNew ? 'pageCreated' : 'pageUpdated'));
+        return $this->responder->saveCloseRequested($request)
+            ? $this->responder->redirect('pages/index')
+            : $this->responder->redirect('pages/edit', ['id' => $savedId]);
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @param array<string, string> $errors
+     * @return array<string, mixed>
+     */
+    private function pageContext(array $values, string $id, array $errors, bool $isNew): array
+    {
+        $type = $values['data']['type'] ?? null;
+        $contentType = $values['data']['content_type'] ?? null;
+        $layout = is_string($values['data']['layout'] ?? null) ? $values['data']['layout'] : '';
+        $labels = $this->fields->segmentLabels($layout);
+        foreach ($values['segments'] as &$segment) {
+            $segment['orphan'] = !array_key_exists((string)($segment['key'] ?? ''), $labels);
+        }
+        unset($segment);
+        return [
+            'values' => $values,
+            'id' => $id,
+            'isNew' => $isNew,
+            'errors' => $errors,
+            'action' => $this->responder->url($isNew ? 'pages/new' : 'pages/edit'),
+            'fields' => $this->fieldDefinitions(
+                is_string($type) ? $type : null,
+                is_string($contentType) ? $contentType : null,
+            ),
+            'fieldGroups' => $this->responder->groupLabels(),
+            'showRawData' => $this->fields->showRawData(),
+            'parentOptions' => $this->pages->parentOptions($isNew ? '' : $id),
+            'previewUrl' => $this->pagePreviewUrl($id),
+            'backups' => $id !== '' ? $this->pages->backups($id) : [],
+            'backupRestoreUrl' => $this->responder->url('pages/restore_backup'),
+            'backupHidden' => ['id' => $id],
+            'milkdown' => $this->milkdown->bundleAvailable() && $this->milkdown->isMarkdownPage($values, $id),
+            'milkdownFlavor' => $this->milkdown->flavor(),
+            'milkdownMediaPathBase' => $this->milkdown->canonicalBase('/media/'),
+            'milkdownRoutePathBase' => $this->milkdown->canonicalBase('/', true),
+            'editorImageFiles' => $this->media->imageFileEntries(),
+            'editorMediaFiles' => $this->media->allFileEntries(),
+            'uploadMaxSize' => $this->uploadLimits->maxSize(),
+            'editorPages' => $this->milkdown->editorPageOptions(),
+        ];
+    }
+
+    private function previewToken(): string
+    {
+        $token = new PreviewToken($this->config, $this->clock);
+        if (!$token->isConfigured()) {
+            return '';
+        }
+        try {
+            return $token->create();
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    private function previewUrl(string $route, string $token): string
+    {
+        if ($token === '') {
+            return '';
+        }
+        $url = $this->urlManager->createUrl($route);
+        $separator = str_contains($url, '?') ? '&' : '?';
+        return $url . $separator . 'preview=' . rawurlencode($token);
+    }
+
+    private function pagePreviewUrl(string $id): string
+    {
+        if ($id === '') {
+            return '';
+        }
+        foreach ($this->pages->all() as $page) {
+            if ($page['id'] === $id) {
+                return ($page['publicationState'] ?? 'published') !== 'published'
+                    ? $this->previewUrl((string)($page['route'] ?? ''), $this->previewToken())
+                    : '';
+            }
+        }
+        return '';
+    }
+
+    /** @return array{filename: string, parent: string} */
+    private function pageLocation(string $id): array
+    {
+        if (!str_starts_with($id, '@page/')) {
+            return ['filename' => '', 'parent' => ''];
+        }
+        $relative = substr($id, 6);
+        $parent = dirname($relative);
+        return [
+            'filename' => basename($relative),
+            'parent' => $parent === '.' || $parent === '/' ? '' : $parent,
+        ];
+    }
+
+    public function move(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($request->getMethod() === 'GET') {
+            $id = $this->responder->id($request);
+            if ($id === '' || $this->pages->find($id) === null) {
+                return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+            }
+            $location = $this->pageLocation($id);
+            return $this->responder->render('pages/move.twig', [
+                'id' => $id,
+                'filename' => $location['filename'],
+                'parent' => $location['parent'],
+                'action' => $this->responder->url('pages/move'),
+                'hasDescendants' => $this->pages->hasDescendants($id),
+                'parentOptions' => $this->pages->parentOptions($id),
+            ]);
+        }
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $body = $this->responder->body($request);
+        $id = (string)($body['id'] ?? '');
+        if ($id === '' || $this->pages->find($id) === null) {
+            return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+        }
+        if ($this->pages->hasDescendants($id)) {
+            return $this->responder->error($this->responder->translate('pageHasChildrenMove'), 409);
+        }
+        $parentPath = (string)($body['parent'] ?? '');
+        try {
+            $this->pages->move($id, $parentPath, (string)($body['filename'] ?? ''));
+        } catch (Throwable $e) {
+            return $this->responder->error($this->responder->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->responder->translate('pageMoved'));
+        return $this->responder->redirect('pages/index');
+    }
+
+    public function delete(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $id = (string)($this->responder->body($request)['id'] ?? '');
+        if ($id === '' || $this->pages->find($id) === null) {
+            return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+        }
+        if ($this->pages->hasDescendants($id)) {
+            return $this->responder->error($this->responder->translate('pageHasChildren'), 409);
+        }
+        try {
+            $this->pages->delete($id, $this->session->user());
+        } catch (Throwable $e) {
+            return $this->responder->error($this->responder->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->responder->translate('pageTrashed'));
+        return $this->responder->redirect('pages/index');
+    }
+
+    public function restoreBackup(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $body = $this->responder->body($request);
+        $id = (string)($body['id'] ?? '');
+        if ($id === '' || $this->pages->find($id) === null) {
+            return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+        }
+        try {
+            $this->pages->restoreBackup($id, (string)($body['backup'] ?? ''), $this->session->user());
+        } catch (Throwable $e) {
+            return $this->responder->error($this->responder->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->responder->translate('backupRestored'));
+        return $this->responder->redirect('pages/edit', ['id' => $id]);
+    }
+
+    /**
+     * @return array{
+     *     id: string, parent: string, filename: string,
+     *     data: array<string, mixed>, unconfigured: array<string, mixed>,
+     *     content: string, segments: array<int, array{key: string, label: string, content: string}>
+     * }
+     */
+    private function emptyPageValues(): array
+    {
+        $values = [
+            'id' => '',
+            'parent' => '',
+            'filename' => '',
+            'data' => $this->fields->emptyValues($this->fields->fields()),
+            'unconfigured' => [],
+            'content' => '',
+            'segments' => [],
+        ];
+        if (array_key_exists('twig', $values['data'])) {
+            $values['data']['twig'] = true;
+        }
+        if (array_key_exists('cached', $values['data'])) {
+            $values['data']['cached'] = true;
+        }
+        return $values;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function pageValues(string $id): ?array
+    {
+        $page = $this->pages->find($id);
+        if ($page === null) {
+            return null;
+        }
+        $values = $this->emptyPageValues();
+        $data = is_array($page['data'] ?? null) ? $page['data'] : [];
+        $configured = $this->fields->fields();
+        foreach ($configured as $key => $field) {
+            if (array_key_exists($key, $data)) {
+                $values['data'][$key] = $data[$key];
+            }
+        }
+        $values['data'] = $this->fields->displayValues($configured, $values['data']);
+        $known = ['title', 'menu_title', 'layout', 'type', 'date', 'redirect', 'hidden', 'format', 'path', 'modified', 'route', 'parent_route', 'id', 'parent_id', 'created', 'cached', 'twig'];
+        foreach ($data as $key => $value) {
+            if (!array_key_exists($key, $configured) && !in_array($key, $known, true)) {
+                $values['unconfigured'][$key] = $value;
+            }
+        }
+        if (str_starts_with($id, '@page/')) {
+            $relative = substr($id, 6);
+            $values['filename'] = basename($relative);
+            $parent = dirname($relative);
+            $values['parent'] = $parent === '.' || $parent === '/' ? '' : $parent;
+        }
+        $segments = is_array($page['segments'] ?? null) ? $page['segments'] : [];
+        $values['content'] = is_string($segments['default'] ?? null) ? $segments['default'] : '';
+        $layout = is_string($data['layout'] ?? null) ? $data['layout'] : '';
+        $labels = $this->fields->segmentLabels($layout);
+        foreach ($labels as $key => $label) {
+            $values['segments'][] = [
+                'key' => $key,
+                'label' => $this->responder->translateLabel($label),
+                'content' => is_string($segments[$key] ?? null) ? $segments[$key] : '',
+            ];
+        }
+        foreach ($segments as $key => $content) {
+            $key = (string)$key;
+            if ($key === 'default' || array_key_exists($key, $labels) || !is_string($content)) {
+                continue;
+            }
+            $values['segments'][] = ['key' => $key, 'label' => $key, 'content' => $content];
+        }
+        return $values;
+    }
+
+    /** @param array<string, mixed>|null $original */
+    private function legacyPageValue(array $body, ?array $original, string $key): ?string
+    {
+        if ($original === null) {
+            return null;
+        }
+        $posted = is_array($body['data'] ?? null) ? ($body['data'][$key] ?? null) : null;
+        if (!is_string($posted) || $posted === '' || ($original['data'][$key] ?? null) !== $posted) {
+            return null;
+        }
+        return $posted;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @param string|null $legacyType A stored page type that is no longer managed.
+     * @param string|null $legacyContentType A stored content type that is no longer managed.
+     * @return array<string, mixed>
+     */
+    private function pageFormValues(
+        array $body,
+        ?string $legacyType = null,
+        ?string $legacyContentType = null,
+    ): array {
+        $values = $this->emptyPageValues();
+        $values['id'] = is_string($body['id'] ?? null) ? $body['id'] : '';
+        $values['parent'] = is_string($body['parent'] ?? null) ? $body['parent'] : '';
+        $values['filename'] = is_string($body['filename'] ?? null) ? $body['filename'] : '';
+        $postedData = is_array($body['data'] ?? null) ? $body['data'] : [];
+        $values['data'] = $this->fields->values(
+            $this->fieldDefinitions($legacyType, $legacyContentType),
+            $postedData,
+        );
+        $values['unconfigured'] = $this->responder->decodeMap($body['unconfigured'] ?? []);
+        $postedSegments = is_array($body['segments'] ?? null) ? $body['segments'] : [];
+        foreach ($postedSegments as $key => $segment) {
+            $key = (string)$key;
+            if (!is_array($segment)) {
+                continue;
+            }
+            $values['segments'][] = [
+                'key' => $key,
+                'label' => is_string($segment['label'] ?? null) ? $segment['label'] : $key,
+                'content' => is_string($segment['content'] ?? null) ? $segment['content'] : '',
+            ];
+        }
+        return $values;
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    private function pageData(array $values): array
+    {
+        $data = array_filter(
+            $values['data'],
+            static fn(mixed $value): bool => $value !== '' && $value !== [] && $value !== null,
+        );
+        return array_replace($data, $values['unconfigured']);
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    private function pageSegments(array $values): array
+    {
+        $segments = [];
+        foreach ($values['segments'] as $segment) {
+            $key = trim($segment['key']);
+            if ($key === '') {
+                $key = 'default';
+            }
+            if (preg_match('/^[A-Za-z0-9_-]+$/', $key) === 1) {
+                $segments[$key] = $segment['content'];
+            }
+        }
+        if (!isset($segments['default'])) {
+            $segments['default'] = $values['content'];
+        }
+        return $segments;
+    }
+
+    /**
+     * Rebuilds the segment editors for the posted layout, keeping posted
+     * contents by segment key. Segments not defined by the layout are kept.
+     *
+     * @param array<string, mixed> $values
+     * @return array<int, array{key: string, label: string, content: string}>
+     */
+    private function segmentsForLayout(array $values): array
+    {
+        $posted = [];
+        foreach ($values['segments'] as $segment) {
+            $key = trim((string)($segment['key'] ?? ''));
+            if ($key === '') {
+                $key = 'default';
+            }
+            $posted[$key] = [
+                'label' => (string)($segment['label'] ?? $key),
+                'content' => (string)($segment['content'] ?? ''),
+            ];
+        }
+        $layout = is_string($values['data']['layout'] ?? null) ? $values['data']['layout'] : '';
+        $segments = [];
+        foreach ($this->fields->segmentLabels($layout) as $key => $label) {
+            $segments[] = [
+                'key' => $key,
+                'label' => $this->responder->translateLabel($label),
+                'content' => $posted[$key]['content'] ?? '',
+            ];
+            unset($posted[$key]);
+        }
+        foreach ($posted as $key => $segment) {
+            $segments[] = [
+                'key' => $key,
+                'label' => $segment['label'],
+                'content' => $segment['content'],
+            ];
+        }
+        return $segments;
+    }
+
+    /**
+     * @param string|null $legacyType A stored page type that is no longer managed.
+     * @param string|null $legacyContentType A stored content type that is no longer managed.
+     * @return array<string, array<string, mixed>>
+     */
+    private function fieldDefinitions(
+        ?string $legacyType = null,
+        ?string $legacyContentType = null,
+    ): array {
+        $fields = $this->responder->localizeFields($this->fields->withItems($this->fields->fields(), $this->media->imageFiles()));
+        $fields = $this->withLegacyItem($fields, 'type', $legacyType);
+        return $this->withLegacyItem($fields, 'content_type', $legacyContentType);
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $fields
+     * @return array<string, array<string, mixed>>
+     */
+    private function withLegacyItem(array $fields, string $key, ?string $value): array
+    {
+        if ($value === null || $value === '' || !isset($fields[$key]['resolvedItems'])) {
+            return $fields;
+        }
+        $items = is_array($fields[$key]['resolvedItems']) ? $fields[$key]['resolvedItems'] : [];
+        if (!array_key_exists($value, $items)) {
+            $items[$value] = $value;
+            $fields[$key]['resolvedItems'] = $items;
+        }
+        return $fields;
+    }
+}

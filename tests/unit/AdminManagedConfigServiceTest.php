@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\ManagedConfigService;
+use herbie\plugins\admin\support\ManagedConfigService;
 use PHPUnit\Framework\Assert;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\ManagedConfigService
+ * @coversDefaultClass \herbie\plugins\admin\support\ManagedConfigService
  */
 final class AdminManagedConfigServiceTest extends Unit
 {

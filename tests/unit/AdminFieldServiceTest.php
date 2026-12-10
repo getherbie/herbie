@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\FieldService;
+use herbie\plugins\admin\fields\FieldService;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\FieldService
+ * @coversDefaultClass \herbie\plugins\admin\fields\FieldService
  */
 final class AdminFieldServiceTest extends Unit
 {

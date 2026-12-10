@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\RoleService;
+use herbie\plugins\admin\users\RoleService;
 use InvalidArgumentException;
 use PHPUnit\Framework\Assert;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\RoleService
+ * @coversDefaultClass \herbie\plugins\admin\users\RoleService
  */
 final class AdminRoleServiceTest extends Unit
 {

@@ -9,7 +9,7 @@ use Codeception\Lib\Interfaces\Web;
 use Codeception\Util\HttpCode;
 use herbie\Alias;
 use herbie\FlatFilePagePersistence;
-use herbie\plugins\admin\DataSchemaService;
+use herbie\plugins\admin\data\DataSchemaService;
 use PHPUnit\Framework\Assert;
 use Symfony\Component\Yaml\Yaml;
 

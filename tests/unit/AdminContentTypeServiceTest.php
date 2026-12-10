@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\ContentTypeService;
+use herbie\plugins\admin\contenttypes\ContentTypeService;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\ContentTypeService
+ * @coversDefaultClass \herbie\plugins\admin\contenttypes\ContentTypeService
  */
 final class AdminContentTypeServiceTest extends Unit
 {
