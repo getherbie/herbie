@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - A custom PSR-20 clock can be passed to `herbie\Application` as fourth constructor argument (like cache and logger); without one, `herbie\SystemClock` is used with the `pages.timezone` config as before.
 - A custom PSR-7 server request can be passed to `herbie\Application` as fifth constructor argument (`serverRequest:`), built with the HTTP implementation of your choice (for example `\Laminas\Diactoros\ServerRequestFactory::fromGlobals()`). Without one, Herbie creates the request from the PHP globals using an installed PSR-17 implementation as before; that built-in creation is deprecated since 3.5.0 and will be removed in 4.0.
 - The PSR-17 factories used by Herbie (response, server request and stream) can be passed to `herbie\Application` (`responseFactory:`, `serverRequestFactory:`, `streamFactory:`); without them, Herbie discovers an installed implementation (Diactoros, Guzzle, Nyholm or Slim) as before.
+- Central route redirects: the new `redirects` setting maps routes without a page to a target route/URL (optionally with a status code); chains are resolved to their final target and preview requests are never redirected.
 
 ### Changed
 - **Breaking:** `psr/log` raised from `^1.1` to `^3.0`. Custom logger implementations must use the PSR-3 v3 signatures (`string|\Stringable $message`, `: void` return types); `herbie\FileLogger` is updated accordingly.
