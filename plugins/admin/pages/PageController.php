@@ -54,6 +54,8 @@ final class PageController
                 return $this->clipboard($request);
             case 'paste':
                 return $this->paste($request);
+            case 'reorder':
+                return $this->reorder($request);
             case 'delete':
                 return $this->delete($request);
             case 'restore_backup':
@@ -739,6 +741,25 @@ final class PageController
         }
         $this->session->clearPageClipboard();
         $this->session->flash('success', $this->responder->translate('pageMoved'));
+        return $this->responder->redirect('pages/index', $this->listParams($body));
+    }
+
+    public function reorder(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $body = $this->responder->body($request);
+        $id = (string)($body['id'] ?? '');
+        if ($id === '' || $this->pages->find($id) === null) {
+            return $this->responder->error($this->responder->translate('pageNotFound'), 404);
+        }
+        try {
+            $this->pages->reorder($id, (string)($body['direction'] ?? ''));
+        } catch (Throwable $e) {
+            return $this->responder->error($this->responder->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->responder->translate('pageReordered'));
         return $this->responder->redirect('pages/index', $this->listParams($body));
     }
 

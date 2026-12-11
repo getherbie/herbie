@@ -29,6 +29,7 @@ final class PageService
      * @return array<int, array{
      *     id: string, title: string, route: string, parentId: string,
      *     depth: int, breadcrumb: string, hasChildren: bool, childCount: int, descendantCount: int,
+     *     hasPreviousSibling: bool, hasNextSibling: bool,
      *     hidden: bool, redirect: string, routeOverridden: bool,
      *     status: string, publicationState: string,
      *     publishAt: string, unpublishAt: string,
@@ -56,6 +57,8 @@ final class PageService
                 'hasChildren' => false,
                 'childCount' => 0,
                 'descendantCount' => 0,
+                'hasPreviousSibling' => false,
+                'hasNextSibling' => false,
                 'hidden' => $page->getHidden(),
                 'redirect' => (string)($redirect[0] ?? ''),
                 'routeOverridden' => $route !== $this->expectedRoute($page->getId(), !$page->getKeepExtension()),
@@ -79,7 +82,18 @@ final class PageService
                 $childrenMap[$page['parentId']][] = $page['id'];
             }
         }
+        $siblingTotals = [];
+        $siblingPositions = [];
+        $siblingCounters = [];
+        foreach ($pages as $page) {
+            $siblingTotals[$page['parentId']] = ($siblingTotals[$page['parentId']] ?? 0) + 1;
+            $position = $siblingCounters[$page['parentId']] ?? 0;
+            $siblingPositions[$page['id']] = $position;
+            $siblingCounters[$page['parentId']] = $position + 1;
+        }
         foreach ($pages as &$page) {
+            $page['hasPreviousSibling'] = ($siblingPositions[$page['id']] ?? 0) > 0;
+            $page['hasNextSibling'] = ($siblingPositions[$page['id']] ?? 0) < ($siblingTotals[$page['parentId']] ?? 1) - 1;
             $page['childCount'] = $childCounts[$page['id']] ?? 0;
             $page['descendantCount'] = 0;
             $stack = [$page['id']];
@@ -433,6 +447,114 @@ final class PageService
                 $newId = $createdId;
             }
         }
+        return $newId;
+    }
+
+    /**
+     * Moves a page one position up or down among its siblings by
+     * renumbering the sibling file/folder prefixes in steps of ten
+     * (routes are unaffected, as numeric prefixes are stripped from
+     * them). Branch siblings rename their folder, leaf pages rename
+     * their file; renames run via temporary names to avoid collisions.
+     */
+    public function reorder(string $id, string $direction): void
+    {
+        if ($direction !== 'up' && $direction !== 'down') {
+            throw new InvalidArgumentException('Invalid direction.');
+        }
+        $pages = $this->all();
+        $target = null;
+        foreach ($pages as $page) {
+            if ($page['id'] === $id) {
+                $target = $page;
+                break;
+            }
+        }
+        if ($target === null) {
+            throw new PageWriteException('Page not found.', 404);
+        }
+        $siblings = array_values(array_filter(
+            $pages,
+            static fn(array $page): bool => $page['parentId'] === $target['parentId'],
+        ));
+        $index = array_search($id, array_column($siblings, 'id'), true);
+        if ($index === false) {
+            return;
+        }
+        $neighborIndex = $direction === 'up' ? $index - 1 : $index + 1;
+        if (!isset($siblings[$neighborIndex])) {
+            return;
+        }
+        $entry = $siblings[$index];
+        array_splice($siblings, $index, 1);
+        array_splice($siblings, $neighborIndex, 0, [$entry]);
+
+        $entries = [];
+        foreach ($siblings as $position => $page) {
+            $relative = substr($page['id'], strlen('@page/'));
+            $filename = basename($relative);
+            $folder = dirname($relative);
+            $isBranch = $folder !== '.' && preg_match('/^(?:[0-9]+-+)?index\.[A-Za-z0-9]+$/', $filename) === 1;
+            if ($isBranch) {
+                $segment = basename($folder);
+                $containingPath = dirname($folder);
+                $containingPath = $containingPath === '.' ? '' : $containingPath;
+            } else {
+                $segment = $filename;
+                $containingPath = $folder === '.' ? '' : $folder;
+            }
+            $rest = (string)preg_replace('/^[0-9]+-+/', '', $segment);
+            $finalSegment = (($position + 1) * 10) . '-' . $rest;
+            $entries[] = [
+                'id' => $page['id'],
+                'isBranch' => $isBranch,
+                'segment' => $segment,
+                'rest' => $rest,
+                'containingPath' => $containingPath,
+                'finalSegment' => $finalSegment,
+            ];
+        }
+
+        $changed = array_values(array_filter(
+            $entries,
+            static fn(array $entry): bool => $entry['segment'] !== $entry['finalSegment'],
+        ));
+        if ($changed === []) {
+            return;
+        }
+        $tempCounter = 0;
+        foreach ($changed as &$entry) {
+            $tempSegment = '99999' . $tempCounter . '-' . $entry['rest'];
+            $tempCounter++;
+            $entry['id'] = $this->renameSiblingSegment($entry, $tempSegment);
+        }
+        unset($entry);
+        foreach ($changed as $entry) {
+            $this->renameSiblingSegment($entry, $entry['finalSegment']);
+        }
+    }
+
+    /** @param array{id: string, isBranch: bool, containingPath: string} $entry */
+    private function renameSiblingSegment(array $entry, string $segment): string
+    {
+        if (!$entry['isBranch']) {
+            return $this->pageWriter->move($entry['id'], $entry['containingPath'], $segment);
+        }
+        $sourceFolderId = dirname($entry['id']);
+        $targetFolderId = '@page/' . ($entry['containingPath'] !== '' ? $entry['containingPath'] . '/' : '') . $segment;
+        $sourcePath = $this->alias->get($sourceFolderId);
+        $targetPath = $this->alias->get($targetFolderId);
+        $targetParent = dirname($targetPath);
+        if (!is_dir($targetParent) && !@mkdir($targetParent, 0755, true) && !is_dir($targetParent)) {
+            throw new PageWriteException('Page directory could not be created.');
+        }
+        if (!@rename($sourcePath, $targetPath)) {
+            throw new PageWriteException('Page could not be moved.');
+        }
+        clearstatcache(true, $sourcePath);
+        clearstatcache(true, $targetPath);
+        $newId = $targetFolderId . '/' . basename($entry['id']);
+        $this->refresh($newId);
         return $newId;
     }
 

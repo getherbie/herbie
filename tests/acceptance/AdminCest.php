@@ -1159,6 +1159,89 @@ final class AdminCest
         rmdir($movedFolder);
     }
 
+    public function testPageReorderInTreeView(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Parent title',
+            'filename' => self::PARENT_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Parent\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        foreach ([['Alpha', '1-alpha.md'], ['Beta', '2-beta.md']] as [$title, $filename]) {
+            $I->amOnPage('/index.php/admin/pages/new');
+            $I->submitForm('form.admin-form', [
+                'data[title]' => $title,
+                'filename' => $filename,
+                'parent' => self::PAGE_FOLDER,
+                'segments[default][content]' => $title . "\n",
+            ]);
+            $I->seeResponseCodeIs(HttpCode::OK);
+        }
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Section title',
+            'filename' => self::PARENT_PAGE,
+            'parent' => self::PAGE_FOLDER . '/3-section',
+            'segments[default][content]' => "Section\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $parentId = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
+        $alphaId = '@page/' . self::PAGE_FOLDER . '/1-alpha.md';
+        $reorderForm = static fn(string $id, string $direction): string => '//form[contains(concat(" ", normalize-space(@class), " "), " admin-reorder ")'
+            . ' and ./input[@name="direction" and @value="' . $direction . '"]'
+            . ' and ./input[@name="id" and @value="' . $id . '"]]';
+
+        $I->amOnPage('/index.php/admin/pages?view=tree&parent=' . urlencode($parentId));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $order = (string)$I->grabTextFrom('.admin-pages-table');
+        Assert::assertLessThan(strpos($order, 'Beta'), strpos($order, 'Alpha'));
+
+        // Moving Alpha down renumbers the siblings in steps of ten; the
+        // branch folder is renamed along (routes stay the same).
+        $token = $I->grabValueFrom($reorderForm($alphaId, 'down') . '//input[@name="_csrf"]');
+        $I->submitForm($reorderForm($alphaId, 'down'), [
+            '_csrf' => $token,
+            'id' => $alphaId,
+            'direction' => 'down',
+            'view' => 'tree',
+            'parent' => $parentId,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Reihenfolge wurde geändert.', '.alert-success');
+        $I->seeInCurrentUrl('parent=' . urlencode($parentId));
+        Assert::assertFileExists($this->pageFolder . '/10-beta.md');
+        Assert::assertFileExists($this->pageFolder . '/20-alpha.md');
+        Assert::assertFileExists($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
+        Assert::assertFileDoesNotExist($this->pageFolder . '/1-alpha.md');
+        $order = (string)$I->grabTextFrom('.admin-pages-table');
+        Assert::assertLessThan(strpos($order, 'Alpha'), strpos($order, 'Beta'));
+        Assert::assertLessThan(strpos($order, 'Section title'), strpos($order, 'Alpha'));
+
+        // Moving Alpha back up restores the original order (renumbered).
+        $alphaId = '@page/' . self::PAGE_FOLDER . '/20-alpha.md';
+        $token = $I->grabValueFrom($reorderForm($alphaId, 'up') . '//input[@name="_csrf"]');
+        $I->submitForm($reorderForm($alphaId, 'up'), [
+            '_csrf' => $token,
+            'id' => $alphaId,
+            'direction' => 'up',
+            'view' => 'tree',
+            'parent' => $parentId,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($this->pageFolder . '/10-alpha.md');
+        Assert::assertFileExists($this->pageFolder . '/20-beta.md');
+        Assert::assertFileExists($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
+        unlink($this->pageFolder . '/10-alpha.md');
+        unlink($this->pageFolder . '/20-beta.md');
+        unlink($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
+        rmdir($this->pageFolder . '/30-section');
+    }
+
     public function testDataCreateEditDelete(AcceptanceTester $I): void
     {
         /** @var Web $I */

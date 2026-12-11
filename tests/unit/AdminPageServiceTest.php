@@ -422,6 +422,62 @@ final class AdminPageServiceTest extends Unit
     }
 
     /**
+     * @covers ::reorder
+     */
+    public function testReorderRenumbersSiblingsIncludingBranchFolders(): void
+    {
+        $root = sys_get_temp_dir() . '/herbie-admin-reorder-' . bin2hex(random_bytes(8));
+        mkdir($root . '/pages/1-about/3-section', 0755, true);
+        file_put_contents($root . '/pages/1-about/index.md', "About\n");
+        file_put_contents($root . '/pages/1-about/1-alpha.md', "Alpha\n");
+        file_put_contents($root . '/pages/1-about/2-beta.md', "Beta\n");
+        file_put_contents($root . '/pages/1-about/3-section/index.md', "Section\n");
+
+        try {
+            $alias = new Alias(['@page' => $root . '/pages', '@site' => $root]);
+            $branchRoot = new Page(['id' => '@page/1-about/index.md', 'parent_id' => '']);
+            $alpha = new Page(['id' => '@page/1-about/1-alpha.md', 'parent_id' => '@page/1-about/index.md']);
+            $beta = new Page(['id' => '@page/1-about/2-beta.md', 'parent_id' => '@page/1-about/index.md']);
+            $section = new Page(['id' => '@page/1-about/3-section/index.md', 'parent_id' => '@page/1-about/index.md']);
+            $repository = $this->createMock(PageRepositoryInterface::class);
+            $repository->method('findAll')->willReturn(new PageList([$branchRoot, $alpha, $beta, $section]));
+            $writer = $this->createMock(PageWriterInterface::class);
+            $writer->method('read')->willReturn(['data' => ['title' => 'X'], 'segments' => ['default' => 'X']]);
+            $writer->method('move')
+                ->willReturnCallback(static function (string $id, string $parent, string $filename) use ($root): string {
+                    $target = $root . '/pages/' . ($parent !== '' ? $parent . '/' : '') . $filename;
+                    rename($root . '/pages/' . substr($id, strlen('@page/')), $target);
+                    return '@page/' . ($parent !== '' ? $parent . '/' : '') . $filename;
+                });
+            $persistence = $this->createMock(PagePersistenceInterface::class);
+            $persistence->method('findAll')->willReturn([]);
+            $clock = $this->createMock(ClockInterface::class);
+            $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+            $service = new PageService(
+                $repository,
+                $writer,
+                $persistence,
+                $clock,
+                new TrashService($alias, $root . '/trash', $root . '/backups'),
+                $alias,
+            );
+
+            $service->reorder('@page/1-about/1-alpha.md', 'down');
+
+            $this->assertFileExists($root . '/pages/1-about/10-beta.md');
+            $this->assertFileExists($root . '/pages/1-about/20-alpha.md');
+            $this->assertFileExists($root . '/pages/1-about/30-section/index.md');
+            $this->assertFileDoesNotExist($root . '/pages/1-about/1-alpha.md');
+            $this->assertFileDoesNotExist($root . '/pages/1-about/2-beta.md');
+            $this->assertDirectoryDoesNotExist($root . '/pages/1-about/3-section');
+        } finally {
+            if (is_dir($root)) {
+                $this->removeDirectory($root);
+            }
+        }
+    }
+
+    /**
      * @covers ::refresh
      */
     public function testRefreshRestoredFolderFindsPrefixedIndexPage(): void

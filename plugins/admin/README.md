@@ -328,7 +328,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   the tree view, pages move and copy like media items: cut or copy a page,
   navigate to the target level and paste it there, optionally under a new
   file or folder name; pasting a copy creates a draft and keeps the
-  clipboard. The flat list has no current level to paste into, so it keeps
+  clipboard. Tree rows can also be reordered with up/down buttons, which
+  renumber the sibling file/folder prefixes in steps of ten (routes stay
+  unchanged). The flat list has no current level to paste into, so it keeps
   the explicit forms instead: duplicate opens a prefilled new-page draft
   with a `-copy` file name, and move opens the move form (which shows the
   page's breadcrumb trail and, for branches, the descendant count, and

@@ -137,7 +137,9 @@ active plugins, cache sizes and writable paths). It links to these areas:
   chosen from a combobox when creating a page and is read-only afterwards.
   In the tree view, pages are moved and copied media-style: cut or copy a
   page, navigate to the target level and paste it there, optionally under a
-  new name; pasting a copy creates a draft and keeps the clipboard. The flat
+  new name; pasting a copy creates a draft and keeps the clipboard. Rows in
+  the tree view can be reordered with up/down buttons, which renumber the
+  sibling prefixes (routes stay unchanged). The flat
   list has no current level to paste into, so it keeps the explicit forms
   instead: duplicating opens a prefilled new-page draft, and the move form
   (which shows the page's breadcrumb trail and, for branches, the
