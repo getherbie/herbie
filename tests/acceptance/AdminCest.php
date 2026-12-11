@@ -844,7 +844,7 @@ final class AdminCest
         rmdir($searchFolder);
     }
 
-    public function testPageMoveWithDescendantIsRejected(AcceptanceTester $I): void
+    public function testPageMoveWithDescendants(AcceptanceTester $I): void
     {
         /** @var Web $I */
         $this->login($I);
@@ -868,7 +868,8 @@ final class AdminCest
         $id = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
         $I->amOnPage('/index.php/admin/pages/move?id=' . urlencode($id));
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Diese Seite hat Unterseiten', '.alert-warning');
+        $I->see('Diese Seite hat Unterseiten');
+        $I->see('gesamte Bereich wird mit verschoben');
         $token = $I->grabValueFrom('form.admin-move input[name="_csrf"]');
         $I->sendAjaxPostRequest('/index.php/admin/pages/move', [
             '_csrf' => $token,
@@ -878,6 +879,28 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::CONFLICT);
         $I->seeInSource('Diese Seite hat Unterseiten und kann nicht verschoben werden.');
+
+        // With the branch flag the whole folder moves instead.
+        $I->amOnPage('/index.php/admin/pages/move?id=' . urlencode($id));
+        $I->seeInField('input[name="filename"]', self::PAGE_FOLDER);
+        $token = $I->grabValueFrom('form.admin-move input[name="_csrf"]');
+        $I->submitForm('form.admin-move', [
+            '_csrf' => $token,
+            'id' => $id,
+            'moveBranch' => '1',
+            'parent' => '',
+            'filename' => 'admin-moved-branch',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde verschoben oder umbenannt.', '.alert-success');
+        $movedFolder = dirname(dirname($this->parentPath)) . '/admin-moved-branch';
+        Assert::assertFileExists($movedFolder . '/' . self::PARENT_PAGE);
+        Assert::assertFileExists($movedFolder . '/' . self::CHILD_PAGE);
+        Assert::assertFileDoesNotExist($this->parentPath);
+        Assert::assertFileDoesNotExist($this->childPath);
+        unlink($movedFolder . '/' . self::PARENT_PAGE);
+        unlink($movedFolder . '/' . self::CHILD_PAGE);
+        rmdir($movedFolder);
     }
 
     public function testPageDeleteWithDescendantsRestoresBranchFromTrash(AcceptanceTester $I): void
@@ -956,6 +979,109 @@ final class AdminCest
         $I->seeInCurrentUrl('parent=' . urlencode($parentId));
         Assert::assertFileDoesNotExist($this->childPath);
         Assert::assertFileExists($this->parentPath);
+    }
+
+    public function testPageClipboardMove(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Parent title',
+            'filename' => self::PARENT_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Parent\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Child title',
+            'filename' => self::CHILD_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Child\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $parentId = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
+        $childId = '@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE;
+        $clipboardForm = static fn(string $id): string => '//form[contains(concat(" ", normalize-space(@class), " "), " admin-clipboard-action ")'
+            . ' and ./input[@name="id" and @value="' . $id . '"]]';
+
+        // The flat list has no current level to paste into: it offers the
+        // explicit move form instead of the clipboard cut action.
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->seeElement('a[href*="pages/move?id=' . urlencode($childId) . '"]');
+        $I->dontSeeElement($clipboardForm($childId));
+
+        // Cut the child on its parent level, then paste it on the root level.
+        $I->amOnPage('/index.php/admin/pages?view=tree&parent=' . urlencode($parentId));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $token = $I->grabValueFrom($clipboardForm($childId) . '//input[@name="_csrf"]');
+        $I->submitForm($clipboardForm($childId), [
+            '_csrf' => $token,
+            'id' => $childId,
+            'mode' => 'cut',
+            'view' => 'tree',
+            'parent' => $parentId,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInCurrentUrl('parent=' . urlencode($parentId));
+        $I->seeElement('form.admin-paste');
+        $I->see($childId);
+        $I->seeInField('input[name="targetName"]', self::CHILD_PAGE);
+
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->dontSeeElement('form.admin-paste');
+
+        $I->amOnPage('/index.php/admin/pages?view=tree');
+        $token = $I->grabValueFrom('form.admin-paste input[name="_csrf"]');
+        $I->submitForm('form.admin-paste', [
+            '_csrf' => $token,
+            'view' => 'tree',
+            'targetName' => self::CHILD_PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde verschoben oder umbenannt.', '.alert-success');
+        $I->dontSeeElement('form.admin-paste');
+        $rootChildPath = dirname(dirname($this->parentPath)) . '/' . self::CHILD_PAGE;
+        Assert::assertFileExists($rootChildPath);
+        Assert::assertFileDoesNotExist($this->childPath);
+        Assert::assertFileExists($this->parentPath);
+        unlink($rootChildPath);
+
+        // A branch pastes under its folder name and can be renamed on paste.
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Child title',
+            'filename' => self::CHILD_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Child\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->amOnPage('/index.php/admin/pages?view=tree');
+        $token = $I->grabValueFrom($clipboardForm($parentId) . '//input[@name="_csrf"]');
+        $I->submitForm($clipboardForm($parentId), [
+            '_csrf' => $token,
+            'id' => $parentId,
+            'mode' => 'cut',
+            'view' => 'tree',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="targetName"]', self::PAGE_FOLDER);
+        $token = $I->grabValueFrom('form.admin-paste input[name="_csrf"]');
+        $I->submitForm('form.admin-paste', [
+            '_csrf' => $token,
+            'view' => 'tree',
+            'targetName' => 'admin-moved-branch',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $movedFolder = dirname(dirname($this->parentPath)) . '/admin-moved-branch';
+        Assert::assertFileExists($movedFolder . '/' . self::PARENT_PAGE);
+        Assert::assertFileExists($movedFolder . '/' . self::CHILD_PAGE);
+        Assert::assertFileDoesNotExist($this->parentPath);
+        unlink($movedFolder . '/' . self::PARENT_PAGE);
+        unlink($movedFolder . '/' . self::CHILD_PAGE);
+        rmdir($movedFolder);
     }
 
     public function testDataCreateEditDelete(AcceptanceTester $I): void

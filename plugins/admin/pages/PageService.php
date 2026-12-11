@@ -7,6 +7,7 @@ namespace herbie\plugins\admin\pages;
 use herbie\Alias;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
+use herbie\PageWriteException;
 use herbie\PageWriterInterface;
 use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
@@ -309,6 +310,64 @@ final class PageService
     public function move(string $id, string $parent, string $filename): string
     {
         return $this->pageWriter->move($id, $parent, $filename);
+    }
+
+    /**
+     * Moves a whole branch by renaming its folder: the index page stays
+     * put inside the folder and every descendant keeps its relative path.
+     * Returns the new id of the branch root page.
+     */
+    public function moveBranch(string $id, string $parent, string $folderName): string
+    {
+        $sourceFolderId = dirname($id);
+        if (!str_starts_with($id, '@page/') || $sourceFolderId === '@page') {
+            throw new InvalidArgumentException('Branch cannot be moved.');
+        }
+        $parent = trim($parent, '/');
+        if ($parent !== '') {
+            foreach (explode('/', $parent) as $segment) {
+                if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $segment) !== 1) {
+                    throw new InvalidArgumentException('Invalid parent path.');
+                }
+            }
+        }
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $folderName) !== 1) {
+            throw new InvalidArgumentException('Invalid folder name.');
+        }
+        $targetFolderId = '@page/' . ($parent !== '' ? $parent . '/' : '') . $folderName;
+        if ($targetFolderId === $sourceFolderId) {
+            return $id;
+        }
+        if (str_starts_with($targetFolderId, $sourceFolderId . '/')) {
+            throw new InvalidArgumentException('Branch cannot be moved.');
+        }
+        $existing = [];
+        foreach ($this->pageRepository->findAll() as $page) {
+            $existing[$page->getId()] = true;
+        }
+        foreach ([$id, ...$this->descendants($id)] as $pageId) {
+            $mappedId = $targetFolderId . substr($pageId, strlen($sourceFolderId));
+            if (isset($existing[$mappedId])) {
+                throw new PageWriteException('A page with this name already exists.', 409);
+            }
+        }
+        $sourcePath = $this->alias->get($sourceFolderId);
+        $targetPath = $this->alias->get($targetFolderId);
+        if (file_exists($targetPath) && !is_dir($targetPath)) {
+            throw new PageWriteException('A page with this name already exists.', 409);
+        }
+        $targetParent = dirname($targetPath);
+        if (!is_dir($targetParent) && !@mkdir($targetParent, 0755, true) && !is_dir($targetParent)) {
+            throw new PageWriteException('Page directory could not be created.');
+        }
+        if (!@rename($sourcePath, $targetPath)) {
+            throw new PageWriteException('Page could not be moved.');
+        }
+        clearstatcache(true, $sourcePath);
+        clearstatcache(true, $targetPath);
+        $newId = $targetFolderId . '/' . basename($id);
+        $this->refresh($newId);
+        return $newId;
     }
 
     public function delete(string $id, string $by = ''): void

@@ -271,7 +271,9 @@ With `niceUrls` disabled, all routes are prefixed with `index.php`.
 | `GET/POST /admin/pages/edit?id=@page/...` | Edit page |
 | `GET /admin/pages/move?id=@page/...` | Move/rename form |
 | `POST /admin/pages/move` | Move or rename page |
-| `POST /admin/pages/delete` | Delete page |
+| `POST /admin/pages/clipboard` | Cut a page for pasting (or clear the clipboard) |
+| `POST /admin/pages/paste` | Paste a previously cut page into the viewed level |
+| `POST /admin/pages/delete` | Delete page (with `withDescendants=1` including its branch) |
 | `GET /admin/fields` | List generic page fields |
 | `GET/POST /admin/fields/new` | Create a page field |
 | `GET/POST /admin/fields/edit?key=...` | Edit a page field |
@@ -322,9 +324,16 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   duplicate routes and hidden/redirect/custom-route pages are marked instead
   of being hidden. Typed front matter fields and layout-dependent segment
   editors are unchanged; changing the layout in the page form re-renders the
-  segment editors server-side without saving (posted values are kept). Move
-  and delete reject pages with any descendant.
-  Moving or renaming a leaf page happens on its own page. New pages are
+  segment editors server-side without saving (posted values are kept). In
+  the tree view, pages move like media items: cut a page, navigate to the
+  target level and paste it there, optionally under a new file or folder
+  name; the flat list keeps the explicit move form instead, because it has
+  no current level. Moving a page with descendants moves its whole folder
+  (the index file name stays), and deleting such a page requires an
+  explicit branch confirmation and trashes the entire folder. The homepage
+  branch itself cannot be moved or deleted. Moving or renaming a leaf page
+  happens on its own page; duplicating a page opens a prefilled new-page
+  draft with a `-copy` file name. New pages are
   created as drafts; draft, scheduled, expired and invalid-schedule pages carry
   badges and, when `pages.preview.secret` is configured, a preview link in the
   list and in the page form. The parent path is a combobox on creation and

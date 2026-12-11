@@ -39,6 +39,8 @@ final class RoleService
             'new' => 'pages.create',
             'edit' => 'pages.update',
             'move' => 'pages.update',
+            'clipboard' => 'pages.update',
+            'paste' => 'pages.update',
             'delete' => 'pages.delete',
             'restore_backup' => 'pages.update',
             'preview' => 'pages.update',

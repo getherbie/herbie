@@ -131,9 +131,14 @@ active plugins, cache sizes and writable paths). It links to these areas:
   invalid-schedule pages and, like the page form, offers a preview link for
   them when `pages.preview.secret` is configured (see
   [Configuration](doc/first-steps/configuration#publishing-and-preview));
-  without a secret no preview link is shown. The parent path is chosen from a
-  combobox when creating a page and is read-only afterwards. Moving or renaming
-  a page is a separate form reachable from the edit view.
+  without a secret no preview link is shown. The page form's preview button
+  shows the current, not yet saved form content — also for new pages, which
+  preview under a virtual route without creating a file. The parent path is
+  chosen from a combobox when creating a page and is read-only afterwards.
+  In the tree view, pages are moved media-style: cut a page, navigate to the
+  target level and paste it there, optionally under a new name. The flat
+  list and direct links use the move form instead, which also renames leaf
+  pages; duplicating a page opens a prefilled new-page draft.
 - **List search**: the pages, media and data lists can be filtered with a
   search form (`?q=`). Pages match by title or route and are shown as a flat
   result list; resetting a page search returns to the tree folder or flat
@@ -197,9 +202,12 @@ active plugins, cache sizes and writable paths). It links to these areas:
   keeps an autosave draft in the browser and warns before leaving with
   unsaved changes.
 
-Moving or deleting a page that has any descendant is refused. All write actions
-require a CSRF token, and successful writes redirect back to the corresponding
-list.
+Pages with descendants can be moved or deleted as a whole branch (the branch
+folder moves or is trashed as one); direct requests without the explicit
+branch flag are refused, and the homepage branch itself cannot be moved or
+deleted. All write actions require a CSRF token, and successful writes
+redirect back to the corresponding list (page deletions return to the tree
+level or flat view they were started from).
 
 While logged in, a small bar on frontend pages offers an edit link for the
 current page and a logout button. Set `frontendBar` to `false` to hide it.

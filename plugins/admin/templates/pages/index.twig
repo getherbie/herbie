@@ -46,6 +46,21 @@
 {% endblock %}
 
 {% block content %}
+    {% if pageClipboard and view == 'tree' %}
+        <div class="card mb-3">
+            <form method="post" action="{{ urls.pages_paste }}" class="admin-paste admin-clipboard-bar">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="view" value="{{ view }}">
+                {% if parent %}<input type="hidden" name="parent" value="{{ parent }}">{% endif %}
+                {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+                <span class="admin-clipboard-text">{{ admin_t('clipboard') }}: {{ admin_icon('pages') }} <code>{{ pageClipboard.id }}</code> <span class="badge admin-clipboard-badge">{{ admin_t('cut') }}</span></span>
+                <label class="visually-hidden" for="admin-page-paste-name">{{ pageClipboard.isBranch ? admin_t('folderName') : admin_t('fileName') }}</label>
+                <input class="form-control form-control-sm admin-paste-name" id="admin-page-paste-name" type="text" name="targetName" value="{{ pageClipboardTargetName }}" required>
+                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('paste') }} {{ admin_t('paste') }}</button>
+                <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" formaction="{{ urls.pages_clipboard }}" name="mode" value="clear">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+            </form>
+        </div>
+    {% endif %}
     {% if pages %}
         <div class="card">
             <div class="card-header gap-2">

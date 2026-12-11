@@ -337,6 +337,38 @@ final class Session
         unset($_SESSION['mediaClipboard']);
     }
 
+    /** @return array{id: string, mode: string, isBranch: bool}|null */
+    public function pageClipboard(): ?array
+    {
+        $this->start();
+        $clipboard = $_SESSION['pageClipboard'] ?? null;
+        if (
+            !is_array($clipboard)
+            || !is_string($clipboard['id'] ?? null)
+            || !str_starts_with($clipboard['id'], '@page/')
+            || !in_array($clipboard['mode'] ?? null, ['cut'], true)
+        ) {
+            return null;
+        }
+        return [
+            'id' => $clipboard['id'],
+            'mode' => $clipboard['mode'],
+            'isBranch' => is_bool($clipboard['isBranch'] ?? null) && $clipboard['isBranch'],
+        ];
+    }
+
+    public function setPageClipboard(string $id, string $mode, bool $isBranch = false): void
+    {
+        $this->start();
+        $_SESSION['pageClipboard'] = ['id' => $id, 'mode' => $mode, 'isBranch' => $isBranch];
+    }
+
+    public function clearPageClipboard(): void
+    {
+        $this->start();
+        unset($_SESSION['pageClipboard']);
+    }
+
     private function verify(string $stored, string $given): bool
     {
         return password_verify($given, $stored);

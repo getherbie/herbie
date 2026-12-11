@@ -24,11 +24,12 @@
     <form method="post" action="{{ action }}" class="admin-form admin-move">
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
         <input type="hidden" name="id" value="{{ id }}">
+        {% if moveBranch|default(false) %}<input type="hidden" name="moveBranch" value="1">{% endif %}
 
         <div class="card">
             <div class="card-body">
                 {% if hasDescendants %}
-                    <div class="alert alert-warning alert-dismissible" role="alert">{{ admin_t('pageHasChildrenMove') }}<button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button></div>
+                    <div class="alert {% if moveBranch|default(false) %}alert-info{% else %}alert-warning{% endif %} alert-dismissible" role="alert">{{ moveBranch|default(false) ? admin_t('pageBranchMoveHint') : admin_t('pageHasChildrenMove') }}<button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button></div>
                 {% endif %}
                 <div class="mb-3">
                     <span class="text-muted">{{ admin_t('path') }}:</span>
@@ -36,8 +37,8 @@
                 </div>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label" for="admin-move-filename">{{ admin_t('fileName') }}</label>
-                        <input class="form-control" id="admin-move-filename" type="text" name="filename" value="{{ filename }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*[.][A-Za-z0-9]+">
+                        <label class="form-label" for="admin-move-filename">{{ moveBranch|default(false) ? admin_t('folderName') : admin_t('fileName') }}</label>
+                        <input class="form-control" id="admin-move-filename" type="text" name="filename" value="{{ moveBranch|default(false) ? folderName : filename }}" required pattern="{{ moveBranch|default(false) ? '[A-Za-z0-9][A-Za-z0-9_\\-]*' : '[A-Za-z0-9][A-Za-z0-9_\\-]*[.][A-Za-z0-9]+' }}">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="admin-move-parent">{{ admin_t('parent') }}</label>

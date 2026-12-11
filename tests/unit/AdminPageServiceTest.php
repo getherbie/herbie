@@ -14,6 +14,7 @@ use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
 use herbie\plugins\admin\pages\PageService;
 use herbie\plugins\admin\trash\TrashService;
+use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -325,6 +326,66 @@ final class AdminPageServiceTest extends Unit
             if (is_dir($safetyRoot)) {
                 $this->removeDirectory($safetyRoot);
             }
+            if (is_dir($root)) {
+                $this->removeDirectory($root);
+            }
+        }
+    }
+
+    /**
+     * @covers ::moveBranch
+     */
+    public function testMoveBranchRenamesFolderWithDescendants(): void
+    {
+        $root = sys_get_temp_dir() . '/herbie-admin-move-branch-' . bin2hex(random_bytes(8));
+        mkdir($root . '/pages/1-about/2-team', 0755, true);
+        file_put_contents($root . '/pages/1-about/index.md', "About\n");
+        file_put_contents($root . '/pages/1-about/2-team/index.md', "Team\n");
+        file_put_contents($root . '/pages/1-about/2-team/3-member.md', "Member\n");
+
+        try {
+            $alias = new Alias(['@page' => $root . '/pages', '@site' => $root]);
+            $branchRoot = new Page(['id' => '@page/1-about/index.md', 'parent_id' => '']);
+            $child = new Page(['id' => '@page/1-about/2-team/index.md', 'parent_id' => '@page/1-about/index.md']);
+            $grandchild = new Page(['id' => '@page/1-about/2-team/3-member.md', 'parent_id' => '@page/1-about/2-team/index.md']);
+            $repository = $this->createMock(PageRepositoryInterface::class);
+            $repository->method('findAll')->willReturn(new PageList([$branchRoot, $child, $grandchild]));
+            $writer = $this->createMock(PageWriterInterface::class);
+            $writer->expects($this->once())
+                ->method('read')
+                ->with('@page/9-company/index.md')
+                ->willReturn(['data' => ['title' => 'About'], 'segments' => ['default' => 'About']]);
+            $writer->expects($this->once())
+                ->method('update')
+                ->with('@page/9-company/index.md', ['title' => 'About'], ['default' => 'About'], true);
+            $persistence = $this->createMock(PagePersistenceInterface::class);
+            $clock = $this->createMock(ClockInterface::class);
+            $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+            $service = new PageService(
+                $repository,
+                $writer,
+                $persistence,
+                $clock,
+                new TrashService($alias, $root . '/trash', $root . '/backups'),
+                $alias,
+            );
+
+            try {
+                $service->moveBranch('@page/1-about/index.md', '1-about', 'sub');
+                $this->fail('Moving a branch into itself must be rejected.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Branch cannot be moved.', $e->getMessage());
+            }
+
+            $this->assertSame(
+                '@page/9-company/index.md',
+                $service->moveBranch('@page/1-about/index.md', '', '9-company'),
+            );
+            $this->assertFileExists($root . '/pages/9-company/index.md');
+            $this->assertFileExists($root . '/pages/9-company/2-team/index.md');
+            $this->assertFileExists($root . '/pages/9-company/2-team/3-member.md');
+            $this->assertDirectoryDoesNotExist($root . '/pages/1-about');
+        } finally {
             if (is_dir($root)) {
                 $this->removeDirectory($root);
             }
