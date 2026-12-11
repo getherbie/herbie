@@ -478,6 +478,70 @@ final class AdminPageServiceTest extends Unit
     }
 
     /**
+     * @covers ::reorder
+     */
+    public function testReorderKeepsDefaultHiddenLeafHidden(): void
+    {
+        $root = sys_get_temp_dir() . '/herbie-admin-reorder-hidden-' . bin2hex(random_bytes(8));
+        mkdir($root . '/pages/1-about', 0755, true);
+        file_put_contents($root . '/pages/1-about/index.md', "About\n");
+        file_put_contents($root . '/pages/1-about/2-beta.md', "Beta\n");
+        file_put_contents($root . '/pages/1-about/notes.md', "Notes\n");
+
+        try {
+            $alias = new Alias(['@page' => $root . '/pages', '@site' => $root]);
+            $branchRoot = new Page(['id' => '@page/1-about/index.md', 'parent_id' => '']);
+            $beta = new Page(['id' => '@page/1-about/2-beta.md', 'parent_id' => '@page/1-about/index.md']);
+            $notes = new Page(['id' => '@page/1-about/notes.md', 'parent_id' => '@page/1-about/index.md']);
+            $repository = $this->createMock(PageRepositoryInterface::class);
+            $repository->method('findAll')->willReturn(new PageList([$branchRoot, $beta, $notes]));
+            $writer = $this->createMock(PageWriterInterface::class);
+            $writer->method('read')
+                ->willReturnCallback(static fn(string $id): array => [
+                    'data' => ['title' => str_contains($id, 'notes') ? 'Notes' : 'Beta'],
+                    'segments' => ['default' => 'X'],
+                ]);
+            $writer->method('move')
+                ->willReturnCallback(static function (string $id, string $parent, string $filename) use ($root): string {
+                    $target = $root . '/pages/' . ($parent !== '' ? $parent . '/' : '') . $filename;
+                    rename($root . '/pages/' . substr($id, strlen('@page/')), $target);
+                    return '@page/' . ($parent !== '' ? $parent . '/' : '') . $filename;
+                });
+            $updates = [];
+            $writer->method('update')
+                ->willReturnCallback(static function (string $id, array $data, array $segments, bool $replace) use (&$updates): void {
+                    $updates[] = [$id, $data];
+                });
+            $persistence = $this->createMock(PagePersistenceInterface::class);
+            $persistence->method('findAll')->willReturn([]);
+            $clock = $this->createMock(ClockInterface::class);
+            $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+            $service = new PageService(
+                $repository,
+                $writer,
+                $persistence,
+                $clock,
+                new TrashService($alias, $root . '/trash', $root . '/backups'),
+                $alias,
+            );
+
+            $service->reorder('@page/1-about/notes.md', 'up');
+
+            $this->assertFileExists($root . '/pages/1-about/10-notes.md');
+            $this->assertFileExists($root . '/pages/1-about/20-beta.md');
+            $hiddenUpdates = array_values(array_filter(
+                $updates,
+                static fn(array $update): bool => $update[0] === '@page/1-about/10-notes.md' && ($update[1]['hidden'] ?? null) === true,
+            ));
+            $this->assertCount(1, $hiddenUpdates);
+        } finally {
+            if (is_dir($root)) {
+                $this->removeDirectory($root);
+            }
+        }
+    }
+
+    /**
      * @covers ::refresh
      */
     public function testRefreshRestoredFolderFindsPrefixedIndexPage(): void

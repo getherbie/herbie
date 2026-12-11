@@ -1181,6 +1181,9 @@ final class AdminCest
             ]);
             $I->seeResponseCodeIs(HttpCode::OK);
         }
+        // A leaf without a numeric prefix and without an explicit hidden
+        // flag is hidden by default; create it directly as a file.
+        file_put_contents($this->pageFolder . '/notes.md', "---\ntitle: Notes title\nlayout: default\n---\nNotes\n");
         $I->amOnPage('/index.php/admin/pages/new');
         $I->submitForm('form.admin-form', [
             'data[title]' => 'Section title',
@@ -1217,6 +1220,8 @@ final class AdminCest
         Assert::assertFileExists($this->pageFolder . '/10-beta.md');
         Assert::assertFileExists($this->pageFolder . '/20-alpha.md');
         Assert::assertFileExists($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
+        Assert::assertFileExists($this->pageFolder . '/40-notes.md');
+        Assert::assertStringContainsString('hidden: true', (string)file_get_contents($this->pageFolder . '/40-notes.md'));
         Assert::assertFileDoesNotExist($this->pageFolder . '/1-alpha.md');
         $order = (string)$I->grabTextFrom('.admin-pages-table');
         Assert::assertLessThan(strpos($order, 'Alpha'), strpos($order, 'Beta'));
@@ -1238,6 +1243,7 @@ final class AdminCest
         Assert::assertFileExists($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
         unlink($this->pageFolder . '/10-alpha.md');
         unlink($this->pageFolder . '/20-beta.md');
+        unlink($this->pageFolder . '/40-notes.md');
         unlink($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
         rmdir($this->pageFolder . '/30-section');
     }

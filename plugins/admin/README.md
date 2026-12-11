@@ -330,7 +330,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   file or folder name; pasting a copy creates a draft and keeps the
   clipboard. Tree rows can also be reordered with up/down buttons, which
   renumber the sibling file/folder prefixes in steps of ten (routes stay
-  unchanged). The flat list has no current level to paste into, so it keeps
+  unchanged; a leaf that was hidden by default because it had no numeric
+  prefix gets an explicit `hidden: true` so renumbering cannot make it
+  visible). The flat list has no current level to paste into, so it keeps
   the explicit forms instead: duplicate opens a prefilled new-page draft
   with a `-copy` file name, and move opens the move form (which shows the
   page's breadcrumb trail and, for branches, the descendant count, and

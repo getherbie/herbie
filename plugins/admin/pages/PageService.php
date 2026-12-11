@@ -505,6 +505,15 @@ final class PageService
             }
             $rest = (string)preg_replace('/^[0-9]+-+/', '', $segment);
             $finalSegment = (($position + 1) * 10) . '-' . $rest;
+            // Visibility is derived from the prefix: a leaf without a
+            // numeric prefix and without an explicit hidden flag is
+            // hidden by default. Giving it a prefix through renumbering
+            // must not make it visible, so the flag is made explicit.
+            $preserveHidden = false;
+            if (!$isBranch && preg_match('/^[0-9]+-+/', $segment) !== 1) {
+                $current = $this->pageWriter->read($page['id']);
+                $preserveHidden = $current === null || !array_key_exists('hidden', $current['data']);
+            }
             $entries[] = [
                 'id' => $page['id'],
                 'isBranch' => $isBranch,
@@ -512,6 +521,7 @@ final class PageService
                 'rest' => $rest,
                 'containingPath' => $containingPath,
                 'finalSegment' => $finalSegment,
+                'preserveHidden' => $preserveHidden,
             ];
         }
 
@@ -530,7 +540,15 @@ final class PageService
         }
         unset($entry);
         foreach ($changed as $entry) {
-            $this->renameSiblingSegment($entry, $entry['finalSegment']);
+            $newId = $this->renameSiblingSegment($entry, $entry['finalSegment']);
+            if ($entry['preserveHidden']) {
+                $current = $this->pageWriter->read($newId);
+                if ($current !== null) {
+                    $data = $current['data'];
+                    $data['hidden'] = true;
+                    $this->pageWriter->update($newId, $data, $current['segments'], true);
+                }
+            }
         }
     }
 
