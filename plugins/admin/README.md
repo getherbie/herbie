@@ -325,15 +325,18 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   of being hidden. Typed front matter fields and layout-dependent segment
   editors are unchanged; changing the layout in the page form re-renders the
   segment editors server-side without saving (posted values are kept). In
-  the tree view, pages move like media items: cut a page, navigate to the
-  target level and paste it there, optionally under a new file or folder
-  name; the flat list keeps the explicit move form instead, because it has
-  no current level. Moving a page with descendants moves its whole folder
-  (the index file name stays), and deleting such a page requires an
-  explicit branch confirmation and trashes the entire folder. The homepage
-  branch itself cannot be moved or deleted. Moving or renaming a leaf page
-  happens on its own page; duplicating a page opens a prefilled new-page
-  draft with a `-copy` file name. New pages are
+  the tree view, pages move and copy like media items: cut or copy a page,
+  navigate to the target level and paste it there, optionally under a new
+  file or folder name; pasting a copy creates a draft and keeps the
+  clipboard. The flat list has no current level to paste into, so it keeps
+  the explicit forms instead: duplicate opens a prefilled new-page draft
+  with a `-copy` file name, and move opens the move form (which shows the
+  page's breadcrumb trail and, for branches, the descendant count, and
+  returns to the flat list afterwards). Moving a page
+  with descendants moves its whole folder (the index file name stays), and
+  deleting such a page requires an explicit branch confirmation and
+  trashes the entire folder. The homepage branch itself cannot be moved or
+  deleted. New pages are
   created as drafts; draft, scheduled, expired and invalid-schedule pages carry
   badges and, when `pages.preview.secret` is configured, a preview link in the
   list and in the page form. The parent path is a combobox on creation and

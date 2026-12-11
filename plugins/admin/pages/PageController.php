@@ -220,6 +220,7 @@ final class PageController
                 ? basename(dirname($pageClipboard['id']))
                 : basename($pageClipboard['id']);
         }
+        $pageClipboardTargetPath = $this->levelFolderPath($parent);
 
         $listUrl = $this->responder->url('pages/index');
         $flatUrl = $listUrl . '?view=flat';
@@ -246,6 +247,7 @@ final class PageController
             'query' => $search,
             'pageClipboard' => $pageClipboard,
             'pageClipboardTargetName' => $pageClipboardTargetName,
+            'pageClipboardTargetPath' => $pageClipboardTargetPath,
             'orphanPages' => array_map(static fn(string $id): array => $byId[$id], $orphans),
             'duplicateRoutes' => $this->pages->duplicateRoutes(),
         ];
@@ -548,6 +550,10 @@ final class PageController
                 return $this->responder->error($this->responder->translate('pageNotFound'), 404);
             }
             $location = $this->pageLocation($id);
+            ['byId' => $byId, 'roots' => $roots] = $this->pageTree($this->pages->all());
+            $implicitRoot = count($roots) === 1 ? $roots[0] : '';
+            $breadcrumb = $this->pageTrail($byId, (string)($byId[$id]['parentId'] ?? ''), $implicitRoot);
+            $query = $this->responder->query($request);
             $hasDescendants = $this->pages->hasDescendants($id);
             // A branch root moves as a folder: the form then edits the
             // containing folder and the folder name, not the file name.
@@ -566,6 +572,12 @@ final class PageController
                 'action' => $this->responder->url('pages/move'),
                 'hasDescendants' => $hasDescendants,
                 'moveBranch' => $moveBranch,
+                'descendantCount' => count($this->pages->descendants($id)),
+                'breadcrumb' => $breadcrumb,
+                'pageTitle' => (string)($byId[$id]['title'] ?? ''),
+                'returnView' => in_array($query['view'] ?? '', ['flat', 'tree'], true) ? (string)$query['view'] : '',
+                'returnParent' => (string)($query['parent'] ?? ''),
+                'returnQuery' => trim((string)($query['q'] ?? '')),
                 'parentOptions' => $this->pages->parentOptions($id),
             ]);
         }
@@ -592,7 +604,20 @@ final class PageController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('pageMoved'));
-        return $this->responder->redirect('pages/index');
+        $params = [];
+        $returnView = (string)($body['returnView'] ?? '');
+        if ($returnView === 'flat' || $returnView === 'tree') {
+            $params['view'] = $returnView;
+        }
+        $returnParent = (string)($body['returnParent'] ?? '');
+        if ($returnParent !== '') {
+            $params['parent'] = $returnParent;
+        }
+        $returnQuery = trim((string)($body['returnQuery'] ?? ''));
+        if ($returnQuery !== '') {
+            $params['q'] = $returnQuery;
+        }
+        return $this->responder->redirect('pages/index', $params);
     }
 
     public function delete(ServerRequestInterface $request): ResponseInterface
@@ -666,12 +691,12 @@ final class PageController
         }
         $body = $this->responder->body($request);
         $mode = (string)($body['mode'] ?? '');
-        if ($mode === 'cut') {
+        if ($mode === 'cut' || $mode === 'copy') {
             $id = (string)($body['id'] ?? '');
             if ($id === '' || $this->pages->find($id) === null) {
                 return $this->responder->error($this->responder->translate('pageNotFound'), 404);
             }
-            $this->session->setPageClipboard($id, 'cut', $this->pages->hasDescendants($id));
+            $this->session->setPageClipboard($id, $mode, $this->pages->hasDescendants($id));
         } else {
             $this->session->clearPageClipboard();
         }
@@ -694,15 +719,23 @@ final class PageController
             return $this->responder->error($this->responder->translate('pageNotFound'), 404);
         }
         $targetName = trim((string)($body['targetName'] ?? ''));
-        $targetParent = $this->levelFolderPath((string)($body['parent'] ?? ''));
+        $targetParent = array_key_exists('targetParent', $body)
+            ? trim((string)$body['targetParent'], '/')
+            : $this->levelFolderPath((string)($body['parent'] ?? ''));
         try {
-            if ($this->pages->hasDescendants($id)) {
+            if ($clipboard['mode'] === 'copy') {
+                $this->pages->copy($id, $targetParent, $targetName);
+            } elseif ($this->pages->hasDescendants($id)) {
                 $this->pages->moveBranch($id, $targetParent, $targetName);
             } else {
                 $this->pages->move($id, $targetParent, $targetName);
             }
         } catch (Throwable $e) {
             return $this->responder->error($this->responder->translateException($e), 400);
+        }
+        if ($clipboard['mode'] === 'copy') {
+            $this->session->flash('success', $this->responder->translate('pageCopied'));
+            return $this->responder->redirect('pages/index', $this->listParams($body));
         }
         $this->session->clearPageClipboard();
         $this->session->flash('success', $this->responder->translate('pageMoved'));

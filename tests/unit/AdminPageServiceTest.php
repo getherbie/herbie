@@ -393,6 +393,35 @@ final class AdminPageServiceTest extends Unit
     }
 
     /**
+     * @covers ::copy
+     */
+    public function testCopyCreatesDraftWithoutRouteOverride(): void
+    {
+        $repository = $this->createMock(PageRepositoryInterface::class);
+        $repository->method('findAll')->willReturn(new PageList([
+            new Page(['id' => '@page/1-about/2-team.md', 'parent_id' => '']),
+        ]));
+        $writer = $this->createMock(PageWriterInterface::class);
+        $writer->expects($this->once())
+            ->method('read')
+            ->with('@page/1-about/2-team.md')
+            ->willReturn([
+                'data' => ['title' => 'Team', 'status' => 'published', 'route' => 'custom-route'],
+                'segments' => ['default' => 'Hello', 'sidebar' => 'Side'],
+            ]);
+        $writer->expects($this->once())
+            ->method('create')
+            ->with('', 'team-copy.md', ['title' => 'Team', 'status' => 'draft'], 'Hello')
+            ->willReturn('@page/team-copy.md');
+        $writer->expects($this->once())
+            ->method('update')
+            ->with('@page/team-copy.md', ['title' => 'Team', 'status' => 'draft'], ['default' => 'Hello', 'sidebar' => 'Side'], true);
+        $service = $this->service($repository, $writer);
+
+        $this->assertSame('@page/team-copy.md', $service->copy('@page/1-about/2-team.md', '', 'team-copy.md'));
+    }
+
+    /**
      * @covers ::refresh
      */
     public function testRefreshRestoredFolderFindsPrefixedIndexPage(): void
@@ -483,6 +512,9 @@ final class AdminPageServiceTest extends Unit
         $this->assertSame(1, $byId['@page/1-about/2-team.md']['childCount']);
         $this->assertSame(1, $byId['@page/1-about/2-team.md']['depth']);
         $this->assertSame('About', $byId['@page/1-about/2-team.md']['breadcrumb']);
+        $this->assertSame(3, $byId['@page/1-about/index.md']['descendantCount']);
+        $this->assertSame(1, $byId['@page/1-about/2-team.md']['descendantCount']);
+        $this->assertSame(0, $byId['@page/1-about/2-team/4-member.md']['descendantCount']);
         $this->assertSame(0, $byId['@page/1-about/2-team/4-member.md']['childCount']);
         $this->assertFalse($byId['@page/1-about/2-team/4-member.md']['hasChildren']);
         $this->assertSame(2, $byId['@page/1-about/2-team/4-member.md']['depth']);

@@ -135,10 +135,14 @@ active plugins, cache sizes and writable paths). It links to these areas:
   shows the current, not yet saved form content — also for new pages, which
   preview under a virtual route without creating a file. The parent path is
   chosen from a combobox when creating a page and is read-only afterwards.
-  In the tree view, pages are moved media-style: cut a page, navigate to the
-  target level and paste it there, optionally under a new name. The flat
-  list and direct links use the move form instead, which also renames leaf
-  pages; duplicating a page opens a prefilled new-page draft.
+  In the tree view, pages are moved and copied media-style: cut or copy a
+  page, navigate to the target level and paste it there, optionally under a
+  new name; pasting a copy creates a draft and keeps the clipboard. The flat
+  list has no current level to paste into, so it keeps the explicit forms
+  instead: duplicating opens a prefilled new-page draft, and the move form
+  (which shows the page's breadcrumb trail and, for branches, the
+  descendant count) also renames leaf pages and returns to the flat list
+  afterwards.
 - **List search**: the pages, media and data lists can be filtered with a
   search form (`?q=`). Pages match by title or route and are shown as a flat
   result list; resetting a page search returns to the tree folder or flat

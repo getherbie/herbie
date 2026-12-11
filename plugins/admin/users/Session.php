@@ -346,7 +346,7 @@ final class Session
             !is_array($clipboard)
             || !is_string($clipboard['id'] ?? null)
             || !str_starts_with($clipboard['id'], '@page/')
-            || !in_array($clipboard['mode'] ?? null, ['cut'], true)
+            || !in_array($clipboard['mode'] ?? null, ['cut', 'copy'], true)
         ) {
             return null;
         }

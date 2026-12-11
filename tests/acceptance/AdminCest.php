@@ -393,8 +393,7 @@ final class AdminCest
         // file name and the source segments; saving it creates an
         // independent draft copy.
         $copyPath = dirname($this->pagePath) . '/admin-acceptance-copy.md';
-        $I->amOnPage('/index.php/admin/pages');
-        $I->click('a[href*="duplicate=%40page%2Fadmin-acceptance.md"]');
+        $I->amOnPage('/index.php/admin/pages/new?duplicate=' . urlencode('@page/' . self::PAGE));
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInField('input[name="data[title]"]', $title);
         $I->seeInField('input[name="filename"]', 'admin-acceptance-copy.md');
@@ -870,6 +869,8 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Diese Seite hat Unterseiten');
         $I->see('gesamte Bereich wird mit verschoben');
+        $I->see('(1 Seiten)');
+        $I->see('Parent title');
         $token = $I->grabValueFrom('form.admin-move input[name="_csrf"]');
         $I->sendAjaxPostRequest('/index.php/admin/pages/move', [
             '_csrf' => $token,
@@ -901,6 +902,31 @@ final class AdminCest
         unlink($movedFolder . '/' . self::PARENT_PAGE);
         unlink($movedFolder . '/' . self::CHILD_PAGE);
         rmdir($movedFolder);
+
+        // Moving from the flat list returns to the flat list.
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Return leaf',
+            'filename' => 'return-leaf.md',
+            'parent' => '',
+            'segments[default][content]' => "Leaf\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $leafPath = dirname($this->pagePath) . '/return-leaf.md';
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->click('a[href*="pages/move?id=' . urlencode('@page/return-leaf.md') . '"]');
+        $I->seeInField('input[name="filename"]', 'return-leaf.md');
+        $token = $I->grabValueFrom('form.admin-move input[name="_csrf"]');
+        $I->submitForm('form.admin-move', [
+            '_csrf' => $token,
+            'id' => '@page/return-leaf.md',
+            'parent' => '',
+            'filename' => 'return-leaf.md',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInCurrentUrl('view=flat');
+        Assert::assertFileExists($leafPath);
+        unlink($leafPath);
     }
 
     public function testPageDeleteWithDescendantsRestoresBranchFromTrash(AcceptanceTester $I): void
@@ -941,6 +967,7 @@ final class AdminCest
         // The row form carries the flag for pages with children.
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->seeElement($this->deleteForm($id, 'id') . '//input[@name="withDescendants"]');
+        $I->seeInSource('(1 Seiten)');
         $token = $I->grabValueFrom($this->deleteForm($id, 'id') . '//input[@name="_csrf"]');
         $I->submitForm($this->deleteForm($id, 'id'), [
             '_csrf' => $token,
@@ -1004,14 +1031,17 @@ final class AdminCest
 
         $parentId = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
         $childId = '@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE;
-        $clipboardForm = static fn(string $id): string => '//form[contains(concat(" ", normalize-space(@class), " "), " admin-clipboard-action ")'
+        $clipboardForm = static fn(string $id, string $mode = 'cut'): string => '//form[contains(concat(" ", normalize-space(@class), " "), " admin-clipboard-action ")'
+            . ' and ./input[@name="mode" and @value="' . $mode . '"]'
             . ' and ./input[@name="id" and @value="' . $id . '"]]';
 
         // The flat list has no current level to paste into: it offers the
-        // explicit move form instead of the clipboard cut action.
+        // explicit duplicate and move forms instead of clipboard actions.
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->seeElement('a[href*="pages/move?id=' . urlencode($childId) . '"]');
-        $I->dontSeeElement($clipboardForm($childId));
+        $I->seeElement('a[href*="pages/new?duplicate=' . urlencode($childId) . '"]');
+        $I->dontSeeElement($clipboardForm($childId, 'cut'));
+        $I->dontSeeElement($clipboardForm($childId, 'copy'));
 
         // Cut the child on its parent level, then paste it on the root level.
         $I->amOnPage('/index.php/admin/pages?view=tree&parent=' . urlencode($parentId));
@@ -1058,6 +1088,51 @@ final class AdminCest
             'segments[default][content]' => "Child\n",
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
+
+        // Copying the branch keeps the clipboard; a taken target name is
+        // refused, a renamed paste succeeds and the bar stays available.
+        $I->amOnPage('/index.php/admin/pages?view=tree');
+        $token = $I->grabValueFrom($clipboardForm($parentId, 'copy') . '//input[@name="_csrf"]');
+        $I->submitForm($clipboardForm($parentId, 'copy'), [
+            '_csrf' => $token,
+            'id' => $parentId,
+            'mode' => 'copy',
+            'view' => 'tree',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="targetName"]', self::PAGE_FOLDER);
+        $token = $I->grabValueFrom('form.admin-paste input[name="_csrf"]');
+        $I->submitForm('form.admin-paste', [
+            '_csrf' => $token,
+            'view' => 'tree',
+            'targetName' => self::PAGE_FOLDER,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Dieser Bereich kann nicht kopiert werden.');
+        Assert::assertFileExists($this->parentPath);
+
+        $I->amOnPage('/index.php/admin/pages?view=tree');
+        $I->seeElement('form.admin-paste');
+        $token = $I->grabValueFrom('form.admin-paste input[name="_csrf"]');
+        $I->submitForm('form.admin-paste', [
+            '_csrf' => $token,
+            'view' => 'tree',
+            'targetName' => 'admin-copy-branch',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde kopiert.', '.alert-success');
+        $I->seeElement('form.admin-paste');
+        $copyFolder = dirname(dirname($this->parentPath)) . '/admin-copy-branch';
+        Assert::assertFileExists($copyFolder . '/' . self::PARENT_PAGE);
+        Assert::assertFileExists($copyFolder . '/' . self::CHILD_PAGE);
+        Assert::assertFileExists($this->parentPath);
+        $I->click('form.admin-paste button[name="mode"][value="clear"]');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->dontSeeElement('form.admin-paste');
+        unlink($copyFolder . '/' . self::PARENT_PAGE);
+        unlink($copyFolder . '/' . self::CHILD_PAGE);
+        rmdir($copyFolder);
+
         $I->amOnPage('/index.php/admin/pages?view=tree');
         $token = $I->grabValueFrom($clipboardForm($parentId) . '//input[@name="_csrf"]');
         $I->submitForm($clipboardForm($parentId), [

@@ -53,7 +53,8 @@
                 <input type="hidden" name="view" value="{{ view }}">
                 {% if parent %}<input type="hidden" name="parent" value="{{ parent }}">{% endif %}
                 {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
-                <span class="admin-clipboard-text">{{ admin_t('clipboard') }}: {{ admin_icon('pages') }} <code>{{ pageClipboard.id }}</code> <span class="badge admin-clipboard-badge">{{ admin_t('cut') }}</span></span>
+                <span class="admin-clipboard-text">{{ admin_t('clipboard') }}: {{ admin_icon('pages') }} <code>{{ pageClipboard.id }}</code> <span class="badge admin-clipboard-badge">{{ pageClipboard.mode == 'copy' ? admin_t('copy') : admin_t('cut') }}</span></span>
+                <input type="hidden" name="targetParent" value="{{ pageClipboardTargetPath }}">
                 <label class="visually-hidden" for="admin-page-paste-name">{{ pageClipboard.isBranch ? admin_t('folderName') : admin_t('fileName') }}</label>
                 <input class="form-control form-control-sm admin-paste-name" id="admin-page-paste-name" type="text" name="targetName" value="{{ pageClipboardTargetName }}" required>
                 <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('paste') }} {{ admin_t('paste') }}</button>

@@ -38,7 +38,6 @@
             <div class="admin-actions">
                 <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
                 {% if page.previewUrl|default('') != '' %}<a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ page.previewUrl }}" target="_blank" rel="noopener" aria-label="{{ admin_t('preview') }}" title="{{ admin_t('preview') }}">{{ admin_icon('eye') }} <span class="admin-action-label">{{ admin_t('preview') }}</span></a>{% endif %}
-                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_new }}?duplicate={{ page.id|url_encode }}" aria-label="{{ admin_t('duplicatePage') }}" title="{{ admin_t('duplicatePage') }}">{{ admin_icon('copy') }} <span class="admin-action-label">{{ admin_t('duplicatePage') }}</span></a>
                 {% if view is defined and view == 'tree' %}
                 <form method="post" action="{{ urls.pages_clipboard }}" class="admin-inline admin-clipboard-action">
                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -49,8 +48,18 @@
                     {% if query is defined and query != '' %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
                     <button type="submit" class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('cut') }}" title="{{ admin_t('cut') }}">{{ admin_icon('cut') }} <span class="admin-action-label">{{ admin_t('cut') }}</span></button>
                 </form>
+                <form method="post" action="{{ urls.pages_clipboard }}" class="admin-inline admin-clipboard-action">
+                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                    <input type="hidden" name="id" value="{{ page.id }}">
+                    <input type="hidden" name="mode" value="copy">
+                    {% if view is defined and view != '' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+                    {% if parent is defined and parent != '' %}<input type="hidden" name="parent" value="{{ parent }}">{% endif %}
+                    {% if query is defined and query != '' %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+                    <button type="submit" class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('copy') }}" title="{{ admin_t('copy') }}">{{ admin_icon('copy-file') }} <span class="admin-action-label">{{ admin_t('copy') }}</span></button>
+                </form>
                 {% else %}
-                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_move }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('move') }}" title="{{ admin_t('move') }}">{{ admin_icon('move') }} <span class="admin-action-label">{{ admin_t('move') }}</span></a>
+                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_new }}?duplicate={{ page.id|url_encode }}" aria-label="{{ admin_t('duplicatePage') }}" title="{{ admin_t('duplicatePage') }}">{{ admin_icon('copy') }} <span class="admin-action-label">{{ admin_t('duplicatePage') }}</span></a>
+                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_move }}?id={{ page.id|url_encode }}&view=flat{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('move') }}" title="{{ admin_t('move') }}">{{ admin_icon('move') }} <span class="admin-action-label">{{ admin_t('move') }}</span></a>
                 {% endif %}
                 <form method="post" action="{{ urls.pages_delete }}" class="admin-inline admin-delete">
                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -59,7 +68,7 @@
                     {% if parent is defined and parent != '' %}<input type="hidden" name="parent" value="{{ parent }}">{% endif %}
                     {% if query is defined and query != '' %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
                     {% if page.hasChildren %}<input type="hidden" name="withDescendants" value="1">{% endif %}
-                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" onclick="return confirm('{{ page.hasChildren ? admin_t('confirmDeleteBranch') : admin_t('confirmDelete') }}')" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" onclick="return confirm('{{ page.hasChildren ? admin_t('confirmDeleteBranch', {count: page.descendantCount|default(0)}) : admin_t('confirmDelete') }}')" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
                 </form>
             </div>
         </td>

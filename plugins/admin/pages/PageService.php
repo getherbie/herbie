@@ -28,7 +28,7 @@ final class PageService
     /**
      * @return array<int, array{
      *     id: string, title: string, route: string, parentId: string,
-     *     depth: int, breadcrumb: string, hasChildren: bool, childCount: int,
+     *     depth: int, breadcrumb: string, hasChildren: bool, childCount: int, descendantCount: int,
      *     hidden: bool, redirect: string, routeOverridden: bool,
      *     status: string, publicationState: string,
      *     publishAt: string, unpublishAt: string,
@@ -55,6 +55,7 @@ final class PageService
                 'breadcrumb' => '',
                 'hasChildren' => false,
                 'childCount' => 0,
+                'descendantCount' => 0,
                 'hidden' => $page->getHidden(),
                 'redirect' => (string)($redirect[0] ?? ''),
                 'routeOverridden' => $route !== $this->expectedRoute($page->getId(), !$page->getKeepExtension()),
@@ -71,13 +72,28 @@ final class PageService
             $byId[$page['id']] = $page;
         }
         $childCounts = [];
+        $childrenMap = [];
         foreach ($pages as $page) {
             if ($page['parentId'] !== '' && isset($byId[$page['parentId']])) {
                 $childCounts[$page['parentId']] = ($childCounts[$page['parentId']] ?? 0) + 1;
+                $childrenMap[$page['parentId']][] = $page['id'];
             }
         }
         foreach ($pages as &$page) {
             $page['childCount'] = $childCounts[$page['id']] ?? 0;
+            $page['descendantCount'] = 0;
+            $stack = [$page['id']];
+            $seen = [$page['id'] => true];
+            while ($stack !== []) {
+                $current = array_pop($stack);
+                foreach ($childrenMap[$current] ?? [] as $childId) {
+                    if (!isset($seen[$childId])) {
+                        $seen[$childId] = true;
+                        $page['descendantCount']++;
+                        $stack[] = $childId;
+                    }
+                }
+            }
             $page['hasChildren'] = $page['childCount'] > 0;
             $page['orphan'] = $page['parentId'] !== '' && !isset($byId[$page['parentId']]);
             $page['duplicateRoute'] = isset($duplicateRoutes[$page['route']]);
@@ -323,18 +339,7 @@ final class PageService
         if (!str_starts_with($id, '@page/') || $sourceFolderId === '@page') {
             throw new InvalidArgumentException('Branch cannot be moved.');
         }
-        $parent = trim($parent, '/');
-        if ($parent !== '') {
-            foreach (explode('/', $parent) as $segment) {
-                if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $segment) !== 1) {
-                    throw new InvalidArgumentException('Invalid parent path.');
-                }
-            }
-        }
-        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $folderName) !== 1) {
-            throw new InvalidArgumentException('Invalid folder name.');
-        }
-        $targetFolderId = '@page/' . ($parent !== '' ? $parent . '/' : '') . $folderName;
+        $targetFolderId = $this->targetFolderId($parent, $folderName);
         if ($targetFolderId === $sourceFolderId) {
             return $id;
         }
@@ -368,6 +373,83 @@ final class PageService
         $newId = $targetFolderId . '/' . basename($id);
         $this->refresh($newId);
         return $newId;
+    }
+
+    /**
+     * Copies a page — or a whole branch by folder — as a new draft.
+     * A stored route override is not carried over to the copy.
+     *
+     * @return string Id of the copied root page.
+     */
+    public function copy(string $id, string $parent, string $targetName): string
+    {
+        $isBranch = $this->hasDescendants($id);
+        $sourceFolderId = dirname($id);
+        $parent = trim($parent, '/');
+        if ($isBranch) {
+            if (!str_starts_with($id, '@page/') || $sourceFolderId === '@page') {
+                throw new InvalidArgumentException('Branch cannot be copied.');
+            }
+            $targetFolderId = $this->targetFolderId($parent, $targetName);
+            if ($targetFolderId === $sourceFolderId || str_starts_with($targetFolderId, $sourceFolderId . '/')) {
+                throw new InvalidArgumentException('Branch cannot be copied.');
+            }
+        }
+        $sources = $isBranch ? [$id, ...$this->descendants($id)] : [$id];
+        $existing = [];
+        foreach ($this->pageRepository->findAll() as $page) {
+            $existing[$page->getId()] = true;
+        }
+        $mapped = [];
+        foreach ($sources as $sourceId) {
+            $mappedId = $isBranch
+                ? $targetFolderId . substr($sourceId, strlen($sourceFolderId))
+                : '@page/' . ($parent !== '' ? $parent . '/' : '') . $targetName;
+            if (isset($existing[$mappedId]) || is_file($this->alias->get($mappedId))) {
+                throw new PageWriteException('A page with this name already exists.', 409);
+            }
+            $mapped[$sourceId] = $mappedId;
+        }
+        $newId = '';
+        foreach ($sources as $sourceId) {
+            $current = $this->pageWriter->read($sourceId);
+            if ($current === null) {
+                throw new PageWriteException('Page not found.', 404);
+            }
+            $data = $current['data'];
+            unset($data['route']);
+            if (array_key_exists('status', $data)) {
+                $data['status'] = 'draft';
+            }
+            $relative = substr($mapped[$sourceId], strlen('@page/'));
+            $targetParent = dirname($relative);
+            $createdId = $this->create(
+                $targetParent === '.' ? '' : $targetParent,
+                basename($relative),
+                $data,
+                $current['segments'],
+            );
+            if ($sourceId === $sources[0]) {
+                $newId = $createdId;
+            }
+        }
+        return $newId;
+    }
+
+    private function targetFolderId(string $parent, string $folderName): string
+    {
+        $parent = trim($parent, '/');
+        if ($parent !== '') {
+            foreach (explode('/', $parent) as $segment) {
+                if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $segment) !== 1) {
+                    throw new InvalidArgumentException('Invalid parent path.');
+                }
+            }
+        }
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $folderName) !== 1) {
+            throw new InvalidArgumentException('Invalid folder name.');
+        }
+        return '@page/' . ($parent !== '' ? $parent . '/' : '') . $folderName;
     }
 
     public function delete(string $id, string $by = ''): void

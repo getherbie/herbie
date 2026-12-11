@@ -7,12 +7,14 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
+                    {% set trail = [{label: admin_t('navPages'), url: urls.pages_index}] %}
+                    {% for ancestor in breadcrumb|default([]) %}
+                        {% set trail = trail|merge([{label: ancestor.title, url: urls.pages_index ~ '?view=tree&parent=' ~ (ancestor.id|url_encode)}]) %}
+                    {% endfor %}
+                    {% set trail = trail|merge([{label: pageTitle|default(admin_t('editPage')), url: urls.pages_edit ~ '?id=' ~ (id|url_encode)}]) %}
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: admin_t('movePage'),
-                        trail: [
-                            {label: admin_t('navPages'), url: urls.pages_index},
-                            {label: admin_t('editPage'), url: urls.pages_edit ~ '?id=' ~ (id|url_encode)},
-                        ],
+                        trail: trail,
                     }) }}
                 </div>
             </div>
@@ -25,11 +27,14 @@
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
         <input type="hidden" name="id" value="{{ id }}">
         {% if moveBranch|default(false) %}<input type="hidden" name="moveBranch" value="1">{% endif %}
+        {% if returnView|default('') != '' %}<input type="hidden" name="returnView" value="{{ returnView }}">{% endif %}
+        {% if returnParent|default('') != '' %}<input type="hidden" name="returnParent" value="{{ returnParent }}">{% endif %}
+        {% if returnQuery|default('') != '' %}<input type="hidden" name="returnQuery" value="{{ returnQuery }}">{% endif %}
 
         <div class="card">
             <div class="card-body">
                 {% if hasDescendants %}
-                    <div class="alert {% if moveBranch|default(false) %}alert-info{% else %}alert-warning{% endif %} alert-dismissible" role="alert">{{ moveBranch|default(false) ? admin_t('pageBranchMoveHint') : admin_t('pageHasChildrenMove') }}<button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button></div>
+                    <div class="alert {% if moveBranch|default(false) %}alert-info{% else %}alert-warning{% endif %} alert-dismissible" role="alert">{{ moveBranch|default(false) ? admin_t('pageBranchMoveHint', {count: descendantCount|default(0)}) : admin_t('pageHasChildrenMove') }}<button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button></div>
                 {% endif %}
                 <div class="mb-3">
                     <span class="text-muted">{{ admin_t('path') }}:</span>

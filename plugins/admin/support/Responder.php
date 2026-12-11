@@ -107,6 +107,7 @@ final class Responder
         'Page directory could not be created.' => 'pageDirFailed',
         'Page could not be moved.' => 'pageMoveFailed',
         'Branch cannot be moved.' => 'pageBranchCannotMove',
+        'Branch cannot be copied.' => 'pageBranchCannotCopy',
         'Page clipboard is empty.' => 'pageClipboardEmpty',
         'Page could not be deleted.' => 'pageDeleteFailed',
         'Invalid parent path.' => 'invalidParentPath',
