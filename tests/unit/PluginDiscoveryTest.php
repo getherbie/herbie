@@ -475,23 +475,29 @@ final class PluginDiscoveryTest extends Unit
         $class = new \ReflectionClass(\Composer\InstalledVersions::class);
         $installed = $class->getProperty('installed');
         $installedByVendor = $class->getProperty('installedByVendor');
-        $installedIsLocalDir = $class->getProperty('installedIsLocalDir');
+        // Older Composer versions expose $installedIsLocalDir, newer ones
+        // cache vendor discovery in $canGetVendors instead.
+        $installedIsLocalDir = $class->hasProperty('installedIsLocalDir') ? $class->getProperty('installedIsLocalDir') : null;
+        $canGetVendors = $class->hasProperty('canGetVendors') ? $class->getProperty('canGetVendors') : null;
         $savedInstalled = $installed->getValue();
         $savedByVendor = $installedByVendor->getValue();
-        $savedIsLocalDir = $installedIsLocalDir->getValue();
+        $savedIsLocalDir = $installedIsLocalDir?->getValue();
+        $savedCanGetVendors = $canGetVendors?->getValue();
 
         $dataset = ['root' => ['name' => 'test/root'], 'versions' => $packages];
         $vendorDir = dirname((string)$class->getFileName(), 2);
         try {
             $installed->setValue(null, $dataset);
             $installedByVendor->setValue(null, [$vendorDir => $dataset]);
-            $installedIsLocalDir->setValue(null, true);
+            $installedIsLocalDir?->setValue(null, true);
+            $canGetVendors?->setValue(null, null);
             return (new PluginDiscovery($cacheFile))
                 ->discover($this->root . '/system', $this->root . '/local');
         } finally {
             $installed->setValue(null, $savedInstalled);
             $installedByVendor->setValue(null, $savedByVendor);
-            $installedIsLocalDir->setValue(null, $savedIsLocalDir);
+            $installedIsLocalDir?->setValue(null, $savedIsLocalDir);
+            $canGetVendors?->setValue(null, $savedCanGetVendors);
         }
     }
 
