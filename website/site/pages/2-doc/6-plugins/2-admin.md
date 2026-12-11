@@ -142,7 +142,9 @@ active plugins, cache sizes and writable paths). It links to these areas:
   siblings' explicit sort values sequentially (file names and routes stay
   unchanged; a legacy-derived hidden state is made explicit so visibility
   cannot flip, and saving a page materializes its effective sort value
-  when absent). The flat
+  when absent). Moves can optionally record a redirect from the old route
+  to the new one in the central `redirects` map (checkbox in the move form
+  and paste bar). The flat
   list has no current level to paste into, so it keeps the explicit forms
   instead: duplicating opens a prefilled new-page draft, and the move form
   (which shows the page's breadcrumb trail and, for branches, the

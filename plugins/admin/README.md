@@ -332,7 +332,10 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   update the siblings' explicit sort values sequentially (file names
   and routes stay unchanged; a legacy-derived hidden state is made
   explicit so visibility cannot flip; saving a page likewise materializes
-  its effective sort value when it is not set yet). The flat list has no current level
+  its effective sort value when it is not set yet). Moves can optionally
+  record a redirect from the old route to the new one in the central
+  `redirects` map (checkbox in the move form and paste bar; branches record
+  every descendant whose route changes). The flat list has no current level
   to paste into, so it keeps
   the explicit forms instead: duplicate opens a prefilled new-page draft
   with a `-copy` file name, and move opens the move form (which shows the

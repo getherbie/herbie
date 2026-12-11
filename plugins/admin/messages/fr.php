@@ -292,6 +292,7 @@ return [
     'pageHasChildren' => 'Cette page a des sous-pages et ne peut pas être supprimée.',
     'pageHasChildrenMove' => 'Cette page a des sous-pages et ne peut pas être déplacée.',
     'pageBranchMoveHint' => 'Cette page a des sous-pages ({count} pages). Toute la section sera déplacée.',
+    'createRedirects' => 'Créer une redirection depuis l\'ancienne URL',
     'pageBranchCannotMove' => 'Cette section ne peut pas être déplacée.',
     'pageBranchCannotCopy' => 'Cette section ne peut pas être copiée.',
     'pageCopied' => 'Page copiée.',

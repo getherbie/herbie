@@ -57,6 +57,7 @@
                 <input type="hidden" name="targetParent" value="{{ pageClipboardTargetPath }}">
                 <label class="visually-hidden" for="admin-page-paste-name">{{ pageClipboard.isBranch ? admin_t('folderName') : admin_t('fileName') }}</label>
                 <input class="form-control form-control-sm admin-paste-name" id="admin-page-paste-name" type="text" name="targetName" value="{{ pageClipboardTargetName }}" required>
+                <label class="form-check-label"><input class="form-check-input" type="checkbox" name="createRedirects" value="1"> {{ admin_t('createRedirects') }}</label>
                 <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('paste') }} {{ admin_t('paste') }}</button>
                 <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" formaction="{{ urls.pages_clipboard }}" name="mode" value="clear">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
             </form>

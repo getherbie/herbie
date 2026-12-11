@@ -9,6 +9,7 @@ use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriteException;
 use herbie\PageWriterInterface;
+use herbie\plugins\admin\support\RedirectsService;
 use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
@@ -23,6 +24,7 @@ final class PageService
         private readonly TrashService $safety,
         private readonly Alias $alias,
         private readonly int $backupKeep = 5,
+        private readonly ?RedirectsService $redirects = null,
     ) {}
 
     /**
@@ -338,9 +340,62 @@ final class PageService
         $this->pageWriter->update($id, $data, $segments, true);
     }
 
-    public function move(string $id, string $parent, string $filename): string
+    public function move(string $id, string $parent, string $filename, bool $createRedirects = false): string
     {
-        return $this->pageWriter->move($id, $parent, $filename);
+        $captures = $createRedirects ? $this->routeCaptures([$id]) : [];
+        $newId = $this->pageWriter->move($id, $parent, $filename);
+        if ($createRedirects) {
+            $this->recordRedirects($captures, [$id => $newId]);
+        }
+        return $newId;
+    }
+
+    /**
+     * Captures the effective routes of the given pages before a move,
+     * including whether their route is pinned by a frontmatter override.
+     *
+     * @param string[] $ids
+     * @return array<string, array{route: string, keepExtension: bool, hasRouteOverride: bool}>
+     */
+    private function routeCaptures(array $ids): array
+    {
+        $pages = [];
+        foreach ($this->pageRepository->findAll() as $page) {
+            $pages[$page->getId()] = $page;
+        }
+        $captures = [];
+        foreach ($ids as $id) {
+            $page = $pages[$id] ?? null;
+            $current = $this->pageWriter->read($id);
+            $captures[$id] = [
+                'route' => $page?->getRoute() ?? '',
+                'keepExtension' => $page?->getKeepExtension() ?? false,
+                'hasRouteOverride' => $current !== null && array_key_exists('route', $current['data']),
+            ];
+        }
+        return $captures;
+    }
+
+    /**
+     * @param array<string, array{route: string, keepExtension: bool, hasRouteOverride: bool}> $captures
+     * @param array<string, string> $newIdByOldId
+     */
+    private function recordRedirects(array $captures, array $newIdByOldId): void
+    {
+        if ($this->redirects === null) {
+            return;
+        }
+        $pairs = [];
+        foreach ($captures as $oldId => $capture) {
+            if ($capture['hasRouteOverride'] || !isset($newIdByOldId[$oldId])) {
+                continue;
+            }
+            $newRoute = $this->expectedRoute($newIdByOldId[$oldId], !$capture['keepExtension']);
+            if ($capture['route'] !== '' && $capture['route'] !== $newRoute) {
+                $pairs[$capture['route']] = $newRoute;
+            }
+        }
+        $this->redirects->record($pairs);
     }
 
     /**
@@ -348,7 +403,7 @@ final class PageService
      * put inside the folder and every descendant keeps its relative path.
      * Returns the new id of the branch root page.
      */
-    public function moveBranch(string $id, string $parent, string $folderName): string
+    public function moveBranch(string $id, string $parent, string $folderName, bool $createRedirects = false): string
     {
         $sourceFolderId = dirname($id);
         if (!str_starts_with($id, '@page/') || $sourceFolderId === '@page') {
@@ -361,11 +416,13 @@ final class PageService
         if (str_starts_with($targetFolderId, $sourceFolderId . '/')) {
             throw new InvalidArgumentException('Branch cannot be moved.');
         }
+        $affectedIds = [$id, ...$this->descendants($id)];
+        $captures = $createRedirects ? $this->routeCaptures($affectedIds) : [];
         $existing = [];
         foreach ($this->pageRepository->findAll() as $page) {
             $existing[$page->getId()] = true;
         }
-        foreach ([$id, ...$this->descendants($id)] as $pageId) {
+        foreach ($affectedIds as $pageId) {
             $mappedId = $targetFolderId . substr($pageId, strlen($sourceFolderId));
             if (isset($existing[$mappedId])) {
                 throw new PageWriteException('A page with this name already exists.', 409);
@@ -387,6 +444,13 @@ final class PageService
         clearstatcache(true, $targetPath);
         $newId = $targetFolderId . '/' . basename($id);
         $this->refresh($newId);
+        if ($createRedirects) {
+            $newIdByOldId = [];
+            foreach ($affectedIds as $pageId) {
+                $newIdByOldId[$pageId] = $targetFolderId . substr($pageId, strlen($sourceFolderId));
+            }
+            $this->recordRedirects($captures, $newIdByOldId);
+        }
         return $newId;
     }
 

@@ -617,10 +617,11 @@ final class PageController
         }
         $parentPath = (string)($body['parent'] ?? '');
         try {
+            $createRedirects = ($body['createRedirects'] ?? '') === '1';
             if ($moveBranch) {
-                $this->pages->moveBranch($id, $parentPath, (string)($body['filename'] ?? ''));
+                $this->pages->moveBranch($id, $parentPath, (string)($body['filename'] ?? ''), $createRedirects);
             } else {
-                $this->pages->move($id, $parentPath, (string)($body['filename'] ?? ''));
+                $this->pages->move($id, $parentPath, (string)($body['filename'] ?? ''), $createRedirects);
             }
         } catch (Throwable $e) {
             return $this->responder->error($this->responder->translateException($e), 400);
@@ -748,9 +749,9 @@ final class PageController
             if ($clipboard['mode'] === 'copy') {
                 $this->pages->copy($id, $targetParent, $targetName);
             } elseif ($this->pages->hasDescendants($id)) {
-                $this->pages->moveBranch($id, $targetParent, $targetName);
+                $this->pages->moveBranch($id, $targetParent, $targetName, ($body['createRedirects'] ?? '') === '1');
             } else {
-                $this->pages->move($id, $targetParent, $targetName);
+                $this->pages->move($id, $targetParent, $targetName, ($body['createRedirects'] ?? '') === '1');
             }
         } catch (Throwable $e) {
             return $this->responder->error($this->responder->translateException($e), 400);

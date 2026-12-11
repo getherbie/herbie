@@ -33,6 +33,7 @@ use herbie\plugins\admin\support\IconRenderer;
 use herbie\plugins\admin\support\Languages;
 use herbie\plugins\admin\support\ManagedConfigService;
 use herbie\plugins\admin\support\MilkdownContext;
+use herbie\plugins\admin\support\RedirectsService;
 use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\support\UploadLimits;
 use herbie\plugins\admin\tools\DashboardController;
@@ -154,6 +155,7 @@ final class AdminPlugin extends AbstractPlugin
             $this->safety,
             $alias,
             $backupKeep,
+            new RedirectsService($alias),
         );
         $this->data = new DataService(
             $alias,

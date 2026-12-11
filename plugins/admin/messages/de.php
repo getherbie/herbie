@@ -292,6 +292,7 @@ return [
     'pageHasChildren' => 'Diese Seite hat Unterseiten und kann nicht gelöscht werden.',
     'pageHasChildrenMove' => 'Diese Seite hat Unterseiten und kann nicht verschoben werden.',
     'pageBranchMoveHint' => 'Diese Seite hat Unterseiten ({count} Seiten). Der gesamte Bereich wird mit verschoben.',
+    'createRedirects' => 'Redirect von der alten URL einrichten',
     'pageBranchCannotMove' => 'Dieser Bereich kann nicht verschoben werden.',
     'pageBranchCannotCopy' => 'Dieser Bereich kann nicht kopiert werden.',
     'pageCopied' => 'Seite wurde kopiert.',

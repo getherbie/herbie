@@ -292,6 +292,7 @@ return [
     'pageHasChildren' => 'Questa pagina ha sottopagine e non può essere eliminata.',
     'pageHasChildrenMove' => 'Questa pagina ha sottopagine e non può essere spostata.',
     'pageBranchMoveHint' => 'Questa pagina ha sottopagine ({count} pagine). L\'intera sezione verrà spostata.',
+    'createRedirects' => 'Crea un reindirizzamento dal vecchio URL',
     'pageBranchCannotMove' => 'Questa sezione non può essere spostata.',
     'pageBranchCannotCopy' => 'Questa sezione non può essere copiata.',
     'pageCopied' => 'Pagina copiata.',

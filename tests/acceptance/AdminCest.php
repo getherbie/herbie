@@ -907,6 +907,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/pages/new');
         $I->submitForm('form.admin-form', [
             'data[title]' => 'Return leaf',
+            'data[status]' => 'published',
             'filename' => 'return-leaf.md',
             'parent' => '',
             'segments[default][content]' => "Leaf\n",
@@ -921,12 +922,20 @@ final class AdminCest
             '_csrf' => $token,
             'id' => '@page/return-leaf.md',
             'parent' => '',
-            'filename' => 'return-leaf.md',
+            'filename' => 'moved-leaf.md',
+            'createRedirects' => '1',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInCurrentUrl('view=flat');
-        Assert::assertFileExists($leafPath);
-        unlink($leafPath);
+        $movedLeafPath = dirname($this->pagePath) . '/moved-leaf.md';
+        Assert::assertFileExists($movedLeafPath);
+        Assert::assertFileDoesNotExist($leafPath);
+        $config = require $this->configPath;
+        Assert::assertSame(['moved-leaf', 301], $config['redirects']['return-leaf'] ?? null);
+        $I->amOnPage('/index.php/return-leaf');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Return leaf');
+        unlink($movedLeafPath);
     }
 
     public function testPageDeleteWithDescendantsRestoresBranchFromTrash(AcceptanceTester $I): void

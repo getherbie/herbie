@@ -292,6 +292,7 @@ return [
     'pageHasChildren' => 'This page has subpages and cannot be deleted.',
     'pageHasChildrenMove' => 'This page has subpages and cannot be moved.',
     'pageBranchMoveHint' => 'This page has subpages ({count} pages). The entire section will be moved along.',
+    'createRedirects' => 'Set up a redirect from the old URL',
     'pageBranchCannotMove' => 'This section cannot be moved.',
     'pageBranchCannotCopy' => 'This section cannot be copied.',
     'pageCopied' => 'Page copied.',
