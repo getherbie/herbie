@@ -138,10 +138,11 @@ active plugins, cache sizes and writable paths). It links to these areas:
   In the tree view, pages are moved and copied media-style: cut or copy a
   page, navigate to the target level and paste it there, optionally under a
   new name; pasting a copy creates a draft and keeps the clipboard. Rows in
-  the tree view can be reordered with up/down buttons, which renumber the
-  sibling prefixes (routes stay unchanged; a leaf that was hidden by
-  default because it had no numeric prefix gets an explicit `hidden: true`
-  so renumbering cannot make it visible). The flat
+  the tree view can be reordered with up/down buttons, which update the
+  siblings' explicit sort values in steps of ten (file names and routes stay
+  unchanged; a legacy-derived hidden state is made explicit so visibility
+  cannot flip, and saving a page materializes its effective sort value
+  when absent). The flat
   list has no current level to paste into, so it keeps the explicit forms
   instead: duplicating opens a prefilled new-page draft, and the move form
   (which shows the page's breadcrumb trail and, for branches, the

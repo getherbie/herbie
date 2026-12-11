@@ -336,6 +336,16 @@ final class PageController
         }
         try {
             $data = $this->pageData($values);
+            if (!array_key_exists('sort', $data)) {
+                // Enforce an explicit sort value on save: the effective
+                // legacy-derived value becomes part of the front matter.
+                $sortValue = $isNew
+                    ? $this->pages->derivedSort($values['parent'], $values['filename'])
+                    : $this->existingSort($id);
+                if ($sortValue !== null) {
+                    $data['sort'] = $sortValue;
+                }
+            }
             if ($isNew) {
                 $savedId = $this->pages->create($values['parent'], $values['filename'], $data, $this->pageSegments($values));
             } else {
@@ -498,6 +508,16 @@ final class PageController
             }
         }
         return '';
+    }
+
+    private function existingSort(string $id): ?int
+    {
+        foreach ($this->pages->all() as $page) {
+            if ($page['id'] === $id) {
+                return $page['sort'];
+            }
+        }
+        return null;
     }
 
     /**

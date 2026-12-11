@@ -497,6 +497,7 @@ final class PageTest extends Unit
             ['segments' => ['default' => "\n{{ herbie_info() }}\n"]],
             array_slice($expected, array_search('status', array_keys($expected), true), null, true),
         );
+        $expected['sort'] = null;
         $page = new Page($data);
         $this->assertEquals($expected, $page->toArray());
     }
@@ -695,6 +696,7 @@ final class PageTest extends Unit
             array_slice($expected, array_search('status', array_keys($expected), true), null, true),
         );
 
+        $expected['sort'] = null;
         $page = (new PageFactory())->newPage($data, []);
         $this->assertEquals($expected, $page->toArray());
 

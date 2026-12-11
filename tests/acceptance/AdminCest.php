@@ -1193,6 +1193,19 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
 
+        // A newly created prefixed page gets its derived sort written
+        // explicitly on save.
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Extra title',
+            'filename' => '5-extra.md',
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Extra\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        [$extraYaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pageFolder . '/5-extra.md'));
+        Assert::assertSame(5, Yaml::parse($extraYaml)['sort'] ?? null);
+
         $parentId = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
         $alphaId = '@page/' . self::PAGE_FOLDER . '/1-alpha.md';
         $reorderForm = static fn(string $id, string $direction): string => '//form[contains(concat(" ", normalize-space(@class), " "), " admin-reorder ")'
@@ -1217,18 +1230,22 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Reihenfolge wurde geändert.', '.alert-success');
         $I->seeInCurrentUrl('parent=' . urlencode($parentId));
-        Assert::assertFileExists($this->pageFolder . '/10-beta.md');
-        Assert::assertFileExists($this->pageFolder . '/20-alpha.md');
-        Assert::assertFileExists($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
-        Assert::assertFileExists($this->pageFolder . '/40-notes.md');
-        Assert::assertStringContainsString('hidden: true', (string)file_get_contents($this->pageFolder . '/40-notes.md'));
-        Assert::assertFileDoesNotExist($this->pageFolder . '/1-alpha.md');
+        $sortOf = static function (string $path): mixed {
+            [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+            return Yaml::parse($yaml)['sort'] ?? null;
+        };
+        Assert::assertFileExists($this->pageFolder . '/1-alpha.md');
+        Assert::assertFileExists($this->pageFolder . '/2-beta.md');
+        Assert::assertSame(20, $sortOf($this->pageFolder . '/1-alpha.md'));
+        Assert::assertSame(10, $sortOf($this->pageFolder . '/2-beta.md'));
+        Assert::assertSame(30, $sortOf($this->pageFolder . '/3-section/' . self::PARENT_PAGE));
+        Assert::assertSame(50, $sortOf($this->pageFolder . '/notes.md'));
+        Assert::assertStringContainsString('hidden: true', (string)file_get_contents($this->pageFolder . '/notes.md'));
         $order = (string)$I->grabTextFrom('.admin-pages-table');
         Assert::assertLessThan(strpos($order, 'Alpha'), strpos($order, 'Beta'));
         Assert::assertLessThan(strpos($order, 'Section title'), strpos($order, 'Alpha'));
 
         // Moving Alpha back up restores the original order (renumbered).
-        $alphaId = '@page/' . self::PAGE_FOLDER . '/20-alpha.md';
         $token = $I->grabValueFrom($reorderForm($alphaId, 'up') . '//input[@name="_csrf"]');
         $I->submitForm($reorderForm($alphaId, 'up'), [
             '_csrf' => $token,
@@ -1238,14 +1255,16 @@ final class AdminCest
             'parent' => $parentId,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        Assert::assertFileExists($this->pageFolder . '/10-alpha.md');
-        Assert::assertFileExists($this->pageFolder . '/20-beta.md');
-        Assert::assertFileExists($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
-        unlink($this->pageFolder . '/10-alpha.md');
-        unlink($this->pageFolder . '/20-beta.md');
-        unlink($this->pageFolder . '/40-notes.md');
-        unlink($this->pageFolder . '/30-section/' . self::PARENT_PAGE);
-        rmdir($this->pageFolder . '/30-section');
+        Assert::assertSame(10, $sortOf($this->pageFolder . '/1-alpha.md'));
+        Assert::assertSame(20, $sortOf($this->pageFolder . '/2-beta.md'));
+        Assert::assertSame(30, $sortOf($this->pageFolder . '/3-section/' . self::PARENT_PAGE));
+        Assert::assertSame(50, $sortOf($this->pageFolder . '/notes.md'));
+        unlink($this->pageFolder . '/1-alpha.md');
+        unlink($this->pageFolder . '/2-beta.md');
+        unlink($this->pageFolder . '/5-extra.md');
+        unlink($this->pageFolder . '/notes.md');
+        unlink($this->pageFolder . '/3-section/' . self::PARENT_PAGE);
+        rmdir($this->pageFolder . '/3-section');
     }
 
     public function testDataCreateEditDelete(AcceptanceTester $I): void

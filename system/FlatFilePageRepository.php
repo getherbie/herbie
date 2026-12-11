@@ -39,11 +39,80 @@ final class FlatFilePageRepository implements PageRepositoryInterface
     {
         if ($this->pageList === null) {
             $this->pageList = $this->pageFactory->newPageList();
+            $rows = [];
             foreach ($this->pagePersistence->findAll() as $data) {
-                $pageItem = $this->pageFactory->newPageItem($data['data']);
+                $rows[] = $data['data'];
+            }
+            foreach ($this->sortRows($rows) as $data) {
+                $pageItem = $this->pageFactory->newPageItem($data);
                 $this->pageList->addItem($pageItem);
             }
         }
         return $this->pageList;
+    }
+
+    /**
+     * Orders pages depth-first: siblings are sorted by their effective
+     * sort value (explicit front matter, or the legacy numeric prefix
+     * derived by the persistence layer), falling back to the natural
+     * file name. Orphans and cycles are appended at the end.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function sortRows(array $rows): array
+    {
+        $byId = [];
+        foreach ($rows as $row) {
+            $byId[(string)($row['id'] ?? '')] = $row;
+        }
+        $compare = static function (array $a, array $b): int {
+            $sortA = isset($a['sort']) && is_numeric($a['sort']) ? (int)$a['sort'] : PHP_INT_MAX;
+            $sortB = isset($b['sort']) && is_numeric($b['sort']) ? (int)$b['sort'] : PHP_INT_MAX;
+            return $sortA <=> $sortB ?: strnatcmp(basename((string)($a['path'] ?? '')), basename((string)($b['path'] ?? '')));
+        };
+        $children = [];
+        $roots = [];
+        $orphans = [];
+        foreach ($rows as $row) {
+            $parentId = (string)($row['parent_id'] ?? '');
+            if ($parentId !== '' && isset($byId[$parentId])) {
+                $children[$parentId][] = $row;
+            } elseif ($parentId === '') {
+                $roots[] = $row;
+            } else {
+                $orphans[] = $row;
+            }
+        }
+        foreach ($children as &$group) {
+            usort($group, $compare);
+        }
+        unset($group);
+        usort($roots, $compare);
+        usort($orphans, $compare);
+
+        $sorted = [];
+        $seen = [];
+        $visit = function (array $row) use (&$visit, &$sorted, &$seen, $children): void {
+            $id = (string)($row['id'] ?? '');
+            if (isset($seen[$id])) {
+                return;
+            }
+            $seen[$id] = true;
+            $sorted[] = $row;
+            foreach ($children[$id] ?? [] as $child) {
+                $visit($child);
+            }
+        };
+        foreach ($roots as $root) {
+            $visit($root);
+        }
+        foreach ($orphans as $orphan) {
+            $visit($orphan);
+        }
+        foreach ($rows as $row) {
+            $visit($row);
+        }
+        return $sorted;
     }
 }

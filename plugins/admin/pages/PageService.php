@@ -27,7 +27,7 @@ final class PageService
 
     /**
      * @return array<int, array{
-     *     id: string, title: string, route: string, parentId: string,
+     *     id: string, title: string, route: string, parentId: string, sort: ?int,
      *     depth: int, breadcrumb: string, hasChildren: bool, childCount: int, descendantCount: int,
      *     hasPreviousSibling: bool, hasNextSibling: bool,
      *     hidden: bool, redirect: string, routeOverridden: bool,
@@ -52,6 +52,7 @@ final class PageService
                 'title' => $page->getTitle(),
                 'route' => $route,
                 'parentId' => $page->getParentId(),
+                'sort' => $page->getSort(),
                 'depth' => 0,
                 'breadcrumb' => '',
                 'hasChildren' => false,
@@ -435,6 +436,13 @@ final class PageService
             if (array_key_exists('status', $data)) {
                 $data['status'] = 'draft';
             }
+            if (!array_key_exists('sort', $data)) {
+                $relative = substr($mapped[$sourceId], strlen('@page/'));
+                $derivedSort = $this->derivedSort(dirname($relative) === '.' ? '' : dirname($relative), basename($relative));
+                if ($derivedSort !== null) {
+                    $data['sort'] = $derivedSort;
+                }
+            }
             $relative = substr($mapped[$sourceId], strlen('@page/'));
             $targetParent = dirname($relative);
             $createdId = $this->create(
@@ -451,11 +459,28 @@ final class PageService
     }
 
     /**
+     * Derives the legacy sort value from a file/folder prefix, mirroring
+     * the persistence layer's fallback (index pages derive from their
+     * folder segment).
+     */
+    public function derivedSort(string $parent, string $filename): ?int
+    {
+        $stem = pathinfo($filename, PATHINFO_FILENAME);
+        $segment = $stem;
+        if ((string)preg_replace('/^[0-9]+-+/', '', $stem) === 'index') {
+            $parent = trim($parent, '/');
+            if ($parent !== '') {
+                $segment = basename($parent);
+            }
+        }
+        return preg_match('/^([0-9]+)-+/', $segment, $matches) === 1 ? (int)$matches[1] : null;
+    }
+
+    /**
      * Moves a page one position up or down among its siblings by
-     * renumbering the sibling file/folder prefixes in steps of ten
-     * (routes are unaffected, as numeric prefixes are stripped from
-     * them). Branch siblings rename their folder, leaf pages rename
-     * their file; renames run via temporary names to avoid collisions.
+     * renumbering their explicit sort values in steps of ten in the
+     * front matter. File names (and thus routes and visibility) stay
+     * untouched; a legacy-derived hidden state becomes explicit.
      */
     public function reorder(string $id, string $direction): void
     {
@@ -489,93 +514,22 @@ final class PageService
         array_splice($siblings, $index, 1);
         array_splice($siblings, $neighborIndex, 0, [$entry]);
 
-        $entries = [];
         foreach ($siblings as $position => $page) {
-            $relative = substr($page['id'], strlen('@page/'));
-            $filename = basename($relative);
-            $folder = dirname($relative);
-            $isBranch = $folder !== '.' && preg_match('/^(?:[0-9]+-+)?index\.[A-Za-z0-9]+$/', $filename) === 1;
-            if ($isBranch) {
-                $segment = basename($folder);
-                $containingPath = dirname($folder);
-                $containingPath = $containingPath === '.' ? '' : $containingPath;
-            } else {
-                $segment = $filename;
-                $containingPath = $folder === '.' ? '' : $folder;
+            $assignedSort = ($position + 1) * 10;
+            $current = $this->pageWriter->read($page['id']);
+            if ($current === null) {
+                throw new PageWriteException('Page not found.', 404);
             }
-            $rest = (string)preg_replace('/^[0-9]+-+/', '', $segment);
-            $finalSegment = (($position + 1) * 10) . '-' . $rest;
-            // Visibility is derived from the prefix: a leaf without a
-            // numeric prefix and without an explicit hidden flag is
-            // hidden by default. Giving it a prefix through renumbering
-            // must not make it visible, so the flag is made explicit.
-            $preserveHidden = false;
-            if (!$isBranch && preg_match('/^[0-9]+-+/', $segment) !== 1) {
-                $current = $this->pageWriter->read($page['id']);
-                $preserveHidden = $current === null || !array_key_exists('hidden', $current['data']);
+            $data = $current['data'];
+            $data['sort'] = $assignedSort;
+            // Make a legacy-derived hidden state explicit on first write,
+            // so visibility cannot flip when the fallback goes away.
+            if (!array_key_exists('hidden', $data)) {
+                $data['hidden'] = $page['hidden'];
             }
-            $entries[] = [
-                'id' => $page['id'],
-                'isBranch' => $isBranch,
-                'segment' => $segment,
-                'rest' => $rest,
-                'containingPath' => $containingPath,
-                'finalSegment' => $finalSegment,
-                'preserveHidden' => $preserveHidden,
-            ];
-        }
-
-        $changed = array_values(array_filter(
-            $entries,
-            static fn(array $entry): bool => $entry['segment'] !== $entry['finalSegment'],
-        ));
-        if ($changed === []) {
-            return;
-        }
-        $tempCounter = 0;
-        foreach ($changed as &$entry) {
-            $tempSegment = '99999' . $tempCounter . '-' . $entry['rest'];
-            $tempCounter++;
-            $entry['id'] = $this->renameSiblingSegment($entry, $tempSegment);
-        }
-        unset($entry);
-        foreach ($changed as $entry) {
-            $newId = $this->renameSiblingSegment($entry, $entry['finalSegment']);
-            if ($entry['preserveHidden']) {
-                $current = $this->pageWriter->read($newId);
-                if ($current !== null) {
-                    $data = $current['data'];
-                    $data['hidden'] = true;
-                    $this->pageWriter->update($newId, $data, $current['segments'], true);
-                }
-            }
+            $this->pageWriter->update($page['id'], $data, $current['segments'], true);
         }
     }
-
-    /** @param array{id: string, isBranch: bool, containingPath: string} $entry */
-    private function renameSiblingSegment(array $entry, string $segment): string
-    {
-        if (!$entry['isBranch']) {
-            return $this->pageWriter->move($entry['id'], $entry['containingPath'], $segment);
-        }
-        $sourceFolderId = dirname($entry['id']);
-        $targetFolderId = '@page/' . ($entry['containingPath'] !== '' ? $entry['containingPath'] . '/' : '') . $segment;
-        $sourcePath = $this->alias->get($sourceFolderId);
-        $targetPath = $this->alias->get($targetFolderId);
-        $targetParent = dirname($targetPath);
-        if (!is_dir($targetParent) && !@mkdir($targetParent, 0755, true) && !is_dir($targetParent)) {
-            throw new PageWriteException('Page directory could not be created.');
-        }
-        if (!@rename($sourcePath, $targetPath)) {
-            throw new PageWriteException('Page could not be moved.');
-        }
-        clearstatcache(true, $sourcePath);
-        clearstatcache(true, $targetPath);
-        $newId = $targetFolderId . '/' . basename($entry['id']);
-        $this->refresh($newId);
-        return $newId;
-    }
-
     private function targetFolderId(string $parent, string $folderName): string
     {
         $parent = trim($parent, '/');

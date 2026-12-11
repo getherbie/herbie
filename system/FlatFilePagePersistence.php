@@ -114,6 +114,21 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
 
         $data['hidden'] ??= !preg_match('/^[0-9]+-/', $basename);
 
+        if (!isset($data['sort'])) {
+            // Legacy fallback: derive the sort value from the numeric
+            // file/folder prefix until explicit sort values are written.
+            $sortSegment = $basename;
+            if (preg_replace('/^[0-9]+-+/', '', $basename) === 'index') {
+                $folder = dirname($relativePath);
+                if ($folder !== '.' && $folder !== '') {
+                    $sortSegment = basename($folder);
+                }
+            }
+            if (preg_match('/^([0-9]+)-+/', $sortSegment, $sortMatches) === 1) {
+                $data['sort'] = (int)$sortMatches[1];
+            }
+        }
+
         if (!isset($data['route'])) {
             $trimExtension = empty($data['keep_extension']);
             $data['route'] = $this->createRoute($alias, $trimExtension);

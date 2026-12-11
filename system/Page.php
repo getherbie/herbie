@@ -38,6 +38,7 @@ use ReturnTypeWillChange;
  * @property array $redirect
  * @property string $route
  * @property null|string[] $segments
+ * @property ?int $sort
  * @property string $status
  * @property string[] $tags
  * @property string $title
@@ -74,6 +75,7 @@ final class Page implements ArrayAccess, \Stringable
     private string $route;
     /** @var null|string[] */
     private ?array $segments;
+    private ?int $sort;
     private string $status;
     /** @var string[] */
     private array $tags;
@@ -112,6 +114,7 @@ final class Page implements ArrayAccess, \Stringable
         $this->redirect = [];
         $this->route = '';
         $this->segments = null;
+        $this->sort = null;
         $this->status = 'published';
         $this->tags = [];
         $this->title = '';
@@ -653,6 +656,16 @@ final class Page implements ArrayAccess, \Stringable
     public function setHidden(bool $hidden): void
     {
         $this->hidden = $hidden;
+    }
+
+    public function getSort(): ?int
+    {
+        return $this->sort;
+    }
+
+    public function setSort(mixed $value): void
+    {
+        $this->sort = is_numeric($value) ? (int)$value : null;
     }
 
     public function getExcerpt(): string
