@@ -1217,8 +1217,8 @@ final class AdminCest
         $order = (string)$I->grabTextFrom('.admin-pages-table');
         Assert::assertLessThan(strpos($order, 'Beta'), strpos($order, 'Alpha'));
 
-        // Moving Alpha down renumbers the siblings in steps of ten; the
-        // branch folder is renamed along (routes stay the same).
+        // Moving Alpha down renumbers the siblings sequentially; file
+        // names and routes stay the same.
         $token = $I->grabValueFrom($reorderForm($alphaId, 'down') . '//input[@name="_csrf"]');
         $I->submitForm($reorderForm($alphaId, 'down'), [
             '_csrf' => $token,
@@ -1236,10 +1236,10 @@ final class AdminCest
         };
         Assert::assertFileExists($this->pageFolder . '/1-alpha.md');
         Assert::assertFileExists($this->pageFolder . '/2-beta.md');
-        Assert::assertSame(20, $sortOf($this->pageFolder . '/1-alpha.md'));
-        Assert::assertSame(10, $sortOf($this->pageFolder . '/2-beta.md'));
-        Assert::assertSame(30, $sortOf($this->pageFolder . '/3-section/' . self::PARENT_PAGE));
-        Assert::assertSame(50, $sortOf($this->pageFolder . '/notes.md'));
+        Assert::assertSame(2, $sortOf($this->pageFolder . '/1-alpha.md'));
+        Assert::assertSame(1, $sortOf($this->pageFolder . '/2-beta.md'));
+        Assert::assertSame(3, $sortOf($this->pageFolder . '/3-section/' . self::PARENT_PAGE));
+        Assert::assertSame(5, $sortOf($this->pageFolder . '/notes.md'));
         Assert::assertStringContainsString('hidden: true', (string)file_get_contents($this->pageFolder . '/notes.md'));
         $order = (string)$I->grabTextFrom('.admin-pages-table');
         Assert::assertLessThan(strpos($order, 'Alpha'), strpos($order, 'Beta'));
@@ -1255,10 +1255,10 @@ final class AdminCest
             'parent' => $parentId,
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        Assert::assertSame(10, $sortOf($this->pageFolder . '/1-alpha.md'));
-        Assert::assertSame(20, $sortOf($this->pageFolder . '/2-beta.md'));
-        Assert::assertSame(30, $sortOf($this->pageFolder . '/3-section/' . self::PARENT_PAGE));
-        Assert::assertSame(50, $sortOf($this->pageFolder . '/notes.md'));
+        Assert::assertSame(1, $sortOf($this->pageFolder . '/1-alpha.md'));
+        Assert::assertSame(2, $sortOf($this->pageFolder . '/2-beta.md'));
+        Assert::assertSame(3, $sortOf($this->pageFolder . '/3-section/' . self::PARENT_PAGE));
+        Assert::assertSame(5, $sortOf($this->pageFolder . '/notes.md'));
         unlink($this->pageFolder . '/1-alpha.md');
         unlink($this->pageFolder . '/2-beta.md');
         unlink($this->pageFolder . '/5-extra.md');

@@ -139,7 +139,7 @@ active plugins, cache sizes and writable paths). It links to these areas:
   page, navigate to the target level and paste it there, optionally under a
   new name; pasting a copy creates a draft and keeps the clipboard. Rows in
   the tree view can be reordered with up/down buttons, which update the
-  siblings' explicit sort values in steps of ten (file names and routes stay
+  siblings' explicit sort values sequentially (file names and routes stay
   unchanged; a legacy-derived hidden state is made explicit so visibility
   cannot flip, and saving a page materializes its effective sort value
   when absent). The flat

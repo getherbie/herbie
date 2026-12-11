@@ -478,7 +478,7 @@ final class PageService
 
     /**
      * Moves a page one position up or down among its siblings by
-     * renumbering their explicit sort values in steps of ten in the
+     * renumbering their explicit sort values sequentially in the
      * front matter. File names (and thus routes and visibility) stay
      * untouched; a legacy-derived hidden state becomes explicit.
      */
@@ -515,7 +515,7 @@ final class PageService
         array_splice($siblings, $neighborIndex, 0, [$entry]);
 
         foreach ($siblings as $position => $page) {
-            $assignedSort = ($position + 1) * 10;
+            $assignedSort = $position + 1;
             $current = $this->pageWriter->read($page['id']);
             if ($current === null) {
                 throw new PageWriteException('Page not found.', 404);

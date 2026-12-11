@@ -87,6 +87,7 @@ unpublish_at: 2027-01-31 18:00
 - `unpublish_at` hides a published page from that time on.
 - Date/time values without an explicit offset are interpreted in `pages.timezone`.
 - `hidden` only controls navigation elements like menus, sitemap or breadcrumb. It does not publish or unpublish a page.
+- `sort` optionally orders a page among its siblings in page lists and menus (integer, ascending; without a value the numeric file/folder prefix is used as a legacy fallback, then the file name).
 - Invalid `publish_at`/`unpublish_at` values fail closed: the page stays unpublished.
 - If a parent page is not public, its child pages are not public either.
 - In the admin panel, new pages start as drafts. For non-public pages the admin offers a preview link in the page list and the page form when `pages.preview.secret` is configured (see [Configuration](doc/first-steps/configuration#publishing-and-preview)).

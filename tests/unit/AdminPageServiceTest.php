@@ -444,9 +444,9 @@ final class AdminPageServiceTest extends Unit
         $service->reorder('@page/1-about/1-alpha.md', 'down');
 
         $this->assertSame([
-            ['@page/1-about/2-beta.md', ['title' => 'X', 'sort' => 10, 'hidden' => false]],
-            ['@page/1-about/1-alpha.md', ['title' => 'X', 'sort' => 20, 'hidden' => false]],
-            ['@page/1-about/3-section/index.md', ['title' => 'X', 'sort' => 30, 'hidden' => false]],
+            ['@page/1-about/2-beta.md', ['title' => 'X', 'sort' => 1, 'hidden' => false]],
+            ['@page/1-about/1-alpha.md', ['title' => 'X', 'sort' => 2, 'hidden' => false]],
+            ['@page/1-about/3-section/index.md', ['title' => 'X', 'sort' => 3, 'hidden' => false]],
         ], $updates);
     }
 
@@ -476,8 +476,8 @@ final class AdminPageServiceTest extends Unit
         $service->reorder('@page/1-about/notes.md', 'up');
 
         $this->assertSame([
-            ['@page/1-about/notes.md', ['title' => 'Notes', 'sort' => 10, 'hidden' => true]],
-            ['@page/1-about/2-beta.md', ['title' => 'Beta', 'sort' => 20, 'hidden' => false]],
+            ['@page/1-about/notes.md', ['title' => 'Notes', 'sort' => 1, 'hidden' => true]],
+            ['@page/1-about/2-beta.md', ['title' => 'Beta', 'sort' => 2, 'hidden' => false]],
         ], $updates);
     }
     /**
@@ -485,10 +485,10 @@ final class AdminPageServiceTest extends Unit
      */
     public function testReorderWritesExplicitSortEvenWhenValueIsUnchanged(): void
     {
-        $branchRoot = new Page(['id' => '@page/1-about/index.md', 'parent_id' => '', 'sort' => 10]);
-        $first = new Page(['id' => '@page/1-about/10-first.md', 'parent_id' => '@page/1-about/index.md', 'sort' => 10]);
-        $middle = new Page(['id' => '@page/1-about/20-middle.md', 'parent_id' => '@page/1-about/index.md', 'sort' => 20]);
-        $last = new Page(['id' => '@page/1-about/30-last.md', 'parent_id' => '@page/1-about/index.md', 'sort' => 30]);
+        $branchRoot = new Page(['id' => '@page/1-about/index.md', 'parent_id' => '', 'sort' => 1]);
+        $first = new Page(['id' => '@page/1-about/10-first.md', 'parent_id' => '@page/1-about/index.md', 'sort' => 1]);
+        $middle = new Page(['id' => '@page/1-about/20-middle.md', 'parent_id' => '@page/1-about/index.md', 'sort' => 2]);
+        $last = new Page(['id' => '@page/1-about/30-last.md', 'parent_id' => '@page/1-about/index.md', 'sort' => 3]);
         $repository = $this->createMock(PageRepositoryInterface::class);
         $repository->method('findAll')->willReturn(new PageList([$branchRoot, $first, $middle, $last]));
         $writer = $this->createMock(PageWriterInterface::class);
@@ -503,9 +503,9 @@ final class AdminPageServiceTest extends Unit
         $service->reorder('@page/1-about/20-middle.md', 'down');
 
         $this->assertSame([
-            ['@page/1-about/10-first.md', 10],
-            ['@page/1-about/30-last.md', 20],
-            ['@page/1-about/20-middle.md', 30],
+            ['@page/1-about/10-first.md', 1],
+            ['@page/1-about/30-last.md', 2],
+            ['@page/1-about/20-middle.md', 3],
         ], $updates);
     }
 

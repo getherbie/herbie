@@ -329,7 +329,7 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   navigate to the target level and paste it there, optionally under a new
   file or folder name; pasting a copy creates a draft and keeps the
   clipboard. Tree rows can also be reordered with up/down buttons, which
-  update the siblings' explicit sort values in steps of ten (file names
+  update the siblings' explicit sort values sequentially (file names
   and routes stay unchanged; a legacy-derived hidden state is made
   explicit so visibility cannot flip; saving a page likewise materializes
   its effective sort value when it is not set yet). The flat list has no current level
