@@ -66,6 +66,27 @@ Generate a preview link with the console command:
 php vendor/bin/herbie preview-url my/page --absolute
 ~~~
 
+## Redirects
+
+Routes that no longer have a page can be redirected centrally via the
+`redirects` setting. Keys are routes (without leading slash); values are
+either a target route/URL (status 302) or a `[target, status]` pair:
+
+~~~php
+<?php
+
+return [
+    'redirects' => [
+        'old-page' => ['new-page', 301],
+        'legacy' => 'https://example.com/legacy',
+    ],
+];
+~~~
+
+Redirects only apply when no page exists at the requested route, chains
+are resolved to their final target, and preview requests are never
+redirected.
+
 ## Override settings
 
 All default settings can be overridden in a separate configuration file.

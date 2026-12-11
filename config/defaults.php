@@ -61,6 +61,12 @@ $settings['pages']['preview']['secret'] = '';
 $settings['pages']['preview']['ttl'] = 60 * 60;
 
 /**
+ * Redirects: map of route => target route/URL or [target, status].
+ * Applied when no page exists at the requested route.
+ */
+$settings['redirects'] = [];
+
+/**
  * Components
  */
 $settings['components'] = [];

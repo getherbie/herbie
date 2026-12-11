@@ -11,6 +11,7 @@ use herbie\middlewares\ErrorHandlerMiddleware;
 use herbie\middlewares\MediaMiddleware;
 use herbie\middlewares\PageRendererMiddleware;
 use herbie\middlewares\PageResolverMiddleware;
+use herbie\middlewares\RedirectMiddleware;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -227,6 +228,7 @@ final readonly class ContainerBuilder
         $c->set(MiddlewareDispatcher::class, fn(ContainerInterface $c): \herbie\MiddlewareDispatcher => new MiddlewareDispatcher(
             [
                 $c->get(ErrorHandlerMiddleware::class), // only one at the moment
+                $c->get(RedirectMiddleware::class),
                 $c->get(PageResolverMiddleware::class),
             ],
             $c->get(PluginManager::class)->getApplicationMiddlewares(),
@@ -282,6 +284,14 @@ final readonly class ContainerBuilder
                 ['extensions' => str_explode_filtered($config->getAsString('fileExtensions.pages'), ',')],
             );
         });
+
+        $c->set(RedirectMiddleware::class, fn(ContainerInterface $c): \herbie\middlewares\RedirectMiddleware => new RedirectMiddleware(
+            $c->get(UrlManager::class),
+            $c->get(PageRepositoryInterface::class),
+            $c->get(PageVisibility::class),
+            $c->get(ResponseFactoryInterface::class),
+            $c->get(Config::class)->getAsArray('redirects'),
+        ));
 
         $c->set(PageResolverMiddleware::class, fn(ContainerInterface $c): \herbie\middlewares\PageResolverMiddleware => new PageResolverMiddleware(
             $c->get(PageRepositoryInterface::class),
