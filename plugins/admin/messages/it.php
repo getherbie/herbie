@@ -39,6 +39,7 @@ return [
     'changePassword' => 'Cambia password',
     'close' => 'Chiudi',
     'confirmDelete' => 'Eliminare questa voce?',
+    'confirmDeleteBranch' => 'Eliminare davvero questa pagina e tutte le sue sottopagine?',
     'confirmDeleteFolder' => 'Eliminare davvero questa cartella e tutti i file in essa contenuti?',
     'confirmPassword' => 'Conferma nuova password',
     'confirmRemoveOrphan' => 'Rimuovere davvero la voce dello schema dalla configurazione?',

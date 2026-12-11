@@ -573,16 +573,35 @@ final class PageController
         if ($id === '' || $this->pages->find($id) === null) {
             return $this->responder->error($this->responder->translate('pageNotFound'), 404);
         }
-        if ($this->pages->hasDescendants($id)) {
+        $withDescendants = ($this->responder->body($request)['withDescendants'] ?? '') === '1';
+        if ($this->pages->hasDescendants($id) && !$withDescendants) {
             return $this->responder->error($this->responder->translate('pageHasChildren'), 409);
         }
         try {
-            $this->pages->delete($id, $this->session->user());
+            if ($withDescendants) {
+                $this->pages->deleteBranch($id, $this->session->user());
+            } else {
+                $this->pages->delete($id, $this->session->user());
+            }
         } catch (Throwable $e) {
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('pageTrashed'));
-        return $this->responder->redirect('pages/index');
+        $body = $this->responder->body($request);
+        $params = [];
+        $view = (string)($body['view'] ?? '');
+        if ($view === 'flat' || $view === 'tree') {
+            $params['view'] = $view;
+        }
+        $parent = (string)($body['parent'] ?? '');
+        if ($parent !== '') {
+            $params['parent'] = $parent;
+        }
+        $query = trim((string)($body['q'] ?? ''));
+        if ($query !== '') {
+            $params['q'] = $query;
+        }
+        return $this->responder->redirect('pages/index', $params);
     }
 
     public function restoreBackup(ServerRequestInterface $request): ResponseInterface

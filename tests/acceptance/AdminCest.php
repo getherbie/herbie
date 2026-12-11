@@ -880,6 +880,84 @@ final class AdminCest
         $I->seeInSource('Diese Seite hat Unterseiten und kann nicht verschoben werden.');
     }
 
+    public function testPageDeleteWithDescendantsRestoresBranchFromTrash(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Parent title',
+            'filename' => self::PARENT_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Parent\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Child title',
+            'filename' => self::CHILD_PAGE,
+            'parent' => self::PAGE_FOLDER,
+            'segments[default][content]' => "Child\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $id = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $token = $I->grabValueFrom($this->deleteForm($id, 'id') . '//input[@name="_csrf"]');
+
+        // Without the explicit branch flag the delete stays rejected.
+        $I->sendAjaxPostRequest('/index.php/admin/pages/delete', [
+            '_csrf' => $token,
+            'id' => $id,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::CONFLICT);
+        $I->seeInSource('Diese Seite hat Unterseiten und kann nicht gelöscht werden.');
+        Assert::assertFileExists($this->parentPath);
+        Assert::assertFileExists($this->childPath);
+
+        // The row form carries the flag for pages with children.
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $I->seeElement($this->deleteForm($id, 'id') . '//input[@name="withDescendants"]');
+        $token = $I->grabValueFrom($this->deleteForm($id, 'id') . '//input[@name="_csrf"]');
+        $I->submitForm($this->deleteForm($id, 'id'), [
+            '_csrf' => $token,
+            'id' => $id,
+            'withDescendants' => '1',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde in den Papierkorb verschoben.', '.alert-success');
+        Assert::assertFileDoesNotExist($this->parentPath);
+        Assert::assertFileDoesNotExist($this->childPath);
+        Assert::assertDirectoryDoesNotExist($this->pageFolder);
+
+        // The whole branch comes back from the trash.
+        $I->amOnPage('/index.php/admin/trash');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see(self::PAGE_FOLDER);
+        $trashForm = '//form[contains(concat(" ", normalize-space(@class), " "), " admin-trash-restore ")]';
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($trashForm, ['_csrf' => $token]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Eintrag wurde wiederhergestellt.', '.alert-success');
+        Assert::assertFileExists($this->parentPath);
+        Assert::assertFileExists($this->childPath);
+
+        // Deleting the child from its parent level returns to that level.
+        $parentId = '@page/' . self::PAGE_FOLDER . '/' . self::PARENT_PAGE;
+        $childId = '@page/' . self::PAGE_FOLDER . '/' . self::CHILD_PAGE;
+        $I->amOnPage('/index.php/admin/pages?view=tree&parent=' . urlencode($parentId));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $token = $I->grabValueFrom($this->deleteForm($childId, 'id') . '//input[@name="_csrf"]');
+        $I->submitForm($this->deleteForm($childId, 'id'), [
+            '_csrf' => $token,
+            'id' => $childId,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInCurrentUrl('parent=' . urlencode($parentId));
+        Assert::assertFileDoesNotExist($this->childPath);
+        Assert::assertFileExists($this->parentPath);
+    }
+
     public function testDataCreateEditDelete(AcceptanceTester $I): void
     {
         /** @var Web $I */

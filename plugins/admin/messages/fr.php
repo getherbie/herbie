@@ -39,6 +39,7 @@ return [
     'changePassword' => 'Modifier le mot de passe',
     'close' => 'Fermer',
     'confirmDelete' => 'Supprimer cette entrée ?',
+    'confirmDeleteBranch' => 'Supprimer vraiment cette page et toutes ses sous-pages ?',
     'confirmDeleteFolder' => 'Supprimer vraiment ce dossier et tous les fichiers qu\'il contient ?',
     'confirmPassword' => 'Confirmer le nouveau mot de passe',
     'confirmRemoveOrphan' => 'Supprimer vraiment l\'entrée du schéma de la configuration ?',

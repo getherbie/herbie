@@ -203,6 +203,23 @@ final class PageService
         return false;
     }
 
+    /** @return string[] Descendant page ids, deepest first. */
+    public function descendants(string $id): array
+    {
+        $parents = $this->parentMap();
+        $descendants = [];
+        foreach (array_keys($parents) as $childId) {
+            if ($childId !== $id && $this->isDescendant($childId, $id, $parents)) {
+                $descendants[] = $childId;
+            }
+        }
+        usort(
+            $descendants,
+            static fn(string $a, string $b): int => substr_count($b, '/') <=> substr_count($a, '/') ?: strcmp($a, $b),
+        );
+        return $descendants;
+    }
+
     /** @return string[] */
     public function parentOptions(string $excludeId = ''): array
     {
@@ -301,11 +318,70 @@ final class PageService
     }
 
     /**
+     * Deletes a page together with all its descendants: the branch folder
+     * is trashed as a whole first, then every page file in it is removed.
+     * The root index page is refused — its folder is the entire page tree.
+     */
+    public function deleteBranch(string $id, string $by = ''): void
+    {
+        $folderId = dirname($id);
+        if (!str_starts_with($id, '@page/') || $folderId === '@page') {
+            throw new InvalidArgumentException('Branch cannot be deleted.');
+        }
+        $this->safety->trash($folderId, 'page', $by);
+        foreach ([...$this->descendants($id), $id] as $pageId) {
+            $this->pageWriter->delete($pageId);
+        }
+        $this->removeEmptyDirectories($this->alias->get($folderId));
+    }
+
+    private function removeEmptyDirectories(string $path): void
+    {
+        if (!is_dir($path) || is_link($path)) {
+            return;
+        }
+        $dirs = [$path];
+        $collect = static function (string $dir) use (&$collect, &$dirs): void {
+            foreach (glob($dir . '/*') ?: [] as $entry) {
+                if (is_dir($entry) && !is_link($entry)) {
+                    $dirs[] = $entry;
+                    $collect($entry);
+                }
+            }
+        };
+        $collect($path);
+        usort(
+            $dirs,
+            static fn(string $a, string $b): int => substr_count($b, '/') <=> substr_count($a, '/'),
+        );
+        foreach ($dirs as $dir) {
+            if (is_dir($dir) && !is_link($dir) && (scandir($dir) ?: []) === ['.', '..']) {
+                @rmdir($dir);
+            }
+        }
+    }
+
+    /**
      * Rewrites the page through the writer so caches are invalidated after
      * its file was restored from the trash or a backup outside the writer.
+     * A restored branch folder refreshes through its index page.
      */
     public function refresh(string $id): void
     {
+        $path = $this->alias->get($id);
+        if (is_dir($path)) {
+            $indexId = null;
+            foreach (glob($path . '/*') ?: [] as $entry) {
+                if (is_file($entry) && preg_match('/^(?:[0-9]+-+)?index\.[A-Za-z0-9]+$/', basename($entry)) === 1) {
+                    $indexId = rtrim($id, '/') . '/' . basename($entry);
+                    break;
+                }
+            }
+            if ($indexId === null) {
+                return;
+            }
+            $id = $indexId;
+        }
         $current = $this->pageWriter->read($id);
         if ($current !== null) {
             $this->pageWriter->update($id, $current['data'], $current['segments'], true);

@@ -43,7 +43,11 @@
                 <form method="post" action="{{ urls.pages_delete }}" class="admin-inline admin-delete">
                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                     <input type="hidden" name="id" value="{{ page.id }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" onclick="return confirm('{{ admin_t('confirmDelete') }}')" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                    {% if view is defined and view != '' %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+                    {% if parent is defined and parent != '' %}<input type="hidden" name="parent" value="{{ parent }}">{% endif %}
+                    {% if query is defined and query != '' %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+                    {% if page.hasChildren %}<input type="hidden" name="withDescendants" value="1">{% endif %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" onclick="return confirm('{{ page.hasChildren ? admin_t('confirmDeleteBranch') : admin_t('confirmDelete') }}')" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
                 </form>
             </div>
         </td>

@@ -39,6 +39,7 @@ return [
     'changePassword' => 'Change password',
     'close' => 'Close',
     'confirmDelete' => 'Delete this entry?',
+    'confirmDeleteBranch' => 'Really delete this page and all its subpages?',
     'confirmDeleteFolder' => 'Really delete this folder and all files it contains?',
     'confirmPassword' => 'Confirm new password',
     'confirmRemoveOrphan' => 'Really remove the schema entry from the configuration?',

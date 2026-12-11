@@ -39,6 +39,7 @@ return [
     'changePassword' => 'Passwort ändern',
     'close' => 'Schliessen',
     'confirmDelete' => 'Diesen Eintrag löschen?',
+    'confirmDeleteBranch' => 'Diese Seite und alle Unterseiten wirklich löschen?',
     'confirmDeleteFolder' => 'Ordner und alle darin enthaltenen Dateien wirklich löschen?',
     'confirmPassword' => 'Neues Passwort wiederholen',
     'confirmRemoveOrphan' => 'Schemaeintrag wirklich aus der Konfiguration entfernen?',

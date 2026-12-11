@@ -277,6 +277,101 @@ final class AdminPageServiceTest extends Unit
     }
 
     /**
+     * @covers ::deleteBranch
+     * @covers ::descendants
+     */
+    public function testDeleteBranchTrashesFolderAndDeletesDeepestFirst(): void
+    {
+        $root = sys_get_temp_dir() . '/herbie-admin-branch-' . bin2hex(random_bytes(8));
+        $safetyRoot = $root . '-safety';
+        mkdir($root . '/pages/1-about/2-team', 0755, true);
+        file_put_contents($root . '/pages/1-about/index.md', "About\n");
+        file_put_contents($root . '/pages/1-about/2-team/index.md', "Team\n");
+        file_put_contents($root . '/pages/1-about/2-team/3-member.md', "Member\n");
+
+        try {
+            $alias = new Alias(['@page' => $root . '/pages', '@site' => $root]);
+            $safety = new TrashService($alias, $safetyRoot . '/trash', $safetyRoot . '/backups');
+            $branchRoot = new Page(['id' => '@page/1-about/index.md', 'parent_id' => '']);
+            $child = new Page(['id' => '@page/1-about/2-team/index.md', 'parent_id' => '@page/1-about/index.md']);
+            $grandchild = new Page(['id' => '@page/1-about/2-team/3-member.md', 'parent_id' => '@page/1-about/2-team/index.md']);
+            $repository = $this->createMock(PageRepositoryInterface::class);
+            $repository->method('findAll')->willReturn(new PageList([$branchRoot, $child, $grandchild]));
+            $deleted = [];
+            $writer = $this->createMock(PageWriterInterface::class);
+            $writer->expects($this->exactly(3))
+                ->method('delete')
+                ->willReturnCallback(static function (string $id) use (&$deleted): void {
+                    $deleted[] = $id;
+                });
+            $persistence = $this->createMock(PagePersistenceInterface::class);
+            $persistence->method('findAll')->willReturn([]);
+            $clock = $this->createMock(ClockInterface::class);
+            $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+            $service = new PageService($repository, $writer, $persistence, $clock, $safety, $alias);
+
+            $service->deleteBranch('@page/1-about/index.md', 'ada');
+
+            $this->assertSame(
+                ['@page/1-about/2-team/3-member.md', '@page/1-about/2-team/index.md', '@page/1-about/index.md'],
+                $deleted,
+            );
+            $entries = $safety->entries();
+            $this->assertCount(1, $entries);
+            $this->assertSame('@page/1-about', $entries[0]['original']);
+            $this->assertTrue($entries[0]['isDir']);
+            $this->assertSame('ada', $entries[0]['deletedBy']);
+        } finally {
+            if (is_dir($safetyRoot)) {
+                $this->removeDirectory($safetyRoot);
+            }
+            if (is_dir($root)) {
+                $this->removeDirectory($root);
+            }
+        }
+    }
+
+    /**
+     * @covers ::refresh
+     */
+    public function testRefreshRestoredFolderFindsPrefixedIndexPage(): void
+    {
+        $root = sys_get_temp_dir() . '/herbie-admin-refresh-' . bin2hex(random_bytes(8));
+        mkdir($root . '/pages/1-about', 0755, true);
+        file_put_contents($root . '/pages/1-about/1-index.md', "About\n");
+
+        try {
+            $alias = new Alias(['@page' => $root . '/pages', '@site' => $root]);
+            $repository = $this->createMock(PageRepositoryInterface::class);
+            $writer = $this->createMock(PageWriterInterface::class);
+            $writer->expects($this->once())
+                ->method('read')
+                ->with('@page/1-about/1-index.md')
+                ->willReturn(['data' => ['title' => 'About'], 'segments' => ['default' => 'About']]);
+            $writer->expects($this->once())
+                ->method('update')
+                ->with('@page/1-about/1-index.md', ['title' => 'About'], ['default' => 'About'], true);
+            $persistence = $this->createMock(PagePersistenceInterface::class);
+            $clock = $this->createMock(ClockInterface::class);
+            $clock->method('now')->willReturn(new DateTimeImmutable('2026-06-01T11:00:00+00:00'));
+            $service = new PageService(
+                $repository,
+                $writer,
+                $persistence,
+                $clock,
+                new TrashService($alias, $root . '/trash', $root . '/backups'),
+                $alias,
+            );
+
+            $service->refresh('@page/1-about');
+        } finally {
+            if (is_dir($root)) {
+                $this->removeDirectory($root);
+            }
+        }
+    }
+
+    /**
      * @covers ::all
      */
     public function testAllComputesCountsBreadcrumbAndExposesPageFields(): void
