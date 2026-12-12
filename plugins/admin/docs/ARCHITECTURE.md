@@ -2,10 +2,7 @@
 
 ## Modulstruktur
 
-Die Modul-Aufteilung entstand am 2026-12-10 aus dem früheren Monolithen
-(`AdminPlugin`, `7bd4114d`); `IconRenderer`/`UploadLimits` wurden am
-2026-12-09 extrahiert (`a53fe96c`), `Responder`/`FrontendBar` folgten
-unmittelbar danach.
+Die Modulstruktur im Überblick:
 
 - `AdminPlugin` — Verdrahtung aller Services/Controller, zentrale
   `ROUTES`-Konstante (`[Controller::class, method]`-Tupel), Permission-Gate.
@@ -25,14 +22,15 @@ unmittelbar danach.
 Drei parallele Listen müssen synchron bleiben: `AdminPlugin::ROUTES`,
 `Responder::urls()` (Template-URLs) und `RoleService::ROUTE_PERMISSIONS`.
 Der Route-Permission-Test koppelt ROUTES ↔ Permissions (inkl. Handler-Aktionen
-per Reflection); die URL-Liste ist ungetestet. Dashboard/Passwort/Login
-sind vor der Route-Tabelle sonderbehandelt.
+per Reflection) und prüft die Vollständigkeit der URL-Liste gegenüber allen
+dispatchten Routen. Öffentlich vor dem Login-Gate behandelt werden nur
+`login`, `language` und `password/forgot|reset`; Dashboard und Profil-Passwort
+laufen dahinter.
 
 ## Kernmechanismen
 
 ### Vorschau (P0-2)
-Ausgangspunkt waren die signierten Preview-Links aus #186 (2026-12-04),
-die nur den gespeicherten Stand zeigten. Das Seitenformular POSTet den aktuellen Stand an `pages/preview`
+Das Seitenformular POSTet den aktuellen Stand an `pages/preview`
 (CSRF + `pages.update`). Serverseitig wird der Stand exakt wie beim
 Speichern geparst/validiert; die Nutzlast (Frontmatter + Segmente, inkl.
 `format` aus der Dateiendung) landet per Core-`PreviewPayloadStore` unter
@@ -71,29 +69,24 @@ Route beim Move nicht und bekommen keinen Eintrag.
   `sort` ist nie ein sichtbares Formularfeld: `FieldService::fields()`
   schließt einen `sort`-Key aus und `pageField()` lehnt ihn ab; ein
   vorhandener Wert läuft nur als versteckter unkonfigurierter Wert mit.
-- Release-Schnitt: Fallbacks werden in 4.x gestrichen (dann gilt
-  `hidden` fehlt ⇒ sichtbar, `sort` fehlt ⇒ ungeordnet). Kein
-  Migrationskommando (bewusste Entscheidung).
+- Release-Schnitt: Fallbacks werden in 4.x gestrichen (s. ADR-0001).
 
 ### Verschieben/Kopieren (UX-Modell)
-- **Baumansicht:** media-ähnlich per Session-Clipboard (Ausschneiden/Kopieren
-  in der Zeile, Paste-Leiste, Ziel = geöffnetes Level, Umbenennen beim
-  Einfügen). Zweige bewegen/kopieren ihr ganzes Verzeichnis; die
-  Index-Datei bleibt unverändert im Ordner.
+- **Baumansicht:** Session-Clipboard (Ausschneiden/Kopieren in der Zeile,
+  Paste-Leiste, Ziel = geöffnetes Level, Umbenennen beim Einfügen). Zweige
+  bewegen/kopieren ihr ganzes Verzeichnis; die Index-Datei bleibt im Ordner.
 - **Listenansicht:** explizite Formulare (Duplizieren mit `-copy`-Vorschlag,
-  Move mit Breadcrumb, Nachkommen-Anzahl und Rückleitung in die Listenansicht),
-  weil es kein aktuelles Level gibt. Löschen ist in beiden Ansichten
-  verfügbar (Zweig-Bestätigung mit Nachkommen-Anzahl); die Startseite ist
-  als Wurzel nicht verschieb-/löschbar.
+  Move mit Breadcrumb, Nachkommen-Anzahl und Rückleitung). Löschen ist in
+  beiden Ansichten verfügbar; die Startseite ist als Wurzel nicht
+  verschieb-/löschbar.
 - Direkte POSTs ohne explizites Branch-Flag bleiben bei Nachkommen mit
-  409 verweigert (Trash-/Move-Schutz kernelsseitig).
+  409 verweigert (Trash-/Move-Schutz serverseitig).
 
 ### Schutzmechanismen
 Trash (Seiten/Daten/Medien, 30 Tage, Restore mit Bereichsrecht, Purge
 admin-only) und Backups vor Überschreiben (Keep-Werte konfigurierbar);
 `main.php`-Änderungen durch den Admin (Schemata, User, Redirects) laufen
-**ohne** Backup-Kopie — Asymmetrie, die beim Ausbau der Config-Schreibpfade
-zu beachten ist.
+**ohne** Backup-Kopie — offen, s. BACKLOG.md.
 
 ## Sicherheit (Ist-Zustand)
 

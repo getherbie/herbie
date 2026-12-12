@@ -1,23 +1,23 @@
 # Backlog – Admin-Plugin (offene Punkte)
 
-**P0** = vor erstem echten Kundenprojekt/Golive nötig ·
+**P0** = vor erstem echten Kundenprojekt/Golige nötig ·
 **P1** = wichtiger Komfort/Schutz im laufenden Betrieb ·
 **P2** = bewusst später/optional.
 
+Nur offene Punkte. Erledigtes steht in den Commits bzw. — soweit
+entscheidungsrelevant — in [DECISIONS.md](DECISIONS.md) und
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## P0
 
-Keine unbedingten Punkte offen. (Auto-Redirects wurden am 2026-12-11
-zunächst auf P1 herabgestuft, dann wieder als P0 geführt und umgesetzt —
-s. [DECISIONS.md](DECISIONS.md) ADR-0002.)
+Keine offenen Punkte. (Der letzte P0-Rest, Auto-Redirects, ist
+umgesetzt — s. ADR-0002 in [DECISIONS.md](DECISIONS.md).)
 
 ## P1
 
-1. **2FA (TOTP)** — Login-Throttling existiert; Passwort-Reset per E-Mail
-   wurde umgesetzt (2026-12-12: User-E-Mail-Feld, gehashter Einweg-Token
-   mit Ablauf in `site/runtime/admin-password-reset/`, Versand per
-   PHPMailer ^7.0 wie im Contact-Plugin, Session-Fingerprint macht
-   fremde Sessions nach Reset ungültig; CLI `admin:reset-password`
-   bleibt Fallback). 2FA kann auf demselben Identitätskanal aufsetzen.
+1. **2FA (TOTP)** — Passwort-Reset per E-Mail ist umgesetzt (s.
+   [ARCHITECTURE.md](ARCHITECTURE.md), Sicherheit); 2FA kann auf
+   demselben Identitätskanal aufsetzen.
 2. **Bulk-Aktionen** in der Seitenliste (Publish/Hide; perspektivisch
    Delete/Move).
 3. **Persistente Medien-Metadaten (ALT-Text)** pro Datei — Alt/Caption wird
@@ -49,7 +49,7 @@ s. [DECISIONS.md](DECISIONS.md) ADR-0002.)
    **allgemeine Settings-Oberfläche**, **Backup-/Export-/Import-Button**,
    **Inline-Bearbeitung im Frontend**.
 
-## Audit-Befunde (Gesamtreview 2026-12-11)
+## Audit-Befunde (offen, Gesamtreview 2026-12-11)
 
 ### Inkonsistenzen
 
@@ -62,26 +62,16 @@ s. [DECISIONS.md](DECISIONS.md) ADR-0002.)
   generische Fehlerseite (400) bei Move/Clipboard/Delete.
 - Bestätigungen überall natives `confirm()` (12+ Stellen), keine
   einheitliche Modal-Komponente; nur Zweig-Löschung nennt die Anzahl.
-- `hidden` ist im Formular editierbar; `sort` ist bewusst nie ein sichtbares
-  Feld (nur Reorder + Materialisierung, s. ADR-0001).
-- Redirects zweigeteilt sichtbar: Frontmatter-Redirects haben Listen-Badges,
-  die zentrale Map ist in der UI unsichtbar.
-- Config-Schreiben (`main.php`) ohne Backup-Kopie — Asymmetrie zu
-  Trash/Backups für Inhalte.
+- Config-Schreiben (`main.php`) ohne Backup-Kopie (s. ARCHITECTURE,
+  Schutzmechanismen).
 - Medien-Löschen aus der Liste ohne Verwendungsprüfung (Referenzseite nötig).
 
 ### Unklar / fragil
 
-- Drei parallele Routenlisten (`ROUTES`, `Responder::urls()`,
-  `ROUTE_PERMISSIONS`) — nur das Paar ROUTES↔Permissions ist getestet.
 - Routen-Ableitung dupliziert (`PageService::expectedRoute` spiegelt die
   Core-Logik) — Drift-Risiko bei Core-Änderungen.
 - Kein Schutz vor gleichzeitigem Editieren (Last-Save-Wins, kein Locking).
 - Reorder schreibt alle Geschwister neu (Frontmatter-Churn je Klick).
-- Redirect-Eintrag entsteht erst nach erfolgreichem Move; Kettenlogik
-  existiert doppelt (Admin kollabiert beim Schreiben, Middleware löst zur
-  Laufzeit auf).
-- Preview-Token nicht inhalts-/routen-gebunden (dokumentiert).
 - Nur Index-Seiten können Eltern sein — für Nicht-Index-Zweige nicht
   offensichtlich.
 - Session-Clipboards sind modulgetrennt unsichtbar (Media ≠ Seiten).
@@ -92,85 +82,36 @@ s. [DECISIONS.md](DECISIONS.md) ADR-0002.)
 
 - Keine Ersteinrichtung im Admin (Erst-User nur per CLI).
 - Keine interne Link-Integrität für Seiten-Routen (nur Medien-Referenzen).
-- Keine ALT-Text-Pflicht/-Qualitätsprüfung in Pickern.
 - Keine Suchindex-Verwaltung im Admin (Tools: nur Cache/Reformat).
-- Kein herunterladbares Backup / Site-Export.
-- Kein Schutz vor versehentlichem Überschreiben in der SnackBar der
-  Config-Dateien (s. o.).
-
-### Doku-Lücken
-
-- Routentabelle in der `README.md` um `POST /admin/pages/reorder` ergänzen.
 - README und Website-Doku beschreiben Features doppelt — Drift-Gefahr bei
   jeder Änderung (doppelte Pflege nötig).
-- `sort` ist als Eigenschaft dokumentiert (Seiten-Eigenschaften +
-  Visibility-and-Sorting); die Vorrangregeln explizit-vs-Fallback stehen
-  verstreut (diese Doku + ARCHITECTURE.md ist die kanonische Stelle).
-- Standardfeld-Keys (`authors`, `categories`, `excerpt`, `status`, `tags`)
-  kommen in der README wörtlich nicht vor.
-- Redirect-Map-Verwaltung undokumentiert (Einträge löschen/kollabieren nur
-  per Hand-Edit der `main.php`; Vorrang echter Seiten nicht dokumentiert).
 - CHANGELOG-Unreleased ist lang und einzeilig — neue Admin-Punkte gehen
   dort leicht unter.
 
 ---
 
-## Feldtypen-Erweiterung (Plan)
+## Feldtypen-Erweiterung
 
 **Prinzipien:** rein additiv, Speicherformate bestehender Typen unverändert,
-kein Umbau des Dispatchings; Erweiterungen in `FieldService` (`PAGE_TYPES`,
-`values()`, `displayValues()`, Defaults) und im `element`-Makro
-(`templates/_fields.twig`); jeder Typ mit Unit-Tests, im Feld-Editor
-automatisch angeboten.
-
-**Ist-Zustand:** `text`, `textarea`, `date`, `datetime`, `checkbox`,
-`multitext`, `yaml`, `label`, `pagelayout`, `pagetype`, `contenttype`,
-`pageformat`, `mediaimage` (implizit gerendert: `dropdownlist`, `radiolist`,
-`checkboxlist`, `matrix`).
+kein Umbau des Dispatchings; Erweiterungen in `FieldService`
+(`PAGE_TYPES`, `values()`, `displayValues()`, Defaults) und im
+`element`-Makro (`templates/_fields.twig`); jeder Typ mit Unit-Tests, im
+Feld-Editor automatisch angeboten. Stärken behalten: `matrix`, `yaml`,
+`label`.
 
 **Paket 1 umgesetzt (2026-12-12):** `number`, `email`, `url`, `tel`,
-`password`, `color`, `range`, `togglegroup` als Seiten- und Datenfeldtypen —
-inkl. `min`/`max`/`step` (number/range, Server-validiert), `pattern`
-(Text-Typen, komplett verankert) und Editor-Eingaben in beiden
-Feld-Editoren. `number`/`range` speichern int/float (leer = `''`),
-`url` akzeptiert absolute URLs und absolute Pfade (`/…`), `togglegroup`
-ist eine Einzelauswahl als Toggle-Buttons (Radio-Semantik, `items`).
-`sort` bleibt davon ausgenommen: nie ein sichtbares Seitenfeld
-(s. ADR-0001).
+`password`, `color`, `range`, `togglegroup` als Seiten- und Datenfeldtypen
+inkl. `min`/`max`/`step` und `pattern` (Details: README, „Field schemas“).
+Default-Seitenfeld `status` nutzt `togglegroup`; `redirect` bleibt bewusst
+`text` (relative Routen ohne Slash); `sort` nie sichtbar (ADR-0001).
+Demo dazu: Schema `demo` in der Website (`main.dist.php` +
+`site/data/demo.json`), ein Record mit Werten für alle Typen.
 
-**Default-Seitenfelder (geprüft 2026-12-12):** `status` nutzt jetzt
-`togglegroup` statt `dropdownlist` (gleiche `items`/Speicherform).
-`redirect` bleibt bewusst `text`: Bestandswerte sind auch relative Routen
-ohne Slash (z. B. `doc/introduction`) — ein `url`-Feld würde diese im
-Browser (type=url) und serverseitig blockieren. Alle übrigen Defaults
-haben keinen geeigneteren neuen Typ. Die Website enthält ein Demo-Schema
-`demo` (`website/site/data/demo.json`, Schema in `main.dist.php`) mit je
-einem Feld pro Typ (Paket 1 + Bestandstypen; `hero_image` ohne Vorauswahl)
-zum Ausprobieren unter `/admin/data` — ein vollständiger Record mit Werten für alle Typen.
-
-| Formwork-Typ | Herbie-Status | Bewertung |
-|---|---|---|
-| Text, Textarea, Checkbox, Select, Date/Datetime | vorhanden | — |
-| Markdown | Segment-Editor | kein Feldtyp nötig |
-| Template | ≈ `pagelayout` | vorhanden |
-| Image | ≈ `mediaimage` | Mehrfachauswahl fehlt → Paket 3 |
-| Color, Email, URL/Tel, Password, Number, Range, Togglegroup | vorhanden | **Paket 1 umgesetzt** |
-| Tags | ≈ `multitext` ohne Chip-UX | Paket 2 |
-| File/Files, Page, Slug | fehlt | Paket 2 |
-| Array, Images (multi), Upload | fehlt | Paket 3 |
-| Duration | fehlt | abgelehnt (Nische) |
-
-**Schema-Erweiterung (umgesetzt):** optionale Props `min`/`max`/`step`
-(number/range) und `pattern` (Text-Typen); Felder ohne diese Props
-verhalten sich wie heute.
-Stärken behalten: `matrix`, `yaml`, `label`.
-
-- **Paket 1 (erledigt):** `color`, `email`/`url`/`tel`/`password`
-  (Input-Varianten), `number`/`range`, `togglegroup`.
 - **Paket 2:** `tags` (Chip-UX, Speicherformat wie `multitext`),
   `file`/`files`, `page` (Seitenreferenz), `slug` (aus Quellfeld generiert).
 - **Paket 3:** `array` (Key-Value-Listen), `images` (Multi-Select),
   `upload` (direkt aus dem Feld).
+- `duration`: abgelehnt (Nische).
 
 **Akzeptanzkriterien je Typ:** Bestandsspeicherformate unverändert; im
 Feld-Editor auswählbar; rendert in Seiten-/Datenformularen; Roundtrip

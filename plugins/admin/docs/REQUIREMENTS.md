@@ -23,7 +23,7 @@ bildlastige Redaktionen mit ALT-Text-Pflicht.
 | Vorschau vor Publikation | ✅ auch ungespeicherte Änderungen, inkl. neuer Seiten |
 | Publikation terminieren | ✅ `publish_at`/`unpublish_at` |
 | Bilder hochladen, Ordner ordnen | ✅ Whitelist/Limits; Medien-Metadaten offen (P1) |
-| Navigation/Menü pflegen | ⚠️ über Baum + `menu_title`/`hidden`/Sortierung; kein Menü-Builder |
+| Navigation/Menü pflegen | ⚠️ über Baum + `menu_title`/`hidden`/Sortierung (kein Menü-Builder, P2) |
 | Team/Events/Listen pflegen | ✅ über Daten-Records |
 | Seite verschieben/umbenennen | ✅ inkl. ganzer Baumzweige, Clipboard (Baum) bzw. Formular (Liste) |
 | Gelöschtes wiederherstellen | ✅ Papierkorb (30 Tage) + Backup-Restore |
@@ -31,31 +31,20 @@ bildlastige Redaktionen mit ALT-Text-Pflicht.
 | Kontaktanfragen im Admin lesen | ❌ nur per E-Mail (P2) |
 | Mehrsprachige Website pflegen | ⚠️ nur als getrennte Strukturen (P2) |
 
-## Funktionale Anforderungen (erfüllt)
+## Querschnitt (erfüllt)
 
-- **Seiten:** Baum- + Listenansicht, CRUD, Move (inkl. Zweigen), Copy/Cut/Paste
-  (Baumansicht), Duplizieren, Suche (Titel/Route), Badges für
-  Entwurf/Terminiert/Verwaist/Dubletten/Redirects; Sortierung über explizites
-  `sort` (Fallback: Zahlenpräfix).
-- **Publishing:** Draft-Default, `publish_at`/`unpublish_at`, signierte
-  Preview-Links (gespeichert) und Formular-Vorschau (ungespeichert),
-  Sichtbarkeit inkl. Vorfahren.
-- **Daten:** YAML + JSON, typisierte Formulare, Record-Einzeleditor,
-  Rename mit Schema-Nachführung, Format-Mismatch-Warnung, Reformat-Tool.
-- **Medien:** Ordner, Upload (Whitelist/Größe, Überschreiben mit Backup),
-  Rename/Cut/Copy/Paste (Session-Clipboard), Thumbnails/Lightbox,
-  Verwendungsnachweis (`media/references`), rekursives Löschen in den Trash.
+- **Benutzer/Rollen:** `password_hash()`-Credentials, konfigurierbare Rollen
+  (`admin`/`editor`), Profilseite, CLI (`admin:create-user`,
+  `admin:reset-password`, `admin:list-users`, `admin:doctor`),
+  Login-Throttling (Username + IP, persistent), Passwort-Reset per Mail,
+  eindeutige E-Mail-Adressen pro Account.
 - **Struktur-Config:** Page Fields, Layouts, Types, Content Types und
   Daten-Schemata als verwaltete Listen (Plugin-Defaults + Site-Overrides).
-- **Benutzer/Rollen:** `password_hash()`-Credentials, Rollen
-  `admin`/`editor` (konfigurierbar, serverseitig geprüft), Profilseite,
-  CLI (`admin:create-user`, `admin:reset-password`, `admin:list-users`,
-  `admin:doctor`), Login-Throttling (Username + IP, persistent).
 - **Schutz:** Papierkorb + Backups für Seiten/Daten/Medien, Autosave +
   Dirty-Warnung im Seitenformular, CSRF pro Session, Idle-Timeout.
-- **Komfort:** Dashboard mit Recent-Items, Frontend-Edit-Bar, Cache-Tools,
-  Listensuche, Admin-UI in DE/EN/IT/FR, Milkdown-Editor (Progressive
-  Enhancement, nur Markdown-Segmente).
+
+Feature- und Config-Details: [README.md](../README.md). Mechanismen:
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Nicht-Ziele (MVP)
 
