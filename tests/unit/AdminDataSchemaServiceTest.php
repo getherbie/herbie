@@ -49,9 +49,13 @@ PHP);
 
     protected function _after(): void
     {
-        unlink($this->configPath);
-        rmdir($this->root . '/config');
-        rmdir($this->root);
+        $remove = function (string $dir) use (&$remove): void {
+            foreach (glob($dir . '/*') ?: [] as $entry) {
+                is_dir($entry) ? $remove($entry) : unlink($entry);
+            }
+            rmdir($dir);
+        };
+        $remove($this->root);
     }
 
     /**
@@ -522,6 +526,31 @@ PHP;
         $this->service->savePasswordHash('editor', $newHash);
         Assert::assertTrue(password_verify('newsecret', $this->service->users()['editor']['password']));
         Assert::assertSame('shared@example.com', $this->service->users()['editor']['email']);
+    }
+
+    /**
+     * @covers ::saveUser
+     * @covers ::updateUser
+     */
+    public function testConfigWritesKeepBackupOfPreviousVersion(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $before = (string)file_get_contents($this->configPath);
+        $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de', 'role' => 'editor']);
+
+        $backupDir = $this->root . '/runtime/admin-backups/config';
+        $backups = glob($backupDir . '/*.php') ?: [];
+        Assert::assertCount(1, $backups);
+        Assert::assertSame($before, (string)file_get_contents($backups[0]));
+
+        // Further writes prune to the last five versions.
+        $editor = $this->service->users()['editor'];
+        foreach (['fr', 'it', 'en', 'de', 'fr', 'it'] as $language) {
+            $editor['language'] = $language;
+            $this->service->updateUser('editor', $editor);
+            $editor = $this->service->users()['editor'];
+        }
+        Assert::assertCount(5, glob($backupDir . '/*.php') ?: []);
     }
 
     /**

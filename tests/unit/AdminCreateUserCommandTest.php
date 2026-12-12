@@ -46,14 +46,13 @@ PHP);
 
     protected function _after(): void
     {
-        if (is_file($this->configPath)) {
-            unlink($this->configPath);
-        }
-        foreach ([$this->configDir, dirname($this->configDir), $this->root] as $dir) {
-            if (is_dir($dir)) {
-                rmdir($dir);
+        $remove = function (string $dir) use (&$remove): void {
+            foreach (glob($dir . '/*') ?: [] as $entry) {
+                is_dir($entry) ? $remove($entry) : unlink($entry);
             }
-        }
+            rmdir($dir);
+        };
+        $remove($this->root);
     }
 
     public function testCreatesUserWithPasswordOption(): void

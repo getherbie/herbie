@@ -32,21 +32,13 @@ final class AdminCommandsTest extends Unit
 
     protected function _after(): void
     {
-        if (is_file($this->configPath)) {
-            unlink($this->configPath);
-        }
-        foreach ([
-            $this->root . '/site/config',
-            $this->root . '/site/data',
-            $this->root . '/site/media',
-            $this->root . '/site/runtime',
-            $this->root . '/site',
-            $this->root,
-        ] as $dir) {
-            if (is_dir($dir)) {
-                rmdir($dir);
+        $remove = function (string $dir) use (&$remove): void {
+            foreach (glob($dir . '/*') ?: [] as $entry) {
+                is_dir($entry) ? $remove($entry) : unlink($entry);
             }
-        }
+            rmdir($dir);
+        };
+        $remove($this->root);
     }
 
     /** @param array<string, array<string, mixed>> $users */

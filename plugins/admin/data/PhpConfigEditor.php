@@ -359,6 +359,7 @@ final class PhpConfigEditor
 
     public function writeFile(string $path, string $content): void
     {
+        $this->backupPreviousVersion($path, $content);
         $tmp = @tempnam(dirname($path), '.herbie-config-');
         if ($tmp === false || @file_put_contents($tmp, $content) === false) {
             throw new RuntimeException('Site config could not be written.');
@@ -371,6 +372,35 @@ final class PhpConfigEditor
         clearstatcache(true, $path);
         if (function_exists('opcache_invalidate')) {
             opcache_invalidate($path, true);
+        }
+    }
+
+    /**
+     * Keeps a copy of the previous config version before it is replaced,
+     * under <site>/runtime/admin-backups/config/ (last five versions).
+     * Best effort: a failed backup never blocks the actual write.
+     */
+    private function backupPreviousVersion(string $path, string $newContent): void
+    {
+        if (!is_file($path)) {
+            return;
+        }
+        $previous = @file_get_contents($path);
+        if ($previous === false || $previous === $newContent) {
+            return;
+        }
+        $backupDir = dirname($path, 2) . '/runtime/admin-backups/config';
+        if (!is_dir($backupDir) && !@mkdir($backupDir, 0755, true)) {
+            return;
+        }
+        $backup = $backupDir . '/main-' . date('Ymd-His') . '-' . substr(hash('sha256', $previous), 0, 8) . '.php';
+        if (is_file($backup) || @file_put_contents($backup, $previous) === false) {
+            return;
+        }
+        $backups = glob($backupDir . '/*.php') ?: [];
+        usort($backups, static fn(string $a, string $b): int => (int)@filemtime($b) <=> (int)@filemtime($a));
+        foreach (array_slice($backups, 5) as $stale) {
+            @unlink($stale);
         }
     }
 }
