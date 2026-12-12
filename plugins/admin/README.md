@@ -82,7 +82,7 @@ valid hash.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `users` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. |
+| `users` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'email' => '…@…', 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. An `email` address enables the password reset by mail (see below). |
 | `roles` | `admin`, `editor` | Map of role names to `['label' => '…', 'labelKey' => '…', 'permissions' => […]]`. Site config entries add to or override the defaults. See [Roles](#roles). |
 | `defaultRole` | `editor` | Role assigned to accounts created in the admin panel. Must exist in `roles`, otherwise the first configured role is used. |
 | `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
@@ -90,6 +90,8 @@ valid hash.
 | `loginMaxAttempts` | `5` | Failed login attempts per user name before the account is locked out; `0` disables login throttling. |
 | `loginLockoutSeconds` | `900` | Seconds a user name stays locked after too many failed logins. |
 | `loginIpMaxAttempts` | `30` | Failed logins per client IP (across all user names) before logins from that IP are locked; `0` disables the IP layer. |
+| `mail` | `[]` | Password reset mail: `['from' => …, 'fromName' => …, 'file' => …, 'smtp' => ['host' => …, 'port' => 587, 'auth' => false, 'username' => …, 'password' => …, 'encryption' => 'tls']]`. `file` (path or `@site/…` alias) writes the MIME message to a file instead of sending — for development and tests. |
+| `passwordResetTtlSeconds` / `passwordResetMaxRequests` / `passwordResetWindowSeconds` | `3600` / `5` / `3600` | Reset link validity and reset requests per identifier and IP within the window. |
 | `frontendBar` | `true` | Show a small admin bar on frontend pages while logged in. |
 | `showRawData` | `false` | Show escaped raw values below the configured form fields. The 2.x name `show_raw_data` is accepted as an alias. |
 | `fields` | core page fields | Generic front matter fields; add site-specific ones per site. |
@@ -115,6 +117,22 @@ pruned whenever a failure is recorded). Delete that file to unlock everyone
 early — server access required. The client IP is taken from
 `X-Forwarded-For` when present, so only trust that header behind a proxy
 that sets it.
+
+Users with an email address in their profile can request a password reset
+link at `/admin/password/forgot` (linked from the login page); the link
+(`/admin/password/reset?token=…`) is valid for `passwordResetTtlSeconds`,
+single-use, and throttled per identifier and IP. The form always shows the
+same confirmation, so it reveals nothing about existing accounts. A
+successful reset changes the stored hash, which also ends existing
+sessions of that user. Mail is sent with PHPMailer (the admin plugin
+requires `phpmailer/phpmailer` ^7.0, same as the contact plugin) using
+the `mail` settings above; without a reachable transport the
+`admin:reset-password` CLI command remains the fallback. For local
+development the repository `compose.yml` provides a Mailpit service
+(SMTP `127.0.0.1:1025`, UI http://127.0.0.1:8025) — point `mail.smtp`
+at it to inspect reset mails instead of delivering them. Email
+addresses must be unique across accounts; keeping an account's existing
+address is always allowed, so legacy duplicates stay savable.
 
 ## Roles
 

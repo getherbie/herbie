@@ -100,5 +100,11 @@ zu beachten ist.
 Session-Login mit Idle-Timeout und Regeneration, CSRF pro Session,
 `password_hash()`-Credentials, persistentes Login-Throttling
 (Username + IP). HTTPS ist Pflicht und muss im Hosting sichergestellt sein.
-Es gibt kein 2FA und keinen Reset per E-Mail (nur CLI) — siehe
-[BACKLOG.md](BACKLOG.md).
+Passwort-Reset per E-Mail: öffentliche Routen `password/forgot` +
+`password/reset`, Token nur gehasht mit Ablauf/Einmalnutzung in
+`site/runtime/admin-password-reset/tokens.json`, Throttling pro
+Identifier/IP, Versand per PHPMailer (^7.0, `mail`-Config; `mail.file`
+schreibt die MIME-Nachricht statt zu senden — für Entwicklung/Tests).
+Der Login speichert einen Passwort-Fingerprint in der Session; ein
+Hash-Wechsel (Reset/Profil) beendet fremde Sessions. Es gibt kein 2FA —
+siehe [BACKLOG.md](BACKLOG.md).

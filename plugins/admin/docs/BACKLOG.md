@@ -12,9 +12,12 @@ s. [DECISIONS.md](DECISIONS.md) ADR-0002.)
 
 ## P1
 
-1. **2FA + Passwort-Reset per E-Mail** — Login-Throttling existiert;
-   Reset geht nur per CLI (`admin:reset-password`). Ohne Serverzugang ist
-   ein gesperrter/vergessener Account ein Betriebsrisiko.
+1. **2FA (TOTP)** — Login-Throttling existiert; Passwort-Reset per E-Mail
+   wurde umgesetzt (2026-12-12: User-E-Mail-Feld, gehashter Einweg-Token
+   mit Ablauf in `site/runtime/admin-password-reset/`, Versand per
+   PHPMailer ^7.0 wie im Contact-Plugin, Session-Fingerprint macht
+   fremde Sessions nach Reset ungültig; CLI `admin:reset-password`
+   bleibt Fallback). 2FA kann auf demselben Identitätskanal aufsetzen.
 2. **Bulk-Aktionen** in der Seitenliste (Publish/Hide; perspektivisch
    Delete/Move).
 3. **Persistente Medien-Metadaten (ALT-Text)** pro Datei — Alt/Caption wird

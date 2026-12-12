@@ -88,9 +88,9 @@ möglich; alle Routen des Zweigs ändern sich (Redirects: ADR-0002).
 ## ADR-0006: Priorisierung (bewusst)
 
 - **P0:** keine unbedingten Punkte mehr (Stand 2026-12-11).
-- **P1:** 2FA/Reset per Mail, Bulk-Aktionen, persistente
+- **P1:** 2FA, Bulk-Aktionen, persistente
   Medien-Metadaten (ALT), Volltextsuche, Freigabe/Audit.
-  (Feldtypen Paket 1 am 2026-12-12 umgesetzt.)
+  (Feldtypen Paket 1 und Passwort-Reset per Mail am 2026-12-12 umgesetzt.)
 - **P2:** Kontakt-Postfach, Feldtypen Pakete 2/3, Copyright-Registry,
   Redirect-Übersicht, Menü-Builder, SEO-Defaults, Content-i18n,
   Drag & Drop, Bildeditor, Template-Editor/Installer, Settings-UI,
