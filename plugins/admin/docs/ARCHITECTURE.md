@@ -68,6 +68,9 @@ Route beim Move nicht und bekommen keinen Eintrag.
   (1, 2, 3 …) nur als Frontmatter `sort`; Speichern/Kopieren materialisiert
   fehlendes `sort` aus dem effektiven Wert und macht abgeleitete
   `hidden`-Zustände explizit. **Keine Datei-Renames** mehr für Sortierung.
+  `sort` ist nie ein sichtbares Formularfeld: `FieldService::fields()`
+  schließt einen `sort`-Key aus und `pageField()` lehnt ihn ab; ein
+  vorhandener Wert läuft nur als versteckter unkonfigurierter Wert mit.
 - Release-Schnitt: Fallbacks werden in 4.x gestrichen (dann gilt
   `hidden` fehlt ⇒ sichtbar, `sort` fehlt ⇒ ungeordnet). Kein
   Migrationskommando (bewusste Entscheidung).

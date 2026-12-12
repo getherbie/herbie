@@ -17,16 +17,13 @@ s. [DECISIONS.md](DECISIONS.md) ADR-0002.)
    ein gesperrter/vergessener Account ein Betriebsrisiko.
 2. **Bulk-Aktionen** in der Seitenliste (Publish/Hide; perspektivisch
    Delete/Move).
-3. **Feldtypen Paket 1** (`color`, `email`, `url`, `tel`, `password`,
-   `number`, `range`, `togglegroup`) — damit auch ein sichtbares,
-   editierbares `sort`-Feld im Seitenformular (heute nur Buttons/Frontmatter).
-4. **Persistente Medien-Metadaten (ALT-Text)** pro Datei — Alt/Caption wird
+3. **Persistente Medien-Metadaten (ALT-Text)** pro Datei — Alt/Caption wird
    heute nur pro Einfügen im Editor-Picker gesetzt; kein Speicher, keine
    Wiederverwendung im Picker, keine API für Themes.
    *Entscheidung 2026-12-11: zurückgestuft aus P0.*
-5. **Volltext-/Globalsuche** — Suche heute nur Titel/Route (Seiten) bzw.
+4. **Volltext-/Globalsuche** — Suche heute nur Titel/Route (Seiten) bzw.
    Dateiname im aktuellen Verzeichnis (Medien/Daten).
-6. **Freigabe-Workflow / Änderungsprotokoll** — Status nur
+5. **Freigabe-Workflow / Änderungsprotokoll** — Status nur
    Entwurf/Publiziert + Zeitfenster; keine Vier-Augen-Freigabe,
    Benachrichtigung oder Audit-Historie.
    *Entscheidung 2026-12-11: P1.*
@@ -62,7 +59,8 @@ s. [DECISIONS.md](DECISIONS.md) ADR-0002.)
   generische Fehlerseite (400) bei Move/Clipboard/Delete.
 - Bestätigungen überall natives `confirm()` (12+ Stellen), keine
   einheitliche Modal-Komponente; nur Zweig-Löschung nennt die Anzahl.
-- `hidden` ist im Formular editierbar, `sort` nicht (s. Feldtypen Paket 1).
+- `hidden` ist im Formular editierbar; `sort` ist bewusst nie ein sichtbares
+  Feld (nur Reorder + Materialisierung, s. ADR-0001).
 - Redirects zweigeteilt sichtbar: Frontmatter-Redirects haben Listen-Badges,
   die zentrale Map ist in der UI unsichtbar.
 - Config-Schreiben (`main.php`) ohne Backup-Kopie — Asymmetrie zu
@@ -127,24 +125,45 @@ automatisch angeboten.
 `pageformat`, `mediaimage` (implizit gerendert: `dropdownlist`, `radiolist`,
 `checkboxlist`, `matrix`).
 
+**Paket 1 umgesetzt (2026-12-12):** `number`, `email`, `url`, `tel`,
+`password`, `color`, `range`, `togglegroup` als Seiten- und Datenfeldtypen —
+inkl. `min`/`max`/`step` (number/range, Server-validiert), `pattern`
+(Text-Typen, komplett verankert) und Editor-Eingaben in beiden
+Feld-Editoren. `number`/`range` speichern int/float (leer = `''`),
+`url` akzeptiert absolute URLs und absolute Pfade (`/…`), `togglegroup`
+ist eine Einzelauswahl als Toggle-Buttons (Radio-Semantik, `items`).
+`sort` bleibt davon ausgenommen: nie ein sichtbares Seitenfeld
+(s. ADR-0001).
+
+**Default-Seitenfelder (geprüft 2026-12-12):** `status` nutzt jetzt
+`togglegroup` statt `dropdownlist` (gleiche `items`/Speicherform).
+`redirect` bleibt bewusst `text`: Bestandswerte sind auch relative Routen
+ohne Slash (z. B. `doc/introduction`) — ein `url`-Feld würde diese im
+Browser (type=url) und serverseitig blockieren. Alle übrigen Defaults
+haben keinen geeigneteren neuen Typ. Die Website enthält ein Demo-Schema
+`demo` (`website/site/data/demo.json`, Schema in `main.dist.php`) mit je
+einem Feld pro Typ (Paket 1 + Bestandstypen; `hero_image` ohne Vorauswahl)
+zum Ausprobieren unter `/admin/data` — ein vollständiger Record mit Werten für alle Typen.
+
 | Formwork-Typ | Herbie-Status | Bewertung |
 |---|---|---|
 | Text, Textarea, Checkbox, Select, Date/Datetime | vorhanden | — |
 | Markdown | Segment-Editor | kein Feldtyp nötig |
 | Template | ≈ `pagelayout` | vorhanden |
 | Image | ≈ `mediaimage` | Mehrfachauswahl fehlt → Paket 3 |
-| Color, Email, URL/Tel, Password, Number, Range, Togglegroup | fehlt | **Paket 1 (P1)** |
+| Color, Email, URL/Tel, Password, Number, Range, Togglegroup | vorhanden | **Paket 1 umgesetzt** |
 | Tags | ≈ `multitext` ohne Chip-UX | Paket 2 |
 | File/Files, Page, Slug | fehlt | Paket 2 |
 | Array, Images (multi), Upload | fehlt | Paket 3 |
 | Duration | fehlt | abgelehnt (Nische) |
 
-**Schema-Erweiterung:** optionale Props `min`/`max`/`step` (number/range) und
-`pattern` (Text-Typen); Felder ohne diese Props verhalten sich wie heute.
+**Schema-Erweiterung (umgesetzt):** optionale Props `min`/`max`/`step`
+(number/range) und `pattern` (Text-Typen); Felder ohne diese Props
+verhalten sich wie heute.
 Stärken behalten: `matrix`, `yaml`, `label`.
 
-- **Paket 1:** `color`, `email`/`url`/`tel`/`password` (Input-Varianten),
-  `number`/`range`, `togglegroup`.
+- **Paket 1 (erledigt):** `color`, `email`/`url`/`tel`/`password`
+  (Input-Varianten), `number`/`range`, `togglegroup`.
 - **Paket 2:** `tags` (Chip-UX, Speicherformat wie `multitext`),
   `file`/`files`, `page` (Seitenreferenz), `slug` (aus Quellfeld generiert).
 - **Paket 3:** `array` (Key-Value-Listen), `images` (Multi-Select),

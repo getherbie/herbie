@@ -15,6 +15,10 @@ kippte die Sichtbarkeit prfixloser Seiten, sobald sie eine Nummer bekamen.
 immer; ohne sie gilt der bisherige Präfix-Fallback (Bestand unverändert).
 Der Admin schreibt `sort`/`hidden` beim Speichern, Kopieren und Reorder
 explizit und sortiert nur noch über Frontmatter — keine Datei-Renames mehr.
+`sort` wird dabei nie als sichtbares/editierbares Formularfeld angeboten
+(nur Reorder-Aktionen + Materialisierung beim Speichern); ein vorhandener
+Wert bleibt als versteckter unkonfigurierter Wert erhalten und eine
+`sort`-Felddefinition wird aus den Seitenformularen ausgeschlossen.
 Release zusammen mit dem Admin-Plugin in 4.x; Fallbacks werden erst dort
 gestrichen, ohne Migrationskommando (kleiner Bestand).
 
@@ -84,8 +88,9 @@ möglich; alle Routen des Zweigs ändern sich (Redirects: ADR-0002).
 ## ADR-0006: Priorisierung (bewusst)
 
 - **P0:** keine unbedingten Punkte mehr (Stand 2026-12-11).
-- **P1:** 2FA/Reset per Mail, Bulk-Aktionen, Feldtypen Paket 1, persistente
+- **P1:** 2FA/Reset per Mail, Bulk-Aktionen, persistente
   Medien-Metadaten (ALT), Volltextsuche, Freigabe/Audit.
+  (Feldtypen Paket 1 am 2026-12-12 umgesetzt.)
 - **P2:** Kontakt-Postfach, Feldtypen Pakete 2/3, Copyright-Registry,
   Redirect-Übersicht, Menü-Builder, SEO-Defaults, Content-i18n,
   Drag & Drop, Bildeditor, Template-Editor/Installer, Settings-UI,
