@@ -638,4 +638,256 @@ final class AdminFieldServiceTest extends Unit
         $this->assertSame(42, $this->service->values($fields, ['id' => '42'])['id']);
         $this->assertSame('not json', $this->service->values($fields, ['id' => 'not json'])['id']);
     }
+
+    /**
+     * @covers ::values
+     * @covers ::emptyValues
+     */
+    public function testNewInputTypesAreConverted(): void
+    {
+        $fields = [
+            'price' => ['type' => 'number'],
+            'rating' => ['type' => 'range'],
+            'contact' => ['type' => 'email'],
+            'website' => ['type' => 'url'],
+            'phone' => ['type' => 'tel'],
+            'secret' => ['type' => 'password'],
+            'brand' => ['type' => 'color'],
+            'mode' => ['type' => 'togglegroup', 'items' => ['on' => 'On', 'off' => 'Off']],
+        ];
+
+        $values = $this->service->values($fields, [
+            'price' => '42',
+            'rating' => '7',
+            'contact' => '  editor@example.com ',
+            'website' => '/kontakt',
+            'phone' => '+49 30 / 123456',
+            'secret' => 'a password',
+            'brand' => '#A1B2C3',
+            'mode' => 'on',
+        ]);
+
+        $this->assertSame(42, $values['price']);
+        $this->assertSame(7, $values['rating']);
+        $this->assertSame('editor@example.com', $values['contact']);
+        $this->assertSame('/kontakt', $values['website']);
+        $this->assertSame('+49 30 / 123456', $values['phone']);
+        $this->assertSame('a password', $values['secret']);
+        $this->assertSame('#a1b2c3', $values['brand']);
+        $this->assertSame('on', $values['mode']);
+        $this->assertSame(2.5, $this->service->values($fields, ['price' => '2.5'])['price']);
+        $this->assertSame('', $this->service->values($fields, ['price' => ''])['price']);
+        $this->assertSame('#aabbcc', $this->service->values($fields, ['brand' => '#ABC'])['brand']);
+        $this->assertSame('', $this->service->values($fields, ['mode' => ''])['mode']);
+        $this->assertSame(
+            ['price' => '', 'rating' => '', 'contact' => '', 'website' => '', 'phone' => '', 'secret' => '', 'brand' => '', 'mode' => ''],
+            $this->service->emptyValues($fields),
+        );
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testNewInputTypesRejectInvalidValues(): void
+    {
+        $fields = [
+            'price' => ['type' => 'number'],
+            'rating' => ['type' => 'range'],
+            'contact' => ['type' => 'email'],
+            'website' => ['type' => 'url'],
+            'phone' => ['type' => 'tel'],
+            'brand' => ['type' => 'color'],
+            'mode' => ['type' => 'togglegroup', 'items' => ['on' => 'On']],
+        ];
+        $invalid = [
+            'price' => 'abc',
+            'rating' => '101',
+            'contact' => 'not-an-email',
+            'website' => 'not a url',
+            'phone' => 'call me',
+            'brand' => 'red',
+            'mode' => 'bogus',
+        ];
+
+        foreach ($invalid as $key => $value) {
+            try {
+                $this->service->values([$key => $fields[$key]], [$key => $value]);
+                $this->fail('Invalid value was accepted for field ' . $key);
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Invalid value for field "' . $key . '".', $e->getMessage());
+            }
+        }
+
+        // Empty values stay allowed for every new type.
+        $values = $this->service->values($fields, []);
+        $this->assertSame('', $values['contact']);
+        $this->assertSame('', $values['brand']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testNumberConstraintsAreEnforced(): void
+    {
+        $fields = ['level' => ['type' => 'number', 'min' => 1, 'max' => 10, 'step' => 2]];
+
+        $this->assertSame(3, $this->service->values($fields, ['level' => '3'])['level']);
+        foreach (['0', '11', '4'] as $value) {
+            try {
+                $this->service->values($fields, ['level' => $value]);
+                $this->fail('Out-of-constraint value was accepted: ' . $value);
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Invalid value for field "level".', $e->getMessage());
+            }
+        }
+
+        $range = ['level' => ['type' => 'range', 'min' => 0, 'max' => 5]];
+        $this->assertSame(5, $this->service->values($range, ['level' => '5'])['level']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->values($range, ['level' => '6']);
+    }
+
+    /**
+     * @covers ::values
+     */
+    public function testPatternConstraintIsEnforced(): void
+    {
+        $fields = [
+            'code' => ['type' => 'text', 'pattern' => '[A-Z]{2}-[0-9]+'],
+            'contact' => ['type' => 'email', 'pattern' => '.+@example\\.com'],
+        ];
+
+        $values = $this->service->values($fields, ['code' => 'AB-12', 'contact' => 'a@example.com']);
+        $this->assertSame('AB-12', $values['code']);
+        $this->assertSame('', $this->service->values($fields, ['code' => ''])['code']);
+
+        foreach ([['code', 'ab-12'], ['code', 'AB-'], ['contact', 'a@other.com']] as [$key, $value]) {
+            try {
+                $this->service->values($fields, [$key => $value]);
+                $this->fail('Pattern-violating value was accepted for field ' . $key);
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Invalid value for field "' . $key . '".', $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @covers ::displayValues
+     * @covers ::values
+     */
+    public function testDisplayValuesNormalizeNewTypesForRoundtrip(): void
+    {
+        $fields = [
+            'price' => ['type' => 'number'],
+            'rating' => ['type' => 'range'],
+            'brand' => ['type' => 'color'],
+            'contact' => ['type' => 'email'],
+        ];
+
+        $displayed = $this->service->displayValues($fields, [
+            'price' => 42,
+            'rating' => 250,
+            'brand' => '#ABC',
+            'contact' => '  editor@example.com ',
+        ]);
+
+        $this->assertSame('42', $displayed['price']);
+        $this->assertSame('100', $displayed['rating']);
+        $this->assertSame('#aabbcc', $displayed['brand']);
+        $this->assertSame('editor@example.com', $displayed['contact']);
+
+        $roundtrip = $this->service->values($fields, $displayed);
+        $this->assertSame(42, $roundtrip['price']);
+        $this->assertSame(100, $roundtrip['rating']);
+
+        $this->assertSame('', $this->service->displayValues($fields, ['price' => 'bogus'])['price']);
+        $this->assertSame('#000000', $this->service->displayValues($fields, ['brand' => ''])['brand']);
+    }
+
+    /**
+     * @covers ::displayValues
+     */
+    public function testDisplayValuesRangeDefaultsToMidpoint(): void
+    {
+        $fields = ['rating' => ['type' => 'range', 'min' => 0, 'max' => 5, 'step' => 1]];
+
+        $this->assertSame('3', $this->service->displayValues($fields, ['rating' => ''])['rating']);
+        $this->assertSame('3', $this->service->displayValues($fields, ['rating' => 'bogus'])['rating']);
+        $this->assertSame('4', $this->service->displayValues($fields, ['rating' => 4])['rating']);
+
+        $default = ['level' => ['type' => 'range']];
+        $this->assertSame('50', $this->service->displayValues($default, ['level' => ''])['level']);
+    }
+
+    /**
+     * @covers ::pageField
+     * @covers ::fieldConstraints
+     */
+    public function testPageFieldAcceptsNewTypesWithConstraints(): void
+    {
+        [$key, $field] = $this->service->pageField([
+            'key' => 'price',
+            'type' => 'number',
+            'min' => '1',
+            'max' => '9.5',
+            'step' => '0.5',
+            'pattern' => 'ignored',
+        ]);
+
+        $this->assertSame('price', $key);
+        $this->assertSame([
+            'label' => 'price',
+            'type' => 'number',
+            'min' => 1,
+            'max' => 9.5,
+            'step' => 0.5,
+        ], $field);
+
+        [, $field] = $this->service->pageField([
+            'key' => 'code',
+            'type' => 'text',
+            'pattern' => '[A-Z]+',
+            'min' => 'ignored',
+        ]);
+        $this->assertSame(['label' => 'code', 'type' => 'text', 'pattern' => '[A-Z]+'], $field);
+
+        foreach ([
+            ['key' => 'price', 'type' => 'number', 'min' => 'abc'],
+            ['key' => 'price', 'type' => 'number', 'step' => '0'],
+            ['key' => 'price', 'type' => 'number', 'min' => '5', 'max' => '1'],
+            ['key' => 'code', 'type' => 'text', 'pattern' => '[unclosed'],
+        ] as $row) {
+            try {
+                $this->service->pageField($row);
+                $this->fail('Invalid constraints were accepted: ' . json_encode($row));
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Invalid field constraints.', $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @covers ::pageField
+     * @covers ::fields
+     */
+    public function testSortIsNeverAVisiblePageField(): void
+    {
+        $service = new FieldService([
+            'title' => ['type' => 'text'],
+            'sort' => ['type' => 'number', 'label' => 'Sort'],
+        ], [], []);
+
+        $this->assertSame(['title' => ['type' => 'text']], $service->fields());
+        $this->assertSame(
+            ['title' => ''],
+            $service->emptyValues($service->fields()),
+        );
+
+        try {
+            $service->pageField(['key' => 'sort', 'type' => 'number']);
+            $this->fail('A sort page field was accepted.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid field key.', $e->getMessage());
+        }
+    }
 }

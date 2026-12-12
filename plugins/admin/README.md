@@ -174,13 +174,22 @@ generic while the site supplies the options: `pagelayout` reads its options
 from `layouts`, `pagetype` from `types`, `mediaimage` from `@media`, and any
 field can override the plugin defaults with its own `items`. Page fields are
 keyed by front matter name and can be grouped:
-`text`, `textarea`, `date`, `checkbox`, `multitext`, `yaml`, `label`,
-`pagelayout`, `pagetype`, `pageformat` and `mediaimage`. The `date` type renders the native
+`text`, `textarea`, `number`, `email`, `url`, `tel`, `password`, `color`,
+`range`, `date`, `datetime`, `checkbox`, `togglegroup`, `multitext`, `yaml`,
+`label`, `pagelayout`, `pagetype`, `pageformat` and `mediaimage`. The `date` type renders the native
 date picker and stores `YYYY-MM-DD`. Data files are lists of records; their fields are
 configured under `data.<file name without extension>.config` and additionally
 support `checkboxlist`, `radiolist`, `dropdownlist` and `matrix`. Each field
 accepts `label`, `type`, `group`, `hint` and `placeholder`; selection fields use
-`items`, matrix fields use `config`.
+`items`, matrix fields use `config`. The `number` and `range` types store
+integers or floats and accept `min`, `max` and `step`; the text-like types
+(`text`, `textarea`, `email`, `url`, `tel`, `password`) accept a `pattern`
+that values must match completely. `togglegroup` is a single selection
+rendered as toggle buttons (like `radiolist`, values validated against
+`items`); `url` accepts absolute URLs and site-internal absolute paths
+(`/contact`). The page `sort` value never becomes a visible form field: it
+is managed through the reorder actions and materialized on save, and a
+stored value is preserved as a hidden unconfigured value.
 
 Unconfigured front matter keys and record keys are kept as hidden values when a
 form is saved. Data files without a configuration stay editable as raw YAML.

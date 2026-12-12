@@ -77,6 +77,10 @@ final class FieldsController extends ManagedControllerBase
             'group' => (string)($field['group'] ?? ''),
             'placeholder' => (string)($field['placeholder'] ?? ''),
             'hint' => (string)($field['hint'] ?? ''),
+            'min' => isset($field['min']) && is_scalar($field['min']) ? (string)$field['min'] : '',
+            'max' => isset($field['max']) && is_scalar($field['max']) ? (string)$field['max'] : '',
+            'step' => isset($field['step']) && is_scalar($field['step']) ? (string)$field['step'] : '',
+            'pattern' => (string)($field['pattern'] ?? ''),
         ];
     }
 

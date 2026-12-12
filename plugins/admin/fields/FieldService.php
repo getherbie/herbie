@@ -19,9 +19,17 @@ final class FieldService
     public const array PAGE_TYPES = [
         'text' => 'Text',
         'textarea' => 'Textarea',
+        'number' => 'Number',
+        'email' => 'Email',
+        'url' => 'URL',
+        'tel' => 'Tel',
+        'password' => 'Password',
+        'color' => 'Color',
+        'range' => 'Range',
         'date' => 'Date',
         'datetime' => 'Date and time',
         'checkbox' => 'Checkbox',
+        'togglegroup' => 'Toggle group',
         'multitext' => 'Multi text',
         'yaml' => 'YAML',
         'label' => 'Label',
@@ -31,6 +39,12 @@ final class FieldService
         'pageformat' => 'Page format',
         'mediaimage' => 'Media image',
     ];
+
+    /** Types whose values may be restricted with a `pattern` property. */
+    private const array PATTERN_TYPES = ['text', 'textarea', 'email', 'url', 'tel', 'password'];
+
+    /** Types whose values may be restricted with `min`/`max`/`step` properties. */
+    private const array NUMBER_TYPES = ['number', 'range'];
 
     /** @var array<int, string> */
     public const array PAGE_GROUPS = ['General', 'Publishing', 'Visibility', 'Media', 'Tags', 'Info', 'Layout'];
@@ -54,7 +68,12 @@ final class FieldService
     /** @return array<string, mixed> */
     public function fields(): array
     {
-        return $this->fields;
+        // `sort` is managed through reordering and materialized on save; it
+        // must never become a visible page form field. A stored value is
+        // preserved as an unconfigured (hidden) value instead.
+        $fields = $this->fields;
+        unset($fields['sort']);
+        return $fields;
     }
 
     /** @return array<string, mixed> */
@@ -89,7 +108,8 @@ final class FieldService
     public function pageField(array $row): array
     {
         $key = trim((string)($row['key'] ?? ''));
-        if (preg_match('/^[a-z][a-z0-9_]*$/', $key) !== 1) {
+        if (preg_match('/^[a-z][a-z0-9_]*$/', $key) !== 1 || $key === 'sort') {
+            // `sort` never becomes a visible page form field (s. fields()).
             throw new InvalidArgumentException('Invalid field key.');
         }
         $type = (string)($row['type'] ?? 'text');
@@ -110,7 +130,56 @@ final class FieldService
         if ($group !== '' && !in_array($group, self::PAGE_GROUPS, true)) {
             throw new InvalidArgumentException('Invalid field group.');
         }
-        return [$key, $field];
+        return [$key, $field + self::fieldConstraints($row, $type)];
+    }
+
+    /**
+     * Validates the optional `min`/`max`/`step` (number, range) and
+     * `pattern` (text-like types) properties of a field definition and
+     * returns them in storage form. Properties that do not apply to the
+     * type are ignored; absent properties stay absent.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public static function fieldConstraints(array $row, string $type): array
+    {
+        $constraints = [];
+        if (in_array($type, self::NUMBER_TYPES, true)) {
+            $numbers = [];
+            foreach (['min', 'max', 'step'] as $property) {
+                $value = $row[$property] ?? null;
+                if ($value === null || (is_string($value) && trim($value) === '')) {
+                    continue;
+                }
+                if (!is_numeric($value)) {
+                    throw new InvalidArgumentException('Invalid field constraints.');
+                }
+                $numbers[$property] = $value + 0;
+            }
+            if (isset($numbers['step']) && $numbers['step'] <= 0) {
+                throw new InvalidArgumentException('Invalid field constraints.');
+            }
+            if (isset($numbers['min'], $numbers['max']) && $numbers['min'] > $numbers['max']) {
+                throw new InvalidArgumentException('Invalid field constraints.');
+            }
+            $constraints += $numbers;
+        }
+        if (in_array($type, self::PATTERN_TYPES, true)) {
+            $pattern = trim((string)($row['pattern'] ?? ''));
+            if ($pattern !== '') {
+                if (@preg_match(self::patternRegex($pattern), '') === false) {
+                    throw new InvalidArgumentException('Invalid field constraints.');
+                }
+                $constraints['pattern'] = $pattern;
+            }
+        }
+        return $constraints;
+    }
+
+    private static function patternRegex(string $pattern): string
+    {
+        return '~^(?:' . $pattern . ')$~D';
     }
 
     /** @return array<string, string> */
@@ -206,6 +275,14 @@ final class FieldService
                 $values[$key] = $this->displayDate($values[$key]);
             } elseif ($type === 'datetime') {
                 $values[$key] = $this->displayDateTime($values[$key]);
+            } elseif ($type === 'number') {
+                $values[$key] = $this->displayNumber($values[$key], $field, false);
+            } elseif ($type === 'range') {
+                $values[$key] = $this->displayRange($values[$key], $field);
+            } elseif ($type === 'color') {
+                $values[$key] = $this->normalizeColor(is_scalar($values[$key]) ? trim((string)$values[$key]) : '') ?? '#000000';
+            } elseif (in_array($type, ['email', 'url', 'tel'], true)) {
+                $values[$key] = is_scalar($values[$key]) ? trim((string)$values[$key]) : '';
             }
         }
         return $values;
@@ -287,6 +364,7 @@ final class FieldService
                 return $this->checkboxList($posted, $field, $key);
             case 'radiolist':
             case 'dropdownlist':
+            case 'togglegroup':
             case 'pagelayout':
             case 'pagetype':
             case 'contenttype':
@@ -305,8 +383,24 @@ final class FieldService
                 return $this->dateValue($posted, $key);
             case 'datetime':
                 return $this->datetimeValue($posted, $key);
+            case 'number':
+                return $this->numberValue($posted, $field, $key);
+            case 'range':
+                return $this->numberValue($posted, $field, $key, true);
+            case 'email':
+                return $this->emailValue($posted, $field, $key);
+            case 'url':
+                return $this->urlValue($posted, $field, $key);
+            case 'tel':
+                return $this->telValue($posted, $field, $key);
+            case 'password':
+                return $this->patternValue(is_scalar($posted) ? (string)$posted : '', $field, $key);
+            case 'color':
+                return $this->colorValue($posted, $key);
+            case 'textarea':
+                return $this->patternValue(is_scalar($posted) ? (string)$posted : '', $field, $key);
             default:
-                return is_scalar($posted) ? (string)$posted : '';
+                return $this->patternValue(is_scalar($posted) ? (string)$posted : '', $field, $key);
         }
     }
 
@@ -440,6 +534,149 @@ final class FieldService
             }
         }
         throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+    }
+
+    private function numberValue(mixed $posted, array $field, string $key, bool $isRange = false): int|float|string
+    {
+        $value = is_scalar($posted) ? trim((string)$posted) : '';
+        if ($value === '') {
+            return '';
+        }
+        if (!is_numeric($value)) {
+            throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+        }
+        $number = $value + 0;
+        $min = $isRange ? ($this->numberProp($field, 'min') ?? 0.0) : $this->numberProp($field, 'min');
+        $max = $isRange ? ($this->numberProp($field, 'max') ?? 100.0) : $this->numberProp($field, 'max');
+        if (($min !== null && $number < $min) || ($max !== null && $number > $max)) {
+            throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+        }
+        $step = $this->numberProp($field, 'step');
+        if ($step !== null && $step > 0) {
+            $quotient = ($number - ($min ?? 0.0)) / $step;
+            if (abs($quotient - round($quotient)) > 1e-9) {
+                throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+            }
+        }
+        return $number;
+    }
+
+    private function emailValue(mixed $posted, array $field, string $key): string
+    {
+        $value = is_scalar($posted) ? trim((string)$posted) : '';
+        if ($value !== '' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
+            throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+        }
+        return $this->patternValue($value, $field, $key);
+    }
+
+    private function urlValue(mixed $posted, array $field, string $key): string
+    {
+        $value = is_scalar($posted) ? trim((string)$posted) : '';
+        // Absolute URLs pass filter_var; site-internal absolute paths
+        // ("/contact") are accepted as well.
+        $valid = $value === ''
+            || filter_var($value, FILTER_VALIDATE_URL) !== false
+            || (str_starts_with($value, '/') && preg_match('/[\s\x00-\x1F\x7F]/', $value) !== 1);
+        if (!$valid) {
+            throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+        }
+        return $this->patternValue($value, $field, $key);
+    }
+
+    private function telValue(mixed $posted, array $field, string $key): string
+    {
+        $value = is_scalar($posted) ? trim((string)$posted) : '';
+        $digits = preg_replace('/\D/', '', $value) ?? '';
+        $valid = $value === ''
+            || (strlen($digits) >= 3 && preg_match('/^\+?[0-9\s\-()\/\.]+$/', $value) === 1);
+        if (!$valid) {
+            throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+        }
+        return $this->patternValue($value, $field, $key);
+    }
+
+    private function colorValue(mixed $posted, string $key): string
+    {
+        $value = is_scalar($posted) ? trim((string)$posted) : '';
+        $color = $this->normalizeColor($value);
+        if ($value !== '' && $color === null) {
+            throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+        }
+        return $color ?? '';
+    }
+
+    private function normalizeColor(string $value): ?string
+    {
+        if (preg_match('/^#([0-9a-fA-F]{6})$/', $value, $matches) === 1) {
+            return '#' . strtolower($matches[1]);
+        }
+        if (preg_match('/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/', $value, $matches) === 1) {
+            return '#' . strtolower($matches[1] . $matches[1] . $matches[2] . $matches[2] . $matches[3] . $matches[3]);
+        }
+        return null;
+    }
+
+    private function patternValue(string $value, array $field, string $key): string
+    {
+        $pattern = $field['pattern'] ?? null;
+        if ($value !== '' && is_string($pattern) && $pattern !== '') {
+            $result = @preg_match(self::patternRegex($pattern), $value);
+            if ($result !== 1) {
+                throw new InvalidArgumentException(sprintf('Invalid value for field "%s".', $key));
+            }
+        }
+        return $value;
+    }
+
+    /** @param array<string, mixed> $field */
+    private function numberProp(array $field, string $property): ?float
+    {
+        $value = $field[$property] ?? null;
+        return is_numeric($value) ? (float)$value : null;
+    }
+
+    /** @param array<string, mixed> $field */
+    private function displayRange(mixed $value, array $field): string
+    {
+        $displayed = $this->displayNumber($value, $field, true);
+        if ($displayed !== '') {
+            return $displayed;
+        }
+        // An empty range is shown at its midpoint (the browser default),
+        // snapped to the configured step grid.
+        $min = $this->numberProp($field, 'min') ?? 0.0;
+        $max = $this->numberProp($field, 'max') ?? 100.0;
+        $step = $this->numberProp($field, 'step');
+        $step = $step !== null && $step > 0 ? $step : 1.0;
+        $number = $min + round((($min + $max) / 2 - $min) / $step) * $step;
+        $number = max($min, min($max, $number));
+        if ($number === floor($number)) {
+            $number = (int)$number;
+        }
+        return (string)$number;
+    }
+
+    /** @param array<string, mixed> $field */
+    private function displayNumber(mixed $value, array $field, bool $isRange): string
+    {
+        if (is_bool($value) || !is_scalar($value)) {
+            return '';
+        }
+        $value = trim((string)$value);
+        if ($value === '' || !is_numeric($value)) {
+            return '';
+        }
+        $number = $value + 0;
+        if ($isRange) {
+            $min = $this->numberProp($field, 'min') ?? 0.0;
+            $max = $this->numberProp($field, 'max') ?? 100.0;
+            $number = max($min, min($max, (float)$number));
+            if (is_int($number) || $number === floor($number)) {
+                $number = (int)$number;
+            }
+        }
+        return (string)$number;
     }
 
     private function yaml(mixed $posted, string $key): mixed

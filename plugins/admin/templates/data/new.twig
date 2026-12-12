@@ -11,6 +11,10 @@
     {% set typeError = attribute(errors, 'schema[' ~ index ~ '][type]')|default('') %}
     {% set itemsError = attribute(errors, 'schema[' ~ index ~ '][items]')|default('') %}
     {% set configError = attribute(errors, 'schema[' ~ index ~ '][config]')|default('') %}
+    {% set minError = attribute(errors, 'schema[' ~ index ~ '][min]')|default('') %}
+    {% set maxError = attribute(errors, 'schema[' ~ index ~ '][max]')|default('') %}
+    {% set stepError = attribute(errors, 'schema[' ~ index ~ '][step]')|default('') %}
+    {% set patternError = attribute(errors, 'schema[' ~ index ~ '][pattern]')|default('') %}
     <div class="admin-repeat admin-schema-row card mb-3" data-admin-schema-row>
         <div class="card-header d-flex justify-content-between align-items-center gap-2">
             <h2 class="card-title">{{ row.key|default(admin_t('field')) }}</h2>
@@ -70,6 +74,30 @@
                 <div class="col-md-4">
                     <label class="form-label" for="admin-schema-{{ index }}-hint">{{ admin_t('hint') }}</label>
                     <input class="form-control" id="admin-schema-{{ index }}-hint" type="text" name="schema[{{ index }}][hint]" value="{{ row.hint|default('') }}">
+                </div>
+            </div>
+            <div class="row g-2 mt-2" data-admin-number-props>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-min">{{ admin_t('fieldMin') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-min" type="number" name="schema[{{ index }}][min]" value="{{ row.min|default('') }}">
+                    {% if minError %}<div class="invalid-feedback d-block admin-field-error">{{ minError }}</div>{% endif %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-max">{{ admin_t('fieldMax') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-max" type="number" name="schema[{{ index }}][max]" value="{{ row.max|default('') }}">
+                    {% if maxError %}<div class="invalid-feedback d-block admin-field-error">{{ maxError }}</div>{% endif %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-step">{{ admin_t('fieldStep') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-step" type="number" name="schema[{{ index }}][step]" value="{{ row.step|default('') }}" min="0">
+                    {% if stepError %}<div class="invalid-feedback d-block admin-field-error">{{ stepError }}</div>{% endif %}
+                </div>
+            </div>
+            <div class="row g-2 mt-2" data-admin-pattern-prop>
+                <div class="col-md-12">
+                    <label class="form-label" for="admin-schema-{{ index }}-pattern">{{ admin_t('fieldPattern') }}</label>
+                    <input class="form-control admin-code" id="admin-schema-{{ index }}-pattern" type="text" name="schema[{{ index }}][pattern]" value="{{ row.pattern|default('') }}">
+                    {% if patternError %}<div class="invalid-feedback d-block admin-field-error">{{ patternError }}</div>{% endif %}
                 </div>
             </div>
         </div>

@@ -1410,6 +1410,35 @@ html.admin-html[data-bs-theme='dark'] {
     color: var(--ab-accent-color);
 }
 
+/* Togglegroup field type: same quiet/accent language as the filters above. */
+.admin-toggle-group .btn {
+    border-color: var(--ab-quiet-border);
+    background: linear-gradient(to bottom, var(--ab-quiet-top), var(--ab-quiet-bottom));
+    box-shadow: var(--ab-shadow);
+    color: var(--ab-quiet-color);
+}
+
+.admin-toggle-group .btn:hover {
+    border-color: var(--ab-quiet-border-hover);
+    background: var(--ab-quiet-hover);
+    color: var(--ab-quiet-color);
+}
+
+.admin-toggle-group .btn-check:checked + .btn {
+    border-color: var(--tblr-primary);
+    background: var(--tblr-primary);
+    box-shadow: var(--ab-shadow);
+    color: var(--tblr-white);
+    font-weight: 600;
+}
+
+.admin-toggle-group .btn-check:checked + .btn:hover {
+    border-color: var(--tblr-primary-darken);
+    background: var(--tblr-primary-darken);
+    color: var(--tblr-white);
+}
+
+
 .admin-source {
     display: inline-flex;
     align-items: center;

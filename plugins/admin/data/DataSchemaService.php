@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace herbie\plugins\admin\data;
 
 use herbie\Alias;
+use herbie\plugins\admin\fields\FieldService;
 use herbie\plugins\admin\support\Languages;
 use herbie\plugins\admin\users\RoleService;
 use herbie\plugins\admin\users\UserService;
@@ -21,7 +22,15 @@ final class DataSchemaService
     private const array TYPES = [
         'text' => 'Text',
         'textarea' => 'Textarea',
+        'number' => 'Number',
+        'email' => 'Email',
+        'url' => 'URL',
+        'tel' => 'Tel',
+        'password' => 'Password',
+        'color' => 'Color',
+        'range' => 'Range',
         'date' => 'Date',
+        'datetime' => 'Date and time',
         'checkbox' => 'Checkbox',
         'multitext' => 'Multi text',
         'yaml' => 'YAML',
@@ -29,10 +38,11 @@ final class DataSchemaService
         'dropdownlist' => 'Dropdown',
         'radiolist' => 'Radio list',
         'checkboxlist' => 'Checkbox list',
+        'togglegroup' => 'Toggle group',
         'matrix' => 'Matrix',
     ];
 
-    private const array SELECTION_TYPES = ['dropdownlist', 'radiolist', 'checkboxlist'];
+    private const array SELECTION_TYPES = ['dropdownlist', 'radiolist', 'checkboxlist', 'togglegroup'];
 
     /** @var array<string, array<string, mixed>> */
     private readonly array $roles;
@@ -85,6 +95,7 @@ final class DataSchemaService
                     $field[$property] = $value;
                 }
             }
+            $field += FieldService::fieldConstraints($row, $type);
             if (in_array($type, self::SELECTION_TYPES, true)) {
                 $field['items'] = $this->editor->map((string)($row['items'] ?? ''), 'Invalid field options.');
             }

@@ -140,8 +140,23 @@
             {% elseif type == 'label' %}
                 {{ _self.hidden(name, value) }}
                 <span class="form-control-plaintext admin-readonly">{{ value is iterable ? value|json_encode : value }}</span>
+            {% elseif type == 'togglegroup' %}
+                <div class="btn-group admin-toggle-group" role="radiogroup" aria-label="{{ field.label|default(key) }}">
+                    {% for option, label in field.items|default(field.resolvedItems|default({})) %}
+                        <input class="btn-check" type="radio" id="{{ controlId }}-{{ loop.index }}" name="{{ name }}" value="{{ option }}" {% if option == value|default('') %}checked{% endif %}>
+                        <label class="btn btn-outline-secondary" for="{{ controlId }}-{{ loop.index }}">{{ label }}</label>
+                    {% endfor %}
+                </div>
+            {% elseif type == 'number' %}
+                <input class="form-control" type="number" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}"{% if field.min is defined %} min="{{ field.min }}"{% endif %}{% if field.max is defined %} max="{{ field.max }}"{% endif %}{% if field.step is defined %} step="{{ field.step }}"{% endif %}>
+            {% elseif type == 'range' %}
+                <input class="form-range" type="range" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}"{% if field.min is defined %} min="{{ field.min }}"{% endif %}{% if field.max is defined %} max="{{ field.max }}"{% endif %}{% if field.step is defined %} step="{{ field.step }}"{% endif %}>
+            {% elseif type == 'color' %}
+                <input class="form-control form-control-color" type="color" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('#000000') }}">
+            {% elseif type in ['email', 'url', 'tel', 'password'] %}
+                <input class="form-control" type="{{ type }}" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}"{% if field.pattern is defined and field.pattern != '' %} pattern="{{ field.pattern }}"{% endif %}{% if type == 'password' %} autocomplete="off"{% endif %}>
             {% else %}
-                <input class="form-control" type="text" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}">
+                <input class="form-control" type="text" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}"{% if field.pattern is defined and field.pattern != '' %} pattern="{{ field.pattern }}"{% endif %}>
             {% endif %}
             {% if field.hint is defined and field.hint != '' %}
                 <div class="form-text admin-hint">{{ field.hint }}</div>

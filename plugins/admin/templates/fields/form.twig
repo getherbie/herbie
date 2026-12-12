@@ -63,6 +63,22 @@
                         <label class="form-label" for="admin-field-hint">{{ admin_t('hint') }}</label>
                         <input class="form-control" id="admin-field-hint" type="text" name="hint" value="{{ row.hint }}">
                     </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="admin-field-min">{{ admin_t('fieldMin') }}</label>
+                        <input class="form-control" id="admin-field-min" type="number" name="min" value="{{ row.min|default('') }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="admin-field-max">{{ admin_t('fieldMax') }}</label>
+                        <input class="form-control" id="admin-field-max" type="number" name="max" value="{{ row.max|default('') }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="admin-field-step">{{ admin_t('fieldStep') }}</label>
+                        <input class="form-control" id="admin-field-step" type="number" name="step" value="{{ row.step|default('') }}" min="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="admin-field-pattern">{{ admin_t('fieldPattern') }}</label>
+                        <input class="form-control" id="admin-field-pattern" type="text" name="pattern" value="{{ row.pattern|default('') }}">
+                    </div>
                 </div>
                 {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
                 <div class="admin-actions mt-4">

@@ -714,6 +714,19 @@ final class DataController
             if ($message === 'Invalid matrix fields.' && $type === 'matrix') {
                 return "schema[$index][config]";
             }
+            if ($message === 'Invalid field constraints.') {
+                $pattern = trim((string)($row['pattern'] ?? ''));
+                if ($pattern !== '' && @preg_match('~^(?:' . $pattern . ')$~D', '') === false) {
+                    return "schema[$index][pattern]";
+                }
+                foreach (['min', 'max', 'step'] as $property) {
+                    $value = $row[$property] ?? null;
+                    if ($value !== null && !(is_string($value) && trim($value) === '') && !is_numeric($value)) {
+                        return "schema[$index][$property]";
+                    }
+                }
+                return "schema[$index][min]";
+            }
         }
         return '';
     }

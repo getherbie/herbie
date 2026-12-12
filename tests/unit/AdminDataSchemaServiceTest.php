@@ -102,9 +102,44 @@ PHP);
      * @covers ::types
      * @covers ::schema
      */
+    public function testPackageOneTypesAreAvailableWithConstraints(): void
+    {
+        foreach (['number', 'email', 'url', 'tel', 'password', 'color', 'range', 'togglegroup'] as $type) {
+            $this->assertArrayHasKey($type, $this->service->types());
+        }
+
+        $schema = $this->service->schema([
+            ['key' => 'price', 'type' => 'number', 'min' => '1', 'max' => '10', 'step' => '0.5'],
+            ['key' => 'code', 'type' => 'text', 'pattern' => '[A-Z]+'],
+            ['key' => 'mode', 'type' => 'togglegroup', 'items' => "on: On\noff: Off"],
+        ]);
+
+        $this->assertSame(
+            ['label' => 'price', 'type' => 'number', 'min' => 1, 'max' => 10, 'step' => 0.5],
+            $schema['price'],
+        );
+        $this->assertSame(
+            ['label' => 'code', 'type' => 'text', 'pattern' => '[A-Z]+'],
+            $schema['code'],
+        );
+        $this->assertSame(
+            ['label' => 'mode', 'type' => 'togglegroup', 'items' => ['on' => 'On', 'off' => 'Off']],
+            $schema['mode'],
+        );
+
+        $this->expectSchemaInvalid([
+            ['key' => 'price', 'type' => 'range', 'min' => '10', 'max' => '1'],
+        ], 'Invalid field constraints.');
+    }
+
+    /**
+     * @covers ::types
+     * @covers ::schema
+     */
     public function testDateTypeIsAvailable(): void
     {
         $this->assertArrayHasKey('date', $this->service->types());
+        $this->assertArrayHasKey('datetime', $this->service->types());
         $this->assertSame(
             ['published' => ['label' => 'Published', 'type' => 'date']],
             $this->service->schema([['key' => 'published', 'label' => 'Published', 'type' => 'date']]),

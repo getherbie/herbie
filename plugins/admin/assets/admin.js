@@ -37,8 +37,12 @@
             const type = select.value;
             const options = row.querySelector('[data-admin-options]');
             const matrix = row.querySelector('[data-admin-matrix]');
-            if (options) options.hidden = !['dropdownlist', 'radiolist', 'checkboxlist'].includes(type);
+            const numberProps = row.querySelector('[data-admin-number-props]');
+            const patternProp = row.querySelector('[data-admin-pattern-prop]');
+            if (options) options.hidden = !['dropdownlist', 'radiolist', 'checkboxlist', 'togglegroup'].includes(type);
             if (matrix) matrix.hidden = type !== 'matrix';
+            if (numberProps) numberProps.hidden = !['number', 'range'].includes(type);
+            if (patternProp) patternProp.hidden = !['text', 'textarea', 'email', 'url', 'tel', 'password'].includes(type);
         });
     }
 
@@ -635,6 +639,7 @@
             option.hidden = !(option.getAttribute('data-label') || '').toLowerCase().includes(query);
         });
     });
+
 
     document.addEventListener('click', function (event) {
         const button = event.target.closest('[data-admin-content-fullscreen]');
