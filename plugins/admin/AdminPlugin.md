@@ -212,8 +212,9 @@ every type; matrix columns recurse through the same conversion.
   completeness against every dispatched route.
 - **Config writes** go through `PhpConfigEditor`, a text-based editor that
   preserves the rest of `site/config/main.php` byte-for-byte. It is deliberately
-  simple and fragile with exotic formatting (open point, §12); `main.php`
-  writes currently run **without** a backup copy (unlike content writes).
+  simple and fragile with exotic formatting (open point, §12); every write
+  first keeps a backup copy of the previous version under
+  `site/runtime/admin-backups/config/` (last five versions).
 - Stack: one PSR-15 middleware, explicit controller actions (no dynamic
   dispatch), native sessions, vendored Tabler CSS (MIT), no bundled JS
   libraries. The only PHP dependency is PHPMailer for reset mail.
@@ -355,7 +356,7 @@ Essentials:
 Out of scope for the MVP: image editor/crop/resize, Twig/template editor or
 plugin/theme installer, a general settings surface, backup/export/import
 buttons, inline editing on the frontend, approval workflows, e-commerce,
-comments, newsletters and multi-site i18n content (see §11 for the prioritized
+comments, newsletters and multi-site i18n content (see §12 for the prioritized
 list of what may come later).
 
 ## 12. Open work
@@ -378,10 +379,9 @@ groups; image editor; Twig/template editor + installer; general settings UI;
 backup/export/import; frontend inline editing.
 
 **Open audit findings:** three move/copy concepts and terminology across
-modules; inline form errors vs. generic 400 pages for move/clipboard/delete;
-native `confirm()` dialogs everywhere (no unified modal component);
-`main.php` writes without backup copies; media deletion without a reference
-check; duplicated route derivation (`PageService::expectedRoute` mirrors core
+modules; native `confirm()` dialogs everywhere (no unified modal component);
+media deletion without a reference check; duplicated route derivation
+(`PageService::expectedRoute` mirrors core
 logic); no concurrent-edit protection (last save wins); reorder rewrites all
 siblings; only index pages can be parents (undiscoverable for non-index
 branches); per-module clipboards invisible to each other; `PhpConfigEditor`
