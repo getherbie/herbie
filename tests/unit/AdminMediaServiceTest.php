@@ -859,6 +859,40 @@ final class AdminMediaServiceTest extends Unit
         }
     }
 
+    /**
+     * @covers ::referenceCounts
+     */
+    public function testReferenceCountsAggregatesPerPath(): void
+    {
+        $site = $this->dir . '-site';
+        mkdir($site . '/pages/1-about', 0755, true);
+        mkdir($site . '/data', 0755, true);
+        file_put_contents($site . '/pages/1-about/2-team.md', "![Team](/media/pics/pic.png)\n");
+        file_put_contents($site . '/pages/notes.md', "Siehe pic.png im Text\n");
+        file_put_contents($site . '/data/menu.yml', "image: pics/pic.png\n");
+        file_put_contents($this->dir . '/pics/note.txt', "pic.png in der Mediendatei selbst\n");
+
+        try {
+            $alias = new Alias(['@media' => $this->dir, '@web' => $this->webDir, '@site' => $site]);
+            $service = new MediaService(
+                $alias,
+                new Config([
+                    'urls' => ['web' => '/'],
+                    'plugins' => ['admin' => ['mediaExtensions' => 'txt,png', 'mediaMaxSize' => 5]],
+                ]),
+                new TrashService($alias),
+            );
+
+            $this->assertSame(
+                ['pics/pic.png' => 3, 'pics/note.txt' => 0, 'pics/missing.png' => 0],
+                $service->referenceCounts(['pics/pic.png', 'pics/note.txt', 'pics/missing.png']),
+            );
+            $this->assertSame(2, $service->referenceCounts(['pics'])['pics'] ?? null);
+        } finally {
+            $this->removeDirectory($site);
+        }
+    }
+
     private function expectMediaInvalid(callable $callback, string $message): void
     {
         try {

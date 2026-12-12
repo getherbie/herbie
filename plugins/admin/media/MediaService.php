@@ -191,6 +191,59 @@ final class MediaService
      */
     public function references(string $path): array
     {
+        $needles = $this->referenceNeedles($path);
+        $found = [];
+        foreach ($this->referenceSources() as [$display, $content]) {
+            foreach ($needles as $needle) {
+                if (str_contains($content, $needle)) {
+                    $found[] = $display;
+                    break;
+                }
+            }
+        }
+        sort($found);
+
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * Reference counts for many media paths in one pass over all pages
+     * and data files (for list views; semantics as in references()).
+     *
+     * @param array<int, string> $paths Media-relative paths
+     * @return array<string, int> Count per normalized path
+     */
+    public function referenceCounts(array $paths): array
+    {
+        $counts = [];
+        $needlesByPath = [];
+        foreach ($paths as $path) {
+            $normalized = trim(str_replace('\\', '/', (string)$path), '/');
+            if ($normalized === '' || isset($counts[$normalized])) {
+                continue;
+            }
+            $counts[$normalized] = 0;
+            $needlesByPath[$normalized] = $this->referenceNeedles($normalized);
+        }
+        if ($needlesByPath === []) {
+            return [];
+        }
+        foreach ($this->referenceSources() as [, $content]) {
+            foreach ($needlesByPath as $path => $needles) {
+                foreach ($needles as $needle) {
+                    if (str_contains($content, $needle)) {
+                        $counts[$path]++;
+                        break;
+                    }
+                }
+            }
+        }
+        return $counts;
+    }
+
+    /** @return array<int, string> */
+    private function referenceNeedles(string $path): array
+    {
         $path = trim(str_replace('\\', '/', $path), '/');
         $dir = dirname($path);
         $name = $this->fileName(basename($path));
@@ -201,43 +254,44 @@ final class MediaService
         if (!is_dir($baseDir . '/' . $name)) {
             $needles[] = $name;
         }
+        return $needles;
+    }
 
-        $found = [];
+    /** @return array<int, array{0: string, 1: string}> Display path and normalized content of files that may reference media */
+    private function referenceSources(): array
+    {
+        $sources = [];
+        $this->collectReferenceSources($this->alias->get('@site/pages'), 'page', $this->pageExtensions(), true, $sources);
+        $this->collectReferenceSources($this->alias->get('@site/data'), 'data', ['yml', 'yaml', 'json'], false, $sources);
+        return $sources;
+    }
+
+    /** @return array<int, string> */
+    private function pageExtensions(): array
+    {
         // Page file extensions come from the global fileExtensions.pages
         // setting (see config/defaults.php); fall back to the usual page
         // formats when a minimal config does not define it. Twig partials
         // under pages/ may embed media too, so always include twig.
         $configured = $this->config->getAsString('fileExtensions.pages');
-        $pageExtensions = array_values(array_filter(array_map(
+        $extensions = array_values(array_filter(array_map(
             static fn(string $extension): string => strtolower(trim($extension)),
             explode(',', $configured),
         )));
-        if ($pageExtensions === []) {
-            $pageExtensions = ['md', 'markdown', 'mdown', 'textile', 'rst', 'html', 'htm', 'twig', 'txt'];
-        } elseif (!in_array('twig', $pageExtensions, true)) {
-            $pageExtensions[] = 'twig';
+        if ($extensions === []) {
+            $extensions = ['md', 'markdown', 'mdown', 'textile', 'rst', 'html', 'htm', 'twig', 'txt'];
+        } elseif (!in_array('twig', $extensions, true)) {
+            $extensions[] = 'twig';
         }
-        $this->findReferences($this->alias->get('@site/pages'), 'page', $pageExtensions, $needles, $found, true);
-        $this->findReferences($this->alias->get('@site/data'), 'data', ['yml', 'yaml', 'json'], $needles, $found, false);
-
-        sort($found);
-
-        return array_values(array_unique($found));
+        return $extensions;
     }
 
     /**
      * @param array<int, string> $extensions
-     * @param array<int, string> $needles
-     * @param array<int, string> $found
+     * @param array<int, array{0: string, 1: string}> $sources
      */
-    private function findReferences(
-        string $root,
-        string $kind,
-        array $extensions,
-        array $needles,
-        array &$found,
-        bool $recursive,
-    ): void {
+    private function collectReferenceSources(string $root, string $kind, array $extensions, bool $recursive, array &$sources): void
+    {
         $root = rtrim($root, '/');
         if (!is_dir($root)) {
             return;
@@ -275,18 +329,16 @@ final class MediaService
                 if ($content === false) {
                     continue;
                 }
-                $normalized = str_replace('\\', '/', $content);
-                foreach ($needles as $needle) {
-                    if (str_contains($normalized, $needle)) {
-                        $found[] = $kind === 'page'
-                            ? '@page/' . substr($path, strlen($root) + 1)
-                            : '@site/data/' . $entry;
-                        break;
-                    }
-                }
+                $sources[] = [
+                    $kind === 'page'
+                        ? '@page/' . substr($path, strlen($root) + 1)
+                        : '@site/data/' . $entry,
+                    str_replace('\\', '/', $content),
+                ];
             }
         }
     }
+
 
     /** @return array{files: int, folders: int} */
     public function counts(): array

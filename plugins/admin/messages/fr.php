@@ -39,6 +39,7 @@ return [
     'changePassword' => 'Modifier le mot de passe',
     'close' => 'Fermer',
     'confirmDelete' => 'Supprimer cette entrée ?',
+    'confirmDeleteReferenced' => 'Supprimer quand même ? Il est encore référencé {count} fois.',
     'confirmDeleteBranch' => 'Supprimer vraiment cette page et toutes ses sous-pages ({count} pages) ?',
     'confirmDeleteFolder' => 'Supprimer vraiment ce dossier et tous les fichiers qu\'il contient ?',
     'confirmPassword' => 'Confirmer le nouveau mot de passe',

@@ -84,7 +84,7 @@
                                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                     <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
                                     <input type="hidden" name="name" value="{{ folder }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDeleteFolder') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ (referenceCounts[(dir ? dir ~ '/' : '') ~ folder]|default(0)) > 0 ? admin_t('confirmDeleteReferenced', {count: referenceCounts[(dir ? dir ~ '/' : '') ~ folder]}) : admin_t('confirmDeleteFolder') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
                                 </form>
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-bs-toggle="dropdown" aria-label="{{ admin_t('actions') }}" title="{{ admin_t('actions') }}">{{ admin_icon('dots-vertical') }}<span class="visually-hidden"> {{ admin_t('actions') }}</span></button>
@@ -140,7 +140,7 @@
                                     <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                     <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
                                     <input type="hidden" name="name" value="{{ file.name }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ (referenceCounts[path]|default(0)) > 0 ? admin_t('confirmDeleteReferenced', {count: referenceCounts[path]}) : admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
                                 </form>
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-bs-toggle="dropdown" aria-label="{{ admin_t('actions') }}" title="{{ admin_t('actions') }}">{{ admin_icon('dots-vertical') }}<span class="visually-hidden"> {{ admin_t('actions') }}</span></button>

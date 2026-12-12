@@ -260,6 +260,31 @@ final class AdminCest
         }
     }
 
+    public function testMediaDeleteWarnsAboutReferences(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        file_put_contents($this->mediaDir . '/searchref.jpg', 'x');
+        file_put_contents($this->pagePath, "---\ntitle: Ref\n---\n![x](/media/searchref.jpg)\n");
+        try {
+            $I->amOnPage('/index.php/admin/media');
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $onclick = (string)$I->grabAttributeFrom($this->deleteForm('searchref.jpg') . '//button[@type="submit"]', 'onclick');
+            Assert::assertStringContainsString('noch 1× referenziert', $onclick);
+
+            $token = $I->grabValueFrom('input[name="_csrf"]');
+            $I->submitForm($this->deleteForm('searchref.jpg'), [
+                '_csrf' => $token,
+                'dir' => '',
+                'name' => 'searchref.jpg',
+            ]);
+            $I->seeResponseCodeIs(HttpCode::OK);
+            Assert::assertFileDoesNotExist($this->mediaDir . '/searchref.jpg');
+        } finally {
+            @unlink($this->mediaDir . '/searchref.jpg');
+        }
+    }
+
     public function testDuplicateEmailIsRejectedInUserForm(AcceptanceTester $I): void
     {
         /** @var Web $I */

@@ -123,7 +123,8 @@ workflows (see §11, §12).
 - Image thumbnails are generated into the image cache when `imagine/imagine`
   is installed; otherwise the original is served.
 - A references view lists the pages/data files referencing a file or folder.
-  (Deleting itself currently performs no reference check — open point, §12.)
+  Deleting asks back with the reference count when the file or folder is
+  still referenced.
 
 ## 5. Fields and schemas
 
@@ -380,7 +381,7 @@ backup/export/import; frontend inline editing.
 
 **Open audit findings:** three move/copy concepts and terminology across
 modules; native `confirm()` dialogs everywhere (no unified modal component);
-media deletion without a reference check; duplicated route derivation
+duplicated route derivation
 (`PageService::expectedRoute` mirrors core
 logic); no concurrent-edit protection (last save wins); reorder rewrites all
 siblings; only index pages can be parents (undiscoverable for non-index

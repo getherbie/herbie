@@ -112,10 +112,18 @@ final class MediaController
         }
         $uploadMaxSize = $this->uploadLimits->maxSize();
         $uploadPostMaxSize = $this->uploadLimits->postMaxSize();
+        $paths = [];
+        foreach ($listing['dirs'] as $folder) {
+            $paths[] = $dir === '' ? $folder : $dir . '/' . $folder;
+        }
+        foreach ($listing['files'] as $file) {
+            $paths[] = $dir === '' ? $file['name'] : $dir . '/' . $file['name'];
+        }
         return $this->responder->render('media/index.twig', [
             'dir' => $dir,
             'query' => $query,
             'listParams' => array_merge(['dir' => $dir], $this->responder->listParams($request, self::CONTEXT_KEYS)),
+            'referenceCounts' => $this->media->referenceCounts($paths),
             'clipboard' => $this->session->mediaClipboard(),
             'uploadMaxSize' => $uploadMaxSize,
             'uploadPostMaxSize' => $uploadPostMaxSize,

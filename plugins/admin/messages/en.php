@@ -39,6 +39,7 @@ return [
     'changePassword' => 'Change password',
     'close' => 'Close',
     'confirmDelete' => 'Delete this entry?',
+    'confirmDeleteReferenced' => 'Delete anyway? It is still referenced {count} time(s).',
     'confirmDeleteBranch' => 'Really delete this page and all its subpages ({count} pages)?',
     'confirmDeleteFolder' => 'Really delete this folder and all files it contains?',
     'confirmPassword' => 'Confirm new password',

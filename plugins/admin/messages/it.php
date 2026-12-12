@@ -39,6 +39,7 @@ return [
     'changePassword' => 'Cambia password',
     'close' => 'Chiudi',
     'confirmDelete' => 'Eliminare questa voce?',
+    'confirmDeleteReferenced' => 'Eliminare comunque? È ancora referenziato {count} volta/e.',
     'confirmDeleteBranch' => 'Eliminare davvero questa pagina e tutte le sue sottopagine ({count} pagine)?',
     'confirmDeleteFolder' => 'Eliminare davvero questa cartella e tutti i file in essa contenuti?',
     'confirmPassword' => 'Conferma nuova password',
