@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace herbie\tests\unit;
+
+use Codeception\Test\Unit;
+use herbie\plugins\admin\types\PageTypeService;
+use InvalidArgumentException;
+
+/**
+ * @coversDefaultClass \herbie\plugins\admin\types\PageTypeService
+ */
+final class AdminPageTypeServiceTest extends Unit
+{
+    private PageTypeService $service;
+
+    protected function _before(): void
+    {
+        $this->service = new PageTypeService();
+    }
+
+    /**
+     * @covers ::type
+     */
+    public function testTypeReturnsNormalizedValueAndLabel(): void
+    {
+        $this->assertSame(
+            ['recipe', ['label' => 'Recipe']],
+            $this->service->type(['value' => ' recipe ', 'label' => ' Recipe ']),
+        );
+    }
+
+    /**
+     * @covers ::type
+     */
+    public function testTypeRejectsInvalidValue(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid page type.');
+        $this->service->type(['value' => 'Bad Value', 'label' => 'Bad']);
+    }
+
+    /**
+     * @covers ::type
+     */
+    public function testTypeRejectsEmptyLabel(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid page type.');
+        $this->service->type(['value' => 'recipe', 'label' => '']);
+    }
+}

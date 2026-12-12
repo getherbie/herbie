@@ -1,0 +1,48 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('rename') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: admin_t('rename'),
+                        trail: [
+                            {label: admin_t('navData'), url: urls.data_index ~ (query|default('') ? '?q=' ~ (query|url_encode) : '')},
+                        ],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ action }}" class="admin-form admin-rename">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <input type="hidden" name="name" value="{{ name }}">
+        {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+
+        <div class="card">
+            <div class="card-body">
+                <div class="mb-3">
+                    <span class="text-muted">{{ admin_t('fileName') }}:</span>
+                    <code>{{ name }}</code>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="admin-data-rename-name">{{ admin_t('fileName') }}</label>
+                    <div class="input-group">
+                        <input class="form-control" id="admin-data-rename-name" type="text" name="newName" value="{{ baseName }}" required pattern="[a-z0-9][a-z0-9_-]*">
+                        <span class="input-group-text">.{{ extension }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer admin-actions">
+                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}{% if query|default('') %}?q={{ query|url_encode }}{% endif %}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('rename') }} {{ admin_t('rename') }}</button>
+            </div>
+        </div>
+    </form>
+{% endblock %}

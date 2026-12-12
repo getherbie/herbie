@@ -1,0 +1,65 @@
+{{ css_add(['@plugin/admin/assets/vendor/tabler.min.css', '@plugin/admin/assets/admin.css']) }}
+{% if milkdown|default(false) %}
+{{ css_add(['@plugin/admin/assets/vendor/milkdown/milkdown.min.css']) }}
+{{ js_add('@plugin/admin/assets/vendor/milkdown/milkdown.min.js') }}
+{% endif %}
+{{ js_add('@plugin/admin/assets/theme-init.js', {}, 'admin-theme-head') }}
+{{ js_add('@plugin/admin/assets/admin.js') }}
+<!doctype html>
+<html lang="{{ adminLanguage }}" class="admin-html" data-bs-navbar-position="vertical">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ admin_t('brand') }}{% endblock %}</title>
+    {{ css_render(null, true) }}
+    {{ js_render('admin-theme-head', true) }}
+</head>
+<body class="admin">
+<a href="#admin-content" class="visually-hidden-focusable">{{ admin_t('skipToContent') }}</a>
+<div class="page">
+    <aside class="navbar navbar-vertical navbar-expand-lg admin-sidebar">
+        <div class="container-fluid">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu"
+                    aria-controls="sidebar-menu" aria-expanded="false" aria-label="{{ admin_t('menu') }}">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="navbar-brand">
+                <a class="admin-brand" href="{{ urls.index }}" aria-label="{{ admin_t('brand') }}">{{ include('@plugin/admin/templates/_logo.twig', {logoWidth: 32, logoHeight: 32}) }} <span class="admin-brand-text">{{ admin_t('brand') }}</span></a>
+            </div>
+            <div class="navbar-footer">
+                <ul class="navbar-nav">
+                    <li class="nav-item dropup">
+                        <a href="#" class="nav-link" data-bs-toggle="dropdown" aria-label="{{ userDisplayName ?: user }}">
+                            {{ include('@plugin/admin/templates/_avatar.twig', {avatar: userAvatar, initials: userInitials, label: userDisplayName ?: user, size: 'sm'}) }}
+                            <span class="nav-link-title">{{ user }}<span class="small text-secondary d-block">Herbie Admin {{ version }}</span></span>
+                        </a>
+                        <div class="dropdown-menu" data-bs-popper="static">
+                            <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.password }}">{{ admin_icon('password') }} {{ admin_t('profile') }}</a>
+                            <form method="post" action="{{ urls.logout }}" class="admin-inline admin-logout">
+                                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                <button type="submit" class="dropdown-item admin-link admin-icon-label">{{ admin_icon('logout') }} {{ admin_t('logout') }}</button>
+                            </form>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+            <nav class="collapse navbar-collapse" id="sidebar-menu" aria-label="{{ admin_t('sidebar') }}">
+                {{ include('@plugin/admin/templates/_menu.twig', {menuClass: 'pt-lg-3'}) }}
+            </nav>
+        </div>
+    </aside>
+    <div class="page-wrapper">
+        <main class="d-flex flex-column flex-fill">
+            {% block pageHeader %}{% endblock %}
+            <div class="page-body">
+                <div id="admin-content" class="container-xl admin-main">
+                    {{ include('@plugin/admin/templates/_alerts.twig') }}
+                    {% block content %}{% endblock %}
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{{ js_render(null, true) }}
+</body>
+</html>

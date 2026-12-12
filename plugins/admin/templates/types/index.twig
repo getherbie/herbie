@@ -1,0 +1,72 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navTypes') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col d-flex align-items-center gap-2">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTypes')}) }}
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'typesHint'}) }}
+                </div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.types_new }}">{{ admin_icon('plus') }} {{ admin_t('addType') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-header gap-2">
+            <div class="card-actions admin-filters ms-auto" role="group" aria-label="{{ admin_t('filter') }}">
+                <div class="btn-group btn-group-sm" role="group">
+                    {% for value, label in filters %}
+                        <a class="btn{% if filter == value %} active{% endif %}"{% if filter == value %} aria-current="true"{% endif %} href="{{ filterUrls[value] }}">{{ label }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% if types %}
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-types-table">
+                    <thead>
+                    <tr>
+                        <th scope="col" class="w-1"></th>
+                        <th scope="col">{{ admin_t('typeValue') }}</th>
+                        <th scope="col">{{ admin_t('status') }}</th>
+                        <th scope="col">{{ admin_t('typeLabel') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for type in types %}
+                        <tr>
+                            <td class="admin-icon-cell">{{ admin_icon('types') }}</td>
+                            <td><code>{{ type.value }}</code></td>
+                            <td><span class="admin-source admin-source--{{ type.managed.status }}">{{ type.sourceLabel }}</span></td>
+                            <td>{{ type.label }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ type.actionLabel }}" title="{{ type.actionLabel }}" href="{{ type.editUrl }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ type.actionLabel }}</span></a>
+                                    {% if type.managed.site %}
+                                        <form method="post" action="{{ type.deleteUrl }}" class="admin-inline admin-delete">
+                                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                            <input type="hidden" name="value" value="{{ type.value }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ type.deleteLabel }}" title="{{ type.deleteLabel }}" onclick="return confirm('{{ type.confirmMessage }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ type.deleteLabel }}</span></button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="card-body"><p class="empty-title">{{ emptyMessage }}</p></div>
+        {% endif %}
+    </div>
+{% endblock %}

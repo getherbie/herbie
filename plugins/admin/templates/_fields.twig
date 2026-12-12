@@ -1,0 +1,233 @@
+{% macro hidden(name, value) %}
+    <input type="hidden" name="{{ name }}" value="{{ value|json_encode }}">
+{% endmacro %}
+
+{% macro add(label) %}
+    <button type="button" class="btn btn-sm btn-outline-primary admin-button admin-small" data-admin-add aria-label="{{ label ?: admin_t('addEntry') }}" title="{{ label ?: admin_t('addEntry') }}">{{ admin_icon('plus-circle-fill') }}{% if label %} <span class="admin-action-label">{{ label }}</span>{% endif %}</button>
+{% endmacro %}
+
+{% macro remove(label) %}
+    <button type="button" class="btn btn-sm btn-outline-danger admin-danger admin-small admin-icon-label" data-admin-remove aria-label="{{ label ?: admin_t('remove') }}" title="{{ label ?: admin_t('remove') }}">{{ admin_icon('dash-circle-fill') }}{% if label %} <span class="admin-action-label">{{ label }}</span>{% endif %}</button>
+{% endmacro %}
+
+{% macro element(field, key, value, name, errors = {}, last = false) %}
+    {% set type = field.type|default('text') %}
+    {% set error = errors[name]|default(errors[key]|default('')) %}
+    <div class="admin-field row g-2{{ last ? '' : ' mb-3' }}" data-type="{{ type }}">
+        {% set controlId = 'admin-field-' ~ name|replace({'[': '-', ']': '', ' ': '-'})|trim('-') %}
+        <label class="col-md-3 col-form-label admin-field-label" for="{{ controlId }}">{% if field.label is defined and field.label != '' %}{{ field.label }}{% else %}{{ key }}{% endif %}</label>
+        <div class="col admin-field-control">
+            {% if type == 'checkbox' %}
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="{{ controlId }}" name="{{ name }}" value="1" {% if value %}checked{% endif %}>
+                </div>
+            {% elseif type == 'checkboxlist' %}
+                {% set selected = value is iterable ? value : [] %}
+                {% for option, label in field.items|default(field.resolvedItems|default({})) %}
+                    <label class="form-check admin-inline-checkbox">
+                        <input class="form-check-input" type="checkbox" name="{{ name }}[]" value="{{ option }}" {% if option in selected %}checked{% endif %}> <span class="form-check-label">{{ label }}</span>
+                    </label>
+                {% endfor %}
+            {% elseif type == 'radiolist' %}
+                {% set selected = value|default('') %}
+                {% for option, label in field.items|default(field.resolvedItems|default({})) %}
+                    <label class="form-check admin-inline-checkbox">
+                        <input class="form-check-input" type="radio" name="{{ name }}" value="{{ option }}" {% if option == selected %}checked{% endif %}> <span class="form-check-label">{{ label }}</span>
+                    </label>
+                {% endfor %}
+            {% elseif type == 'mediaimage' %}
+                {% set currentValue = value|default('') %}
+                <div class="admin-media-picker" id="admin-media-picker-{{ controlId }}" data-admin-media-picker data-admin-media-picker-empty-label="{{ admin_t('noImage') }}">
+                    <input type="hidden" id="{{ controlId }}" name="{{ name }}" value="{{ currentValue }}" data-admin-media-picker-value>
+                    <div class="admin-media-picker-current">
+                        <span class="admin-media-picker-preview" data-admin-media-picker-preview>
+                            {% if currentValue is not empty %}
+                                <img class="img-thumbnail admin-preview" src="{{ admin_media_thumbnail(currentValue) ?: admin_media_url(currentValue) }}" alt="{{ currentValue }}" height="100">
+                            {% else %}
+                                {{ admin_icon('media') }}
+                            {% endif %}
+                        </span>
+                        <span class="admin-media-picker-name" data-admin-media-picker-name>{{ currentValue is not empty ? currentValue : admin_t('noImage') }}</span>
+                    </div>
+                    <template data-admin-media-picker-empty>{{ admin_icon('media') }}</template>
+                    <button type="button" class="btn btn-sm btn-outline-secondary admin-button" data-admin-modal-open="#admin-media-picker-modal-{{ controlId }}" data-admin-media-picker-open>{{ admin_icon('media') }} {{ admin_t('selectImage') }}</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-admin-media-picker-remove aria-label="{{ admin_t('removeImage') }}" title="{{ admin_t('removeImage') }}" {% if currentValue is empty %}hidden{% endif %}>{{ admin_icon('cancel') }} {{ admin_t('removeImage') }}</button>
+                </div>
+                <div class="modal admin-modal admin-media-picker-modal" id="admin-media-picker-modal-{{ controlId }}" role="dialog" aria-modal="true" aria-labelledby="admin-media-picker-title-{{ controlId }}" tabindex="-1" data-admin-media-picker-target="admin-media-picker-{{ controlId }}" hidden>
+                    <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h2 class="modal-title" id="admin-media-picker-title-{{ controlId }}">{{ admin_t('selectImage') }}</h2>
+                                <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="visually-hidden" for="admin-media-picker-search-{{ controlId }}">{{ admin_t('searchImages') }}</label>
+                                    <input class="form-control" id="admin-media-picker-search-{{ controlId }}" type="search" data-admin-media-picker-search placeholder="{{ admin_t('searchImages') }}">
+                                </div>
+                                <div class="admin-media-picker-grid">
+                                    {% for option, label in field.items|default(field.resolvedItems|default({})) %}
+                                        {% if option is not empty %}
+                                            {% set parts = option|split('/') %}
+                                            {% set thumb = admin_media_thumbnail(option) %}
+                                            <button type="button" class="admin-media-picker-option" data-admin-media-picker-option data-value="{{ option }}" data-thumb="{{ thumb ?: admin_media_url(option) }}" data-label="{{ option }}" aria-label="{{ option }}">
+                                                <img src="{{ thumb ?: admin_media_url(option) }}" alt="" loading="lazy">
+                                                <span class="admin-media-picker-option-name">{{ parts|last }}</span>
+                                                {% if parts|length > 1 %}<small class="admin-media-picker-option-dir">{{ parts|slice(0, -1)|join('/') }}</small>{% endif %}
+                                            </button>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary admin-icon-label" data-admin-modal-close>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% elseif type in ['dropdownlist', 'pagelayout', 'pagetype', 'contenttype', 'pageformat'] %}
+                <select class="form-select" id="{{ controlId }}" name="{{ name }}">
+                    {% for option, label in field.items|default(field.resolvedItems|default({})) %}
+                        <option value="{{ option }}" {% if option == value|default('') %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            {% elseif type in ['date', 'datetime'] %}
+                <input class="form-control" type="{{ type == 'datetime' ? 'datetime-local' : 'date' }}" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}">
+            {% elseif type in ['textarea', 'yaml'] %}
+                <textarea class="form-control{% if type == 'yaml' %} admin-code{% endif %}" id="{{ controlId }}" name="{{ name }}" rows="{{ type == 'yaml' ? 6 : 4 }}">{{ (value is iterable ? value|json_encode : value)|default('') }}</textarea>
+            {% elseif type == 'multitext' %}
+                {% set values = value is iterable ? value : [] %}
+                <div class="admin-list" data-admin-list>
+                    {% for item in values %}
+                        <div class="admin-repeat admin-inline">
+                            <input class="form-control" type="text" name="{{ name }}[]" value="{{ item }}" aria-label="{{ field.label|default(key) }}">
+                            {{ _self.remove('') }}
+                        </div>
+                    {% endfor %}
+                    <template data-admin-template>
+                        <div class="admin-repeat admin-inline">
+                            <input class="form-control" type="text" name="{{ name }}[]" value="" aria-label="{{ field.label|default(key) }}">
+                            {{ _self.remove('') }}
+                        </div>
+                    </template>
+                    {{ _self.add('') }}
+                </div>
+            {% elseif type == 'matrix' %}
+                {% set rows = value is iterable ? value : [] %}
+                <div class="admin-list" data-admin-list>
+                    {% for rowIndex, row in rows %}
+                        <div class="admin-repeat admin-matrix-row row g-2">
+                            {% for col, colField in field.config|default({}) %}
+                                <div class="col">
+                                    <input class="form-control" type="text" name="{{ name }}[{{ rowIndex }}][{{ col }}]" value="{{ attribute(row, col)|default('') }}" placeholder="{{ colField.placeholder|default('') }}">
+                                </div>
+                            {% endfor %}
+                            <div class="col-auto">{{ _self.remove('') }}</div>
+                        </div>
+                    {% endfor %}
+                    <template data-admin-template>
+                        <div class="admin-repeat admin-matrix-row row g-2">
+                            {% for col, colField in field.config|default({}) %}
+                                <div class="col">
+                                    <input class="form-control" type="text" name="{{ name }}[__ROW_INDEX__][{{ col }}]" placeholder="{{ colField.placeholder|default('') }}">
+                                </div>
+                            {% endfor %}
+                            <div class="col-auto">{{ _self.remove('') }}</div>
+                        </div>
+                    </template>
+                    {{ _self.add('') }}
+                </div>
+            {% elseif type == 'label' %}
+                {{ _self.hidden(name, value) }}
+                <span class="form-control-plaintext admin-readonly">{{ value is iterable ? value|json_encode : value }}</span>
+            {% elseif type == 'togglegroup' %}
+                <div class="btn-group admin-toggle-group" role="radiogroup" aria-label="{{ field.label|default(key) }}">
+                    {% for option, label in field.items|default(field.resolvedItems|default({})) %}
+                        <input class="btn-check" type="radio" id="{{ controlId }}-{{ loop.index }}" name="{{ name }}" value="{{ option }}" {% if option == value|default('') %}checked{% endif %}>
+                        <label class="btn btn-outline-secondary" for="{{ controlId }}-{{ loop.index }}">{{ label }}</label>
+                    {% endfor %}
+                </div>
+            {% elseif type == 'number' %}
+                <input class="form-control" type="number" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}"{% if field.min is defined %} min="{{ field.min }}"{% endif %}{% if field.max is defined %} max="{{ field.max }}"{% endif %}{% if field.step is defined %} step="{{ field.step }}"{% endif %}>
+            {% elseif type == 'range' %}
+                <input class="form-range" type="range" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}"{% if field.min is defined %} min="{{ field.min }}"{% endif %}{% if field.max is defined %} max="{{ field.max }}"{% endif %}{% if field.step is defined %} step="{{ field.step }}"{% endif %}>
+            {% elseif type == 'color' %}
+                <input class="form-control form-control-color" type="color" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('#000000') }}">
+            {% elseif type in ['email', 'url', 'tel', 'password'] %}
+                <input class="form-control" type="{{ type }}" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}"{% if field.pattern is defined and field.pattern != '' %} pattern="{{ field.pattern }}"{% endif %}{% if type == 'password' %} autocomplete="off"{% endif %}>
+            {% else %}
+                <input class="form-control" type="text" id="{{ controlId }}" name="{{ name }}" value="{{ value|default('') }}" placeholder="{{ field.placeholder|default('') }}"{% if field.pattern is defined and field.pattern != '' %} pattern="{{ field.pattern }}"{% endif %}>
+            {% endif %}
+            {% if field.hint is defined and field.hint != '' %}
+                <div class="form-text admin-hint">{{ field.hint }}</div>
+            {% endif %}
+            {% if error != '' %}
+                <div class="invalid-feedback d-block admin-field-error">{{ error }}</div>
+            {% endif %}
+        </div>
+    </div>
+{% endmacro %}
+
+{% macro fieldsets(fields, values, prefix, groups, showRaw, errors = {}, includeOthers = true, knownGroups = null) %}
+    {% set excluded = knownGroups is null ? groups : knownGroups %}
+    {% for group in groups %}
+        {% set members = {} %}
+        {% for key, field in fields %}
+            {% if (field.group|default('')) == group %}{% set members = members|merge({(key): field}) %}{% endif %}
+        {% endfor %}
+        {% if members is not empty %}
+            <fieldset class="admin-fieldset card mb-3">
+                <legend class="visually-hidden">{{ group }}</legend>
+                <div class="card-header"><h2 class="card-title">{{ group }}</h2></div>
+                <div class="card-body">
+                    {% for key, field in members %}
+                        {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors, loop.last) }}
+                    {% endfor %}
+                </div>
+            </fieldset>
+        {% endif %}
+    {% endfor %}
+    {% set others = {} %}
+    {% for key, field in fields %}
+        {% if includeOthers and field.group|default('') not in excluded %}{% set others = others|merge({(key): field}) %}{% endif %}
+    {% endfor %}
+    {% if others is not empty %}
+        <div class="card mb-3">
+            <div class="card-body">
+                {% for key, field in others %}
+                    {{ _self.element(field, key, attribute(values, key)|default(''), prefix ~ '[' ~ key ~ ']', errors, loop.last) }}
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+    {% if showRaw %}
+        <pre class="admin-raw">{{ values|json_encode(constant('JSON_PRETTY_PRINT')) }}</pre>
+    {% endif %}
+{% endmacro %}
+
+{% macro record(fields, record, index, groups, errors = {}) %}
+    {{ _self.fieldsets(fields, record, 'records[' ~ index ~ ']', groups, false, errors) }}
+    {% for key, value in record %}
+        {% if key not in fields|keys %}
+            {{ _self.hidden('records[' ~ index ~ '][__extra][' ~ key ~ ']', value) }}
+        {% endif %}
+    {% endfor %}
+{% endmacro %}
+
+{% macro records(fields, records, emptyRecord, groups, addLabel, removeLabel, errors = {}) %}
+    <div class="admin-list" data-admin-list>
+        {% for index, record in records %}
+            <div class="admin-repeat admin-record-wrap">
+                {{ _self.record(fields, record, index, groups, errors) }}
+                <div class="text-end">{{ _self.remove(removeLabel) }}</div>
+            </div>
+        {% endfor %}
+        <template data-admin-template>
+            <div class="admin-repeat admin-record-wrap">
+                {{ _self.record(fields, emptyRecord, '__INDEX__', groups) }}
+                <div class="text-end">{{ _self.remove(removeLabel) }}</div>
+            </div>
+        </template>
+        {{ _self.add(addLabel) }}
+    </div>
+{% endmacro %}

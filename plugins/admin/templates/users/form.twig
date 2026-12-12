@@ -1,0 +1,101 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ heading }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: heading,
+                        trail: [{label: admin_t('navUsers'), url: urls.users_index}],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-body">
+            <form method="post" action="{{ formAction }}" class="admin-form">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user">{{ admin_t('username') }}</label>
+                        <input class="form-control{% if editing %} admin-readonly{% endif %}" id="admin-user" type="text" name="user" value="{{ row.user }}" required{% if editing %} readonly aria-readonly="true"{% endif %}>
+                        {% if editing %}<div class="admin-hint">{{ admin_t('userKeyReadonly') }}</div>{% endif %}
+                        {% if errors.user is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.user }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-first-name">{{ admin_t('firstName') }}</label>
+                        <input class="form-control" id="admin-user-first-name" type="text" name="firstName" value="{{ row.firstName }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-last-name">{{ admin_t('lastName') }}</label>
+                        <input class="form-control" id="admin-user-last-name" type="text" name="lastName" value="{{ row.lastName }}">
+                    </div>
+                </div>
+                <div class="row g-3 mt-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-password">{{ admin_t('password') }}</label>
+                        <input class="form-control" id="admin-user-password" type="password" name="password" autocomplete="new-password"{% if not editing %} required{% endif %}>
+                        {% if editing %}<div class="admin-hint">{{ admin_t('passwordOptional') }}</div>{% endif %}
+                        {% if errors.password is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.password }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-confirm-password">{{ admin_t('confirmPassword') }}</label>
+                        <input class="form-control" id="admin-user-confirm-password" type="password" name="confirmPassword" autocomplete="new-password"{% if not editing %} required{% endif %}>
+                        {% if errors.confirmPassword is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.confirmPassword }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-language">{{ admin_t('language') }}</label>
+                        <select class="form-select" id="admin-user-language" name="language">
+                            {% for code, label in languages %}
+                                <option value="{{ code }}"{% if row.language == code %} selected{% endif %}>{{ label }} ({{ code|upper }})</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.language is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.language }}</div>{% endif %}
+                    </div>
+                </div>
+                <div class="row g-3 mt-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-role">{{ admin_t('role') }}</label>
+                        <select class="form-select" id="admin-user-role" name="role">
+                            {% for value, label in roles %}
+                                <option value="{{ value }}"{% if row.role == value %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="admin-hint">{{ admin_t('roleHint') }}</div>
+                        {% if errors.role is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.role }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-email">{{ admin_t('email') }}</label>
+                        <input class="form-control" id="admin-user-email" type="email" name="email" value="{{ row.email|default('') }}" autocomplete="email">
+                        <div class="admin-hint">{{ admin_t('emailHint') }}</div>
+                        {% if errors.email is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.email }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-avatar">{{ admin_t('avatar') }}</label>
+                        <input class="form-control" id="admin-user-avatar" type="text" name="avatar" value="{{ row.avatar }}" placeholder="avatars/user.png">
+                        <div class="admin-hint">{{ admin_t('avatarHint') }}</div>
+                        {% if errors.avatar is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.avatar }}</div>{% endif %}
+                    </div>
+                </div>
+                {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
+                <div class="admin-actions mt-4">
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.users_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                    <div class="btn-group dropup">
+                        <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+                        <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>
+                        <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                            <button type="submit" name="save_close" value="1" class="dropdown-item admin-icon-label">{{ admin_icon('save-close') }} {{ admin_t('saveAndClose') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

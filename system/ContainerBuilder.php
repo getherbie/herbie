@@ -188,6 +188,12 @@ final readonly class ContainerBuilder
             $c->get(ClockInterface::class),
         ));
 
+        $c->set(PreviewPayloadStore::class, fn(ContainerInterface $c): \herbie\PreviewPayloadStore => new PreviewPayloadStore(
+            $c->get(Alias::class),
+            $c->get(PreviewToken::class),
+            $c->get(ClockInterface::class),
+        ));
+
         $c->set(PageVisibility::class, fn(ContainerInterface $c): \herbie\PageVisibility => new PageVisibility(
             $c->get(ClockInterface::class),
             $c->get(PreviewToken::class),
@@ -269,6 +275,16 @@ final readonly class ContainerBuilder
             $c->get(PagePersistenceInterface::class),
         ));
 
+        $c->set(PageWriterInterface::class, function (ContainerInterface $c): \herbie\FlatFilePageWriter {
+            $config = $c->get(Config::class);
+            return new FlatFilePageWriter(
+                $c->get(Alias::class),
+                $c->get(Cache::class),
+                $c->get(PagePersistenceInterface::class),
+                ['extensions' => str_explode_filtered($config->getAsString('fileExtensions.pages'), ',')],
+            );
+        });
+
         $c->set(RedirectMiddleware::class, fn(ContainerInterface $c): \herbie\middlewares\RedirectMiddleware => new RedirectMiddleware(
             $c->get(UrlManager::class),
             $c->get(PageRepositoryInterface::class),
@@ -281,6 +297,7 @@ final readonly class ContainerBuilder
             $c->get(PageRepositoryInterface::class),
             $c->get(UrlManager::class),
             $c->get(PageVisibility::class),
+            $c->get(PreviewPayloadStore::class),
         ));
 
         $c->set(PluginManager::class, fn(ContainerInterface $c): \herbie\PluginManager => new PluginManager(

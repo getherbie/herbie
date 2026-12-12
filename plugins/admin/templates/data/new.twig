@@ -1,0 +1,165 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+{% import '@plugin/admin/templates/_fields.twig' as form %}
+{% set formTitle = formTitle|default(admin_t('newData')) %}
+{% set formAction = formAction|default(urls.data_new) %}
+{% set nameReadOnly = nameReadOnly|default(false) %}
+
+{% block title %}{{ formTitle }} – {{ admin_t('brand') }}{% endblock %}
+
+{% macro schemaRow(row, index, types, errors = {}) %}
+    {% set keyError = attribute(errors, 'schema[' ~ index ~ '][key]')|default('') %}
+    {% set typeError = attribute(errors, 'schema[' ~ index ~ '][type]')|default('') %}
+    {% set itemsError = attribute(errors, 'schema[' ~ index ~ '][items]')|default('') %}
+    {% set configError = attribute(errors, 'schema[' ~ index ~ '][config]')|default('') %}
+    {% set minError = attribute(errors, 'schema[' ~ index ~ '][min]')|default('') %}
+    {% set maxError = attribute(errors, 'schema[' ~ index ~ '][max]')|default('') %}
+    {% set stepError = attribute(errors, 'schema[' ~ index ~ '][step]')|default('') %}
+    {% set patternError = attribute(errors, 'schema[' ~ index ~ '][pattern]')|default('') %}
+    <div class="admin-repeat admin-schema-row card mb-3" data-admin-schema-row>
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+            <h2 class="card-title">{{ row.key|default(admin_t('field')) }}</h2>
+            <div class="card-actions">{{ form.remove(admin_t('removeField')) }}</div>
+        </div>
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label" for="admin-schema-{{ index }}-key">{{ admin_t('fieldKey') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-key" type="text" name="schema[{{ index }}][key]" value="{{ row.key|default('') }}"
+                           pattern="[a-z][a-z0-9_]*" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="admin-schema-{{ index }}-label">{{ admin_t('fieldLabel') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-label" type="text" name="schema[{{ index }}][label]" value="{{ row.label|default('') }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="admin-schema-{{ index }}-type">{{ admin_t('fieldType') }}</label>
+                    <select class="form-select" id="admin-schema-{{ index }}-type" name="schema[{{ index }}][type]" data-admin-field-type>
+                        {% for type, label in types %}
+                            <option value="{{ type }}" {% if row.type|default('text') == type %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            {% if keyError or typeError %}
+                <div class="row g-2 mt-1">
+                    <div class="col-md-3">{% if keyError %}<div class="invalid-feedback d-block admin-field-error">{{ keyError }}</div>{% endif %}</div>
+                    <div class="col-md-6">{% if typeError %}<div class="invalid-feedback d-block admin-field-error">{{ typeError }}</div>{% endif %}</div>
+                </div>
+            {% endif %}
+            <div class="row g-2 mt-2">
+                <div class="col-md-6" data-admin-options>
+                    <label class="form-label" for="admin-schema-{{ index }}-items">{{ admin_t('fieldOptions') }}</label>
+                    <textarea class="form-control admin-code" id="admin-schema-{{ index }}-items" rows="4" name="schema[{{ index }}][items]"
+                              placeholder="markdown: Markdown">{{ row.items|default('') }}</textarea>
+                    {% if itemsError %}<div class="invalid-feedback d-block admin-field-error">{{ itemsError }}</div>{% endif %}
+                    <div class="form-text">{{ admin_t('fieldOptionsHint') }}</div>
+                </div>
+                <div class="col-md-6" data-admin-matrix>
+                    <label class="form-label" for="admin-schema-{{ index }}-config">{{ admin_t('matrixFields') }}</label>
+                    <textarea class="form-control admin-code" id="admin-schema-{{ index }}-config" rows="4" name="schema[{{ index }}][config]"
+                              placeholder="name: text">{{ row.config|default('') }}</textarea>
+                    {% if configError %}<div class="invalid-feedback d-block admin-field-error">{{ configError }}</div>{% endif %}
+                    <div class="form-text">{{ admin_t('matrixFieldsHint') }}</div>
+                </div>
+            </div>
+            <div class="row g-2 mt-2">
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-group">{{ admin_t('group') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-group" type="text" name="schema[{{ index }}][group]" value="{{ row.group|default('') }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-placeholder">{{ admin_t('placeholder') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-placeholder" type="text" name="schema[{{ index }}][placeholder]" value="{{ row.placeholder|default('') }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-hint">{{ admin_t('hint') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-hint" type="text" name="schema[{{ index }}][hint]" value="{{ row.hint|default('') }}">
+                </div>
+            </div>
+            <div class="row g-2 mt-2" data-admin-number-props>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-min">{{ admin_t('fieldMin') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-min" type="number" name="schema[{{ index }}][min]" value="{{ row.min|default('') }}">
+                    {% if minError %}<div class="invalid-feedback d-block admin-field-error">{{ minError }}</div>{% endif %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-max">{{ admin_t('fieldMax') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-max" type="number" name="schema[{{ index }}][max]" value="{{ row.max|default('') }}">
+                    {% if maxError %}<div class="invalid-feedback d-block admin-field-error">{{ maxError }}</div>{% endif %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="admin-schema-{{ index }}-step">{{ admin_t('fieldStep') }}</label>
+                    <input class="form-control" id="admin-schema-{{ index }}-step" type="number" name="schema[{{ index }}][step]" value="{{ row.step|default('') }}" min="0">
+                    {% if stepError %}<div class="invalid-feedback d-block admin-field-error">{{ stepError }}</div>{% endif %}
+                </div>
+            </div>
+            <div class="row g-2 mt-2" data-admin-pattern-prop>
+                <div class="col-md-12">
+                    <label class="form-label" for="admin-schema-{{ index }}-pattern">{{ admin_t('fieldPattern') }}</label>
+                    <input class="form-control admin-code" id="admin-schema-{{ index }}-pattern" type="text" name="schema[{{ index }}][pattern]" value="{{ row.pattern|default('') }}">
+                    {% if patternError %}<div class="invalid-feedback d-block admin-field-error">{{ patternError }}</div>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: formTitle,
+                        trail: [{label: admin_t('navData'), url: urls.data_index ~ (query|default('') ? '?q=' ~ (query|url_encode) : '')}],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <p class="text-muted">{{ admin_t('defineDataHint') }}</p>
+
+    <form method="post" action="{{ formAction }}" class="admin-form">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <label class="form-label" for="admin-data-name">{{ admin_t('fileName') }}</label>
+                <input class="form-control{% if nameReadOnly %} admin-readonly{% endif %}" id="admin-data-name" type="text" name="name" value="{{ name }}" required
+                       pattern="{% if nameReadOnly %}[a-z0-9][a-z0-9_\-]*[.](yml|yaml|json){% else %}[a-z0-9][a-z0-9_\-]*{% endif %}"{% if nameReadOnly %} readonly aria-readonly="true"{% endif %}>
+                {% if not nameReadOnly %}<div class="form-text admin-hint">{{ admin_t('dataFileNameHint', {extension: '.' ~ defaultExtension}) }}</div>{% endif %}
+                {% if errors.name is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.name }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h4 mb-0">{{ admin_t('dataStructure') }}</h2>
+            {{ form.add(admin_t('addField')) }}
+        </div>
+        {% if errors.schema is defined %}<div class="invalid-feedback d-block admin-field-error mb-2">{{ errors.schema }}</div>{% endif %}
+
+        <div class="admin-list" data-admin-list>
+            {% for index, row in schemaRows %}
+                {{ _self.schemaRow(row, index, types, errors) }}
+            {% endfor %}
+            <template data-admin-template>
+                {{ _self.schemaRow({}, '__INDEX__', types) }}
+            </template>
+        </div>
+
+        <div class="admin-actions mt-4">
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}{% if query|default('') %}?q={{ query|url_encode }}{% endif %}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            <div class="btn-group dropup">
+                <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ nameReadOnly ? admin_t('save') : admin_t('createDataFile') }}</button>
+                <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>
+                <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                    <button type="submit" name="save_close" value="1" class="dropdown-item admin-icon-label">{{ admin_icon('save-close') }} {{ admin_t('saveAndClose') }}</button>
+                </div>
+            </div>
+        </div>
+    </form>
+{% endblock %}

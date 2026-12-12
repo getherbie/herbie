@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    // Required: map of usernames to password_hash() values or to
+    // ['password' => password_hash(...), 'language' => 'de|en|it|fr',
+    //  'firstName' => ..., 'lastName' => ..., 'avatar' => ...,
+    //  'role' => '<name from roles>']. Legacy users without a role are admins.
+    // The built-in admin/editor roles are defined in RoleService (code), not
+    // here, because these defaults are cached by the plugin discovery and
+    // stale copies would hide permission updates. Site configs can add or
+    // override roles under 'plugins.admin.roles' and set 'defaultRole'.
+    // Permission keys may be exact, "prefix.*" or "*" for unrestricted access.
+    // "labelKey" uses a translated message, "label" is a literal fallback.
+    // avatar is a media path or an absolute http(s) URL.
+    'users' => [],
+    // Admin language (de/en/it/fr). Empty follows the site language.
+    'language' => '',
+    // Login lifetime in seconds.
+    'sessionTimeout' => 1800,
+    // Failed logins per user name before the account is locked for
+    // loginLockoutSeconds; 0 disables login throttling.
+    'loginMaxAttempts' => 5,
+    'loginLockoutSeconds' => 900,
+    // Failed logins per client IP (across all user names) before logins from
+    // that IP are locked for loginLockoutSeconds; 0 disables the IP layer.
+    'loginIpMaxAttempts' => 30,
+    // Password reset by email (public /admin/password/forgot). Configure
+    // the sender and the SMTP transport below; accounts also need an
+    // email address in their user profile. 'mail.file' writes the MIME
+    // message to a file instead of sending (development, acceptance
+    // tests). Without a reachable mail transport no reset mail is sent;
+    // the admin:reset-password CLI command remains the fallback.
+    'mail' => [
+        'from' => '',
+        'fromName' => '',
+        'file' => '',
+        'smtp' => [
+            'host' => 'localhost',
+            'port' => 587,
+            'auth' => false,
+            'username' => '',
+            'password' => '',
+            'encryption' => 'tls',
+        ],
+    ],
+    // Reset link validity and per-identifier/IP request throttling.
+    'passwordResetTtlSeconds' => 3600,
+    'passwordResetMaxRequests' => 5,
+    'passwordResetWindowSeconds' => 3600,
+    // Show an edit bar on frontend pages while logged in.
+    'frontendBar' => true,
+    // Show escaped raw values below the configured form fields.
+    'showRawData' => false,
+    // Deleted pages, data files and media items are moved to the trash below
+    // the site runtime directory instead of being unlinked; entries older
+    // than this many days are purged automatically (0 disables the purge).
+    'trashRetentionDays' => 30,
+    // Overwrites keep this many backup versions per file (0 disables backups).
+    'backupKeep' => 5,
+    // Backup versions kept for overwritten media uploads.
+    'mediaBackupKeep' => 2,
+    // Generic front matter fields derived from Herbie core page properties.
+    // Site-specific fields belong in site/config/main.php.
+    'fields' => [
+        'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
+        'menu_title' => ['label' => 'Menu title', 'type' => 'text', 'group' => 'General'],
+        'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'group' => 'General'],
+        'status' => [
+            'label' => 'Status',
+            'type' => 'togglegroup',
+            'group' => 'Publishing',
+            'items' => ['published' => 'Published', 'draft' => 'Draft'],
+        ],
+        'publish_at' => ['label' => 'Publish at', 'type' => 'datetime', 'group' => 'Publishing'],
+        'unpublish_at' => ['label' => 'Unpublish at', 'type' => 'datetime', 'group' => 'Publishing'],
+        'hidden' => ['label' => 'Hide in menus', 'type' => 'checkbox', 'group' => 'Visibility'],
+        'redirect' => ['label' => 'Redirect', 'type' => 'text', 'group' => 'Visibility'],
+        'date' => ['label' => 'Date', 'type' => 'date', 'group' => 'Info'],
+        'created' => ['label' => 'Created', 'type' => 'date', 'group' => 'Info'],
+        'layout' => ['label' => 'Layout', 'type' => 'pagelayout', 'group' => 'Layout'],
+        'type' => ['label' => 'Type', 'type' => 'pagetype', 'group' => 'Layout'],
+        'format' => ['label' => 'Format', 'type' => 'pageformat', 'group' => 'Layout'],
+        'keep_extension' => ['label' => 'Keep extension', 'type' => 'checkbox', 'group' => 'Layout'],
+        'content_type' => ['label' => 'Content type', 'type' => 'contenttype', 'group' => 'Layout'],
+        'twig' => ['label' => 'Twig', 'type' => 'checkbox', 'group' => 'Layout'],
+        'cached' => ['label' => 'Cached', 'type' => 'checkbox', 'group' => 'Layout'],
+        'tags' => ['label' => 'Tags', 'type' => 'multitext', 'group' => 'Tags'],
+        'categories' => ['label' => 'Categories', 'type' => 'multitext', 'group' => 'Tags'],
+        'authors' => ['label' => 'Authors', 'type' => 'multitext', 'group' => 'Tags'],
+    ],
+    // Generic fallback; concrete layout names and segments are site knowledge.
+    'layouts' => [
+        'default.twig' => ['segments' => ['' => 'Content']],
+    ],
+    // Built-in page types; site/config/main.php can add or override entries here.
+    'types' => [
+        'page' => ['label' => 'Page'],
+        'navigation' => ['label' => 'Navigation'],
+        'search' => ['label' => 'Search'],
+        'rss' => ['label' => 'RSS'],
+        'data' => ['label' => 'Data page'],
+        'site' => ['label' => 'Site page'],
+    ],
+    // Built-in content types; site/config/main.php can add or override entries here.
+    'contentTypes' => [
+        'application/json' => ['label' => 'JSON'],
+        'text/html' => ['label' => 'HTML'],
+        'text/plain' => ['label' => 'Plain text'],
+        'text/xml' => ['label' => 'XML'],
+    ],
+    // Site-specific record schemas, keyed by data file name without extension.
+    'data' => [],
+    // Comma separated list of uploadable file extensions.
+    'mediaExtensions' => 'png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods',
+    // Maximum upload size in bytes, 0 disables the limit.
+    'mediaMaxSize' => 5242880,
+];

@@ -1,0 +1,74 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navFields') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col d-flex align-items-center gap-2">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navFields')}) }}
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageFieldsHint'}) }}
+                </div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.fields_new }}">{{ admin_icon('plus') }} {{ admin_t('addField') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-header gap-2">
+            <div class="card-actions admin-filters ms-auto" role="group" aria-label="{{ admin_t('filter') }}">
+                <div class="btn-group btn-group-sm" role="group">
+                    {% for value, label in filters %}
+                        <a class="btn{% if filter == value %} active{% endif %}"{% if filter == value %} aria-current="true"{% endif %} href="{{ filterUrls[value] }}">{{ label }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% if fields %}
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-fields-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">{{ admin_t('fieldKey') }}</th>
+                        <th scope="col">{{ admin_t('status') }}</th>
+                        <th scope="col">{{ admin_t('fieldLabel') }}</th>
+                        <th scope="col">{{ admin_t('fieldType') }}</th>
+                        <th scope="col">{{ admin_t('group') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for field in fields %}
+                        <tr>
+                            <td><code>{{ field.key }}</code></td>
+                            <td><span class="admin-source admin-source--{{ field.managed.status }}">{{ field.sourceLabel }}</span></td>
+                            <td>{{ field.label|default(field.key) }}</td>
+                            <td>{{ field.type|default('text') }}</td>
+                            <td>{{ field.group|default('') }}</td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ field.actionLabel }}" title="{{ field.actionLabel }}" href="{{ field.editUrl }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ field.actionLabel }}</span></a>
+                                    {% if field.managed.site %}
+                                        <form method="post" action="{{ field.deleteUrl }}" class="admin-inline admin-delete">
+                                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                            <input type="hidden" name="key" value="{{ field.key }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ field.deleteLabel }}" title="{{ field.deleteLabel }}" onclick="return confirm('{{ field.confirmMessage }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ field.deleteLabel }}</span></button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="card-body"><p class="empty-title">{{ emptyMessage }}</p></div>
+        {% endif %}
+    </div>
+{% endblock %}

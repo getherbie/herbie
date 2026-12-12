@@ -497,6 +497,7 @@ final class PageTest extends Unit
             ['segments' => ['default' => "\n{{ herbie_info() }}\n"]],
             array_slice($expected, array_search('status', array_keys($expected), true), null, true),
         );
+        $expected['sort'] = null;
         $page = new Page($data);
         $this->assertEquals($expected, $page->toArray());
     }
@@ -695,6 +696,7 @@ final class PageTest extends Unit
             array_slice($expected, array_search('status', array_keys($expected), true), null, true),
         );
 
+        $expected['sort'] = null;
         $page = (new PageFactory())->newPage($data, []);
         $this->assertEquals($expected, $page->toArray());
 
@@ -793,6 +795,29 @@ final class PageTest extends Unit
         $this->assertFalse($page->isPublicAt(new DateTimeImmutable('2026-06-01T12:00:00+02:00')));
     }
 
+    public function testPublicationStateAt(): void
+    {
+        $tz = new DateTimeZone('Europe/Zurich');
+        $page = new Page([
+            'status' => 'published',
+            'publish_at' => '2026-06-01T10:00:00+02:00',
+            'unpublish_at' => '2026-06-01T12:00:00+02:00',
+        ], null, null, $tz);
+
+        $this->assertSame('scheduled', $page->publicationStateAt(new DateTimeImmutable('2026-06-01T09:00:00+02:00')));
+        $this->assertSame('published', $page->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+        $this->assertSame('expired', $page->publicationStateAt(new DateTimeImmutable('2026-06-01T12:00:00+02:00')));
+
+        $draft = new Page(['status' => 'draft']);
+        $this->assertSame('draft', $draft->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+
+        $invalid = new Page(['publish_at' => 'not-a-date']);
+        $this->assertSame('invalid', $invalid->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+
+        $plain = new Page();
+        $this->assertSame('published', $plain->publicationStateAt(new DateTimeImmutable('2026-06-01T11:00:00+02:00')));
+    }
+
     public function testPublishDatesAreParsedInPageTimezone(): void
     {
         $tz = new DateTimeZone('Europe/Zurich');
@@ -801,6 +826,19 @@ final class PageTest extends Unit
         ], null, null, $tz);
 
         $this->assertSame('2026-06-01T10:00:00+02:00', $page->getPublishAt());
+    }
+
+    public function testInvalidPublishDatesFailClosed(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+
+        $invalidPublishAt = new Page(['publish_at' => 'tomorrow-ish']);
+        $this->assertSame('tomorrow-ish', $invalidPublishAt->getPublishAt());
+        $this->assertFalse($invalidPublishAt->isPublicAt($now));
+
+        $invalidUnpublishAt = new Page(['unpublish_at' => 'not-a-date']);
+        $this->assertSame('not-a-date', $invalidUnpublishAt->getUnpublishAt());
+        $this->assertFalse($invalidUnpublishAt->isPublicAt($now));
     }
 
     public function testPublishDatesResolveDstGapsAndOverlaps(): void
@@ -816,12 +854,12 @@ final class PageTest extends Unit
         $this->assertSame('2026-10-25T02:30:00+01:00', $autumn->getPublishAt());
     }
 
-    public function testInvalidPublishDateIsIgnored(): void
+    public function testInvalidPublishDateFailsClosed(): void
     {
         $page = new Page(['publish_at' => 'not a date'], null, null, new DateTimeZone('Europe/Zurich'));
 
-        $this->assertSame('', $page->getPublishAt());
-        $this->assertTrue($page->isPublicAt(new DateTimeImmutable('2026-01-01T00:00:00+00:00')));
+        $this->assertSame('not a date', $page->getPublishAt());
+        $this->assertFalse($page->isPublicAt(new DateTimeImmutable('2026-01-01T00:00:00+00:00')));
     }
 
     protected function _before(): void

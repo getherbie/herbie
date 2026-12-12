@@ -282,6 +282,17 @@ final class PluginDiscoveryTest extends Unit
         $this->assertSame('BarV1', $plugins['bar']['pluginClass']);
     }
 
+    public function testCacheIsRenewedWhenPluginConfigChanges(): void
+    {
+        $cacheFile = $this->root . '/cache/plugins.php';
+        $this->writePlugin('system', 'foo', 'FooPlugin.php', $this->pluginCode('FooV1'));
+        file_put_contents($this->root . '/system/foo/config.php', "<?php\n\nreturn ['version' => 1];\n");
+        $this->assertSame(1, $this->discover($cacheFile)['foo']['version']);
+
+        file_put_contents($this->root . '/system/foo/config.php', "<?php\n\nreturn ['version' => 2];\n");
+        $this->assertSame(2, $this->discover($cacheFile)['foo']['version']);
+    }
+
     public function testCachedDefaultsAreProcessedOnEveryCall(): void
     {
         $cacheFile = $this->root . '/cache/plugins.php';
@@ -476,7 +487,9 @@ final class PluginDiscoveryTest extends Unit
         $installed = $class->getProperty('installed');
         $installedByVendor = $class->getProperty('installedByVendor');
         // Older Composer versions expose $installedIsLocalDir, newer ones
-        // cache vendor discovery in $canGetVendors instead.
+        // cache vendor discovery in $canGetVendors instead. Only touch
+        // the properties that exist, so the simulation works with both
+        // old and new Composer versions.
         $installedIsLocalDir = $class->hasProperty('installedIsLocalDir') ? $class->getProperty('installedIsLocalDir') : null;
         $canGetVendors = $class->hasProperty('canGetVendors') ? $class->getProperty('canGetVendors') : null;
         $savedInstalled = $installed->getValue();

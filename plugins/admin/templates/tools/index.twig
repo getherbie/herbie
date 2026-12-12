@@ -1,0 +1,126 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navTools') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTools')}) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="row row-cards admin-tools">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('cacheAndAssets') }}</h2></div>
+                <div class="card-body">
+                    <form method="post" action="{{ urls.tools_clear }}" class="admin-clear-cache">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <label class="form-label" for="admin-cache-target">{{ admin_t('target') }}</label>
+                        <div class="row g-2 align-items-end">
+                            <div class="col">
+                                <select class="form-select form-select-sm" id="admin-cache-target" name="target">
+                                    <option value="all">{{ admin_t('allCaches') }}</option>
+                                    <option value="system" selected>{{ admin_t('systemCache') }}</option>
+                                    <option value="twig">{{ admin_t('twigCache') }}</option>
+                                    <option value="images">{{ admin_t('imageCache') }}</option>
+                                    <option value="assets">{{ admin_t('webAssets') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('cache') }} {{ admin_t('clear') }}</button>
+                            </div>
+                        </div>
+                    </form>
+                    <p class="text-muted mt-3 mb-0">{{ admin_t('cacheAndAssetsHint') }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('reformatData') }}</h2></div>
+                <div class="card-body">
+                    <form method="post" action="{{ urls.tools_reformat }}" class="admin-reformat">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <label class="form-label" for="admin-data-file">{{ admin_t('fileName') }}</label>
+                        <div class="row g-2 align-items-end">
+                            <div class="col">
+                                <select class="form-select form-select-sm" id="admin-data-file" name="name">
+                                    <option value="{{ allValue }}">{{ admin_t('allFiles') }}</option>
+                                    {% for file in files %}<option value="{{ file }}">{{ file }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-sm btn-primary admin-button" {% if files is empty %}disabled{% endif %}>{{ admin_icon('reformat') }} {{ admin_t('reformatData') }}</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100 admin-system-card">
+                <div class="card-header"><h2 class="card-title">{{ admin_t('systemInfo') }}</h2></div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm admin-system-info mb-0">
+                        <tbody>
+                        {% for row in systemInfo|slice(0, 2) %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{% if row.valueKey is defined %}{{ admin_t(row.valueKey) }}{% else %}{{ row.value }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="button" class="btn btn-sm btn-outline-primary admin-button" data-admin-modal-open="#admin-system-info-modal">{{ admin_icon('info') }} {{ admin_t('systemInfoDetails') }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal admin-modal" id="admin-system-info-modal" role="dialog" aria-modal="true" aria-labelledby="admin-system-info-modal-title" tabindex="-1" hidden>
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="admin-system-info-modal-title">{{ admin_t('systemInfo') }}</h2>
+                    <button type="button" class="btn-close" data-admin-modal-close aria-label="{{ admin_t('close') }}"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm admin-system-info mb-0">
+                        <tbody>
+                        {% for row in systemInfo %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{% if row.valueKey is defined %}{{ admin_t(row.valueKey) }}{% else %}{{ row.value }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        <tr><th colspan="2" class="table-active">{{ admin_t('cacheSizes') }}</th></tr>
+                        {% for row in cacheSizes %}
+                            <tr>
+                                <th scope="row">{{ admin_t(row.labelKey) }}</th>
+                                <td>{{ row.value }}</td>
+                            </tr>
+                        {% endfor %}
+                        <tr>
+                            <th scope="row">{{ admin_t('activePlugins') }}</th>
+                            <td class="text-break">{{ activePlugins }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

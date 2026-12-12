@@ -1,0 +1,143 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navPages') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col d-flex align-items-center gap-2">
+                    {% set trail = [] %}
+                    {% set currentLabel = admin_t('navPages') %}
+                    {% if breadcrumb %}
+                        {% set trail = trail|merge([{label: admin_t('navPages'), url: urls.pages_index ~ '?view=tree'}]) %}
+                        {% set ancestors = breadcrumb|slice(0, -1) %}
+                        {% if ancestors|length > 1 %}
+                            {% set fullPath = [admin_t('navPages')]|merge(ancestors|map(item => item.title))|join(' / ') %}
+                            {% set trail = trail|merge([{label: '…', title: fullPath}]) %}
+                            {% set parentItem = ancestors|last %}
+                            {% set trail = trail|merge([{
+                                label: parentItem.title,
+                                url: urls.pages_index ~ '?view=tree&parent=' ~ (parentItem.id|url_encode),
+                            }]) %}
+                        {% else %}
+                            {% for item in ancestors %}
+                                {% set trail = trail|merge([{
+                                    label: item.title,
+                                    url: urls.pages_index ~ '?view=tree&parent=' ~ (item.id|url_encode),
+                                }]) %}
+                            {% endfor %}
+                        {% endif %}
+                        {% set currentLabel = (breadcrumb|last).title %}
+                    {% endif %}
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        heading: admin_t('navPages'),
+                        current: currentLabel,
+                        trail: trail,
+                    }) }}
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageTreeHint'}) }}
+                </div>
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.pages_new }}{% if view is defined and view != '' %}?view={{ view|url_encode }}{% endif %}{% if parent is defined and parent != '' %}{{ (view is defined and view != '') ? '&' : '?' }}parent={{ parent|url_encode }}{% endif %}{% if query is defined and query != '' %}{{ ((view is defined and view != '') or (parent is defined and parent != '')) ? '&' : '?' }}q={{ query|url_encode }}{% endif %}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    {% if pageClipboard and view == 'tree' %}
+        <div class="card mb-3">
+            <form method="post" action="{{ urls.pages_paste }}" class="admin-paste admin-clipboard-bar">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="view" value="{{ view }}">
+                {% if parent %}<input type="hidden" name="parent" value="{{ parent }}">{% endif %}
+                {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+                <span class="admin-clipboard-text">{{ admin_t('clipboard') }}: {{ admin_icon('pages') }} <code>{{ pageClipboard.id }}</code> <span class="badge admin-clipboard-badge">{{ pageClipboard.mode == 'copy' ? admin_t('copy') : admin_t('cut') }}</span></span>
+                <input type="hidden" name="targetParent" value="{{ pageClipboardTargetPath }}">
+                <label class="visually-hidden" for="admin-page-paste-name">{{ pageClipboard.isBranch ? admin_t('folderName') : admin_t('fileName') }}</label>
+                <input class="form-control form-control-sm admin-paste-name" id="admin-page-paste-name" type="text" name="targetName" value="{{ pageClipboardTargetName }}" required>
+                <label class="form-check-label"><input class="form-check-input" type="checkbox" name="createRedirects" value="1"> {{ admin_t('createRedirects') }}</label>
+                <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('paste') }} {{ admin_t('paste') }}</button>
+                <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" formaction="{{ urls.pages_clipboard }}" name="mode" value="clear">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
+            </form>
+        </div>
+    {% endif %}
+    {% if pages %}
+        <div class="card">
+            <div class="card-header gap-2">
+                {% if view == 'tree' %}
+                    {% if parent == '' %}
+                        <a class="btn btn-sm btn-outline-secondary admin-icon-label admin-page-up disabled" aria-disabled="true" tabindex="-1">{{ admin_icon('back') }} {{ admin_t('oneLevelUp') }}</a>
+                    {% else %}
+                        <a class="btn btn-sm btn-outline-secondary admin-icon-label admin-page-up" href="{{ upUrl }}">{{ admin_icon('back') }} {{ admin_t('oneLevelUp') }}</a>
+                    {% endif %}
+                {% endif %}
+                {{ include('@plugin/admin/templates/_search.twig', {action: urls.pages_index, id: 'admin-page-search', query: query, hidden: {view: originView, parent: originParent}, resetUrl: returnUrl}) }}
+                <div class="card-actions admin-filters admin-page-views ms-auto" role="group" aria-label="{{ admin_t('filter') }}">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a class="btn{% if view == 'tree' %} active{% endif %}"{% if view == 'tree' %} aria-current="true"{% endif %} href="{{ treeUrl }}">{{ admin_t('treeView') }}</a>
+                        <a class="btn{% if view == 'flat' %} active{% endif %}"{% if view == 'flat' %} aria-current="true"{% endif %} href="{{ flatUrl }}">{{ admin_t('allPages') }}</a>
+                    </div>
+                </div>
+            </div>
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">{{ admin_t('title') }}</th>
+                        <th scope="col">{{ admin_t('route') }}</th>
+                        <th scope="col">{{ admin_t('fileName') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    {{ include('@plugin/admin/templates/pages/_rows.twig') }}
+                </table>
+            </div>
+        </div>
+    {% else %}
+        {% if query %}
+            <div class="mb-3">
+                {{ include('@plugin/admin/templates/_search.twig', {action: urls.pages_index, id: 'admin-page-search', query: query, hidden: {view: originView, parent: originParent}, resetUrl: returnUrl}) }}
+            </div>
+        {% endif %}
+        <div class="empty">
+            <p class="empty-title">{{ admin_t('noPages') }}</p>
+        </div>
+    {% endif %}
+
+    {% if orphanPages %}
+        <div class="card mt-3">
+            <div class="card-header"><h2 class="card-title">{{ admin_t('orphanPages') }}</h2></div>
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">{{ admin_t('title') }}</th>
+                        <th scope="col">{{ admin_t('route') }}</th>
+                        <th scope="col">{{ admin_t('fileName') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    {{ include('@plugin/admin/templates/pages/_rows.twig', {pages: orphanPages}) }}
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if duplicateRoutes %}
+        <div class="card mt-3">
+            <div class="card-header"><h2 class="card-title">{{ admin_t('duplicateRoutes') }}</h2></div>
+            <ul class="list-group list-group-flush">
+                {% for entry in duplicateRoutes %}
+                    <li class="list-group-item">
+                        <code>{{ entry.route }}</code>
+                        {% for page in entry.pages %}
+                            <a class="admin-page-duplicate" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}{% if view is defined and view != '' %}&view={{ view|url_encode }}{% endif %}{% if parent is defined and parent != '' %}&parent={{ parent|url_encode }}{% endif %}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}">{{ page.title }}</a>
+                        {% endfor %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+{% endblock %}

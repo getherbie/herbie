@@ -1,0 +1,72 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('movePage') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {% set trail = [{label: admin_t('navPages'), url: backUrl}] %}
+                    {% for ancestor in breadcrumb|default([]) %}
+                        {% set trail = trail|merge([{label: ancestor.title, url: urls.pages_index ~ '?view=tree&parent=' ~ (ancestor.id|url_encode)}]) %}
+                    {% endfor %}
+                    {% set trail = trail|merge([{label: pageTitle|default(admin_t('editPage')), url: urls.pages_edit ~ '?id=' ~ (id|url_encode) ~ (returnView|default('') ? '&view=' ~ (returnView|url_encode) : '') ~ (returnParent|default('') ? '&parent=' ~ (returnParent|url_encode) : '') ~ (returnQuery|default('') ? '&q=' ~ (returnQuery|url_encode) : '')}]) %}
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: admin_t('movePage'),
+                        trail: trail,
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ action }}" class="admin-form admin-move">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <input type="hidden" name="id" value="{{ id }}">
+        {% if moveBranch|default(false) %}<input type="hidden" name="moveBranch" value="1">{% endif %}
+        {% if returnView|default('') != '' %}<input type="hidden" name="returnView" value="{{ returnView }}">{% endif %}
+        {% if returnParent|default('') != '' %}<input type="hidden" name="returnParent" value="{{ returnParent }}">{% endif %}
+        {% if returnQuery|default('') != '' %}<input type="hidden" name="returnQuery" value="{{ returnQuery }}">{% endif %}
+
+        <div class="card">
+            <div class="card-body">
+                {% if hasDescendants %}
+                    <div class="alert {% if moveBranch|default(false) %}alert-info{% else %}alert-warning{% endif %} alert-dismissible" role="alert">{{ moveBranch|default(false) ? admin_t('pageBranchMoveHint', {count: descendantCount|default(0)}) : admin_t('pageHasChildrenMove') }}<button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button></div>
+                {% endif %}
+                <div class="mb-3">
+                    <span class="text-muted">{{ admin_t('path') }}:</span>
+                    <code>{{ id }}</code>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-move-filename">{{ moveBranch|default(false) ? admin_t('folderName') : admin_t('fileName') }}</label>
+                        <input class="form-control" id="admin-move-filename" type="text" name="filename" value="{{ moveBranch|default(false) ? folderName : filename }}" required pattern="{{ moveBranch|default(false) ? '[A-Za-z0-9][A-Za-z0-9_\\-]*' : '[A-Za-z0-9][A-Za-z0-9_\\-]*[.][A-Za-z0-9]+' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-move-parent">{{ admin_t('parent') }}</label>
+                        <input class="form-control" id="admin-move-parent" type="text" name="parent" value="{{ parent }}" list="admin-move-parent-options" placeholder="{{ admin_t('parentPathPlaceholder') }}">
+                        <datalist id="admin-move-parent-options">
+                            <option value=""></option>
+                            {% for option in parentOptions|default([]) %}
+                                {% if option != '' %}
+                                    <option value="{{ option }}"></option>
+                                {% endif %}
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                </div>
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" id="admin-move-redirects" name="createRedirects" value="1">
+                    <label class="form-check-label" for="admin-move-redirects">{{ admin_t('createRedirects') }}</label>
+                </div>
+            </div>
+            <div class="card-footer admin-actions">
+                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}{% if returnView|default('') %}&view={{ returnView|url_encode }}{% endif %}{% if returnParent|default('') %}&parent={{ returnParent|url_encode }}{% endif %}{% if returnQuery|default('') %}&q={{ returnQuery|url_encode }}{% endif %}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('move') }} {{ admin_t('move') }}</button>
+            </div>
+        </div>
+    </form>
+{% endblock %}

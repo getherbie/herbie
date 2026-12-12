@@ -1,0 +1,85 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+{% import '@plugin/admin/templates/_fields.twig' as form %}
+
+{% block title %}{{ heading }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: heading,
+                        trail: [{label: admin_t('navLayouts'), url: indexUrl}],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-body">
+            {% if managed is not null and managed.default and not managed.site %}
+                <div class="admin-hint mb-3">{{ admin_t('layoutOverrideHint') }}</div>
+            {% endif %}
+            <form method="post" action="{{ formAction }}" class="admin-form">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-layout-file">{{ admin_t('layoutFile') }}</label>
+                        <input class="form-control{% if editing %} admin-readonly{% endif %}" id="admin-layout-file" type="text" name="file" value="{{ file }}" required{% if editing %} readonly aria-readonly="true"{% endif %}>
+                        {% if layoutName != '' %}<div class="admin-hint">{{ admin_t('layoutName') }}: <code>{{ layoutName }}</code></div>{% endif %}
+                        {% if editing %}<div class="admin-hint">{{ admin_t('layoutFileReadonly') }}</div>{% endif %}
+                        {% if errors.file is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.file }}</div>{% endif %}
+                    </div>
+                </div>
+                <fieldset class="admin-fieldset card mt-4 mb-3">
+                    <legend class="visually-hidden">{{ admin_t('segments') }}</legend>
+                    <div class="card-header"><h2 class="card-title">{{ admin_t('segments') }}</h2></div>
+                    <div class="card-body">
+                        <div class="admin-hint mb-3">{{ admin_t('segmentsHint') }}</div>
+                        <div class="admin-list" data-admin-list>
+                            {% for index, segment in segments %}
+                                <div class="admin-repeat admin-inline row g-2">
+                                    <div class="col-md-3">
+                                        <input class="form-control" type="text" name="segments[{{ index }}][key]" value="{{ segment.key }}" aria-label="{{ admin_t('segmentKey') }}" placeholder="default">
+                                    </div>
+                                    <div class="col">
+                                        <input class="form-control" type="text" name="segments[{{ index }}][label]" value="{{ segment.label }}" aria-label="{{ admin_t('segmentLabel') }}" required>
+                                    </div>
+                                    <div class="col-auto">{{ form.remove('') }}</div>
+                                </div>
+                            {% endfor %}
+                            <template data-admin-template>
+                                <div class="admin-repeat admin-inline row g-2">
+                                    <div class="col-md-3">
+                                        <input class="form-control" type="text" name="segments[__INDEX__][key]" value="" aria-label="{{ admin_t('segmentKey') }}" placeholder="default">
+                                    </div>
+                                    <div class="col">
+                                        <input class="form-control" type="text" name="segments[__INDEX__][label]" value="" aria-label="{{ admin_t('segmentLabel') }}" required>
+                                    </div>
+                                    <div class="col-auto">{{ form.remove('') }}</div>
+                                </div>
+                            </template>
+                            {{ form.add(admin_t('addEntry')) }}
+                        </div>
+                        {% if errors.segments is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.segments }}</div>{% endif %}
+                    </div>
+                </fieldset>
+                {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
+                <div class="admin-actions mt-4">
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ indexUrl }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                    <div class="btn-group dropup">
+                        <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+                        <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>
+                        <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                            <button type="submit" name="save_close" value="1" class="dropdown-item admin-icon-label">{{ admin_icon('save-close') }} {{ admin_t('saveAndClose') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}
