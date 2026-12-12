@@ -10,6 +10,9 @@ taken from Tabler Icons (MIT License; see the license comment there). The top
 bar includes a light/dark switch; the choice is
 stored in `localStorage` as `herbie-admin-theme` and applied before first paint.
 
+Internal documentation (requirements, backlog, decisions, architecture)
+lives in [`docs/`](docs/README.md).
+
 ## Enable
 
 Enable the system plugin in `site/config/main.php` and configure at least one
@@ -273,6 +276,7 @@ With `niceUrls` disabled, all routes are prefixed with `index.php`.
 | `POST /admin/pages/move` | Move or rename page |
 | `POST /admin/pages/clipboard` | Cut a page for pasting (or clear the clipboard) |
 | `POST /admin/pages/paste` | Paste a previously cut page into the viewed level |
+| `POST /admin/pages/reorder` | Move a page up or down among its siblings |
 | `POST /admin/pages/delete` | Delete page (with `withDescendants=1` including its branch) |
 | `GET /admin/fields` | List generic page fields |
 | `GET/POST /admin/fields/new` | Create a page field |
@@ -322,7 +326,12 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   (`?view=tree&parent=<id>`), breadcrumb and "one level up", plus a flat
   "All pages" view. Orphaned pages,
   duplicate routes and hidden/redirect/custom-route pages are marked instead
-  of being hidden. Typed front matter fields and layout-dependent segment
+  of being hidden. The default typed front matter fields are `title`,
+  `menu_title`, `excerpt`, `status`, `publish_at`, `unpublish_at`, `hidden`,
+  `redirect`, `date`, `created`, `layout`, `type`, `format`,
+  `keep_extension`, `content_type`, `twig`, `cached`, `tags`, `categories`
+  and `authors` (site-specific fields can be added in `main.php`), and
+  layout-dependent segment
   editors are unchanged; changing the layout in the page form re-renders the
   segment editors server-side without saving (posted values are kept). In
   the tree view, pages move and copy like media items: cut or copy a page,
@@ -335,7 +344,9 @@ Successful writes answer with `303 See Other` (POST/Redirect/GET).
   its effective sort value when it is not set yet). Moves can optionally
   record a redirect from the old route to the new one in the central
   `redirects` map (checkbox in the move form and paste bar; branches record
-  every descendant whose route changes). The flat list has no current level
+  every descendant whose route changes). Entries have no admin UI yet:
+  manage them by editing the `redirects` section in `site/config/main.php`
+  (real pages take precedence over map entries). The flat list has no current level
   to paste into, so it keeps
   the explicit forms instead: duplicate opens a prefilled new-page draft
   with a `-copy` file name, and move opens the move form (which shows the
