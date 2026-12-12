@@ -18,7 +18,8 @@ final class AuthController
     public function changeLanguage(ServerRequestInterface $request): ResponseInterface
     {
         if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+            $this->session->flash('danger', $this->responder->translate('invalidCsrf'));
+            return $this->responder->redirect($this->session->isLoggedIn() ? 'index' : 'login');
         }
         if (!$this->session->setLanguage((string)($this->responder->body($request)['language'] ?? ''))) {
             return $this->responder->error($this->responder->translate('unsupportedLanguage'), 400);
@@ -37,7 +38,8 @@ final class AuthController
             return $this->responder->render('users/login.twig', []);
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+            $this->session->flash('danger', $this->responder->translate('invalidCsrf'));
+            return $this->responder->redirect('login');
         }
         $body = $this->responder->body($request);
         $username = (string)($body['username'] ?? '');

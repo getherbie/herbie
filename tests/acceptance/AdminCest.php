@@ -351,6 +351,28 @@ final class AdminCest
         $I->dontSee('Zu viele fehlgeschlagene Versuche. Bitte versuche es in einigen Minuten erneut.', '.alert-danger');
     }
 
+    public function testUnauthenticatedCsrfFailureStaysOnLoginForm(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $I->amOnPage('/index.php/admin/login');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', [
+            'username' => 'admin',
+            'password' => 'secret',
+            '_csrf' => 'invalid-token',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Ungültiges CSRF-Token.', '.alert-danger');
+        $I->seeElement('input[name="password"]');
+
+        // The generic error page offers the login (not the dashboard)
+        // while unauthenticated.
+        $I->sendAjaxPostRequest('/index.php/admin/logout', []);
+        $I->seeResponseCodeIs(HttpCode::UNAUTHORIZED);
+        $I->see('Zurück zur Anmeldung');
+        $I->dontSee('Zum Dashboard');
+    }
+
     public function testCsrfTokenIsRequired(AcceptanceTester $I): void
     {
         /** @var Web $I */

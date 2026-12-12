@@ -32,7 +32,8 @@ final class PasswordResetController
             return $this->responder->render('users/forgot.twig', []);
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+            $this->session->flash('danger', $this->responder->translate('invalidCsrf'));
+            return $this->responder->redirect('password/forgot');
         }
         $identifier = trim((string)($this->responder->body($request)['identifier'] ?? ''));
         $ip = (string)($request->getServerParams()['REMOTE_ADDR'] ?? '');
@@ -60,7 +61,10 @@ final class PasswordResetController
             ], 400);
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+            $this->session->flash('danger', $this->responder->translate('invalidCsrf'));
+            return $this->responder->redirect('password/reset', [
+                'token' => (string)($this->responder->body($request)['token'] ?? ''),
+            ]);
         }
         $body = $this->responder->body($request);
         $token = (string)($body['token'] ?? '');

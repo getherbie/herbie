@@ -19,7 +19,11 @@
                     <h1 class="h2 mt-3 mb-2">{{ admin_t('errorTitle') }} {{ status }}</h1>
                     <p class="text-muted mb-0 admin-error-message">{{ message }}</p>
                 </div>
-                <a class="btn btn-primary w-100 admin-button" href="{{ urls.index }}">{{ admin_icon('home') }} {{ admin_t('toDashboard') }}</a>
+                {% if user %}
+                    <a class="btn btn-primary w-100 admin-button" href="{{ urls.index }}">{{ admin_icon('home') }} {{ admin_t('toDashboard') }}</a>
+                {% else %}
+                    <a class="btn btn-primary w-100 admin-button" href="{{ urls.login }}">{{ admin_icon('login') }} {{ admin_t('backToLogin') }}</a>
+                {% endif %}
             </div>
         </div>
     </div>
