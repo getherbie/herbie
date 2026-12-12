@@ -6,6 +6,7 @@ namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
 use herbie\plugins\admin\AdminPlugin;
+use herbie\plugins\admin\support\Responder;
 use herbie\plugins\admin\users\RoleService;
 use PHPUnit\Framework\Assert;
 use ReflectionClass;
@@ -51,7 +52,7 @@ final class AdminRoutePermissionTest extends Unit
             );
             [$class, $method] = $routes[$section];
             if (!class_exists($class)) {
-                self::fail(sprintf('Property %s::$%s references unknown class %s.', AdminPlugin::class, $property, $class));
+                self::fail(sprintf('AdminPlugin::ROUTES references unknown class %s.', $class));
             }
             $reflection = new ReflectionClass($class);
 
@@ -71,6 +72,30 @@ final class AdminRoutePermissionTest extends Unit
                     $section,
                 ),
             );
+        }
+    }
+
+    public function testResponderUrlsCoverEveryDispatchedRoute(): void
+    {
+        $pluginClass = new ReflectionClass(AdminPlugin::class);
+        $routes = $pluginClass->getConstants(ReflectionClassConstant::IS_PRIVATE)['ROUTES'] ?? [];
+        $source = $this->source((new ReflectionClass(Responder::class))->getMethod('urls'));
+        preg_match_all("/'([a-z]+\\/[a-z_]+)'/", $source, $match);
+        $urls = array_unique($match[1]);
+
+        foreach (['index', 'login', 'logout', 'language', 'password'] as $special) {
+            Assert::assertStringContainsString("'" . $special . "'", $source, sprintf('Missing special route %s in Responder::urls().', $special));
+        }
+        foreach ($routes as $section => [$class, $method]) {
+            Assert::assertContains($section . '/index', $urls, sprintf('Missing %s/index in Responder::urls().', $section));
+            $handled = $this->routeActions((new ReflectionClass($class))->getMethod($method));
+            foreach ($handled as $action) {
+                Assert::assertContains(
+                    $section . '/' . $action,
+                    $urls,
+                    sprintf('Missing %s/%s in Responder::urls().', $section, $action),
+                );
+            }
         }
     }
 

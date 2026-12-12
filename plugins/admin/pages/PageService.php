@@ -13,6 +13,7 @@ use herbie\plugins\admin\support\RedirectsService;
 use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
+use Throwable;
 
 final class PageService
 {
@@ -395,7 +396,13 @@ final class PageService
                 $pairs[$capture['route']] = $newRoute;
             }
         }
-        $this->redirects->record($pairs);
+        try {
+            $this->redirects->record($pairs);
+        } catch (Throwable) {
+            // The move itself already succeeded; a failed redirect
+            // write must not report the move as failed.
+            error_log('Failed to record page redirects after move.');
+        }
     }
 
     /**
