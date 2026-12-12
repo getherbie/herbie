@@ -812,11 +812,12 @@ final class PageController
      */
     private function emptyPageValues(): array
     {
+        $configured = $this->fields->fields();
         $values = [
             'id' => '',
             'parent' => '',
             'filename' => '',
-            'data' => $this->fields->emptyValues($this->fields->fields()),
+            'data' => $this->fields->emptyValues($configured),
             'unconfigured' => [],
             'content' => '',
             'segments' => [],
@@ -827,7 +828,29 @@ final class PageController
         if (array_key_exists('cached', $values['data'])) {
             $values['data']['cached'] = true;
         }
+        if (array_key_exists('status', $values['data']) && $this->statusDefaultsToPublished($configured)) {
+            // An empty status means published in the core; show that
+            // default instead of an unselected selection field.
+            $values['data']['status'] = 'published';
+        }
         return $values;
+    }
+
+    /**
+     * @param array<string, mixed> $definitions
+     */
+    private function statusDefaultsToPublished(array $definitions): bool
+    {
+        $status = $definitions['status'] ?? null;
+        if (!is_array($status)) {
+            return false;
+        }
+        $type = $status['type'] ?? null;
+        if ($type !== 'togglegroup' && $type !== 'dropdownlist') {
+            return false;
+        }
+        $items = $status['items'] ?? null;
+        return is_array($items) && array_key_exists('published', $items);
     }
 
     /** @return array<string, mixed>|null */
@@ -846,6 +869,9 @@ final class PageController
             }
         }
         $values['data'] = $this->fields->displayValues($configured, $values['data']);
+        if (($values['data']['status'] ?? null) === '' && $this->statusDefaultsToPublished($configured)) {
+            $values['data']['status'] = 'published';
+        }
         $known = ['title', 'menu_title', 'layout', 'type', 'date', 'redirect', 'hidden', 'format', 'path', 'modified', 'route', 'parent_route', 'id', 'parent_id', 'created', 'cached', 'twig'];
         foreach ($data as $key => $value) {
             if (!array_key_exists($key, $configured) && !in_array($key, $known, true)) {

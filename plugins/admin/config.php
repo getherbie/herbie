@@ -46,7 +46,7 @@ return [
         'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'group' => 'General'],
         'status' => [
             'label' => 'Status',
-            'type' => 'dropdownlist',
+            'type' => 'togglegroup',
             'group' => 'Publishing',
             'items' => ['published' => 'Published', 'draft' => 'Draft'],
         ],

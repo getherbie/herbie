@@ -432,7 +432,7 @@ final class AdminCest
         $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
         $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
         $I->seeInField('input[name="data[date]"]', '2026-11-30');
-        $I->seeElement('select[name="data[status]"] option[value="draft"][selected]');
+        $I->seeElement('.admin-field[data-type="togglegroup"] input[type="radio"][name="data[status]"][value="draft"][checked]');
         $I->seeElement('input[name="data[publish_at]"][type="datetime-local"]');
         $I->seeElement('input[name="data[unpublish_at]"][type="datetime-local"]');
         $I->seeInField('input[name="data[publish_at]"]', '2026-12-05T09:30');
