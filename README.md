@@ -117,7 +117,7 @@ Static checks only:
 
 Tests only:
 
-    composer qa:test             # all suites
+    composer qa:test             # all suites (unit, integration, website, acceptance)
     composer qa:test:unit        # or a single suite
     composer qa:test:integration
     composer qa:test:acceptance
@@ -132,7 +132,7 @@ Auto-fix code style:
 
 Mutation tests:
 
-    composer qa:mutation         # unit suite only, requires Xdebug
+    composer qa:test:mutation    # unit suite only, requires Xdebug
 
 <details>
 <summary>Without Docker (PHP & Composer required)</summary>
