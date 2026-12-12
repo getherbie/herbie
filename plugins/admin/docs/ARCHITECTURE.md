@@ -25,7 +25,11 @@ Der Route-Permission-Test koppelt ROUTES ↔ Permissions (inkl. Handler-Aktionen
 per Reflection) und prüft die Vollständigkeit der URL-Liste gegenüber allen
 dispatchten Routen. Öffentlich vor dem Login-Gate behandelt werden nur
 `login`, `language` und `password/forgot|reset`; Dashboard und Profil-Passwort
-laufen dahinter.
+laufen dahinter. Listen-Kontext (Suche, Ansicht, Ordner) wird nicht in der
+Session gehalten, sondern URL-basiert über `Responder::listParams()`-
+Whitelists je Modul (`CONTEXT_KEYS` in den Controllern) durch
+Schreib-Roundtrips getragen: Formulare führen ihn als Hidden-Felder mit,
+Redirects und Rücksprung-Links übernehmen ihn aus der Whitelist.
 
 ## Kernmechanismen
 

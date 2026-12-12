@@ -56,8 +56,6 @@ umgesetzt — s. ADR-0002 in [DECISIONS.md](DECISIONS.md).)
 - Drei Verschiebe-/Kopierkonzepte je Modul (Seiten-Baum per Clipboard,
   Seiten-Liste per Formulare, Media per Clipboard + Rename-Modal/-Seite,
   Daten nur Rename). Begriffe „Kopieren“ / „Seite duplizieren“ / „URL kopieren“.
-- Kontext-Erhalt nach Schreiben uneinheitlich: Seiten erhalten
-  Ansicht/Level/Suche, Media nur Verzeichnis, Managed-Listen nur Filter.
 - Fehlerdarstellung zweigeteilt: Inline-Fehler in Formularen vs.
   generische Fehlerseite (400) bei Move/Clipboard/Delete.
 - Bestätigungen überall natives `confirm()` (12+ Stellen), keine
