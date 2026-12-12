@@ -80,6 +80,14 @@ Work on this repository with Docker (recommended):
 
 Open <http://localhost:8888>.
 
+`docker compose up -d` (without a service name) starts the website, the
+Composer install and the `mailpit` mail catcher in one go. Mail sent
+during development (for example by the admin password reset at
+http://localhost:8888/admin/password/forgot) is captured by Mailpit
+instead of being delivered: SMTP on `127.0.0.1:1025`, inbox UI on
+http://localhost:8025. The extras `qa`, `bash` and `test-website` stay
+behind the `website` profile: `docker compose --profile website up -d`.
+
 Common tasks:
 
     docker compose run --rm install    # install Composer dependencies
