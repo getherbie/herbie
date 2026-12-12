@@ -110,7 +110,7 @@ final class UserController
         ));
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
     private function formRow(string $username, array $user): array
     {
         return [
@@ -119,6 +119,7 @@ final class UserController
             'firstName' => $user['firstName'],
             'lastName' => $user['lastName'],
             'avatar' => $user['avatar'],
+            'email' => $user['email'],
             'language' => $user['language'],
         ];
     }
@@ -129,8 +130,8 @@ final class UserController
      * duplicates. Throws with the messages the form error mapping
      * expects.
      *
-     * @param array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}> $users
-     * @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user
+     * @param array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}> $users
+     * @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user
      */
     private function assertGuards(bool $editing, string $username, array $users, array $user, string $postedUser): void
     {
@@ -186,6 +187,7 @@ final class UserController
                         'firstName' => '',
                         'lastName' => '',
                         'avatar' => '',
+                        'email' => '',
                         'language' => $this->session->language(),
                     ],
                 [],
@@ -209,6 +211,9 @@ final class UserController
             if ($editing && !$this->dataSchema->updateUser($username, $user)) {
                 throw new RuntimeException('Site config section not found.');
             }
+            if ($postedUser === $this->session->user()) {
+                $this->session->refreshPasswordFingerprint($user['password']);
+            }
             if (!$editing) {
                 $this->dataSchema->saveUser($postedUser, $user);
             }
@@ -220,6 +225,7 @@ final class UserController
                     'firstName' => (string)($body['firstName'] ?? ''),
                     'lastName' => (string)($body['lastName'] ?? ''),
                     'avatar' => (string)($body['avatar'] ?? ''),
+                    'email' => (string)($body['email'] ?? ''),
                     'language' => (string)($body['language'] ?? ''),
                 ],
                 $this->formErrors($e),
@@ -241,6 +247,8 @@ final class UserController
             'Invalid role.', 'Cannot remove last admin.' => 'role',
             'Unsupported language.' => 'language',
             'Invalid avatar.' => 'avatar',
+            'Invalid email address.' => 'email',
+            'Email already in use.' => 'email',
             'The new password must not be empty.' => 'password',
             'The new passwords do not match.' => 'confirmPassword',
             default => 'common',
@@ -288,6 +296,7 @@ final class UserController
             'firstName' => $profile['firstName'],
             'lastName' => $profile['lastName'],
             'avatar' => $profile['avatar'],
+            'email' => $profile['email'],
         ];
         if ($request->getMethod() === 'GET') {
             return $this->responder->render('users/password.twig', $this->profileContext([], $row));
@@ -302,6 +311,7 @@ final class UserController
         $row['firstName'] = trim((string)($body['firstName'] ?? ''));
         $row['lastName'] = trim((string)($body['lastName'] ?? ''));
         $row['avatar'] = trim((string)($body['avatar'] ?? ''));
+        $row['email'] = trim((string)($body['email'] ?? ''));
         $row['language'] = trim((string)($body['language'] ?? ''));
         $errors = [];
         if (!$this->session->verifyPassword($current)) {
@@ -318,6 +328,11 @@ final class UserController
         } catch (Throwable $e) {
             $errors['avatar'] = $this->responder->fieldErrors($e)['avatar'] ?? $this->responder->translateException($e);
         }
+        try {
+            $row['email'] = UserService::validateEmail($row['email']);
+        } catch (Throwable $e) {
+            $errors['email'] = $this->responder->fieldErrors($e)['email'] ?? $this->responder->translateException($e);
+        }
         if ($errors !== []) {
             return $this->responder->render('users/password.twig', $this->profileContext($errors, $row), 400);
         }
@@ -327,12 +342,14 @@ final class UserController
             'firstName' => $row['firstName'],
             'lastName' => $row['lastName'],
             'avatar' => $row['avatar'],
+            'email' => $row['email'],
             'role' => $profile['role'],
         ];
         try {
             if (!$this->dataSchema->updateUser($username, $user)) {
                 throw new RuntimeException('Site config could not be written.');
             }
+            $this->session->refreshPasswordFingerprint($user['password']);
             $this->session->setLanguage($row['language']);
         } catch (Throwable $e) {
             $errors = $this->responder->fieldErrors($e);

@@ -326,7 +326,7 @@ PHP);
         $config = require $this->configPath;
 
         $this->assertSame(
-            ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
             $config['plugins']['admin']['users']['admin'],
         );
         $this->assertSame('de', $config['language']);
@@ -374,7 +374,7 @@ PHP);
     {
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
         ], $this->service->users());
 
         $user = ['password' => $hash, 'language' => 'it', 'role' => 'editor'];
@@ -383,13 +383,14 @@ PHP);
         $config = require $this->configPath;
         Assert::assertSame($user, $config['plugins']['admin']['users']['editor']);
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
             'editor' => [
                 'password' => $hash,
                 'language' => 'it',
                 'firstName' => '',
                 'lastName' => '',
                 'avatar' => '',
+                'email' => '',
                 'role' => 'editor',
             ],
         ], $this->service->users());
@@ -405,7 +406,7 @@ PHP);
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
         $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de', 'role' => 'editor']);
 
-        $updated = ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'editor'];
+        $updated = ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => 'editor@example.com', 'role' => 'editor'];
         Assert::assertTrue($this->service->updateUser('editor', $updated));
         Assert::assertSame($updated, $this->service->users()['editor']);
         Assert::assertFalse($this->service->updateUser('missing', $updated));
@@ -438,6 +439,92 @@ PHP);
     }
 
     /**
+     * @covers ::saveUser
+     * @covers ::updateUser
+     * @covers ::assertEmailAvailable
+     */
+    public function testSaveAndUpdateUserRejectDuplicateEmail(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $this->service->saveUser('editor', [
+            'password' => $hash,
+            'language' => 'de',
+            'role' => 'editor',
+            'email' => 'shared@example.com',
+        ]);
+        $this->service->saveUser('other', [
+            'password' => $hash,
+            'language' => 'de',
+            'role' => 'editor',
+            'email' => 'other@example.com',
+        ]);
+
+        // A new account must not take over another account's address
+        // (comparison is case-insensitive).
+        try {
+            $this->service->saveUser('third', [
+                'password' => $hash,
+                'language' => 'de',
+                'role' => 'editor',
+                'email' => 'Shared@Example.com',
+            ]);
+            $this->fail('Duplicate email was accepted for a new user.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Email already in use.', $e->getMessage());
+        }
+
+        // Changing an existing account to a taken address is rejected too.
+        $other = $this->service->users()['other'];
+        $other['email'] = 'shared@example.com';
+        try {
+            $this->service->updateUser('other', $other);
+            $this->fail('Duplicate email was accepted on update.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Email already in use.', $e->getMessage());
+        }
+
+        // Keeping the account's own address passes, as before.
+        $editor = $this->service->users()['editor'];
+        $editor['language'] = 'fr';
+        Assert::assertTrue($this->service->updateUser('editor', $editor));
+        Assert::assertSame('shared@example.com', $this->service->users()['editor']['email']);
+    }
+
+    /**
+     * @covers ::savePasswordHash
+     * @covers ::updateUser
+     * @covers ::assertEmailAvailable
+     */
+    public function testLegacyDuplicateEmailsStaySavable(): void
+    {
+        // Simulate a pre-existing config in which two accounts already
+        // share one address: unrelated saves (password hash, language)
+        // must keep working, only taking over the address is rejected.
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $config = <<<PHP
+<?php
+
+return [
+    'language' => 'de',
+    'plugins' => [
+        'admin' => [
+            'users' => [
+                'admin' => ['password' => '$hash', 'email' => 'shared@example.com', 'role' => 'admin'],
+                'editor' => ['password' => '$hash', 'email' => 'shared@example.com', 'role' => 'editor'],
+            ],
+        ],
+    ],
+];
+PHP;
+        file_put_contents($this->configPath, $config);
+
+        $newHash = password_hash('newsecret', PASSWORD_DEFAULT);
+        $this->service->savePasswordHash('editor', $newHash);
+        Assert::assertTrue(password_verify('newsecret', $this->service->users()['editor']['password']));
+        Assert::assertSame('shared@example.com', $this->service->users()['editor']['email']);
+    }
+
+    /**
      * @covers ::savePasswordHash
      */
     public function testSaveCredentialPreservesUserLanguage(): void
@@ -453,6 +540,7 @@ PHP);
             'firstName' => '',
             'lastName' => '',
             'avatar' => '',
+            'email' => '',
             'role' => 'admin',
         ], $this->service->users()['editor']);
     }

@@ -26,6 +26,29 @@ return [
     // Failed logins per client IP (across all user names) before logins from
     // that IP are locked for loginLockoutSeconds; 0 disables the IP layer.
     'loginIpMaxAttempts' => 30,
+    // Password reset by email (public /admin/password/forgot). Configure
+    // the sender and the SMTP transport below; accounts also need an
+    // email address in their user profile. 'mail.file' writes the MIME
+    // message to a file instead of sending (development, acceptance
+    // tests). Without a reachable mail transport no reset mail is sent;
+    // the admin:reset-password CLI command remains the fallback.
+    'mail' => [
+        'from' => '',
+        'fromName' => '',
+        'file' => '',
+        'smtp' => [
+            'host' => 'localhost',
+            'port' => 587,
+            'auth' => false,
+            'username' => '',
+            'password' => '',
+            'encryption' => 'tls',
+        ],
+    ],
+    // Reset link validity and per-identifier/IP request throttling.
+    'passwordResetTtlSeconds' => 3600,
+    'passwordResetMaxRequests' => 5,
+    'passwordResetWindowSeconds' => 3600,
     // Show an edit bar on frontend pages while logged in.
     'frontendBar' => true,
     // Show escaped raw values below the configured form fields.

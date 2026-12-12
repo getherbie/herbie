@@ -117,7 +117,7 @@ final class DataSchemaService
         return $schema;
     }
 
-    /** @return array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}> */
+    /** @return array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}> */
     public function users(): array
     {
         $users = [];
@@ -130,19 +130,24 @@ final class DataSchemaService
         return $users;
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
     public function saveUser(string $username, array $user): void
     {
         UserService::validateUsername($username);
         $this->validateUser($user);
+        $this->assertEmailAvailable($username, $user, $this->users());
         $this->saveSectionEntry('users', $username, $user, 'User already exists.');
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
     public function updateUser(string $username, array $user): bool
     {
         UserService::validateUsername($username);
         $this->validateUser($user);
+        $users = $this->users();
+        if (isset($users[$username])) {
+            $this->assertEmailAvailable($username, $user, $users);
+        }
         return $this->updateSectionEntry('users', $username, $user);
     }
 
@@ -168,7 +173,30 @@ final class DataSchemaService
         }
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} $user */
+    /**
+     * @param array<string, mixed> $user
+     * @param array<string, array{email: string}> $users Normalized existing users
+     */
+    private function assertEmailAvailable(string $username, array $user, array $users): void
+    {
+        $email = trim((string)($user['email'] ?? ''));
+        if ($email === '') {
+            return;
+        }
+        // Keeping the address the account already has is always allowed
+        // (also for legacy duplicates); only taking over another
+        // account's address is rejected.
+        if (strcasecmp((string)($users[$username]['email'] ?? ''), $email) === 0) {
+            return;
+        }
+        foreach ($users as $name => $existing) {
+            if ((string)$name !== $username && strcasecmp((string)($existing['email'] ?? ''), $email) === 0) {
+                throw new InvalidArgumentException('Email already in use.');
+            }
+        }
+    }
+
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
     private function validateUser(array $user): void
     {
         UserService::normalizeRole($user['role'] ?? '', $this->roles);
@@ -179,6 +207,7 @@ final class DataSchemaService
         if ($language !== '' && !Languages::isSupported($language)) {
             throw new InvalidArgumentException('Unsupported language.');
         }
+        UserService::validateEmail($user['email'] ?? '');
     }
 
     /** @return array<string, array<string, mixed>> */

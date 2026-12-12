@@ -120,6 +120,8 @@ final class Responder
         'Invalid segment name or content.' => 'invalidSegment',
         'Invalid user name.' => 'invalidUserName',
         'Invalid avatar.' => 'invalidAvatar',
+        'Invalid email address.' => 'invalidEmail',
+        'Email already in use.' => 'emailAlreadyInUse',
         'Invalid role.' => 'invalidRole',
         'Invalid password hash.' => 'invalidPasswordHash',
         'User already exists.' => 'userExists',
@@ -157,6 +159,8 @@ final class Responder
         'Page id points outside of the page root.' => 'filename',
         'Invalid segment name or content.' => 'segments',
         'Current password is incorrect.' => 'currentPassword',
+        'Invalid email address.' => 'email',
+        'Email already in use.' => 'email',
         'The new password must not be empty.' => 'newPassword',
         'The new passwords do not match.' => 'confirmPassword',
     ];
@@ -298,7 +302,7 @@ final class Responder
     public function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/clipboard', 'pages/paste', 'pages/reorder', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/references', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_all', 'pages/preview', 'pages/restore_backup', 'data/restore_backup'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'password/forgot', 'password/reset', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/clipboard', 'pages/paste', 'pages/reorder', 'pages/delete', 'fields/index', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/references', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'tools/reformat', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_all', 'pages/preview', 'pages/restore_backup', 'data/restore_backup'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

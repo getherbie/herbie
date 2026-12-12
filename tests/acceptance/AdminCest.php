@@ -103,6 +103,105 @@ final class AdminCest
         Assert::assertFileDoesNotExist($this->pagePath);
     }
 
+    public function testPasswordResetByEmail(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+
+        $schema = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $user = $schema->users()['admin'];
+        $user['email'] = 'admin@example.com';
+        $schema->updateUser('admin', $user);
+
+        $mailFile = codecept_data_dir() . '/site/runtime/reset-mail.eml';
+        @unlink($mailFile);
+
+        $I->amOnPage('/index.php/admin');
+        $I->submitForm('form.admin-logout', []);
+
+        // An invalid token shows the error and no form.
+        $I->amOnPage('/index.php/admin/password/reset?token=' . str_repeat('a', 64));
+        $I->see('ungültig oder abgelaufen', '.alert-danger');
+        $I->dontSeeElement('input[name="newPassword"]');
+
+        // Requesting a reset shows the generic confirmation and writes
+        // the mail (with the token link) to the configured file.
+        $I->amOnPage('/index.php/admin/password/forgot');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', ['identifier' => 'admin']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('wurde ein Link zum Zurücksetzen', '.alert-success');
+        Assert::assertFileExists($mailFile);
+        // Remove MIME soft line breaks first: decoding quoted-printable
+        // would misread the token's "=f8…" sequences as encoded bytes.
+        $mail = (string)preg_replace('/=\r?\n/', '', (string)file_get_contents($mailFile));
+        Assert::assertSame(1, preg_match('/token(?:=3D|=)([a-f0-9]{64})/', $mail, $matches));
+        $token = $matches[1];
+
+        // Setting a new password from the link works exactly once.
+        $I->amOnPage('/index.php/admin/password/reset?token=' . $token);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', [
+            'token' => $token,
+            'newPassword' => 'new-secret',
+            'confirmPassword' => 'new-secret',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Passwort wurde geändert', '.alert-success');
+
+        $I->amOnPage('/index.php/admin/password/reset?token=' . $token);
+        $I->see('ungültig oder abgelaufen', '.alert-danger');
+
+        // The old password no longer works, the new one does.
+        $I->amOnPage('/index.php/admin/login');
+        $I->submitForm('form.admin-form', ['username' => 'admin', 'password' => 'secret']);
+        $I->see('Anmeldung fehlgeschlagen', '.alert-danger');
+
+        $I->amOnPage('/index.php/admin/login');
+        $I->submitForm('form.admin-form', ['username' => 'admin', 'password' => 'new-secret']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Schnellzugriff');
+
+        @unlink($mailFile);
+    }
+
+    public function testDuplicateEmailIsRejectedInUserForm(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', [
+            'user' => 'dup-one',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+            'language' => 'de',
+            'role' => 'editor',
+            'email' => 'shared@example.com',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        // The same address (different case) for a second account is
+        // rejected at the email field.
+        $I->amOnPage('/index.php/admin/users/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', [
+            'user' => 'dup-two',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+            'language' => 'de',
+            'role' => 'editor',
+            'email' => 'Shared@Example.com',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('bereits verwendet', '.admin-field-error');
+
+        $I->amOnPage('/index.php/admin/users/edit?user=dup-one');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="email"]', 'shared@example.com');
+    }
+
     public function testRepeatedFailedLoginsShowLockoutMessage(AcceptanceTester $I): void
     {
         /** @var Web $I */

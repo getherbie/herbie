@@ -71,7 +71,13 @@
                         <div class="admin-hint">{{ admin_t('roleHint') }}</div>
                         {% if errors.role is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.role }}</div>{% endif %}
                     </div>
-                    <div class="col-md-8">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-user-email">{{ admin_t('email') }}</label>
+                        <input class="form-control" id="admin-user-email" type="email" name="email" value="{{ row.email|default('') }}" autocomplete="email">
+                        <div class="admin-hint">{{ admin_t('emailHint') }}</div>
+                        {% if errors.email is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.email }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label" for="admin-user-avatar">{{ admin_t('avatar') }}</label>
                         <input class="form-control" id="admin-user-avatar" type="text" name="avatar" value="{{ row.avatar }}" placeholder="avatars/user.png">
                         <div class="admin-hint">{{ admin_t('avatarHint') }}</div>

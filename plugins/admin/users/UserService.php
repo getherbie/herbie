@@ -20,7 +20,7 @@ use function trim;
  */
 final class UserService
 {
-    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}|null */
+    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}|null */
     public static function user(mixed $value, array $roles = []): ?array
     {
         $roles = self::roles($roles);
@@ -52,6 +52,7 @@ final class UserService
             'firstName' => $value['firstName'] ?? '',
             'lastName' => $value['lastName'] ?? '',
             'avatar' => $value['avatar'] ?? '',
+            'email' => $value['email'] ?? '',
             'role' => $role,
         ], $roles);
     }
@@ -69,7 +70,7 @@ final class UserService
     /**
      * @param array<string, mixed> $value
      * @param array<string, array<string, mixed>> $roles
-     * @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}
+     * @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}
      */
     private static function profile(array $value, array $roles = []): array
     {
@@ -79,8 +80,25 @@ final class UserService
             'firstName' => is_string($value['firstName'] ?? null) ? trim($value['firstName']) : '',
             'lastName' => is_string($value['lastName'] ?? null) ? trim($value['lastName']) : '',
             'avatar' => self::normalizeAvatar($value['avatar'] ?? ''),
+            'email' => self::normalizeEmail($value['email'] ?? ''),
             'role' => self::normalizeRole($value['role'] ?? '', $roles),
         ];
+    }
+
+    public static function validateEmail(mixed $value): string
+    {
+        $email = self::normalizeEmail($value);
+        $raw = is_string($value) ? trim($value) : '';
+        if ($raw !== '' && $email === '') {
+            throw new InvalidArgumentException('Invalid email address.');
+        }
+        return $email;
+    }
+
+    private static function normalizeEmail(mixed $value): string
+    {
+        $email = is_string($value) ? trim($value) : '';
+        return filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : '';
     }
 
     /**
@@ -119,7 +137,7 @@ final class UserService
     /**
      * @param array<string, mixed> $body
      * @param array<string, array<string, mixed>> $roles
-     * @return array{0: string, 1: array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}}
+     * @return array{0: string, 1: array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}}
      */
     public static function fromForm(array $body, string $existingHash = '', array $roles = [], string $defaultRole = ''): array
     {
@@ -152,6 +170,7 @@ final class UserService
             'firstName' => $body['firstName'] ?? '',
             'lastName' => $body['lastName'] ?? '',
             'avatar' => self::validateAvatar($body['avatar'] ?? ''),
+            'email' => self::validateEmail($body['email'] ?? ''),
             'role' => $role,
         ], $roles)];
     }

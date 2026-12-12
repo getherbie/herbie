@@ -47,6 +47,8 @@ use herbie\plugins\admin\types\TypesController;
 use herbie\plugins\admin\users\AuthController;
 use herbie\plugins\admin\users\CreateUserCommand;
 use herbie\plugins\admin\users\ListUsersCommand;
+use herbie\plugins\admin\users\PasswordResetController;
+use herbie\plugins\admin\users\PasswordResetService;
 use herbie\plugins\admin\users\ResetPasswordCommand;
 use herbie\plugins\admin\users\RoleService;
 use herbie\plugins\admin\users\Session;
@@ -72,7 +74,7 @@ use Twig\TwigFunction;
 use function herbie\str_explode_filtered;
 use function herbie\str_route_from_url;
 
-#[Plugin('admin')]
+#[Plugin('admin', requires: ['phpmailer/phpmailer' => '^7.0'])]
 final class AdminPlugin extends AbstractPlugin
 {
     private readonly Responder $responder;
@@ -86,6 +88,7 @@ final class AdminPlugin extends AbstractPlugin
     private readonly ContentTypesController $contentTypesController;
     private readonly UserController $userController;
     private readonly AuthController $authController;
+    private readonly PasswordResetController $passwordResetController;
     private readonly TrashController $trashController;
     private readonly DataController $dataController;
     private readonly PageController $pageController;
@@ -211,6 +214,19 @@ final class AdminPlugin extends AbstractPlugin
         $this->contentTypesController = new ContentTypesController($this->contentTypes, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
         $this->userController = new UserController($this->dataSchema, $this->session, $this->roles, $this->defaultRole, $this->responder);
         $this->authController = new AuthController($this->session, $this->responder);
+        $this->passwordResetController = new PasswordResetController(
+            new PasswordResetService(
+                $alias,
+                $this->dataSchema,
+                $config->getAsArray('plugins.admin.mail'),
+                $config->getAsInt('plugins.admin.passwordResetTtlSeconds', 3600),
+                $config->getAsInt('plugins.admin.passwordResetMaxRequests', 5),
+                $config->getAsInt('plugins.admin.passwordResetWindowSeconds', 3600),
+                fn(string $key, array $params = []): string => $this->responder->translate($key, $params),
+            ),
+            $this->session,
+            $this->responder,
+        );
         $this->trashController = new TrashController($this->safety, $this->session, $this->pages, $this->trashRetentionDays, $this->responder);
         $this->dataController = new DataController($this->data, $this->dataSchema, $this->fields, $this->session, $this->media, $this->responder);
         $this->pageController = new PageController($this->pages, $this->fields, $this->media, $this->session, $this->config, $this->urlManager, $this->clock, new PreviewPayloadStore($alias, new PreviewToken($config, $this->clock), $this->clock), new MilkdownContext($this->config, $this->urlManager, $this->pages), $this->uploadLimits, $this->responder);
@@ -352,6 +368,11 @@ final class AdminPlugin extends AbstractPlugin
         }
         if ($action === 'login') {
             return $this->authController->login($request);
+        }
+        if ($action === 'password' && in_array($segments[1] ?? '', ['forgot', 'reset'], true)) {
+            return $segments[1] === 'reset'
+                ? $this->passwordResetController->reset($request)
+                : $this->passwordResetController->forgot($request);
         }
         if (!$this->session->isLoggedIn()) {
             return $request->getMethod() === 'GET'

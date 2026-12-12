@@ -86,8 +86,8 @@ final class AdminSessionTest extends Unit
         $property = new ReflectionProperty(Session::class, 'users');
 
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
-            'editor' => ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'editor'],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+            'editor' => ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'editor'],
         ], $property->getValue($session));
     }
 
@@ -216,6 +216,35 @@ final class AdminSessionTest extends Unit
 
         Assert::assertFalse($session->login('missing', self::EDITOR_PASSWORD));
         Assert::assertFalse($session->isLoggedIn());
+    }
+
+    /**
+     * @covers ::login
+     * @covers ::isLoggedIn
+     * @covers ::refreshPasswordFingerprint
+     */
+    public function testChangedPasswordHashInvalidatesExistingSession(): void
+    {
+        $session = $this->session();
+        $session->start();
+        Assert::assertTrue($session->login('admin', self::ADMIN_PASSWORD));
+        Assert::assertTrue($session->isLoggedIn());
+
+        // A later request loads a changed password hash (e.g. after an
+        // email password reset wrote the site config): the session issued
+        // before the change no longer matches its login fingerprint.
+        $changed = new Session([
+            'admin' => [
+                'password' => password_hash('new-secret', PASSWORD_BCRYPT, ['cost' => 4]),
+                'role' => 'admin',
+                'language' => 'de',
+            ],
+        ]);
+        $changed->start();
+        Assert::assertFalse($changed->isLoggedIn());
+
+        Assert::assertTrue($changed->login('admin', 'new-secret'));
+        Assert::assertTrue($changed->isLoggedIn());
     }
 
     /**

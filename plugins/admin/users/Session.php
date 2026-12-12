@@ -51,7 +51,7 @@ final class Session
 
     private bool $started = false;
     private readonly string $defaultLanguage;
-    /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string}> */
+    /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}> */
     private readonly array $users;
     /** @var array<string, array<string, mixed>> */
     private readonly array $roles;
@@ -146,7 +146,22 @@ final class Session
             }
             return false;
         }
+        // A password change (e.g. via email reset) changes the stored
+        // hash; sessions issued before it no longer match the fingerprint
+        // taken at login and are ended.
+        $fingerprint = $_SESSION['passwordFingerprint'] ?? null;
+        if (!is_string($fingerprint) || !hash_equals(hash('sha256', $this->users[$user]['password']), $fingerprint)) {
+            $this->clear();
+            $this->start();
+            return false;
+        }
         return true;
+    }
+
+    public function refreshPasswordFingerprint(string $passwordHash): void
+    {
+        $this->start();
+        $_SESSION['passwordFingerprint'] = hash('sha256', $passwordHash);
     }
 
     public function user(): string
@@ -155,7 +170,7 @@ final class Session
         return is_string($_SESSION['user'] ?? null) ? $_SESSION['user'] : '';
     }
 
-    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, role: string} */
+    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} */
     public function profile(): array
     {
         $this->start();
@@ -166,6 +181,7 @@ final class Session
             'firstName' => '',
             'lastName' => '',
             'avatar' => '',
+            'email' => '',
             'role' => '',
         ];
     }
@@ -218,6 +234,7 @@ final class Session
         $this->clearLoginFailures($username);
         session_regenerate_id(true);
         $_SESSION['user'] = $username;
+        $_SESSION['passwordFingerprint'] = hash('sha256', $user['password']);
         $_SESSION['lastActivity'] = time();
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
         $_SESSION['language'] = $user['language'] !== ''

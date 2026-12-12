@@ -22,7 +22,7 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialAcceptsLegacyHash(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
             UserService::user(self::HASH),
         );
     }
@@ -36,7 +36,7 @@ final class AdminUserServiceTest extends Unit
         foreach (['2a', '2b'] as $prefix) {
             $hash = '$' . $prefix . substr(self::HASH, 3);
             Assert::assertSame(
-                ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+                ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
                 UserService::user($hash),
             );
         }
@@ -49,7 +49,7 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialAcceptsPasswordAndLanguage(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            ['password' => self::HASH, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
             UserService::user(['password' => self::HASH, 'language' => 'fr']),
         );
     }
@@ -66,6 +66,7 @@ final class AdminUserServiceTest extends Unit
                 'firstName' => 'Ada',
                 'lastName' => 'Lovelace',
                 'avatar' => 'avatars/ada.png',
+                'email' => 'ada@example.org',
                 'role' => 'editor',
             ],
             UserService::user([
@@ -74,6 +75,7 @@ final class AdminUserServiceTest extends Unit
                 'firstName' => ' Ada ',
                 'lastName' => ' Lovelace ',
                 'avatar' => ' avatars/ada.png ',
+                'email' => ' ada@example.org ',
                 'role' => 'editor',
             ]),
         );
@@ -95,10 +97,23 @@ final class AdminUserServiceTest extends Unit
     /**
      * @covers ::user
      */
+    public function testCredentialDropsInvalidEmail(): void
+    {
+        $user = UserService::user([
+            'password' => self::HASH,
+            'language' => 'de',
+            'email' => 'not-an-email',
+        ]);
+        Assert::assertSame('', $user['email'] ?? null);
+    }
+
+    /**
+     * @covers ::user
+     */
     public function testCredentialFallsBackForInvalidLanguage(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'role' => 'admin'],
+            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
             UserService::user(['password' => self::HASH, 'language' => 'es']),
         );
     }
@@ -220,11 +235,13 @@ final class AdminUserServiceTest extends Unit
             'firstName' => ' Ada ',
             'lastName' => ' Lovelace ',
             'avatar' => 'https://example.org/ada.png',
+            'email' => ' ada@example.org ',
         ]);
 
         Assert::assertSame('Ada', $user['firstName']);
         Assert::assertSame('Lovelace', $user['lastName']);
         Assert::assertSame('https://example.org/ada.png', $user['avatar']);
+        Assert::assertSame('ada@example.org', $user['email']);
         Assert::assertSame('editor', $user['role']);
     }
 
@@ -241,6 +258,7 @@ final class AdminUserServiceTest extends Unit
             [['password' => '', 'confirmPassword' => ''], 'The new password must not be empty.'],
             [['confirmPassword' => 'other'], 'The new passwords do not match.'],
             [['avatar' => 'x);background:red'], 'Invalid avatar.'],
+            [['email' => 'not-an-email'], 'Invalid email address.'],
             [['role' => 'author'], 'Invalid role.'],
         ];
         foreach ($cases as [$override, $message]) {
