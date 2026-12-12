@@ -1310,8 +1310,8 @@ final class AdminCest
             'view' => 'tree',
             'targetName' => self::PAGE_FOLDER,
         ]);
-        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
-        $I->seeInSource('Dieser Bereich kann nicht kopiert werden.');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Dieser Bereich kann nicht kopiert werden.', '.alert-danger');
         Assert::assertFileExists($this->parentPath);
 
         $I->amOnPage('/index.php/admin/pages?view=tree');

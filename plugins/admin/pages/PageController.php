@@ -641,7 +641,13 @@ final class PageController
                 $this->pages->move($id, $parentPath, (string)($body['filename'] ?? ''), $createRedirects);
             }
         } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
+            $this->session->flash('danger', $this->responder->translateException($e));
+            $returnParams = $this->listParams([
+                'view' => $body['returnView'] ?? '',
+                'parent' => $body['returnParent'] ?? '',
+                'q' => $body['returnQuery'] ?? '',
+            ]);
+            return $this->responder->redirect('pages/move', array_merge(['id' => $id], $returnParams));
         }
         $this->session->flash('success', $this->responder->translate('pageMoved'));
         $params = [];
@@ -680,7 +686,8 @@ final class PageController
                 $this->pages->delete($id, $this->session->user());
             }
         } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
+            $this->session->flash('danger', $this->responder->translateException($e));
+            return $this->responder->redirect('pages/index', $this->listParams($this->responder->body($request)));
         }
         $this->session->flash('success', $this->responder->translate('pageTrashed'));
         return $this->responder->redirect('pages/index', $this->listParams($this->responder->body($request)));
@@ -766,7 +773,8 @@ final class PageController
                 $this->pages->move($id, $targetParent, $targetName, ($body['createRedirects'] ?? '') === '1');
             }
         } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
+            $this->session->flash('danger', $this->responder->translateException($e));
+            return $this->responder->redirect('pages/index', $this->listParams($body));
         }
         if ($clipboard['mode'] === 'copy') {
             $this->session->flash('success', $this->responder->translate('pageCopied'));
@@ -790,7 +798,8 @@ final class PageController
         try {
             $this->pages->reorder($id, (string)($body['direction'] ?? ''));
         } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
+            $this->session->flash('danger', $this->responder->translateException($e));
+            return $this->responder->redirect('pages/index', $this->listParams($body));
         }
         $this->session->flash('success', $this->responder->translate('pageReordered'));
         return $this->responder->redirect('pages/index', $this->listParams($body));
@@ -806,17 +815,18 @@ final class PageController
         if ($id === '' || $this->pages->find($id) === null) {
             return $this->responder->error($this->responder->translate('pageNotFound'), 404);
         }
-        try {
-            $this->pages->restoreBackup($id, (string)($body['backup'] ?? ''), $this->session->user());
-        } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
-        }
-        $this->session->flash('success', $this->responder->translate('backupRestored'));
         $returnParams = $this->listParams([
             'view' => $body['returnView'] ?? '',
             'parent' => $body['returnParent'] ?? '',
             'q' => $body['returnQuery'] ?? '',
         ]);
+        try {
+            $this->pages->restoreBackup($id, (string)($body['backup'] ?? ''), $this->session->user());
+        } catch (Throwable $e) {
+            $this->session->flash('danger', $this->responder->translateException($e));
+            return $this->responder->redirect('pages/edit', array_merge(['id' => $id], $returnParams));
+        }
+        $this->session->flash('success', $this->responder->translate('backupRestored'));
         return $this->responder->redirect('pages/edit', array_merge(['id' => $id], $returnParams));
     }
 
