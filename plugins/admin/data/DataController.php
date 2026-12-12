@@ -16,6 +16,9 @@ use Throwable;
 
 final class DataController
 {
+    /** List-context parameters carried through write round trips (s. Responder::listParams). */
+    private const array CONTEXT_KEYS = ['q'];
+
     public function __construct(
         private readonly DataService $data,
         private readonly DataSchemaService $dataSchema,
@@ -72,7 +75,20 @@ final class DataController
             'orphans' => $this->dataSchema->orphans(array_column($allFiles, 'name')),
             'mismatchedFiles' => $this->data->mismatchedFiles(),
             'query' => $query,
+            'listParams' => $this->responder->listParams($request, self::CONTEXT_KEYS),
         ]);
+    }
+
+    /**
+     * Redirect parameters keeping the index search term (q) across
+     * write round trips, merged into the given base parameters.
+     *
+     * @param array<string, string|int> $params
+     * @return array<string, string|int>
+     */
+    private function searchParams(ServerRequestInterface $request, array $params = []): array
+    {
+        return array_merge($params, $this->responder->listParams($request, self::CONTEXT_KEYS));
     }
 
     public function dataRemoveOrphan(ServerRequestInterface $request): ResponseInterface
@@ -94,7 +110,7 @@ final class DataController
             return $this->responder->error($this->responder->translate('notFound'), 400);
         }
         $this->session->flash('success', $this->responder->translate('orphanEntryRemoved', ['name' => $name]));
-        return $this->responder->redirect('data/index');
+        return $this->responder->redirect('data/index', $this->searchParams($request));
     }
 
     public function dataCreateEmpty(ServerRequestInterface $request): ResponseInterface
@@ -114,7 +130,7 @@ final class DataController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('orphanFileCreated', ['name' => $fileName]));
-        return $this->responder->redirect('data/index');
+        return $this->responder->redirect('data/index', $this->searchParams($request));
     }
 
     public function dataEditOrphan(ServerRequestInterface $request): ResponseInterface
@@ -131,7 +147,7 @@ final class DataController
             if ($schema === null) {
                 return $this->responder->error($this->responder->translate('notFound'), 404);
             }
-            return $this->responder->render('data/new.twig', $this->schemaFormContext($name, $schema, $types, [], true));
+            return $this->responder->render('data/new.twig', $this->schemaFormContext($name, $schema, $types, [], true, null, $this->responder->searchQuery($request)));
         }
 
         if (!$this->responder->isPostWithValidCsrf($request)) {
@@ -155,12 +171,12 @@ final class DataController
             if ($rowKey !== '') {
                 $errors = [$rowKey => $errors['schema'] ?? ''];
             }
-            return $this->responder->render('data/new.twig', $this->schemaFormContext($name, $rows, $types, $errors, true), 400);
+            return $this->responder->render('data/new.twig', $this->schemaFormContext($name, $rows, $types, $errors, true, null, $this->responder->searchQuery($request)), 400);
         }
         $this->session->flash('success', $this->responder->translate('orphanSchemaSaved', ['name' => $name]));
         return $this->responder->saveCloseRequested($request)
-            ? $this->responder->redirect('data/index')
-            : $this->responder->redirect('data/edit_orphan', ['name' => $name]);
+            ? $this->responder->redirect('data/index', $this->searchParams($request))
+            : $this->responder->redirect('data/edit_orphan', $this->searchParams($request, ['name' => $name]));
     }
 
     /**
@@ -176,6 +192,7 @@ final class DataController
         array $errors,
         bool $editing,
         ?array $rows = null,
+        string $query = '',
     ): array {
         return [
             'name' => $name === '' ? '' : ($editing ? $name . '.' . $this->data->defaultExtension() : $name),
@@ -183,6 +200,8 @@ final class DataController
             'types' => $types,
             'schemaRows' => $rows ?? $this->schemaRows($schema),
             'errors' => $errors,
+            'query' => $query,
+            'listParams' => $query === '' ? [] : ['q' => $query],
             'formTitle' => $this->responder->translate($editing ? 'editOrphan' : 'newData'),
             'formAction' => $this->responder->url($editing ? 'data/edit_orphan' : 'data/new'),
             'nameReadOnly' => $editing,
@@ -225,7 +244,7 @@ final class DataController
     {
         $types = array_map(fn(string $label): string => $this->responder->translateLabel($label), $this->dataSchema->types());
         if ($request->getMethod() === 'GET') {
-            return $this->responder->render('data/new.twig', $this->schemaFormContext('', [], $types, [], false));
+            return $this->responder->render('data/new.twig', $this->schemaFormContext('', [], $types, [], false, null, $this->responder->searchQuery($request)));
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
             return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
@@ -253,12 +272,12 @@ final class DataController
             if ($rowKey !== '') {
                 $errors = [$rowKey => $errors['schema'] ?? ''];
             }
-            return $this->responder->render('data/new.twig', $this->schemaFormContext($baseName, [], $types, $errors, false, $rows), 400);
+            return $this->responder->render('data/new.twig', $this->schemaFormContext($baseName, [], $types, $errors, false, $rows, $this->responder->searchQuery($request)), 400);
         }
         $this->session->flash('success', $this->responder->translate('dataCreated'));
         return $this->responder->saveCloseRequested($request)
-            ? $this->responder->redirect('data/index')
-            : $this->responder->redirect('data/edit', ['name' => $name]);
+            ? $this->responder->redirect('data/index', $this->searchParams($request))
+            : $this->responder->redirect('data/edit', $this->searchParams($request, ['name' => $name]));
     }
 
     public function dataForm(ServerRequestInterface $request, string $name): ResponseInterface
@@ -277,20 +296,20 @@ final class DataController
                 return $this->responder->error($this->responder->translate($key), 400);
             }
             if ($fields === []) {
-                return $this->responder->render('data/form.twig', $this->dataContext($name, [], $yaml, $fields, $configured));
+                return $this->responder->render('data/form.twig', $this->dataContext($name, [], $yaml, $fields, $configured, [], $this->responder->searchQuery($request)));
             }
             if (!is_array($parsed) || !array_is_list($parsed)) {
                 return $this->responder->error($this->responder->translate('notRecordList'), 400);
             }
             $mode = (string)($this->responder->query($request)['mode'] ?? '');
             if ($mode === 'records') {
-                return $this->responder->render('data/records.twig', $this->dataRecordListContext($name, $parsed, $configured));
+                return $this->responder->render('data/records.twig', $this->dataRecordListContext($name, $parsed, $configured, $this->responder->searchQuery($request)));
             }
             $records = $this->recordsFromYaml($parsed, $configured);
             if ($records === []) {
                 $records = [$this->fields->emptyValues($configured)];
             }
-            return $this->responder->render('data/form.twig', $this->dataContext($name, $records, '', $fields, $configured));
+            return $this->responder->render('data/form.twig', $this->dataContext($name, $records, '', $fields, $configured, [], $this->responder->searchQuery($request)));
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
             return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
@@ -318,8 +337,8 @@ final class DataController
         }
         $this->session->flash('success', $this->responder->translate('dataSaved'));
         return $this->responder->saveCloseRequested($request)
-            ? $this->responder->redirect('data/index')
-            : $this->responder->redirect('data/edit', ['name' => $name]);
+            ? $this->responder->redirect('data/index', $this->searchParams($request))
+            : $this->responder->redirect('data/edit', $this->searchParams($request, ['name' => $name]));
     }
 
     public function dataRecordNew(ServerRequestInterface $request): ResponseInterface
@@ -337,6 +356,8 @@ final class DataController
                 $list['configured'],
                 null,
                 $this->responder->url('data/record_new'),
+                [],
+                $this->responder->searchQuery($request),
             ));
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
@@ -369,6 +390,8 @@ final class DataController
                 $list['configured'],
                 $index,
                 $this->responder->url('data/record_edit'),
+                [],
+                $this->responder->searchQuery($request),
             ));
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
@@ -400,7 +423,7 @@ final class DataController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('recordDeleted'));
-        return $this->responder->redirect('data/edit', ['name' => $name, 'mode' => 'records']);
+        return $this->responder->redirect('data/edit', $this->searchParams($request, ['name' => $name, 'mode' => 'records']));
     }
 
     private function saveDataRecord(ServerRequestInterface $request, ?int $index): ResponseInterface
@@ -442,13 +465,14 @@ final class DataController
                 $index,
                 $index === null ? $this->responder->url('data/record_new') : $this->responder->url('data/record_edit'),
                 $this->responder->fieldErrors($e),
+                $this->responder->searchQuery($request),
             ), 400);
         }
         $recordIndex = $index ?? count($records) - 1;
         $this->session->flash('success', $this->responder->translate('dataSaved'));
         return $this->responder->saveCloseRequested($request)
-            ? $this->responder->redirect('data/edit', ['name' => $name, 'mode' => 'records'])
-            : $this->responder->redirect('data/record_edit', ['name' => $name, 'index' => $recordIndex]);
+            ? $this->responder->redirect('data/edit', $this->searchParams($request, ['name' => $name, 'mode' => 'records']))
+            : $this->responder->redirect('data/record_edit', $this->searchParams($request, ['name' => $name, 'index' => $recordIndex]));
     }
 
     private function recordIndex(ServerRequestInterface $request): ?int
@@ -491,7 +515,7 @@ final class DataController
      * @param array<string, array<string, mixed>> $configured
      * @return array<string, mixed>
      */
-    private function dataRecordListContext(string $name, array $parsed, array $configured): array
+    private function dataRecordListContext(string $name, array $parsed, array $configured, string $query = ''): array
     {
         $empty = $this->fields->emptyValues($configured);
         $records = [];
@@ -512,6 +536,8 @@ final class DataController
         return [
             'name' => $name,
             'records' => $records,
+            'query' => $query,
+            'listParams' => $query === '' ? [] : ['q' => $query],
             'backups' => $this->data->backups($name),
             'backupRestoreUrl' => $this->responder->url('data/restore_backup'),
             'backupHidden' => ['name' => $name],
@@ -525,13 +551,15 @@ final class DataController
      * @param array<string, string> $errors
      * @return array<string, mixed>
      */
-    private function dataRecordContext(string $name, array $record, array $fields, array $configured, ?int $index, string $action, array $errors = []): array
+    private function dataRecordContext(string $name, array $record, array $fields, array $configured, ?int $index, string $action, array $errors = [], string $query = ''): array
     {
         return [
             'name' => $name,
             'record' => $record,
             'fields' => $fields,
             'configured' => $configured,
+            'query' => $query,
+            'listParams' => $query === '' ? [] : ['q' => $query],
             'fieldGroups' => $this->responder->groupLabels(),
             'errors' => $errors,
             'action' => $action,
@@ -553,6 +581,7 @@ final class DataController
         array $fields,
         array $configured,
         array $errors = [],
+        string $query = '',
     ): array {
         return [
             'name' => $name,
@@ -560,6 +589,8 @@ final class DataController
             'raw' => $raw,
             'fields' => $fields,
             'configured' => $configured,
+            'query' => $query,
+            'listParams' => $query === '' ? [] : ['q' => $query],
             'emptyRecord' => $this->fields->emptyValues($configured),
             'fieldGroups' => $this->responder->groupLabels(),
             'errors' => $errors,
@@ -624,6 +655,8 @@ final class DataController
                 'name' => $name,
                 'baseName' => pathinfo($name, PATHINFO_FILENAME),
                 'extension' => pathinfo($name, PATHINFO_EXTENSION),
+                'query' => $this->responder->searchQuery($request),
+                'listParams' => $this->responder->listParams($request, self::CONTEXT_KEYS),
                 'action' => $this->responder->url('data/rename'),
             ]);
         }
@@ -653,7 +686,7 @@ final class DataController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('dataRenamed'));
-        return $this->responder->redirect('data/index');
+        return $this->responder->redirect('data/index', $this->searchParams($request));
     }
 
     public function dataDelete(ServerRequestInterface $request): ResponseInterface
@@ -667,7 +700,7 @@ final class DataController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('dataTrashed'));
-        return $this->responder->redirect('data/index');
+        return $this->responder->redirect('data/index', $this->searchParams($request));
     }
 
     public function dataRestoreBackup(ServerRequestInterface $request): ResponseInterface
@@ -683,7 +716,7 @@ final class DataController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('backupRestored'));
-        return $this->responder->redirect('data/edit', ['name' => $name]);
+        return $this->responder->redirect('data/edit', $this->searchParams($request, ['name' => $name]));
     }
 
     /** @param array<int, array<string, mixed>> $rows */

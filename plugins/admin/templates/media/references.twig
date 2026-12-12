@@ -1,4 +1,5 @@
 {% extends '@plugin/admin/templates/layout.twig' %}
+{% set backUrl = urls.media_index ~ (dir ? '?dir=' ~ (dir|url_encode) : '') ~ (query|default('') ? (dir ? '&' : '?') ~ 'q=' ~ (query|url_encode) : '') %}
 
 {% block title %}{{ admin_t('mediaReferences') }} – {{ admin_t('brand') }}{% endblock %}
 
@@ -10,7 +11,7 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: admin_t('mediaReferences'),
                         trail: [
-                            {label: admin_t('navMedia'), url: dir ? urls.media_index ~ '?dir=' ~ (dir|url_encode) : urls.media_index},
+                            {label: admin_t('navMedia'), url: backUrl},
                         ],
                     }) }}
                 </div>
@@ -49,9 +50,10 @@
                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                 <input type="hidden" name="dir" value="{{ dir }}">
                 <input type="hidden" name="name" value="{{ name }}">
+                {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
                 <button type="submit" class="btn btn-outline-danger admin-danger admin-button admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ isDir ? admin_t('confirmDeleteFolder') : admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} {{ admin_t('delete') }}</button>
             </form>
-            <a class="btn btn-outline-secondary admin-icon-label" href="{{ dir ? urls.media_index ~ '?dir=' ~ (dir|url_encode) : urls.media_index }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ backUrl }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
         </div>
     </div>
 {% endblock %}

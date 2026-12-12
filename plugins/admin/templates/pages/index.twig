@@ -38,7 +38,7 @@
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageTreeHint'}) }}
                 </div>
                 <div class="col-auto ms-auto">
-                    <a class="btn btn-primary admin-button" href="{{ urls.pages_new }}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
+                    <a class="btn btn-primary admin-button" href="{{ urls.pages_new }}{% if view is defined and view != '' %}?view={{ view|url_encode }}{% endif %}{% if parent is defined and parent != '' %}{{ (view is defined and view != '') ? '&' : '?' }}parent={{ parent|url_encode }}{% endif %}{% if query is defined and query != '' %}{{ ((view is defined and view != '') or (parent is defined and parent != '')) ? '&' : '?' }}q={{ query|url_encode }}{% endif %}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
                 </div>
             </div>
         </div>
@@ -133,7 +133,7 @@
                     <li class="list-group-item">
                         <code>{{ entry.route }}</code>
                         {% for page in entry.pages %}
-                            <a class="admin-page-duplicate" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}">{{ page.title }}</a>
+                            <a class="admin-page-duplicate" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}{% if view is defined and view != '' %}&view={{ view|url_encode }}{% endif %}{% if parent is defined and parent != '' %}&parent={{ parent|url_encode }}{% endif %}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}">{{ page.title }}</a>
                         {% endfor %}
                     </li>
                 {% endfor %}

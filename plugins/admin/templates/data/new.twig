@@ -111,7 +111,7 @@
                 <div class="col">
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: formTitle,
-                        trail: [{label: admin_t('navData'), url: urls.data_index}],
+                        trail: [{label: admin_t('navData'), url: urls.data_index ~ (query|default('') ? '?q=' ~ (query|url_encode) : '')}],
                     }) }}
                 </div>
             </div>
@@ -124,6 +124,7 @@
 
     <form method="post" action="{{ formAction }}" class="admin-form">
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 
         <div class="card mb-3">
             <div class="card-body">
@@ -151,7 +152,7 @@
         </div>
 
         <div class="admin-actions mt-4">
-            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}{% if query|default('') %}?q={{ query|url_encode }}{% endif %}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
             <div class="btn-group dropup">
                 <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ nameReadOnly ? admin_t('save') : admin_t('createDataFile') }}</button>
                 <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>

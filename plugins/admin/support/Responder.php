@@ -505,6 +505,40 @@ final class Responder
         return in_array($filter, ManagedConfigService::FILTERS, true) ? $filter : 'all';
     }
 
+    /**
+     * Current list search term, carried through write round trips as a
+     * hidden form field (body) or from the index URL (query).
+     */
+    public function searchQuery(ServerRequestInterface $request): string
+    {
+        return $this->listParams($request, ['q'])['q'] ?? '';
+    }
+
+    /**
+     * Whitelisted list-context parameters (search term today, filters
+     * tomorrow) carried through write round trips: read from the posted
+     * hidden form fields (body) or the index URL (query), non-empty
+     * values only. Controllers merge the result into redirects and pass
+     * it to templates as `listParams`; forms render it back as hidden
+     * fields, so a new context parameter needs only a whitelist entry
+     * here plus its filter logic in the index action — no template or
+     * redirect changes.
+     *
+     * @param string[] $keys
+     * @return array<string, string>
+     */
+    public function listParams(ServerRequestInterface $request, array $keys): array
+    {
+        $params = [];
+        foreach ($keys as $key) {
+            $value = trim((string)($this->body($request)[$key] ?? $this->query($request)[$key] ?? ''));
+            if ($value !== '') {
+                $params[$key] = $value;
+            }
+        }
+        return $params;
+    }
+
     public function withFilter(string $url, string $filter): string
     {
         if ($filter === 'all') {

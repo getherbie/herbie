@@ -10,7 +10,7 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: admin_t('rename'),
                         trail: [
-                            {label: admin_t('navData'), url: urls.data_index},
+                            {label: admin_t('navData'), url: urls.data_index ~ (query|default('') ? '?q=' ~ (query|url_encode) : '')},
                         ],
                     }) }}
                 </div>
@@ -23,6 +23,7 @@
     <form method="post" action="{{ action }}" class="admin-form admin-rename">
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
         <input type="hidden" name="name" value="{{ name }}">
+        {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 
         <div class="card">
             <div class="card-body">
@@ -39,7 +40,7 @@
                 </div>
             </div>
             <div class="card-footer admin-actions">
-                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}{% if query|default('') %}?q={{ query|url_encode }}{% endif %}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
                 <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('rename') }} {{ admin_t('rename') }}</button>
             </div>
         </div>

@@ -165,6 +165,101 @@ final class AdminCest
         @unlink($mailFile);
     }
 
+    public function testMediaSearchContextIsPreservedAfterFolderActions(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/media?q=tulpen');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('a.admin-media-thumb[data-admin-lightbox*="/media/tulpen.jpg"]');
+
+        $I->submitForm('form.admin-folder', ['name' => 'searchctx']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="q"]', 'tulpen');
+        Assert::assertDirectoryExists($this->mediaDir . '/searchctx');
+
+        // Cleanup without search filter (the folder itself is filtered out).
+        $I->amOnPage('/index.php/admin/media');
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm($this->deleteForm('searchctx'), [
+            '_csrf' => $token,
+            'dir' => '',
+            'name' => 'searchctx',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertDirectoryDoesNotExist($this->mediaDir . '/searchctx');
+    }
+
+    public function testDataSearchContextIsPreservedAfterDelete(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $path = codecept_data_dir() . '/site/data/searchctx.yml';
+        file_put_contents($path, "- title: Searchctx\n");
+        try {
+            $I->amOnPage('/index.php/admin/data?q=searchctx');
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $I->see('searchctx.yml');
+
+            $token = $I->grabValueFrom('input[name="_csrf"]');
+            $I->submitForm($this->deleteForm('searchctx.yml'), [
+                '_csrf' => $token,
+                'name' => 'searchctx.yml',
+            ]);
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $I->seeInField('input[name="q"]', 'searchctx');
+            Assert::assertFileDoesNotExist($path);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testPageSearchContextSurvivesEditRoundTrip(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $page = codecept_data_dir() . '/site/pages/formatter/markdown-1.md';
+        $original = (string)file_get_contents($page);
+        try {
+            $I->amOnPage('/index.php/admin/pages?q=Markdown');
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $I->seeInField('input[name="q"]', 'Markdown');
+
+            // The row edit link carries the list context along.
+            $editHref = (string)$I->grabAttributeFrom('a[href*="pages/edit?id="]', 'href');
+            Assert::assertStringContainsString('q=Markdown', $editHref);
+            Assert::assertStringContainsString('view=flat', $editHref);
+
+            // So does the "new page" button in the header.
+            $newHref = (string)$I->grabAttributeFrom('a[href*="pages/new"]', 'href');
+            Assert::assertStringContainsString('q=Markdown', $newHref);
+
+            $I->amOnPage($editHref);
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $I->seeElement('input[name="returnQuery"][value="Markdown"]');
+
+            // Breadcrumb, cancel and move links keep the context too.
+            $breadcrumbHref = (string)$I->grabAttributeFrom('nav.admin-title-breadcrumb a[href*="q="]', 'href');
+            Assert::assertStringContainsString('q=Markdown', $breadcrumbHref);
+            $cancelHref = (string)$I->grabAttributeFrom('//a[contains(@href,"admin/pages") and contains(.,"Abbrechen")]', 'href');
+            Assert::assertStringContainsString('q=Markdown', $cancelHref);
+            $moveHref = (string)$I->grabAttributeFrom('a[href*="pages/move"]', 'href');
+            Assert::assertStringContainsString('q=Markdown', $moveHref);
+
+            $token = $I->grabValueFrom('input[name="_csrf"]');
+            $I->submitForm('form.admin-form', [
+                '_csrf' => $token,
+                'save_close' => '1',
+                'data[title]' => 'Markdown 1',
+            ]);
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $I->seeInField('input[name="q"]', 'Markdown');
+            $I->see('Markdown 1');
+        } finally {
+            file_put_contents($page, $original);
+        }
+    }
+
     public function testDuplicateEmailIsRejectedInUserForm(AcceptanceTester $I): void
     {
         /** @var Web $I */

@@ -36,7 +36,7 @@
         <td title="{{ page.id }}"><code>{{ page.id }}</code></td>
         <td class="text-end">
             <div class="admin-actions">
-                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_edit }}?id={{ page.id|url_encode }}{% if view is defined and view != '' %}&view={{ view|url_encode }}{% endif %}{% if parent is defined and parent != '' %}&parent={{ parent|url_encode }}{% endif %}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
                 {% if page.previewUrl|default('') != '' %}<a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ page.previewUrl }}" target="_blank" rel="noopener" aria-label="{{ admin_t('preview') }}" title="{{ admin_t('preview') }}">{{ admin_icon('eye') }} <span class="admin-action-label">{{ admin_t('preview') }}</span></a>{% endif %}
                 {% if view is defined and view == 'tree' %}
                 <form method="post" action="{{ urls.pages_clipboard }}" class="admin-inline admin-clipboard-action">
@@ -76,7 +76,7 @@
                     <button type="submit" class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('moveDown') }}" title="{{ admin_t('moveDown') }}"{% if not page.hasNextSibling|default(false) %} disabled{% endif %}>{{ admin_icon('chevron-down') }}<span class="visually-hidden"> {{ admin_t('moveDown') }}</span></button>
                 </form>
                 {% else %}
-                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_new }}?duplicate={{ page.id|url_encode }}" aria-label="{{ admin_t('duplicatePage') }}" title="{{ admin_t('duplicatePage') }}">{{ admin_icon('copy') }} <span class="admin-action-label">{{ admin_t('duplicatePage') }}</span></a>
+                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_new }}?duplicate={{ page.id|url_encode }}{% if view is defined and view != '' %}&view={{ view|url_encode }}{% endif %}{% if parent is defined and parent != '' %}&parent={{ parent|url_encode }}{% endif %}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('duplicatePage') }}" title="{{ admin_t('duplicatePage') }}">{{ admin_icon('copy') }} <span class="admin-action-label">{{ admin_t('duplicatePage') }}</span></a>
                 <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.pages_move }}?id={{ page.id|url_encode }}&view=flat{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('move') }}" title="{{ admin_t('move') }}">{{ admin_icon('move') }} <span class="admin-action-label">{{ admin_t('move') }}</span></a>
                 {% endif %}
                 <form method="post" action="{{ urls.pages_delete }}" class="admin-inline admin-delete">

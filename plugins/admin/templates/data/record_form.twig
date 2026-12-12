@@ -11,7 +11,7 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: name,
                         trail: [
-                            {label: admin_t('navData'), url: urls.data_index},
+                            {label: admin_t('navData'), url: urls.data_index ~ (query|default('') ? '?q=' ~ (query|url_encode) : '')},
                             {label: name, url: urls.data_edit ~ '?name=' ~ (name|url_encode)},
                         ],
                     }) }}
@@ -25,6 +25,7 @@
     <form method="post" action="{{ action }}" class="admin-form">
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
         <input type="hidden" name="name" value="{{ name }}">
+        {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         {% if index is not null %}
             <input type="hidden" name="index" value="{{ index }}">
         {% endif %}
@@ -32,7 +33,7 @@
         {{ form.record(fields, record, 0, fieldGroups, errors) }}
 
         <div class="admin-actions mt-4">
-            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_edit }}?name={{ name|url_encode }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_edit }}?name={{ name|url_encode }}{% if query|default('') %}&q={{ query|url_encode }}{% endif %}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
             <div class="btn-group dropup">
                 <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
                 <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>

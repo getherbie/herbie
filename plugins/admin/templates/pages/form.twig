@@ -10,12 +10,12 @@
                 <div class="col">
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: id ? admin_t('editPage') : admin_t('newPage'),
-                        trail: [{label: admin_t('navPages'), url: urls.pages_index}],
+                        trail: [{label: admin_t('navPages'), url: backUrl}],
                     }) }}
                 </div>
                 {% if id %}
                     <div class="col-auto ms-auto">
-                        <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_move }}?id={{ id|url_encode }}">{{ admin_icon('move') }} {{ admin_t('movePage') }}</a>
+                        <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_move }}?id={{ id|url_encode }}{% if returnView|default('') %}&view={{ returnView|url_encode }}{% endif %}{% if returnParent|default('') %}&parent={{ returnParent|url_encode }}{% endif %}{% if returnQuery|default('') %}&q={{ returnQuery|url_encode }}{% endif %}">{{ admin_icon('move') }} {{ admin_t('movePage') }}</a>
                     </div>
                 {% endif %}
             </div>
@@ -41,6 +41,9 @@
         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
         <input type="hidden" name="layout_preview" value="">
         {% if id %}<input type="hidden" name="id" value="{{ id }}">{% endif %}
+        {% if returnView|default('') != '' %}<input type="hidden" name="returnView" value="{{ returnView }}">{% endif %}
+        {% if returnParent|default('') != '' %}<input type="hidden" name="returnParent" value="{{ returnParent }}">{% endif %}
+        {% if returnQuery|default('') != '' %}<input type="hidden" name="returnQuery" value="{{ returnQuery }}">{% endif %}
 
         {% if generalGroup != '' %}
             {{ form.fieldsets(fields, values.data, 'data', [generalGroup], false, errors, false) }}
@@ -268,7 +271,7 @@
         {% endif %}
 
         <div class="admin-actions admin-actions-sticky mt-4">
-            <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ backUrl }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
             <div class="btn-group dropup">
                 <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
                 <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>

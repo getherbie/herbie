@@ -7,11 +7,11 @@
         <div class="container-xl">
             <div class="row g-2 align-items-center">
                 <div class="col">
-                    {% set trail = [{label: admin_t('navPages'), url: urls.pages_index}] %}
+                    {% set trail = [{label: admin_t('navPages'), url: backUrl}] %}
                     {% for ancestor in breadcrumb|default([]) %}
                         {% set trail = trail|merge([{label: ancestor.title, url: urls.pages_index ~ '?view=tree&parent=' ~ (ancestor.id|url_encode)}]) %}
                     {% endfor %}
-                    {% set trail = trail|merge([{label: pageTitle|default(admin_t('editPage')), url: urls.pages_edit ~ '?id=' ~ (id|url_encode)}]) %}
+                    {% set trail = trail|merge([{label: pageTitle|default(admin_t('editPage')), url: urls.pages_edit ~ '?id=' ~ (id|url_encode) ~ (returnView|default('') ? '&view=' ~ (returnView|url_encode) : '') ~ (returnParent|default('') ? '&parent=' ~ (returnParent|url_encode) : '') ~ (returnQuery|default('') ? '&q=' ~ (returnQuery|url_encode) : '')}]) %}
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {
                         current: admin_t('movePage'),
                         trail: trail,
@@ -64,7 +64,7 @@
                 </div>
             </div>
             <div class="card-footer admin-actions">
-                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.pages_edit }}?id={{ id|url_encode }}{% if returnView|default('') %}&view={{ returnView|url_encode }}{% endif %}{% if returnParent|default('') %}&parent={{ returnParent|url_encode }}{% endif %}{% if returnQuery|default('') %}&q={{ returnQuery|url_encode }}{% endif %}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
                 <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('move') }} {{ admin_t('move') }}</button>
             </div>
         </div>

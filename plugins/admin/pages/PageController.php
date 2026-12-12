@@ -25,6 +25,9 @@ use function herbie\str_route_from_url;
 
 final class PageController
 {
+    /** List-context parameters carried through write round trips (s. Responder::listParams). */
+    private const array CONTEXT_KEYS = ['view', 'parent', 'q'];
+
     public function __construct(
         private readonly PageService $pages,
         private readonly FieldService $fields,
@@ -303,12 +306,17 @@ final class PageController
                 // a layout change rebuilds the segment set.
                 $values['segments'] = $this->segmentsForLayout($values);
             }
-            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
+            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew, $this->listParams($this->responder->query($request))));
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
             return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
         }
         $body = $this->responder->body($request);
+        $returnParams = $this->listParams([
+            'view' => $body['returnView'] ?? '',
+            'parent' => $body['returnParent'] ?? '',
+            'q' => $body['returnQuery'] ?? '',
+        ]);
         $original = $isNew ? null : $this->pageValues($id);
         $legacyType = $this->legacyPageValue($body, $original, 'type');
         $legacyContentType = $this->legacyPageValue($body, $original, 'content_type');
@@ -323,7 +331,7 @@ final class PageController
                     $values['content'] = $segment['content'];
                 }
             }
-            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew));
+            return $this->responder->render('pages/form.twig', $this->pageContext($values, $id, [], $isNew, $returnParams));
         }
         $errors = $this->pageFormErrors($values, $isNew);
         if ($errors !== []) {
@@ -332,6 +340,7 @@ final class PageController
                 $id,
                 $errors,
                 $isNew,
+                $returnParams,
             ), 400);
         }
         try {
@@ -358,12 +367,13 @@ final class PageController
                 $id,
                 $this->responder->fieldErrors($e),
                 $isNew,
+                $returnParams,
             ), 400);
         }
         $this->session->flash('success', $this->responder->translate($isNew ? 'pageCreated' : 'pageUpdated'));
         return $this->responder->saveCloseRequested($request)
-            ? $this->responder->redirect('pages/index')
-            : $this->responder->redirect('pages/edit', ['id' => $savedId]);
+            ? $this->responder->redirect('pages/index', $returnParams)
+            : $this->responder->redirect('pages/edit', array_merge(['id' => $savedId], $returnParams));
     }
 
     /**
@@ -371,7 +381,7 @@ final class PageController
      * @param array<string, string> $errors
      * @return array<string, mixed>
      */
-    private function pageContext(array $values, string $id, array $errors, bool $isNew): array
+    private function pageContext(array $values, string $id, array $errors, bool $isNew, array $returnParams = []): array
     {
         $type = $values['data']['type'] ?? null;
         $contentType = $values['data']['content_type'] ?? null;
@@ -386,6 +396,11 @@ final class PageController
             'id' => $id,
             'isNew' => $isNew,
             'errors' => $errors,
+            'returnView' => $returnParams['view'] ?? '',
+            'returnParent' => $returnParams['parent'] ?? '',
+            'returnQuery' => $returnParams['q'] ?? '',
+            'query' => $returnParams['q'] ?? '',
+            'backUrl' => $this->responder->url('pages/index') . ($returnParams === [] ? '' : '?' . http_build_query($returnParams)),
             'action' => $this->responder->url($isNew ? 'pages/new' : 'pages/edit'),
             'fields' => $this->fieldDefinitions(
                 is_string($type) ? $type : null,
@@ -576,6 +591,7 @@ final class PageController
             $implicitRoot = count($roots) === 1 ? $roots[0] : '';
             $breadcrumb = $this->pageTrail($byId, (string)($byId[$id]['parentId'] ?? ''), $implicitRoot);
             $query = $this->responder->query($request);
+            $returnParams = $this->listParams($query);
             $hasDescendants = $this->pages->hasDescendants($id);
             // A branch root moves as a folder: the form then edits the
             // containing folder and the folder name, not the file name.
@@ -597,9 +613,10 @@ final class PageController
                 'descendantCount' => count($this->pages->descendants($id)),
                 'breadcrumb' => $breadcrumb,
                 'pageTitle' => (string)($byId[$id]['title'] ?? ''),
-                'returnView' => in_array($query['view'] ?? '', ['flat', 'tree'], true) ? (string)$query['view'] : '',
-                'returnParent' => (string)($query['parent'] ?? ''),
-                'returnQuery' => trim((string)($query['q'] ?? '')),
+                'returnView' => $returnParams['view'] ?? '',
+                'returnParent' => $returnParams['parent'] ?? '',
+                'returnQuery' => $returnParams['q'] ?? '',
+                'backUrl' => $this->responder->url('pages/index') . ($returnParams === [] ? '' : '?' . http_build_query($returnParams)),
                 'parentOptions' => $this->pages->parentOptions($id),
             ]);
         }
@@ -679,17 +696,12 @@ final class PageController
     private function listParams(array $body): array
     {
         $params = [];
-        $view = (string)($body['view'] ?? '');
-        if ($view === 'flat' || $view === 'tree') {
-            $params['view'] = $view;
-        }
-        $parent = (string)($body['parent'] ?? '');
-        if ($parent !== '') {
-            $params['parent'] = $parent;
-        }
-        $query = trim((string)($body['q'] ?? ''));
-        if ($query !== '') {
-            $params['q'] = $query;
+        foreach (self::CONTEXT_KEYS as $key) {
+            $value = trim((string)($body[$key] ?? ''));
+            if ($value === '' || ($key === 'view' && $value !== 'flat' && $value !== 'tree')) {
+                continue;
+            }
+            $params[$key] = $value;
         }
         return $params;
     }
@@ -800,7 +812,12 @@ final class PageController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('backupRestored'));
-        return $this->responder->redirect('pages/edit', ['id' => $id]);
+        $returnParams = $this->listParams([
+            'view' => $body['returnView'] ?? '',
+            'parent' => $body['returnParent'] ?? '',
+            'q' => $body['returnQuery'] ?? '',
+        ]);
+        return $this->responder->redirect('pages/edit', array_merge(['id' => $id], $returnParams));
     }
 
     /**

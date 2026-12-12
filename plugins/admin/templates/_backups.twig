@@ -12,6 +12,10 @@
                                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                 {% for key, value in backupHidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
                                 <input type="hidden" name="backup" value="{{ backup.id }}">
+                                {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                                {% if returnView|default('') %}<input type="hidden" name="returnView" value="{{ returnView }}">{% endif %}
+                                {% if returnParent|default('') %}<input type="hidden" name="returnParent" value="{{ returnParent }}">{% endif %}
+                                {% if returnQuery|default('') %}<input type="hidden" name="returnQuery" value="{{ returnQuery }}">{% endif %}
                                 <button type="submit" class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('restoreVersion') }}" title="{{ admin_t('restoreVersion') }}" onclick="return confirm('{{ admin_t('confirmRestoreBackup') }}')">{{ admin_icon('back') }} <span class="admin-action-label">{{ admin_t('restoreVersion') }}</span></button>
                             </form>
                         </td>

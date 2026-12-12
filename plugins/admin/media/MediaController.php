@@ -16,6 +16,9 @@ use Throwable;
 
 final class MediaController
 {
+    /** List-context parameters carried through write round trips (s. Responder::listParams). */
+    private const array CONTEXT_KEYS = ['q'];
+
     public function __construct(
         private readonly MediaService $media,
         private readonly Session $session,
@@ -24,9 +27,10 @@ final class MediaController
         private readonly Responder $responder,
     ) {}
 
-    private function redirectToIndex(string $dir): ResponseInterface
+    private function redirectToIndex(string $dir, ServerRequestInterface $request): ResponseInterface
     {
-        return $this->responder->redirect('media/index', ['dir' => $dir]);
+        $params = array_merge(['dir' => $dir], $this->responder->listParams($request, self::CONTEXT_KEYS));
+        return $this->responder->redirect('media/index', $params);
     }
 
     /** @return array{isDir: bool, path: string}|null */
@@ -55,7 +59,7 @@ final class MediaController
                 return $this->responder->jsonResponse(['files' => [], 'errors' => [$this->responder->translate('fileTooLarge')]], 413);
             }
             $this->session->flash('danger', $this->responder->translate('fileTooLarge'));
-            return $this->redirectToIndex($dir);
+            return $this->redirectToIndex($dir, $request);
         }
         try {
             $uploadResult = $this->processUpload($dir, $request);
@@ -89,7 +93,7 @@ final class MediaController
                 $this->responder->translate('uploadErrors') . ' ' . implode(', ', $uploadResult['errors']) . '.',
             );
         }
-        return $this->redirectToIndex($dir);
+        return $this->redirectToIndex($dir, $request);
     }
 
     public function index(ServerRequestInterface $request, string $dir): ResponseInterface
@@ -111,6 +115,7 @@ final class MediaController
         return $this->responder->render('media/index.twig', [
             'dir' => $dir,
             'query' => $query,
+            'listParams' => array_merge(['dir' => $dir], $this->responder->listParams($request, self::CONTEXT_KEYS)),
             'clipboard' => $this->session->mediaClipboard(),
             'uploadMaxSize' => $uploadMaxSize,
             'uploadPostMaxSize' => $uploadPostMaxSize,
@@ -129,6 +134,8 @@ final class MediaController
             return $this->responder->render('media/rename.twig', [
                 'dir' => $dir,
                 'name' => $name,
+                'query' => $this->responder->searchQuery($request),
+                'listParams' => $this->responder->listParams($request, self::CONTEXT_KEYS),
                 'isDir' => $entry['isDir'],
                 'action' => $actionUrl,
             ]);
@@ -139,7 +146,7 @@ final class MediaController
             (string)($this->responder->body($request)['newName'] ?? ''),
         );
         $this->session->flash('success', $this->responder->translate('mediaRenamed'));
-        return $this->redirectToIndex($dir);
+        return $this->redirectToIndex($dir, $request);
     }
 
     public function references(ServerRequestInterface $request, string $dir): ResponseInterface
@@ -156,6 +163,8 @@ final class MediaController
         return $this->responder->render('media/references.twig', [
             'dir' => $dir,
             'name' => $name,
+            'query' => $this->responder->searchQuery($request),
+            'listParams' => $this->responder->listParams($request, self::CONTEXT_KEYS),
             'isDir' => $entry['isDir'],
             'path' => $entry['path'],
             'references' => $this->media->references($entry['path']),
@@ -185,13 +194,13 @@ final class MediaController
                 case 'folder':
                     $this->media->createFolder($dir, (string)($this->responder->body($request)['name'] ?? ''));
                     $this->session->flash('success', $this->responder->translate('folderCreated'));
-                    return $this->redirectToIndex($dir);
+                    return $this->redirectToIndex($dir, $request);
                 case 'upload':
                     return $this->upload($request, $dir, $postTooLarge);
                 case 'delete':
                     $this->media->delete($dir, (string)($this->responder->body($request)['name'] ?? ''), $this->session->user());
                     $this->session->flash('success', $this->responder->translate('mediaTrashed'));
-                    return $this->redirectToIndex($dir);
+                    return $this->redirectToIndex($dir, $request);
                 case 'references':
                     return $this->references($request, $dir);
                 case 'rename':
@@ -205,7 +214,7 @@ final class MediaController
                     } else {
                         $this->session->clearMediaClipboard();
                     }
-                    return $this->redirectToIndex($dir);
+                    return $this->redirectToIndex($dir, $request);
                 case 'paste':
                     $clipboard = $this->session->mediaClipboard();
                     if ($clipboard === null) {
@@ -221,7 +230,7 @@ final class MediaController
                         $this->media->copy($clipboard['dir'], $clipboard['name'], $dir, $targetName);
                         $this->session->flash('success', $this->responder->translate('mediaCopied'));
                     }
-                    return $this->redirectToIndex($dir);
+                    return $this->redirectToIndex($dir, $request);
                 default:
                     return $this->responder->error($this->responder->translate('notFound'), 404);
             }
