@@ -1,0 +1,33 @@
+[
+    {
+        "name": "Complete record",
+        "price": 99.5,
+        "discount": 20,
+        "email": "team@example.com",
+        "website": "https://example.com/full-demo",
+        "phone": "+49 30 654321",
+        "secret": "another-demo-secret",
+        "brand_color": "#10b981",
+        "state": "inactive",
+        "code": "XY-9876",
+        "description": "Record with a value for every field type.",
+        "published_on": "2026-12-01",
+        "starts_at": "2026-12-12T09:30",
+        "enabled": true,
+        "priority": "high",
+        "channel": "phone",
+        "features": ["comments", "analytics"],
+        "keywords": ["demo", "all-types"],
+        "links": [
+            {"label": "Documentation", "url": "https://example.com/docs"},
+            {"label": "Support", "url": "/support"}
+        ],
+        "metadata": {"seo": {"index": true}, "weight": 2},
+        "external_id": 42,
+        "hero_image": "",
+        "layout_ref": "doc",
+        "page_kind": "page",
+        "mime_type": "text/html",
+        "file_format": "markdown"
+    }
+]
