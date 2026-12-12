@@ -76,6 +76,45 @@ PHP);
         $this->assertSame('de', $user['language'] ?? null);
     }
 
+    /**
+     * @covers ::configure
+     * @covers ::execute
+     */
+    public function testCreatesUserWithEmailOption(): void
+    {
+        $tester = new CommandTester($this->command);
+
+        $status = $tester->execute([
+            'username' => 'ada',
+            '--password' => 'secret123',
+            '--email' => ' ada@example.org ',
+        ]);
+
+        $this->assertSame(0, $status);
+        $config = require $this->configPath;
+        $this->assertSame('ada@example.org', $config['plugins']['admin']['users']['ada']['email'] ?? null);
+    }
+
+    /**
+     * @covers ::configure
+     * @covers ::execute
+     */
+    public function testInvalidEmailOptionIsRejected(): void
+    {
+        $tester = new CommandTester($this->command);
+
+        $status = $tester->execute([
+            'username' => 'ada',
+            '--password' => 'secret123',
+            '--email' => 'not-an-email',
+        ]);
+
+        $this->assertSame(1, $status);
+        $this->assertStringContainsString('Invalid email address.', $tester->getDisplay());
+        $config = require $this->configPath;
+        $this->assertArrayNotHasKey('ada', $config['plugins']['admin']['users'] ?? []);
+    }
+
     public function testPromptedPasswordIsUsed(): void
     {
         $tester = new CommandTester($this->command);

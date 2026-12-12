@@ -34,7 +34,8 @@ final class CreateUserCommand extends Command
             ->addArgument('username', InputArgument::REQUIRED, 'User name')
             ->addOption('password', null, InputOption::VALUE_REQUIRED, 'Password (prompted when omitted)')
             ->addOption('role', null, InputOption::VALUE_REQUIRED, 'Role from plugins.admin.roles', 'admin')
-            ->addOption('language', null, InputOption::VALUE_REQUIRED, 'UI language (de, en, it or fr)');
+            ->addOption('language', null, InputOption::VALUE_REQUIRED, 'UI language (de, en, it or fr)')
+            ->addOption('email', null, InputOption::VALUE_REQUIRED, 'Email address (for password reset mails)');
     }
 
     #[\Override]
@@ -43,6 +44,7 @@ final class CreateUserCommand extends Command
         $username = trim((string)$input->getArgument('username'));
         $role = trim((string)$input->getOption('role'));
         $language = trim((string)($input->getOption('language') ?? ''));
+        $email = trim((string)($input->getOption('email') ?? ''));
         $password = (string)($input->getOption('password') ?? '');
         if ($password === '') {
             $password = $this->askPassword($input, $output);
@@ -59,6 +61,7 @@ final class CreateUserCommand extends Command
                 'firstName' => '',
                 'lastName' => '',
                 'avatar' => '',
+                'email' => UserService::validateEmail($email),
                 'role' => $role,
             ]);
         } catch (Throwable $e) {
