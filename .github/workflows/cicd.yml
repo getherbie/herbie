@@ -168,8 +168,9 @@ jobs:
   publish:
     name: CD - Push to server
     needs: [check, test, acceptance]
-    # Deploy only on 3.x release tags so the live docs match the published version.
-    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v3.')
+    # Deploy on 3.x release tags so the live docs match the published version;
+    # workflow_dispatch is the manual escape hatch for urgent website fixes.
+    if: github.event_name == 'workflow_dispatch' || (github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v3.'))
     runs-on: ubuntu-latest
 
     steps:
