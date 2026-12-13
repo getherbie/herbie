@@ -57,6 +57,7 @@ final class MiddlewareDispatcher implements RequestHandlerInterface
         return array_merge($prependMiddlewares, $appMiddlewares, $appendMiddlewares);
     }
 
+    /** @deprecated Since 3.5.0, remove in 4.0: use handle() from RequestHandlerInterface. */
     public function dispatch(ServerRequestInterface $request): ResponseInterface
     {
         return $this->handle($request);
