@@ -101,7 +101,7 @@
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('fileName') }}</th>
-                        <th scope="col">{{ admin_t('size') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('size') }}</th>
                         <th scope="col">{{ admin_t('modified') }}</th>
                         <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
@@ -110,7 +110,7 @@
                     {% for file in files %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('data') }}<code>{{ file.name }}</code></span></td>
-                            <td>{{ file.size|format_bytes }}</td>
+                            <td class="text-end">{{ file.size|format_bytes }}</td>
                             <td>{{ file.modified|date('d.m.y H:i') }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">

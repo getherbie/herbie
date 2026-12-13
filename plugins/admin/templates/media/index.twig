@@ -63,7 +63,7 @@
                 <thead>
                 <tr>
                     <th scope="col">{{ admin_t('fileName') }}</th>
-                    <th scope="col">{{ admin_t('size') }}</th>
+                    <th scope="col" class="text-end">{{ admin_t('size') }}</th>
                     <th scope="col">{{ admin_t('modified') }}</th>
                     <th scope="col" class="admin-media-thumb-col"></th>
                     <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
@@ -73,7 +73,7 @@
                 {% for folder in dirs %}
                     <tr>
                         <td><span class="admin-table-label">{{ admin_icon('folder') }}<a href="{{ urls.media_index }}?dir={{ (dir ? dir ~ '/' : '') ~ folder|url_encode }}">{{ folder }}/</a></span></td>
-                        <td></td>
+                        <td class="text-end"></td>
                         <td></td>
                         <td class="admin-media-thumb-col"></td>
                         <td class="text-end">
@@ -120,7 +120,7 @@
                         <td>
                             <span class="admin-table-label">{{ admin_file_icon(file.name) }}{% if isImage %}<a href="{{ fileUrl }}" target="_blank" rel="noopener" data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"><code>{{ file.name }}</code></a>{% else %}<a href="{{ fileUrl }}" target="_blank" rel="noopener"><code>{{ file.name }}</code></a>{% endif %}</span>
                         </td>
-                        <td>{{ file.size|format_bytes }}</td>
+                        <td class="text-end">{{ file.size|format_bytes }}</td>
                         <td>{{ file.modified|date('d.m.y H:i') }}</td>
                         <td class="admin-media-thumb-col">
                             {% if isImage %}
