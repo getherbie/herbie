@@ -10,6 +10,15 @@ All notable changes to this project will be documented in this file.
 - The PSR-17 factories used by Herbie (response, server request and stream) can be passed to `herbie\Application` (`responseFactory:`, `serverRequestFactory:`, `streamFactory:`); without them, Herbie discovers an installed implementation (Diactoros, Guzzle, Nyholm or Slim) as before.
 - Central route redirects: the new `redirects` setting maps routes without a page to a target route/URL (optionally with a status code); chains are resolved to their final target and preview requests are never redirected.
 
+### Fixed
+- `render_exception()` now escapes the exception message, file path and trace with `htmlspecialchars()` instead of printing them raw (XSS / information leak in the production error output).
+- Casting a root `herbie\PageTree` to string no longer crashes on its missing menu item, and `PageList::getPageTrail()` now caches one trail per requested route instead of returning the first trail for every route; `PageList::addItem()` invalidates the cached page tree and trails. `PageTree::getMenuItem()` is now typed `?Page`, and the `PageList` iterator generics were corrected from `int` to the route-string keys the list actually uses.
+- The JSON data repository now validates its directory like the YAML repository: both throw a `SystemException` on first `load()`/`loadAll()` when the data directory does not exist or is not readable, instead of the JSON repository silently skipping the check (constructing the repository during container wiring no longer fails requests that never load data).
+- `HERBIE_DEBUG` is now parsed as a boolean (`filter_var(..., FILTER_VALIDATE_BOOLEAN)`), so `HERBIE_DEBUG=false` no longer enables debug mode by being a truthy string.
+- `herbie\Container::get()` now throws the new `herbie\ContainerNotFoundException`, which implements PSR-11's `NotFoundExceptionInterface` (previously a `Psr\Log\InvalidArgumentException` was thrown, which neither PSR-11 exception interface covers); `has()` now also reports stored `null` values as present.
+- `herbie\FileCache` now applies PSR-16 TTL semantics: `has()` returns `false` for expired entries, and `set()` with a zero or negative TTL removes the item and returns `true` instead of storing it as never expiring.
+- `di_constructor_params_from_container()` keeps constructor argument positions aligned: untyped, union-typed, builtin and non-whitelisted parameters now receive their declared default value (or `null`) as a placeholder instead of being skipped (which shifted all following arguments) or crashing on union types.
+
 ### Changed
 - **Breaking:** `psr/log` raised from `^1.1` to `^3.0`. Custom logger implementations must use the PSR-3 v3 signatures (`string|\Stringable $message`, `: void` return types); `herbie\FileLogger` is updated accordingly.
 - **Breaking:** `psr/http-message` raised from `^1.0` to `^2.0`. Custom PSR-7 message and stream implementations must use the v2 signatures; `herbie\FileRangeStream` already complies, and the supported discovery implementations (Diactoros, Guzzle, Nyholm, Slim) all support v2.
