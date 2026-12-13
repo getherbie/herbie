@@ -40,6 +40,11 @@ All notable changes to this project will be documented in this file.
 - `herbie\Container::get()` now throws the new `herbie\ContainerNotFoundException`, which implements PSR-11's `NotFoundExceptionInterface` (previously a `Psr\Log\InvalidArgumentException` was thrown, which neither PSR-11 exception interface covers); `has()` now also reports stored `null` values as present.
 - `herbie\FileCache` now applies PSR-16 TTL semantics: `has()` returns `false` for expired entries, and `set()` with a zero or negative TTL removes the item and returns `true` instead of storing it as never expiring.
 - `di_constructor_params_from_container()` keeps constructor argument positions aligned: untyped, union-typed, builtin and non-whitelisted parameters now receive their declared default value (or `null`) as a placeholder instead of being skipped (which shifted all following arguments) or crashing on union types.
+- Preview pages built by `herbie\PreviewPayloadStore` are now created through `herbie\PageFactory`, so they carry the slug generator and configured timezone like regular pages (slug-dependent helpers on preview pages previously threw `BadMethodCallException`); write failures while storing a preview now throw instead of returning a token for a payload that was never written.
+- The preview token tag is now 16 hex characters (64 bit) instead of 4 (16 bit); already issued preview tokens stop validating and expire within one TTL window.
+- `herbie\FileLogger` uses `Psr\Log\LoggerTrait` and validates log levels in `log()` itself, throwing `Psr\Log\InvalidArgumentException` for unknown levels as PSR-3 requires.
+- `herbie\Assets` keeps its counter, sort state and published-files list per instance instead of in static properties, so separate instances (and long-running workers) no longer share stale state.
+- `herbie\PageList::shuffle()` uses a Fisher-Yates permutation instead of a coin-flip `uksort()` comparator, which did not define a valid order.
 
 ### Changed
 - Admin: reformatting data files moved from the Tools page to the Data module (`POST /admin/data/reformat` instead of `POST /admin/tools/reformat`; single files via the row menu, all files via the page header). The route now requires `data.record.update` instead of `tools.reformat`, so editors who may write data records can reformat, too.
