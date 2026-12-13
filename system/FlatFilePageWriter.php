@@ -45,7 +45,7 @@ final readonly class FlatFilePageWriter implements PageWriterInterface
     /** @var string[] */
     private array $extensions;
 
-    private readonly ClockInterface $clock;
+    private ClockInterface $clock;
 
     public function __construct(
         private Alias $alias,

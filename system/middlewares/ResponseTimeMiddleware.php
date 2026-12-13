@@ -9,7 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-final class ResponseTimeMiddleware implements MiddlewareInterface
+final readonly class ResponseTimeMiddleware implements MiddlewareInterface
 {
     private const string HEADER = 'X-Response-Time';
 

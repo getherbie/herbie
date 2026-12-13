@@ -8,7 +8,7 @@ use Twig\Error\LoaderError;
 use Twig\Loader\LoaderInterface;
 use Twig\Source;
 
-final class TwigStringLoader implements LoaderInterface
+final readonly class TwigStringLoader implements LoaderInterface
 {
     /**
      * @throws LoaderError

@@ -9,7 +9,7 @@ abstract class AbstractPlugin implements PluginInterface
     #[\Override]
     public function apiVersion(): int
     {
-        return 2;
+        return Application::VERSION_API;
     }
 
     #[\Override]
