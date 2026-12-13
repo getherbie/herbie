@@ -98,12 +98,12 @@ function render_exception(Throwable $exception): string
         if (is_string($path)) {
             $message = str_replace($path, '', $message);
         }
-        return sprintf('<pre class="error error--exception error--debug">%s</pre>', $message);
+        return sprintf('<pre class="error error--exception error--debug">%s</pre>', htmlspecialchars($message, ENT_QUOTES, 'UTF-8'));
     }
 
     $format = '%s';
     $message = sprintf($format, $exception->getMessage());
-    return sprintf('<pre class="error error--exception">%s</pre>', $message);
+    return sprintf('<pre class="error error--exception">%s</pre>', htmlspecialchars($message, ENT_QUOTES, 'UTF-8'));
 }
 
 /**

@@ -6,9 +6,12 @@ use Codeception\Test\Unit;
 use herbie\Cache;
 use Psr\SimpleCache\CacheInterface;
 
+use Exception;
+
 use function herbie\di_class_whitelist;
 use function herbie\is_digit;
 use function herbie\is_natural;
+use function herbie\render_exception;
 
 class FunctionsTest extends Unit
 {
@@ -56,6 +59,20 @@ class FunctionsTest extends Unit
         $this->assertFalse(is_natural(-1, true));
         $this->assertTrue(is_natural(0, true));
         $this->assertTrue(is_natural(1, true));
+    }
+
+    public function testRenderExceptionEscapesHtml(): void
+    {
+        $previous = getenv('HERBIE_DEBUG');
+        putenv('HERBIE_DEBUG=0');
+        try {
+            $html = render_exception(new Exception('<script>alert(1)</script>'));
+        } finally {
+            putenv($previous === false ? 'HERBIE_DEBUG' : 'HERBIE_DEBUG=' . $previous);
+        }
+
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringContainsString('&lt;script&gt;', $html);
     }
 
     public function testDiWhitelistContainsBothCacheIds(): void
