@@ -289,7 +289,66 @@ for (const flavor of ['commonmark', 'gfm']) {
   container.remove();
 }
 
+// <br> tags must round-trip verbatim in every position (mid-line,
+// before a soft line ending, doubled, at the end of a paragraph) and
+// render as real breaks, never as literal text or paragraph breaks.
+const brCases = [
+  'Line one<br>Line two',
+  'Line one<br>\nLine two',
+  'Line one<br/>\nLine two',
+  'Line one<br />Line two',
+  'Line one<BR>Line two',
+  'Line one<br class="x">Line two',
+  'Line one <br>\nLine two',
+  'Line one<br><br>Line two',
+  'Line one<br>\n\nNext para',
+  '- one<br>\n  two\n- three',
+  'Use `a<br>b` here',
+  "{{ 'a<br>b' }}",
+  '```\na<br>\nb\n```',
+];
 
+for (const flavor of ['commonmark', 'gfm']) {
+  for (const input of brCases) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const editor = await window.HerbieMilkdown.create(
+      container,
+      input,
+      () => {},
+      flavor,
+    );
+    check(
+      `${flavor}: br round-trips verbatim: ${JSON.stringify(input)}`,
+      editor.getMarkdown().trim() === input.trim(),
+    );
+    editor.destroy();
+    container.remove();
+  }
+}
+
+{
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const editor = await window.HerbieMilkdown.create(
+    container,
+    "## Contact address\n\nThomas Breuss<br>\nBirsweg 5<br>\nCH-4203 Grellingen<br>\n\nPhone: +41 79 332 67 81<br>\nEmail: {{ page_link('contact', 'Use the contact form') }}\n",
+    () => {},
+    'commonmark',
+  );
+  const proseMirror = container.querySelector('.ProseMirror');
+  check(
+    'imprint: br tags render as break elements, not literal text',
+    container.querySelectorAll('br[data-type="html"]').length === 4 &&
+      !proseMirror.textContent.includes('<br>'),
+  );
+  check(
+    'imprint: br lines stay within their paragraphs',
+    proseMirror.querySelectorAll('p').length === 2,
+  );
+  editor.destroy();
+  container.remove();
+}
 
 // Interaction checks in jsdom: image popover/overlay and the Twig atom
 // editor popover open on mouse events. jsdom has no layout, so rects and

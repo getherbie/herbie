@@ -37,7 +37,7 @@ import { Decoration } from '@milkdown/kit/prose/view';
 import { upload, uploadConfig } from '@milkdown/kit/plugin/upload';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm, strikethroughSchema } from '@milkdown/kit/preset/gfm';
-import { getMarkdown, replaceAll, $prose } from '@milkdown/kit/utils';
+import { getMarkdown, replaceAll, $prose, $nodeSchema } from '@milkdown/kit/utils';
 
 import {
   remarkTwigPlugin,
@@ -1137,6 +1137,58 @@ const linkEditorPlugin = $prose((ctx) => {
   });
 });
 
+// <br> tags are raw HTML to the Markdown parser, and Milkdown's html
+// node shows the tag source as literal text in the editor. Render
+// <br...> as a real line break instead, while the serializer still
+// emits the stored tag source verbatim. Authored breaks therefore
+// round-trip unchanged in every position (mid-line, before a soft
+// line ending as in "line<br>\nnext", doubled, or at the end of a
+// paragraph), unlike a Markdown hard break which cannot represent
+// the latter two. Code spans/fences and Twig expressions never
+// produce html nodes, so a literal <br> there stays untouched.
+const BR_TAG_PATTERN = /^<br(?:\s[^>]*)?\/?>$/i;
+const htmlSchema = $nodeSchema('html', () => ({
+  atom: true,
+  group: 'inline',
+  inline: true,
+  attrs: { value: { default: '', validate: 'string' } },
+  toDOM: (node) => {
+    const attr = {
+      'data-value': node.attrs.value,
+      'data-type': 'html',
+    };
+    if (BR_TAG_PATTERN.test(node.attrs.value.trim())) {
+      return ['br', attr];
+    }
+    return ['span', attr, node.attrs.value];
+  },
+  parseDOM: [
+    // The priority beats the hardbreak node's plain `br` rule so a
+    // copied <br> atom pastes back as the authored tag.
+    {
+      tag: 'br[data-type="html"]',
+      priority: 60,
+      getAttrs: (dom) => ({ value: dom.dataset.value ?? '<br>' }),
+    },
+    {
+      tag: 'span[data-type="html"]',
+      getAttrs: (dom) => ({ value: dom.dataset.value ?? '' }),
+    },
+  ],
+  parseMarkdown: {
+    match: ({ type }) => Boolean(type === 'html'),
+    runner: (state, node, type) => {
+      state.addNode(type, { value: node.value });
+    },
+  },
+  toMarkdown: {
+    match: (node) => node.type.name === 'html',
+    runner: (state, node) => {
+      state.addNode('html', undefined, node.attrs.value);
+    },
+  },
+}));
+
 export async function createEditor(root, initial, flavor, onChange) {
   const preset = flavor === 'gfm' ? 'gfm' : 'commonmark';
 
@@ -1192,6 +1244,7 @@ export async function createEditor(root, initial, flavor, onChange) {
     editor.use(strikethroughSchema);
   }
 
+  editor.use(htmlSchema);
   editor.use(twigExpressionSchema);
   editor.use(twigExpressionEditorPlugin);
 

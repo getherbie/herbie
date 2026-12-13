@@ -19,7 +19,11 @@ Scope: the editor deals with standard Markdown only. The sole Twig
 concession is that expressions (`{{ … }}` / `{% … %}`) are tokenized as
 opaque atoms (`twig.js`) so Markdown punctuation inside them is never
 interpreted or escaped; they round-trip verbatim, render as code-like
-chips and can be edited through a small inline popover. Twig is never
+chips and can be edited through a small inline popover. `<br>` tags are
+the HTML concession: the `html` node schema renders them as real line
+breaks but serializes the authored tag back verbatim, so hand-written
+breaks (including a `<br>` at the end of a line or paragraph) survive
+editing, preview and saving unchanged. Twig is never
 evaluated or resolved in the editor — in particular there are no
 destination previews for `file_url()`/`page_url()`: use plain paths in
 link/image destinations (the admin pickers insert plain media/route
