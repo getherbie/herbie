@@ -47,7 +47,7 @@ final class TwigRenderer
         $cache = false;
         if ($this->config->getAsBool('components.twigRenderer.cache')) {
             $cachePath = $this->config->getAsString('paths.site') . '/runtime/cache/twig';
-            if (!is_dir($cachePath)) {
+            if (!is_dir($cachePath) && !@mkdir($cachePath, 0755, true) && !is_dir($cachePath)) {
                 throw SystemException::directoryNotExist($cachePath);
             }
             $cache = $cachePath;

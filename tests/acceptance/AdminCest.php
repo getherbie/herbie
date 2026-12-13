@@ -2291,6 +2291,9 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('System-Cache wurde geleert.', '.alert-success');
 
+        if (!is_dir(dirname($this->twigCachePath))) {
+            mkdir(dirname($this->twigCachePath), 0755, true);
+        }
         file_put_contents($this->twigCachePath, '<?php // cached');
         $I->amOnPage('/index.php/admin/tools');
         $I->dontSee('System-Cache wurde geleert.', '.alert-success');
@@ -2298,7 +2301,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Twig-Cache wurde geleert.', '.alert-success');
         Assert::assertFileDoesNotExist($this->twigCachePath);
-        Assert::assertFileExists(dirname($this->twigCachePath) . '/.gitignore');
+        Assert::assertDirectoryExists(dirname($this->twigCachePath));
 
         $I->amOnPage('/index.php/admin/tools');
         $I->seeElement('.admin-system-info');

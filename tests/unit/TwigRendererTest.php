@@ -320,6 +320,26 @@ final class TwigRendererTest extends Unit
         }
     }
 
+    public function testMissingCacheDirectoryIsCreated(): void
+    {
+        $base = sys_get_temp_dir() . '/herbie-twig-cache-' . bin2hex(random_bytes(8));
+        mkdir($base . '/site', 0755, true);
+
+        try {
+            $renderer = $this->createRenderer(null, '', [
+                'paths' => ['site' => $base . '/site'],
+                'components' => ['twigRenderer' => ['cache' => true]],
+            ]);
+
+            $renderer->init();
+
+            $this->assertDirectoryExists($base . '/site/runtime/cache/twig');
+            $this->assertSame('Hello Twig', $renderer->renderString('Hello {{ name }}', ['name' => 'Twig']));
+        } finally {
+            $this->removeDirectory($base);
+        }
+    }
+
     private function createRenderer(?EventManager $eventManager = null, string $themeParent = '', array $configOverrides = []): TwigRenderer
     {
         $sitePath = dirname(__DIR__) . '/_data/twigrenderer';
