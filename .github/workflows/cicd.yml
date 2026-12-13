@@ -5,27 +5,23 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
-  test:
-    name: CI - Analyse & Test
-    strategy:
-      matrix:
-        # macOS runners are expensive: only test on release tags and manual runs,
-        # Ubuntu is sufficient for regular pushes and pull requests.
-        operating-system: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
-        php-versions: ['8.3', '8.4', '8.5', '8.6']
-    runs-on: ${{ matrix.operating-system }}
+  # Static checks are independent of PHP version and platform (PHPStan
+  # analyses against the platform version pinned in composer.json), so
+  # they run once on the lowest supported PHP version.
+  check:
+    name: CI - Analyse
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Docs: https://github.com/shivammathur/setup-php
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ matrix.php-versions }}
+          php-version: '8.3'
           extensions: mbstring
           ini-values: register_argc_argv=On
-          coverage: xdebug
+          coverage: none
 
       - name: Get composer cache directory
         id: composer-cache
@@ -35,8 +31,104 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          # Use composer.json for key, if composer.lock is not committed.
-          # key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.json') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: plugins/admin/assets-src/milkdown/package-lock.json
+
+      - name: Build Milkdown editor bundle
+        working-directory: plugins/admin/assets-src/milkdown
+        run: |
+          npm ci
+          npm run build
+
+      - name: Test Milkdown presets
+        working-directory: plugins/admin/assets-src/milkdown
+        run: node preset-test.mjs
+
+      - name: Run static checks
+        run: composer qa:check
+
+  # Unit and integration tests across all supported PHP versions.
+  # Dependencies always resolve for the pinned platform (8.3), so this
+  # matrix only exercises runtime differences between PHP versions.
+  test:
+    name: CI - Unit & Integration (PHP ${{ matrix.php-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.3', '8.4', '8.5', '8.6']
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring
+          ini-values: register_argc_argv=On
+          coverage: none
+
+      - name: Get composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Run unit and integration tests
+        run: |
+          composer qa:test:unit
+          composer qa:test:integration
+
+  # Browser-like suites against the built-in PHP server. These need the
+  # Milkdown bundle and a prepared site config, but only one PHP version;
+  # macOS (case-insensitive filesystem, path differences) is expensive,
+  # so it only runs on release tags and manual runs.
+  acceptance:
+    name: CI - Acceptance (PHP 8.3, ${{ matrix.operating-system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        operating-system: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.operating-system }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          ini-values: register_argc_argv=On
+          coverage: none
+
+      - name: Get composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: ${{ runner.os }}-composer-
 
@@ -58,13 +150,6 @@ jobs:
           npm ci
           npm run build
 
-      - name: Test Milkdown presets
-        working-directory: plugins/admin/assets-src/milkdown
-        run: node preset-test.mjs
-
-      - name: Run static checks
-        run: composer qa:check
-
       - name: Prepare test config
         run: |
           admin_hash=$(php -r "echo password_hash('test-admin', PASSWORD_DEFAULT);")
@@ -75,12 +160,14 @@ jobs:
               -e "s|<pages_preview_secret>|test-preview-secret|g" \
               website/site/config/main.dist.php > website/site/config/main.php
 
-      - name: Run tests
-        run: composer qa:test
+      - name: Run website and acceptance tests
+        run: |
+          composer qa:test:website
+          composer qa:test:acceptance
 
   publish:
     name: CD - Push to server
-    needs: test
+    needs: [check, test, acceptance]
     # Deploy only on 3.x release tags so the live docs match the published version.
     if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v3.')
     runs-on: ubuntu-latest
