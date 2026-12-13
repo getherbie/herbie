@@ -14,6 +14,9 @@ final readonly class PreviewToken
 {
     private const int DEFAULT_TTL = 60 * 60;
 
+    /** Length of the truncated HMAC tag in hex characters (64 bit). */
+    private const int TAG_LENGTH = 16;
+
     public function __construct(private Config $config, private ClockInterface $clock) {}
 
     public function isConfigured(): bool
@@ -36,17 +39,17 @@ final readonly class PreviewToken
         }
 
         $expires = ($now ?? $this->clock->now())->getTimestamp() + $ttl;
-        return $expires . '.' . substr(hash_hmac('sha256', (string)$expires, $secret), 0, 4);
+        return $expires . '.' . substr(hash_hmac('sha256', (string)$expires, $secret), 0, self::TAG_LENGTH);
     }
 
     public function isValid(string $token, ?DateTimeInterface $now = null): bool
     {
         $secret = $this->secret();
-        if ($secret === '' || preg_match('/^(\d{1,12})\.([a-f0-9]{4})$/', $token, $matches) !== 1) {
+        if ($secret === '' || preg_match('/^(\d{1,12})\.([a-f0-9]{' . self::TAG_LENGTH . '})$/', $token, $matches) !== 1) {
             return false;
         }
 
-        $expected = substr(hash_hmac('sha256', $matches[1], $secret), 0, 4);
+        $expected = substr(hash_hmac('sha256', $matches[1], $secret), 0, self::TAG_LENGTH);
         if (!hash_equals($expected, $matches[2])) {
             return false;
         }
