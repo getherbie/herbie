@@ -10,9 +10,11 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTypes')}) }}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'typesHint'}) }}
                 </div>
+                {% if admin_can('types.create') %}
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.types_new }}">{{ admin_icon('plus') }} {{ admin_t('addType') }}</a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div>

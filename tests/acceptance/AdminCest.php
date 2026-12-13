@@ -3582,6 +3582,88 @@ final class AdminCest
         }
     }
 
+    public function testReadOnlyAccountCanOpenFormsButCannotSave(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $config = require $this->configPath;
+        $config['plugins']['admin']['users']['demo_user'] = [
+            'password' => password_hash('secret', PASSWORD_BCRYPT),
+            'language' => 'de',
+            'role' => 'admin',
+            'readOnly' => true,
+        ];
+        file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
+        file_put_contents($this->pagePath, "---\ntitle: Original title\nlayout: default\n---\nOriginal content\n");
+
+        $this->login($I, 'demo_user');
+
+        // Every form the role permits opens (GET) - including create/edit.
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeInField('input[name="data[title]"]', 'Original title');
+        $I->see('Das Speichern ist deaktiviert');
+
+        // The effectively writing request (POST) is rejected and the
+        // page file stays untouched.
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+            'filename' => self::PAGE,
+            'parent' => '',
+            'data[title]' => 'Changed title',
+            'data[layout]' => 'default',
+            'data[type]' => 'page',
+            'segments[default][content]' => "Changed content\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
+        $I->see('Das Speichern ist deaktiviert');
+        Assert::assertStringContainsString('Original title', (string)file_get_contents($this->pagePath));
+        Assert::assertStringNotContainsString('Changed title', (string)file_get_contents($this->pagePath));
+
+        // Even the automatic expiry purge that runs when the (GET) trash
+        // list is viewed must not delete anything for a read-only account.
+        $I->amOnPage('/index.php/admin/pages');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-logout', []);
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages?view=flat');
+        $token = $I->grabValueFrom($this->deleteForm('@page/' . self::PAGE, 'id') . '//input[@name="_csrf"]');
+        $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileDoesNotExist($this->pagePath);
+
+        $metaFiles = glob(codecept_data_dir() . '/site/runtime/admin-trash/*/meta.json') ?: [];
+        Assert::assertCount(1, $metaFiles);
+        $meta = json_decode((string)file_get_contents($metaFiles[0]), true);
+        $meta['deletedAt'] = date('c', time() - 31 * 86400);
+        file_put_contents($metaFiles[0], json_encode($meta));
+
+        $I->submitForm('form.admin-logout', []);
+        $this->login($I, 'demo_user');
+        $I->amOnPage('/index.php/admin/trash');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($metaFiles[0]);
+
+        // A writable account can still purge expired entries - explicitly
+        // via POST, not as a side effect of viewing the list above.
+        $I->submitForm('form.admin-logout', []);
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/trash');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($metaFiles[0]);
+        $token = $I->grabValueFrom('//form[contains(concat(" ", normalize-space(@class), " "), " admin-trash-purge-expired ")]//input[@name="_csrf"]');
+        $I->submitForm('//form[contains(concat(" ", normalize-space(@class), " "), " admin-trash-purge-expired ")]', ['_csrf' => $token]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('1 abgelaufene Einträge wurden endgültig gelöscht.', '.alert-success');
+        Assert::assertFileDoesNotExist($metaFiles[0]);
+    }
+
     private function login(AcceptanceTester $I, string $username = 'admin', string $password = 'secret'): void
     {
         /** @var Web $I */

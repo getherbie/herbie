@@ -34,12 +34,13 @@ final class ListUsersCommand extends Command
         }
 
         $table = new Table($output);
-        $table->setHeaders(['Username', 'Role', 'Language']);
+        $table->setHeaders(['Username', 'Role', 'Language', 'Read-only']);
         foreach ($users as $username => $user) {
             $table->addRow([
                 (string)$username,
                 (string)($user['role'] ?? ''),
                 (string)($user['language'] ?? '') !== '' ? (string)$user['language'] : '-',
+                ($user['readOnly'] ?? false) ? 'yes' : 'no',
             ]);
         }
         $table->render();

@@ -60,6 +60,7 @@ final class UserController
                 'displayName' => trim($user['firstName'] . ' ' . $user['lastName']),
                 'initials' => $this->responder->userInitials($user, (string)$username),
                 'avatar' => $this->responder->userAvatarUrl($user['avatar']),
+                'readOnly' => $user['readOnly'],
             ];
         }
         return $this->responder->render('users/index.twig', [
@@ -71,7 +72,7 @@ final class UserController
     }
 
     /**
-     * @param array<string, string> $row
+     * @param array<string, mixed> $row
      * @param array<string, string> $errors
      * @return array<string, mixed>
      */
@@ -101,16 +102,16 @@ final class UserController
         return $options;
     }
 
-    /** @param array<string, array{role: string}> $users */
+    /** @param array<string, array{role: string, readOnly: bool}> $users */
     private function managerCount(array $users): int
     {
         return count(array_filter(
             $users,
-            fn(array $user): bool => RoleService::can($this->roles, $user['role'], 'users.update'),
+            fn(array $user): bool => !$user['readOnly'] && RoleService::can($this->roles, $user['role'], 'users.update'),
         ));
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool} $user */
     private function formRow(string $username, array $user): array
     {
         return [
@@ -121,6 +122,7 @@ final class UserController
             'avatar' => $user['avatar'],
             'email' => $user['email'],
             'language' => $user['language'],
+            'readOnly' => $user['readOnly'],
         ];
     }
 
@@ -130,8 +132,8 @@ final class UserController
      * duplicates. Throws with the messages the form error mapping
      * expects.
      *
-     * @param array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}> $users
-     * @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user
+     * @param array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool}> $users
+     * @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool} $user
      */
     private function assertGuards(bool $editing, string $username, array $users, array $user, string $postedUser): void
     {
@@ -151,8 +153,9 @@ final class UserController
         }
         if (
             $editing
+            && !$users[$username]['readOnly']
             && RoleService::can($this->roles, $users[$username]['role'], 'users.update')
-            && !RoleService::can($this->roles, $user['role'], 'users.update')
+            && ($user['readOnly'] || !RoleService::can($this->roles, $user['role'], 'users.update'))
             && $this->managerCount($users) <= 1
         ) {
             throw new InvalidArgumentException('Cannot remove last admin.');
@@ -189,6 +192,7 @@ final class UserController
                         'avatar' => '',
                         'email' => '',
                         'language' => $this->session->language(),
+                        'readOnly' => false,
                     ],
                 [],
                 $action,
@@ -227,6 +231,7 @@ final class UserController
                     'avatar' => (string)($body['avatar'] ?? ''),
                     'email' => (string)($body['email'] ?? ''),
                     'language' => (string)($body['language'] ?? ''),
+                    'readOnly' => ($body['readOnly'] ?? '') === '1',
                 ],
                 $this->formErrors($e),
                 $action,
@@ -273,7 +278,8 @@ final class UserController
             return $this->responder->error($this->responder->translate('cannotDeleteLastUser'), 400);
         }
         if (
-            RoleService::can($this->roles, $users[$username]['role'], 'users.update')
+            !$users[$username]['readOnly']
+            && RoleService::can($this->roles, $users[$username]['role'], 'users.update')
             && $this->managerCount($users) <= 1
         ) {
             return $this->responder->error($this->responder->translate('lastAdmin'), 400);
@@ -297,12 +303,16 @@ final class UserController
             'lastName' => $profile['lastName'],
             'avatar' => $profile['avatar'],
             'email' => $profile['email'],
+            'readOnly' => $profile['readOnly'],
         ];
         if ($request->getMethod() === 'GET') {
             return $this->responder->render('users/password.twig', $this->profileContext([], $row));
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
             return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        if ($profile['readOnly']) {
+            return $this->responder->error($this->responder->translate('readOnlyHint'), 403);
         }
         $body = $this->responder->body($request);
         $current = (string)($body['currentPassword'] ?? '');
@@ -344,6 +354,7 @@ final class UserController
             'avatar' => $row['avatar'],
             'email' => $row['email'],
             'role' => $profile['role'],
+            'readOnly' => $profile['readOnly'],
         ];
         try {
             if (!$this->dataSchema->updateUser($username, $user)) {
@@ -364,7 +375,7 @@ final class UserController
 
     /**
      * @param array<string, string> $errors
-     * @param array<string, string> $row
+     * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
     private function profileContext(array $errors, array $row): array

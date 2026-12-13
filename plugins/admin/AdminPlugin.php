@@ -384,6 +384,14 @@ final class AdminPlugin extends AbstractPlugin
         if ($action === 'logout') {
             return $this->authController->logout($request);
         }
+        // Read-only accounts (demo/onboarding) may open and use every
+        // form their role permits; only the writing request (POST) is
+        // rejected. Login/logout/language above stay untouched, and
+        // every writing controller handler requires POST + CSRF, so no
+        // GET form rendering can persist anything.
+        if (!$this->session->canWrite($request->getMethod())) {
+            return $this->error($this->translate('readOnlyHint'), 403);
+        }
         $permission = RoleService::ROUTE_PERMISSIONS[$action][$segments[1] ?? 'index'] ?? null;
         if ($permission !== null && !$this->session->can($permission)) {
             return $this->error($this->translate('accessDenied'), 403);

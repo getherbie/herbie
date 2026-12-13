@@ -112,6 +112,7 @@ final class RoleService
             'index' => 'trash.view',
             'restore' => 'trash.update',
             'purge' => 'trash.delete',
+            'purge_expired' => 'trash.delete',
             'purge_all' => 'trash.delete',
         ],
     ];

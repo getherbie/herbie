@@ -82,7 +82,7 @@ valid hash.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `users` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'email' => '…@…', 'role' => 'admin\|editor']`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. An `email` address enables the password reset by mail (see below). |
+| `users` | `[]` | Required map of user names to `password_hash()` values or to `['password' => …hash…, 'language' => 'de\|en\|it\|fr', 'firstName' => …, 'lastName' => …, 'avatar' => …, 'email' => '…@…', 'role' => 'admin\|editor', 'readOnly' => true\|false]`. `avatar` is a media path or an absolute `http(s)` URL. The legacy scalar hash remains valid and is an admin. An `email` address enables the password reset by mail (see below). `readOnly` (default `false`) makes the account read-only regardless of its role — the user can log in, inspect everything and open/fill the forms their role permits, but every POST (writing) request is rejected server-side (including profile/password changes and password-reset mails). Intended for public demo accounts and for new users before they are enabled; can be set in the user form or with `admin:create-user --read-only`. |
 | `roles` | `admin`, `editor` | Map of role names to `['label' => '…', 'labelKey' => '…', 'permissions' => […]]`. Site config entries add to or override the defaults. See [Roles](#roles). |
 | `defaultRole` | `editor` | Role assigned to accounts created in the admin panel. Must exist in `roles`, otherwise the first configured role is used. |
 | `language` | site language | Default UI language: `de`, `en`, `it` or `fr`; a user record can override it at login, and the sidebar can change it per session. |
@@ -101,7 +101,7 @@ valid hash.
 | `data` | `[]` | Site-specific record fields per data file name. |
 | `mediaExtensions` | `png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods` | Comma separated upload whitelist. |
 | `mediaMaxSize` | `5242880` | Maximum upload size in bytes; `0` disables the limit. PHP `post_max_size` must be at least this value times the number of files uploaded at once. |
-| `trashRetentionDays` | `30` | Days deleted pages, data files and media items stay in the trash before they are purged automatically; `0` disables the purge. |
+| `trashRetentionDays` | `30` | Days deleted pages, data files and media items stay in the trash; afterwards the trash page offers “Purge expired entries” as a POST action (`trash.delete`). Viewing the list never purges; `0` disables the expiry purge. |
 | `backupKeep` | `5` | Backup versions kept per overwritten page or data file; `0` disables backups. |
 | `mediaBackupKeep` | `2` | Backup versions kept per overwritten media upload. |
 

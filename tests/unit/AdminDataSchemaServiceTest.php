@@ -330,7 +330,7 @@ PHP);
         $config = require $this->configPath;
 
         $this->assertSame(
-            ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+            ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
             $config['plugins']['admin']['users']['admin'],
         );
         $this->assertSame('de', $config['language']);
@@ -378,7 +378,7 @@ PHP);
     {
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
         ], $this->service->users());
 
         $user = ['password' => $hash, 'language' => 'it', 'role' => 'editor'];
@@ -387,7 +387,7 @@ PHP);
         $config = require $this->configPath;
         Assert::assertSame($user, $config['plugins']['admin']['users']['editor']);
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
             'editor' => [
                 'password' => $hash,
                 'language' => 'it',
@@ -396,6 +396,7 @@ PHP);
                 'avatar' => '',
                 'email' => '',
                 'role' => 'editor',
+                'readOnly' => false,
             ],
         ], $this->service->users());
     }
@@ -410,7 +411,7 @@ PHP);
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
         $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de', 'role' => 'editor']);
 
-        $updated = ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => 'editor@example.com', 'role' => 'editor'];
+        $updated = ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => 'editor@example.com', 'role' => 'editor', 'readOnly' => false];
         Assert::assertTrue($this->service->updateUser('editor', $updated));
         Assert::assertSame($updated, $this->service->users()['editor']);
         Assert::assertFalse($this->service->updateUser('missing', $updated));
@@ -571,6 +572,7 @@ PHP;
             'avatar' => '',
             'email' => '',
             'role' => 'admin',
+            'readOnly' => false,
         ], $this->service->users()['editor']);
     }
 

@@ -10,9 +10,11 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navUsers')}) }}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'usersHint'}) }}
                 </div>
+                {% if admin_can('users.create') %}
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.users_new }}">{{ admin_icon('plus') }} {{ admin_t('addUser') }}</a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -41,7 +43,7 @@
                                     <code>{{ user.user }}</code>
                                 </span></span>
                             </td>
-                            <td>{{ roleLabels[user.role]|default(user.role) }}</td>
+                            <td>{{ roleLabels[user.role]|default(user.role) }}{% if user.readOnly %} <span class="badge bg-secondary-lt">{{ admin_t('readOnly') }}</span>{% endif %}</td>
                             <td>{{ user.language ? languages[user.language]|default(user.language) : admin_t('defaultOption') }}</td>
                             <td class="admin-user-avatar-col">{{ include('@plugin/admin/templates/_avatar.twig', {avatar: user.avatar, initials: user.initials, label: user.displayName ?: user.user}) }}</td>
                             <td class="text-end">

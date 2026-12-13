@@ -38,6 +38,7 @@ use function session_set_cookie_params;
 use function session_start;
 use function session_status;
 use function stream_get_contents;
+use function strtoupper;
 use function time;
 use function unlink;
 use function usleep;
@@ -51,7 +52,7 @@ final class Session
 
     private bool $started = false;
     private readonly string $defaultLanguage;
-    /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}> */
+    /** @var array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool}> */
     private readonly array $users;
     /** @var array<string, array<string, mixed>> */
     private readonly array $roles;
@@ -170,7 +171,7 @@ final class Session
         return is_string($_SESSION['user'] ?? null) ? $_SESSION['user'] : '';
     }
 
-    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} */
+    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool} */
     public function profile(): array
     {
         $this->start();
@@ -183,6 +184,7 @@ final class Session
             'avatar' => '',
             'email' => '',
             'role' => '',
+            'readOnly' => false,
         ];
     }
 
@@ -191,9 +193,31 @@ final class Session
         return $this->profile()['role'];
     }
 
+    public function isReadOnly(): bool
+    {
+        return $this->profile()['readOnly'];
+    }
+
     public function can(string $permission): bool
     {
         return RoleService::can($this->roles, $this->role(), $permission);
+    }
+
+    /**
+     * Whether the given HTTP method may write for this account.
+     * Read-only accounts (public demo, onboarding) may do everything a
+     * safe method allows — opening and filling forms included — but the
+     * effectively writing request itself (POST) is rejected. Every
+     * writing handler in the admin requires POST + CSRF, so this method
+     * check is a complete write block; AdminPlugin enforces it centrally.
+     */
+    public function canWrite(string $method): bool
+    {
+        if (!$this->isReadOnly()) {
+            return true;
+        }
+        $method = strtoupper($method);
+        return $method === 'GET' || $method === 'HEAD';
     }
 
     public function isAdmin(): bool

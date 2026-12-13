@@ -524,6 +524,9 @@ return [
     'roleAdmin' => 'Administrateur',
     'roleEditor' => 'Éditeur',
     'roleHint' => 'Le rôle détermine les zones auxquelles le compte peut accéder.',
+    'readOnly' => 'Lecture seule',
+    'readOnlyHint' => 'Ce compte est en lecture seule (p. ex. compte démo ou de démarrage) : la consultation et l’ouverture des formulaires sont autorisées, l’enregistrement est désactivé.',
+    'readOnlyFormHint' => 'Lecture seule : l’utilisateur peut se connecter, tout consulter et ouvrir les formulaires, mais ne peut pas enregistrer de modifications. Idéal pour les comptes démo ou les nouveaux utilisateurs jusqu’à leur activation.',
     'autosaveDiscard' => 'Ignorer le brouillon',
     'autosaveFound' => 'Un brouillon de {time} a été trouvé.',
     'autosaveRestore' => 'Restaurer le brouillon',
@@ -548,5 +551,7 @@ return [
     'trashOriginal' => 'Chemin d\'origine',
     'trashPurgeAll' => 'Vider la corbeille',
     'trashPurged' => 'Élément supprimé définitivement.',
+    'trashPurgeExpired' => 'Supprimer les entrées expirées',
+    'trashExpiredPurged' => '{count} entrées expirées supprimées définitivement.',
     'trashRestored' => 'Élément restauré.',
 ];

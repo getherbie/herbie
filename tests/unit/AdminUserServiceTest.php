@@ -22,7 +22,7 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialAcceptsLegacyHash(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
             UserService::user(self::HASH),
         );
     }
@@ -36,7 +36,7 @@ final class AdminUserServiceTest extends Unit
         foreach (['2a', '2b'] as $prefix) {
             $hash = '$' . $prefix . substr(self::HASH, 3);
             Assert::assertSame(
-                ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+                ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
                 UserService::user($hash),
             );
         }
@@ -49,7 +49,7 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialAcceptsPasswordAndLanguage(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+            ['password' => self::HASH, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
             UserService::user(['password' => self::HASH, 'language' => 'fr']),
         );
     }
@@ -68,6 +68,7 @@ final class AdminUserServiceTest extends Unit
                 'avatar' => 'avatars/ada.png',
                 'email' => 'ada@example.org',
                 'role' => 'editor',
+                'readOnly' => false,
             ],
             UserService::user([
                 'password' => self::HASH,
@@ -79,6 +80,39 @@ final class AdminUserServiceTest extends Unit
                 'role' => 'editor',
             ]),
         );
+    }
+
+    /**
+     * @covers ::user
+     */
+    public function testCredentialNormalizesReadOnlyFlag(): void
+    {
+        $base = ['password' => self::HASH, 'role' => 'editor'];
+
+        Assert::assertTrue(UserService::user($base + ['readOnly' => true])['readOnly'] ?? null);
+        Assert::assertTrue(UserService::user($base + ['readOnly' => '1'])['readOnly'] ?? null);
+        Assert::assertFalse(UserService::user($base)['readOnly'] ?? null);
+        Assert::assertFalse(UserService::user($base + ['readOnly' => false])['readOnly'] ?? null);
+        Assert::assertFalse(UserService::user($base + ['readOnly' => 'yes'])['readOnly'] ?? null);
+    }
+
+    /**
+     * @covers ::fromForm
+     */
+    public function testFromFormReadsReadOnlyCheckbox(): void
+    {
+        $base = [
+            'user' => 'demo',
+            'password' => 'secret',
+            'confirmPassword' => 'secret',
+            'language' => 'de',
+        ];
+
+        [, $readOnly] = UserService::fromForm($base + ['readOnly' => '1']);
+        Assert::assertTrue($readOnly['readOnly']);
+
+        [, $writable] = UserService::fromForm($base);
+        Assert::assertFalse($writable['readOnly']);
     }
 
     /**
@@ -113,7 +147,7 @@ final class AdminUserServiceTest extends Unit
     public function testCredentialFallsBackForInvalidLanguage(): void
     {
         Assert::assertSame(
-            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
+            ['password' => self::HASH, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
             UserService::user(['password' => self::HASH, 'language' => 'es']),
         );
     }

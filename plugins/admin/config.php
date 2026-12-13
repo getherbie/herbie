@@ -6,7 +6,12 @@ return [
     // Required: map of usernames to password_hash() values or to
     // ['password' => password_hash(...), 'language' => 'de|en|it|fr',
     //  'firstName' => ..., 'lastName' => ..., 'avatar' => ...,
-    //  'role' => '<name from roles>']. Legacy users without a role are admins.
+    //  'role' => '<name from roles>', 'readOnly' => true|false]. Legacy users
+    // without a role are admins. 'readOnly' (default false) rejects POST
+    // requests for the account regardless of its role — forms the role
+    // permits can be opened and filled, but saving is refused. For demo accounts
+    // and for new users before they are enabled ("freischalten"); also
+    // via the user form checkbox or `admin:create-user --read-only`.
     // The built-in admin/editor roles are defined in RoleService (code), not
     // here, because these defaults are cached by the plugin discovery and
     // stale copies would hide permission updates. Site configs can add or
@@ -55,7 +60,9 @@ return [
     'showRawData' => false,
     // Deleted pages, data files and media items are moved to the trash below
     // the site runtime directory instead of being unlinked; entries older
-    // than this many days are purged automatically (0 disables the purge).
+    // than this many days can be purged from the trash page via its
+    // "purge expired" POST action (0 disables the expiry purge). Viewing
+    // the trash list itself never deletes anything.
     'trashRetentionDays' => 30,
     // Overwrites keep this many backup versions per file (0 disables backups).
     'backupKeep' => 5,

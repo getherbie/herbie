@@ -35,6 +35,7 @@ return [
             'users' => [
                 'admin' => ['password' => '%HASH%', 'email' => 'admin@example.com', 'role' => 'admin'],
                 'editor' => ['password' => '%HASH%', 'role' => 'editor'],
+                'demo' => ['password' => '%HASH%', 'email' => 'demo@example.com', 'role' => 'editor', 'readOnly' => true],
             ],
         ],
     ],
@@ -120,6 +121,18 @@ PHP;
         Assert::assertNull($service->consume(str_repeat('a', 64), 'new-secret'));
         Assert::assertNull($service->consume('not-a-token', 'new-secret'));
         Assert::assertNull($service->consume(str_repeat('a', 64), ''));
+    }
+
+    /**
+     * @covers ::request
+     */
+    public function testReadOnlyUserGetsNoResetMail(): void
+    {
+        $service = $this->service();
+        $service->request('demo', '203.0.113.9', 'https://example.org/admin/password/reset');
+        $service->request('demo@example.com', '203.0.113.9', 'https://example.org/admin/password/reset');
+
+        Assert::assertCount(0, $this->sentMails);
     }
 
     /**

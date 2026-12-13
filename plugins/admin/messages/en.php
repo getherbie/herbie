@@ -524,6 +524,9 @@ return [
     'roleAdmin' => 'Admin',
     'roleEditor' => 'Editor',
     'roleHint' => 'The role determines which areas the account may access.',
+    'readOnly' => 'Read-only',
+    'readOnlyHint' => 'This account is read-only (e.g. demo or starter account): viewing and opening forms is allowed, saving is disabled.',
+    'readOnlyFormHint' => 'Read-only: the user can log in, view everything and open forms, but cannot save changes. Ideal for demo accounts or new users until they are enabled.',
     'autosaveDiscard' => 'Discard draft',
     'autosaveFound' => 'A draft from {time} was found.',
     'autosaveRestore' => 'Restore draft',
@@ -548,5 +551,7 @@ return [
     'trashOriginal' => 'Original path',
     'trashPurgeAll' => 'Empty trash',
     'trashPurged' => 'Entry deleted permanently.',
+    'trashPurgeExpired' => 'Purge expired entries',
+    'trashExpiredPurged' => '{count} expired entries deleted permanently.',
     'trashRestored' => 'Entry restored.',
 ];

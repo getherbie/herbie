@@ -105,7 +105,7 @@ final class PasswordResetService
             return;
         }
         $email = (string)($users[$username]['email'] ?? '');
-        if ($email === '') {
+        if ($email === '' || ($users[$username]['readOnly'] ?? false)) {
             return;
         }
 
@@ -143,6 +143,9 @@ final class PasswordResetService
         }
         $username = $this->matchUsername($token);
         if ($username === null) {
+            return null;
+        }
+        if (($this->dataSchema->users()[$username]['readOnly'] ?? false)) {
             return null;
         }
         $this->update(function (array &$state) use ($username): bool {

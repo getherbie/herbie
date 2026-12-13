@@ -36,7 +36,7 @@ return [
 
 `users` maps user names to hashes created with `password_hash()`, either
 directly or as `['password' => …hash…, 'language' => 'de|en|it|fr', 'firstName' => …,
-'lastName' => …, 'avatar' => …, 'role' => '…']`; plain-text passwords
+'lastName' => …, 'avatar' => …, 'role' => …, 'readOnly' => true|false]`; plain-text passwords
 are rejected. Every user has exactly one role. Roles are configurable in
 `plugins.admin.roles` (site entries add to or override the defaults). Each role
 has a `label` (or a translated `labelKey`) and a list of `permissions`; a
@@ -47,7 +47,13 @@ or `*` for everything. Namespaces are `pages`, `media`, `data`, `fields`,
 data-record rights plus restoring trash entries for those areas. Access is checked server-side on every route (HTTP 403 on
 denial), not only hidden in the sidebar. `defaultRole` (`editor`) is assigned
 to accounts created in the admin panel; legacy users without `role`
-remain admins. A stored language is applied when that user logs in. `avatar` accepts a path relative to
+remain admins. The optional `readOnly` flag (default `false`) is orthogonal
+to the role: a read-only account can log in and open/fill every form its
+role permits, but every POST (writing) request is rejected server-side —
+intended for public demo accounts and for new users before they are
+enabled. It can be set in the user form or with
+`admin:create-user --read-only`, and no password-reset mail is sent to
+read-only accounts. A stored language is applied when that user logs in. `avatar` accepts a path relative to
 the media directory or an absolute `http(s)`
 URL; the user list and the sidebar user menu render it as a Tabler simple avatar
 and fall back to an initials placeholder.

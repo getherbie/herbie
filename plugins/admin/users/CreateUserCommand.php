@@ -35,7 +35,8 @@ final class CreateUserCommand extends Command
             ->addOption('password', null, InputOption::VALUE_REQUIRED, 'Password (prompted when omitted)')
             ->addOption('role', null, InputOption::VALUE_REQUIRED, 'Role from plugins.admin.roles', 'admin')
             ->addOption('language', null, InputOption::VALUE_REQUIRED, 'UI language (de, en, it or fr)')
-            ->addOption('email', null, InputOption::VALUE_REQUIRED, 'Email address (for password reset mails)');
+            ->addOption('email', null, InputOption::VALUE_REQUIRED, 'Email address (for password reset mails)')
+            ->addOption('read-only', null, InputOption::VALUE_NONE, 'Create a read-only account (demo/onboarding): forms can be opened, POST/saving is rejected');
     }
 
     #[\Override]
@@ -63,13 +64,19 @@ final class CreateUserCommand extends Command
                 'avatar' => '',
                 'email' => UserService::validateEmail($email),
                 'role' => $role,
+                'readOnly' => (bool)$input->getOption('read-only'),
             ]);
         } catch (Throwable $e) {
             $output->writeln('<error>' . $e->getMessage() . '</error>');
             return Command::FAILURE;
         }
 
-        $output->writeln(sprintf('User "%s" created with role "%s".', $username, $role));
+        $output->writeln(sprintf(
+            'User "%s" created with role "%s"%s.',
+            $username,
+            $role,
+            $input->getOption('read-only') ? ' (read-only)' : '',
+        ));
         return Command::SUCCESS;
     }
 

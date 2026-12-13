@@ -30,6 +30,8 @@ final class TrashController
                 return $this->restore($request);
             case 'purge':
                 return $this->purge($request, false);
+            case 'purge_expired':
+                return $this->purgeExpiredEntries($request);
             case 'purge_all':
                 return $this->purge($request, true);
             default:
@@ -39,10 +41,38 @@ final class TrashController
 
     public function index(): ResponseInterface
     {
-        $this->safety->purgeExpired($this->retentionDays);
+        // Purely reading: the expiry purge is a separate POST action
+        // (purge_expired), so viewing the list never deletes anything -
+        // for read-only accounts or anyone else.
         return $this->responder->render('trash/index.twig', [
             'entries' => $this->restorableEntries(),
+            'hasExpired' => $this->hasExpiredEntries(),
         ]);
+    }
+
+    private function hasExpiredEntries(): bool
+    {
+        if ($this->retentionDays <= 0) {
+            return false;
+        }
+        $threshold = time() - $this->retentionDays * 86400;
+        foreach ($this->safety->entries() as $entry) {
+            $deletedAt = strtotime($entry['deletedAt']);
+            if ($deletedAt !== false && $deletedAt < $threshold) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public function purgeExpiredEntries(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $purged = $this->safety->purgeExpired($this->retentionDays);
+        $this->session->flash('success', $this->responder->translate('trashExpiredPurged', ['count' => $purged]));
+        return $this->responder->redirect('trash/index');
     }
 
     /**

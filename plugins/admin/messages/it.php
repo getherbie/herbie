@@ -524,6 +524,9 @@ return [
     'roleAdmin' => 'Amministratore',
     'roleEditor' => 'Editor',
     'roleHint' => 'Il ruolo determina a quali aree l\'account può accedere.',
+    'readOnly' => 'Sola lettura',
+    'readOnlyHint' => 'Questo account è in sola lettura (p. es. account demo o iniziale): la consultazione e l’apertura dei moduli sono consentite, il salvataggio è disattivato.',
+    'readOnlyFormHint' => 'Sola lettura: l’utente può accedere, vedere tutto e aprire i moduli, ma non può salvare modifiche. Ideale per account demo o nuovi utenti finché non vengono abilitati.',
     'autosaveDiscard' => 'Ignora bozza',
     'autosaveFound' => 'È stata trovata una bozza delle {time}.',
     'autosaveRestore' => 'Ripristina bozza',
@@ -548,5 +551,7 @@ return [
     'trashOriginal' => 'Percorso originale',
     'trashPurgeAll' => 'Svuota cestino',
     'trashPurged' => 'Voce eliminata definitivamente.',
+    'trashPurgeExpired' => 'Elimina voci scadute',
+    'trashExpiredPurged' => '{count} voci scadute eliminate definitivamente.',
     'trashRestored' => 'Voce riprisitata.',
 ];

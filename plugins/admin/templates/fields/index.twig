@@ -10,9 +10,11 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navFields')}) }}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageFieldsHint'}) }}
                 </div>
+                {% if admin_can('fields.create') %}
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.fields_new }}">{{ admin_icon('plus') }} {{ admin_t('addField') }}</a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div>

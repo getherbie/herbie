@@ -170,10 +170,21 @@ every type; matrix columns recurse through the same conversion.
 - **Accounts:** `password_hash()` only (legacy scalar hash = admin); plain-text
   passwords are rejected at plugin init. User record: `password`, `email`
   (optional), `language`, `firstName`, `lastName`, `avatar` (media path or
-  http(s) URL), `role`. User names are read-only after creation.
+  http(s) URL), `role`, `readOnly` (optional bool, default false). User
+  names are read-only after creation.
 - **Roles:** configurable map (`admin`, `editor` by default); permission keys
   are exact, `prefix.*` or `*`, checked server-side per route. The signed-in
   user, the last remaining user and the last admin cannot be deleted.
+- **Read-only accounts** (`readOnly => true`, user-form checkbox or
+  `admin:create-user --read-only`): orthogonal to the role. GET requests
+  behave exactly as the role permits (forms open and can be filled); the
+  central guard in `AdminPlugin::handle()` rejects every non-safe method
+  (POST; login/logout/language exempt) with 403 before dispatch — every
+  writing handler requires POST + CSRF, so no GET rendering can persist
+  anything. Password-reset mails/consumption are refused for read-only
+  accounts, and a read-only account does not count as a remaining
+  `users.update` manager in the last-admin guards. Intended for public
+  demo accounts and for new users before they are enabled.
 - **Session auth:** regenerated session id on login, idle timeout
   (`sessionTimeout`), per-session CSRF token on every POST, HTTPS required.
 - **Login throttling:** persistent per user name and per client IP
@@ -197,7 +208,7 @@ every type; matrix columns recurse through the same conversion.
   and password (current password required to change it); user name and role
   stay read-only.
 - **CLI:** `admin:create-user` (password prompted or `--password`; `--role`,
-  `--language`, `--email`), `admin:reset-password`, `admin:list-users`,
+  `--language`, `--email`, `--read-only`), `admin:reset-password`, `admin:list-users`,
   `admin:doctor` (users, roles, config, directory writability, editor bundle).
 - **Write safety:** path segments are restricted (traversal/absolute paths and
   unknown extensions rejected), page/data writes are atomic (temp file +
@@ -253,8 +264,10 @@ Mechanism notes:
 - **Trash and backups:** deletes move pages/data/media (incl. folders and whole
   branches) to `site/runtime/admin-trash/`; restore requires `trash.update`
   plus the matching delete permission, purging requires `trash.delete`;
-  collisions land under a `-2` suffix, expired entries are purged after
-  `trashRetentionDays`. Page/data saves and media overwrites first copy the
+  collisions land under a `-2` suffix, entries older than
+  `trashRetentionDays` are deleted permanently via the
+  `POST /admin/trash/purge_expired` action — viewing the trash list is a
+  pure GET and never purges. Page/data saves and media overwrites first copy the
   current file to `site/runtime/admin-backups/` (keep counts `backupKeep` /
   `mediaBackupKeep`); restores back up the current state again. Saving a page
   without changes is a no-op: the file stays untouched and no backup is made.
@@ -334,6 +347,7 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `GET /admin/trash` | Trash (deleted pages, data files and media) |
 | `POST /admin/trash/restore` | Restore a trash entry |
 | `POST /admin/trash/purge` | Delete a trash entry permanently |
+| `POST /admin/trash/purge_expired` | Delete expired trash entries (older than `trashRetentionDays`) |
 | `POST /admin/trash/purge_all` | Empty the trash |
 
 ## 10. Configuration and operations

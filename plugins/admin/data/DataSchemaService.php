@@ -135,7 +135,7 @@ final class DataSchemaService
         return $schema;
     }
 
-    /** @return array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}> */
+    /** @return array<string, array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool}> */
     public function users(): array
     {
         $users = [];
@@ -148,7 +148,7 @@ final class DataSchemaService
         return $users;
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool} $user */
     public function saveUser(string $username, array $user): void
     {
         UserService::validateUsername($username);
@@ -157,7 +157,7 @@ final class DataSchemaService
         $this->saveSectionEntry('users', $username, $user, 'User already exists.');
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool} $user */
     public function updateUser(string $username, array $user): bool
     {
         UserService::validateUsername($username);
@@ -214,7 +214,7 @@ final class DataSchemaService
         }
     }
 
-    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string} $user */
+    /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool} $user */
     private function validateUser(array $user): void
     {
         UserService::normalizeRole($user['role'] ?? '', $this->roles);

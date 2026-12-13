@@ -20,7 +20,7 @@ use function trim;
  */
 final class UserService
 {
-    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}|null */
+    /** @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool}|null */
     public static function user(mixed $value, array $roles = []): ?array
     {
         $roles = self::roles($roles);
@@ -54,6 +54,7 @@ final class UserService
             'avatar' => $value['avatar'] ?? '',
             'email' => $value['email'] ?? '',
             'role' => $role,
+            'readOnly' => $value['readOnly'] ?? false,
         ], $roles);
     }
 
@@ -70,7 +71,7 @@ final class UserService
     /**
      * @param array<string, mixed> $value
      * @param array<string, array<string, mixed>> $roles
-     * @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}
+     * @return array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool}
      */
     private static function profile(array $value, array $roles = []): array
     {
@@ -82,7 +83,15 @@ final class UserService
             'avatar' => self::normalizeAvatar($value['avatar'] ?? ''),
             'email' => self::normalizeEmail($value['email'] ?? ''),
             'role' => self::normalizeRole($value['role'] ?? '', $roles),
+            'readOnly' => self::normalizeReadOnly($value['readOnly'] ?? false),
         ];
+    }
+
+    private static function normalizeReadOnly(mixed $value): bool
+    {
+        // Config values are booleans; the user form submits '1' for a
+        // checked checkbox and omits the field otherwise.
+        return $value === true || $value === 1 || $value === '1' || $value === 'true';
     }
 
     public static function validateEmail(mixed $value): string
@@ -137,7 +146,7 @@ final class UserService
     /**
      * @param array<string, mixed> $body
      * @param array<string, array<string, mixed>> $roles
-     * @return array{0: string, 1: array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string}}
+     * @return array{0: string, 1: array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool}}
      */
     public static function fromForm(array $body, string $existingHash = '', array $roles = [], string $defaultRole = ''): array
     {
@@ -172,6 +181,7 @@ final class UserService
             'avatar' => self::validateAvatar($body['avatar'] ?? ''),
             'email' => self::validateEmail($body['email'] ?? ''),
             'role' => $role,
+            'readOnly' => $body['readOnly'] ?? false,
         ], $roles)];
     }
 

@@ -86,8 +86,8 @@ final class AdminSessionTest extends Unit
         $property = new ReflectionProperty(Session::class, 'users');
 
         Assert::assertSame([
-            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin'],
-            'editor' => ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'editor'],
+            'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
+            'editor' => ['password' => $hash, 'language' => 'fr', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'editor', 'readOnly' => false],
         ], $property->getValue($session));
     }
 
@@ -160,6 +160,47 @@ final class AdminSessionTest extends Unit
         $_SESSION['user'] = 'admin';
         Assert::assertSame('admin', $session->role());
         Assert::assertTrue($session->isAdmin());
+        unset($_SESSION['user']);
+    }
+
+    /**
+     * @covers ::can
+     * @covers ::canWrite
+     * @covers ::isReadOnly
+     * @covers ::isAdmin
+     */
+    public function testReadOnlyAccountCanOpenFormsButNotWrite(): void
+    {
+        $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
+        $session = new Session([
+            'demo' => ['password' => $hash, 'role' => 'admin', 'readOnly' => true],
+            'editor' => ['password' => $hash, 'role' => 'editor'],
+        ]);
+        (new ReflectionProperty(Session::class, 'started'))->setValue($session, true);
+
+        $_SESSION['user'] = 'demo';
+        Assert::assertTrue($session->isReadOnly());
+        // Permissions stay role-based, so every form (GET) the role may
+        // open stays open for a read-only account - including edit forms.
+        Assert::assertTrue($session->can('pages.view'));
+        Assert::assertTrue($session->can('pages.update'));
+        Assert::assertTrue($session->can('pages.create'));
+        Assert::assertTrue($session->can('users.update'));
+        Assert::assertTrue($session->can('*'));
+        Assert::assertTrue($session->isAdmin());
+        // Only the effectively writing request is rejected.
+        Assert::assertTrue($session->canWrite('GET'));
+        Assert::assertTrue($session->canWrite('HEAD'));
+        Assert::assertTrue($session->canWrite('get'));
+        Assert::assertFalse($session->canWrite('POST'));
+        Assert::assertFalse($session->canWrite('post'));
+        Assert::assertFalse($session->canWrite('PUT'));
+        Assert::assertFalse($session->canWrite('DELETE'));
+
+        $_SESSION['user'] = 'editor';
+        Assert::assertFalse($session->isReadOnly());
+        Assert::assertTrue($session->can('pages.update'));
+        Assert::assertTrue($session->canWrite('POST'));
         unset($_SESSION['user']);
     }
 

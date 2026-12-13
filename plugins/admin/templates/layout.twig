@@ -54,6 +54,12 @@
             <div class="page-body">
                 <div id="admin-content" class="container-xl admin-main">
                     {{ include('@plugin/admin/templates/_alerts.twig') }}
+                    {% if readOnly|default(false) %}
+                        <div class="alert alert-info d-flex align-items-center gap-2" role="note">
+                            {{ admin_icon('eye') }}
+                            <div>{{ admin_t('readOnlyHint') }}</div>
+                        </div>
+                    {% endif %}
                     {% block content %}{% endblock %}
                 </div>
             </div>

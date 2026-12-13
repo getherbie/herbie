@@ -37,9 +37,11 @@
                     }) }}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageTreeHint'}) }}
                 </div>
+                {% if admin_can('pages.create') %}
                 <div class="col-auto ms-auto">
                     <a class="btn btn-primary admin-button" href="{{ urls.pages_new }}{% if view is defined and view != '' %}?view={{ view|url_encode }}{% endif %}{% if parent is defined and parent != '' %}{{ (view is defined and view != '') ? '&' : '?' }}parent={{ parent|url_encode }}{% endif %}{% if query is defined and query != '' %}{{ ((view is defined and view != '') or (parent is defined and parent != '')) ? '&' : '?' }}q={{ query|url_encode }}{% endif %}">{{ admin_icon('plus') }} {{ admin_t('newPage') }}</a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div>

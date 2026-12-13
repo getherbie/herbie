@@ -84,6 +84,15 @@
                         {% if errors.avatar is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.avatar }}</div>{% endif %}
                     </div>
                 </div>
+                <div class="row g-3 mt-3">
+                    <div class="col-md-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="admin-user-readonly" name="readOnly" value="1"{% if row.readOnly|default(false) %} checked{% endif %}>
+                            <label class="form-check-label" for="admin-user-readonly">{{ admin_t('readOnly') }}</label>
+                        </div>
+                        <div class="admin-hint">{{ admin_t('readOnlyFormHint') }}</div>
+                    </div>
+                </div>
                 {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
                 <div class="admin-actions mt-4">
                     <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.users_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>

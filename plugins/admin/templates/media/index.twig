@@ -38,6 +38,7 @@
     <div class="card">
         <div class="card-header gap-2 admin-media-toolbar">
             {{ include('@plugin/admin/templates/_search.twig', {action: urls.media_index, id: 'admin-media-search', query: query, hidden: {dir: dir}, resetUrl: dir ? urls.media_index ~ '?dir=' ~ (dir|url_encode) : urls.media_index}) }}
+            {% if admin_can('media.create') %}
             <form method="post" action="{{ urls.media_folder }}" class="admin-folder admin-media-folder">
                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                 <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
@@ -45,7 +46,10 @@
                 <input class="form-control form-control-sm" id="admin-folder-name" type="text" name="name" placeholder="{{ admin_t('folderName') }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]*">
                 <button type="submit" class="btn btn-sm btn-primary admin-button">{{ admin_icon('folder') }} {{ admin_t('createFolder') }}</button>
             </form>
+            {% endif %}
+            {% if admin_can('media.upload') %}
             <button type="button" class="btn btn-sm btn-primary admin-button admin-media-upload-button" data-admin-modal-open="#admin-media-upload-modal">{{ admin_icon('upload') }} {{ admin_t('upload') }}</button>
+            {% endif %}
         </div>
         {% if clipboard %}
             <form method="post" action="{{ urls.media_paste }}" class="admin-paste admin-clipboard-bar">

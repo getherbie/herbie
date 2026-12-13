@@ -10,7 +10,13 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTrash')}) }}
                 </div>
                 {% if entries and admin_can('trash.delete') %}
-                <div class="col-auto ms-auto">
+                <div class="col-auto ms-auto d-flex gap-2">
+                    {% if hasExpired|default(false) %}
+                    <form method="post" action="{{ urls.trash_purge_expired }}" class="admin-inline admin-trash-purge-expired">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <button type="submit" class="btn btn-outline-danger admin-danger admin-button admin-icon-label" onclick="return confirm('{{ admin_t('confirmPurge') }}')">{{ admin_icon('delete') }} {{ admin_t('trashPurgeExpired') }}</button>
+                    </form>
+                    {% endif %}
                     <form method="post" action="{{ urls.trash_purge_all }}" class="admin-inline admin-trash-purge-all">
                         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                         <button type="submit" class="btn btn-outline-danger admin-danger admin-button admin-icon-label" onclick="return confirm('{{ admin_t('confirmPurge') }}')">{{ admin_icon('delete') }} {{ admin_t('trashPurgeAll') }}</button>

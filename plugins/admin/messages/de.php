@@ -524,6 +524,9 @@ return [
     'roleAdmin' => 'Admin',
     'roleEditor' => 'Editor',
     'roleHint' => 'Die Rolle bestimmt, auf welche Bereiche das Konto zugreifen darf.',
+    'readOnly' => 'Nur lesen',
+    'readOnlyHint' => 'Dieses Konto ist nur lesbar (z. B. Demo- oder Starter-Konto): Alles ansehen und Formulare öffnen ist erlaubt, das Speichern ist deaktiviert.',
+    'readOnlyFormHint' => 'Nur lesbar: Der Benutzer kann sich anmelden, alles ansehen und Formulare öffnen, aber keine Änderungen speichern. Ideal für Demo-Konten oder neue Benutzer, bis sie freigeschaltet werden.',
     'autosaveDiscard' => 'Entwurf verwerfen',
     'autosaveFound' => 'Ein Entwurf von {time} Uhr wurde gefunden.',
     'autosaveRestore' => 'Entwurf wiederherstellen',
@@ -548,5 +551,7 @@ return [
     'trashOriginal' => 'Ursprünglicher Pfad',
     'trashPurgeAll' => 'Papierkorb leeren',
     'trashPurged' => 'Eintrag wurde endgültig gelöscht.',
+    'trashPurgeExpired' => 'Abgelaufene Einträge löschen',
+    'trashExpiredPurged' => '{count} abgelaufene Einträge wurden endgültig gelöscht.',
     'trashRestored' => 'Eintrag wurde wiederhergestellt.',
 ];
