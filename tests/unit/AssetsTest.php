@@ -112,7 +112,6 @@ final class AssetsTest extends Unit
 
             file_put_contents($src, $original . "\n/* changed */\n");
             touch($src, time() + 5);
-            $this->resetStaticState();
 
             $assets = $this->createAssets();
             $assets->addCss('@src/css/styles.css');
@@ -273,7 +272,6 @@ final class AssetsTest extends Unit
             touch($dst, $sameTime);
             clearstatcache(true, $src);
             clearstatcache(true, $dst);
-            $this->resetStaticState();
 
             $assets = $this->createAssets();
             $assets->addCss('@src/css/styles.css');
@@ -302,7 +300,6 @@ final class AssetsTest extends Unit
             touch($dst, time() - 90000);
             clearstatcache(true, $src);
             clearstatcache(true, $dst);
-            $this->resetStaticState();
 
             $assets = $this->createAssets();
             $assets->addCss('@src/css/styles.css');
@@ -400,25 +397,11 @@ final class AssetsTest extends Unit
         // Start from a clean published-assets directory: leftovers from a
         // previous (possibly killed) test or mutant run must not leak in.
         $this->removePublishedAssets();
-        $this->resetStaticState();
     }
 
     protected function _after(): void
     {
         $this->removePublishedAssets();
-        $this->resetStaticState();
-    }
-
-    /**
-     * Assets caches the published files and the sort state in static properties.
-     */
-    private function resetStaticState(): void
-    {
-        $class = new \ReflectionClass(Assets::class);
-        foreach (['published', 'sorted', 'counter'] as $name) {
-            $property = $class->getProperty($name);
-            $property->setValue(null, in_array($name, ['published'], true) ? [] : ($name === 'sorted' ? false : 0));
-        }
     }
 
     private function removePublishedAssets(): void
