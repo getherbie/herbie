@@ -235,24 +235,10 @@ jobs:
         working-directory: website/web
         run: |
           php -S 127.0.0.1:9371 index.php > /tmp/smoke-server.log 2>&1 &
-          server_pid=$!
           base=http://127.0.0.1:9371
-          # The built-in server may need a moment to start listening on a
-          # loaded runner; wait until it answers instead of sleeping a
-          # fixed amount (a too-early curl used to flake the deploy).
-          for attempt in $(seq 1 30); do
-            if curl -sf -o /tmp/smoke-sitemap.xml "$base/sitemap.xml"; then
-              break
-            fi
-            if ! kill -0 "$server_pid" 2>/dev/null; then
-              echo "Smoke server exited during startup" >&2
-              tail -20 /tmp/smoke-server.log >&2
-              exit 1
-            fi
-            sleep 1
-          done
+          curl -sf --noproxy '*' --retry 15 --retry-delay 1 --retry-connrefused --retry-all-errors -o /tmp/smoke-sitemap.xml "$base/sitemap.xml" || { echo "Smoke server did not answer" >&2; tail -20 /tmp/smoke-server.log >&2; exit 1; }
           paths=$(grep -o '<loc>[^<]*</loc>' /tmp/smoke-sitemap.xml | sed -e 's|<[^>]*>||g' -e 's|^https\?://[^/]*||')
-          test -n "$paths" || { echo "No pages found in sitemap.xml" >&2; head -c 500 /tmp/smoke-sitemap.xml >&2; echo >&2; tail -20 /tmp/smoke-server.log >&2; exit 1; }
+          test -n "$paths" || { echo "No pages found in sitemap.xml" >&2; tail -20 /tmp/smoke-server.log >&2; exit 1; }
           for path in $paths "/search?query=herbie"; do
             curl -sf -o /dev/null "$base$path" || { echo "Smoke test failed: $path" >&2; tail -20 /tmp/smoke-server.log >&2; exit 1; }
           done
