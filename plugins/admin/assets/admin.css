@@ -770,6 +770,22 @@ html.admin-content-fullscreen {
     letter-spacing: 0.03em;
 }
 
+/* Same fixed row height on both dashboard lists. */
+.admin-attention .list-group-item,
+.admin-recent .list-group-item {
+    height: 3.5rem;
+}
+
+.admin-attention .list-group-item {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.admin-attention .btn-sm {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+}
+
 .admin-tools .card-title {
     font-size: 1rem;
 }

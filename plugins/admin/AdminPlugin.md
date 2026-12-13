@@ -26,7 +26,7 @@ workflows (see §11, §12).
 
 | Area | Features |
 |---|---|
-| Dashboard | Counts (pages/data/media), quick access, five recent pages/data files, system info (Herbie/PHP version, plugins, cache sizes, writable paths) |
+| Dashboard | Linked counts (pages/data/media/trash), attention items (drafts, scheduled, orphans, duplicate routes, expiring trash), five recent pages/data/media files, compact system summary (version, plugins, cache sizes) |
 | Frontend bar | Edit link + logout on rendered pages while logged in (`frontendBar: false` disables) |
 | Pages | Tree + flat views, breadcrumbs, badges (draft, scheduled, expired, invalid schedule, hidden, redirect, route override, orphan, duplicate route, start page), CRUD, layout segment editors, preview (saved + unsaved + new), scheduling, reordering, clipboard move/copy, duplicate, move, branch operations, trash |
 | Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, rename with schema follow-up, orphan schemas, format-mismatch marking, reformat tool |
@@ -378,7 +378,7 @@ list of what may come later).
 copyright registry; redirect-map administration UI; menu builder; SEO default
 fields; content i18n/hreflang; drag-and-drop reordering and collapsible menu
 groups; image editor; Twig/template editor + installer; general settings UI;
-backup/export/import; frontend inline editing.
+backup/export/import; trash entry preview/detail page; frontend inline editing.
 
 **Open audit findings:** three move/copy concepts and terminology across
 modules; native `confirm()` dialogs everywhere (no unified modal component);

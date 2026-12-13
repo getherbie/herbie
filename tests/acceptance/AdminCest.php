@@ -160,7 +160,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/login');
         $I->submitForm('form.admin-form', ['username' => 'admin', 'password' => 'new-secret']);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Schnellzugriff');
+        $I->seeElement('.admin-quick-access');
 
         @unlink($mailFile);
     }
@@ -518,6 +518,9 @@ final class AdminCest
         $I->seeElement('.admin-quick-access a[href*="/admin/password"]');
         $I->seeElement('form.admin-cache-quick input[name="_csrf"]');
         $I->seeElement('.admin-quick-access svg.admin-icon');
+        $I->seeElement('.admin-attention');
+        $I->see('Geplante Veröffentlichungen', '.admin-attention');
+        $I->seeElement('.admin-stats a[href*="/admin/pages"]');
 
         $I->seeElement('.admin-recent .list-group-item svg.admin-icon');
         $recent = (string)$I->grabTextFrom('.admin-recent .list-group-item');

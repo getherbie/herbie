@@ -27,6 +27,7 @@ final class DashboardController
     public function index(): ResponseInterface
     {
         $media = $this->media->counts();
+        $pages = $this->pages->all();
         $recent = [];
         foreach ($this->pages->recent(5) as $page) {
             $recent[] = [
@@ -44,15 +45,93 @@ final class DashboardController
                 'url' => $this->responder->url('data/edit') . '?name=' . urlencode($file['name']),
             ];
         }
+        foreach ($this->media->recent(5) as $file) {
+            $recent[] = [
+                'label' => $file['name'],
+                'typeKey' => 'navMedia',
+                'modified' => $file['modified'],
+                'url' => $this->responder->mediaUrl($file['name']),
+            ];
+        }
         usort($recent, fn(array $a, array $b): int => $b['modified'] <=> $a['modified']);
+
+        $drafts = 0;
+        $draftEntries = [];
+        $orphans = 0;
+        $orphanEntries = [];
+        $scheduledCount = 0;
+        $scheduled = [];
+        $editUrl = fn(array $page): string => $this->responder->url('pages/edit') . '?id=' . urlencode((string)$page['id']);
+        foreach ($pages as $page) {
+            if (($page['publicationState'] ?? '') === 'draft') {
+                $drafts++;
+                if (count($draftEntries) < 5) {
+                    $draftEntries[] = ['label' => (string)$page['title'], 'url' => $editUrl($page)];
+                }
+            }
+            if (!empty($page['orphan'])) {
+                $orphans++;
+                if (count($orphanEntries) < 5) {
+                    $orphanEntries[] = ['label' => (string)$page['title'], 'url' => $editUrl($page)];
+                }
+            }
+            if (($page['publicationState'] ?? '') === 'scheduled') {
+                $scheduledCount++;
+                $timestamp = strtotime((string)($page['publishAt'] ?? ''));
+                $scheduled[] = [
+                    'label' => (string)$page['title'],
+                    'date' => (string)($page['publishAt'] ?? ''),
+                    'timestamp' => $timestamp !== false ? $timestamp : PHP_INT_MAX,
+                    'url' => $editUrl($page),
+                ];
+            }
+        }
+        usort($scheduled, static fn(array $a, array $b): int => $a['timestamp'] <=> $b['timestamp']);
+        $scheduled = array_map(
+            static fn(array $entry): array => ['label' => $entry['label'], 'date' => $entry['date'], 'url' => $entry['url']],
+            array_slice($scheduled, 0, 5),
+        );
+        $duplicateGroups = $this->pages->duplicateRoutes();
+        $duplicateEntries = [];
+        foreach ($duplicateGroups as $group) {
+            foreach ($group['pages'] as $duplicate) {
+                if (count($duplicateEntries) >= 5) {
+                    break 2;
+                }
+                $duplicateEntries[] = [
+                    'label' => (string)$duplicate['title'],
+                    'url' => $this->responder->url('pages/edit') . '?id=' . urlencode((string)$duplicate['id']),
+                ];
+            }
+        }
+        $canTrash = $this->session->can('trash.view');
+        $trashExpiringEntries = $canTrash ? $this->trash->expiringSoonEntries() : [];
+        $trashEntries = array_map(
+            static fn(array $entry): array => [
+                'label' => (string)$entry['name'],
+                'date' => (string)($entry['expiresAt'] ?? ''),
+            ],
+            array_slice($trashExpiringEntries, 0, 5),
+        );
 
         return $this->responder->render('tools/dashboard.twig', array_replace([
             'stats' => [
-                'pages' => count($this->pages->all()),
+                'pages' => count($pages),
                 'data' => count($this->data->all()),
                 'media' => $media['files'],
-                'folders' => $media['folders'],
-                'trash' => $this->session->can('trash.view') ? count($this->trash->restorableEntries()) : 0,
+                'trash' => $canTrash ? count($this->trash->restorableEntries()) : 0,
+            ],
+            'attention' => [
+                'drafts' => $drafts,
+                'draftEntries' => $draftEntries,
+                'scheduledCount' => $scheduledCount,
+                'scheduled' => $scheduled,
+                'orphans' => $orphans,
+                'orphanEntries' => $orphanEntries,
+                'duplicateRoutes' => count($duplicateGroups),
+                'duplicateEntries' => $duplicateEntries,
+                'trashExpiring' => count($trashExpiringEntries),
+                'trashEntries' => $trashEntries,
             ],
             'recent' => array_slice($recent, 0, 5),
         ], $this->tools->systemContext()));

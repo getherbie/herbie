@@ -82,6 +82,9 @@ return [
     'dataPathWritable' => 'Directory dei dati scrivibile',
     'dataSaved' => 'File dati salvato.',
     'dashboardTitle' => 'Panoramica',
+    'attentionRequired' => 'Richiede attenzione',
+    'trashExpiringSoon' => 'Cestino in scadenza',
+    'scheduledPages' => 'Pubblicazioni programmate',
     'dataNotMapping' => 'Un file dati deve contenere una mappa o un elenco YAML.',
     'dataOutsideRoot' => 'Il file dati si trova al di fuori della directory dei dati.',
     'dataSaveFailed' => 'Impossibile salvare il file dati.',
@@ -541,5 +544,5 @@ return [
     'trashOriginal' => 'Percorso originale',
     'trashPurgeAll' => 'Svuota cestino',
     'trashPurged' => 'Voce eliminata definitivamente.',
-    'trashRestored' => 'Voce ripristinata.',
+    'trashRestored' => 'Voce riprisitata.',
 ];

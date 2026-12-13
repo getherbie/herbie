@@ -70,6 +70,44 @@ final class TrashController
         ));
     }
 
+    /**
+     * Restorable entries whose permanent purge falls within the given
+     * number of days (already-expired entries excluded), soonest first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function expiringSoonEntries(int $withinDays = 7): array
+    {
+        if ($this->retentionDays <= 0 || $withinDays < 0) {
+            return [];
+        }
+        $now = time();
+        $entries = [];
+        foreach ($this->restorableEntries() as $entry) {
+            $deletedAt = strtotime($entry['deletedAt']);
+            if ($deletedAt === false) {
+                continue;
+            }
+            $expiresAt = $deletedAt + $this->retentionDays * 86400;
+            if ($expiresAt > $now && $expiresAt <= $now + $withinDays * 86400) {
+                $entry['expiresAt'] = date('c', $expiresAt);
+                $entries[] = $entry;
+            }
+        }
+        usort($entries, static fn(array $a, array $b): int => strtotime($a['deletedAt']) <=> strtotime($b['deletedAt']));
+
+        return $entries;
+    }
+
+    /**
+     * Number of restorable entries whose permanent purge falls within the
+     * given number of days (already-expired entries excluded).
+     */
+    public function expiringSoonCount(int $withinDays = 7): int
+    {
+        return count($this->expiringSoonEntries($withinDays));
+    }
+
     public function restore(ServerRequestInterface $request): ResponseInterface
     {
         if (!$this->responder->isPostWithValidCsrf($request)) {

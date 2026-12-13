@@ -346,6 +346,40 @@ final class MediaService
         return $this->countDirectory('');
     }
 
+    /** @return array<int, array{name: string, modified: int}> */
+    public function recent(int $limit): array
+    {
+        if ($limit <= 0) {
+            return [];
+        }
+        $files = [];
+        $this->collectRecent('', $files);
+        usort($files, static fn(array $a, array $b): int => $b['modified'] <=> $a['modified'] ?: strcmp($a['name'], $b['name']));
+
+        return array_slice($files, 0, $limit);
+    }
+
+    /** @param array<int, array{name: string, modified: int}> $files */
+    private function collectRecent(string $dir, array &$files): void
+    {
+        $base = $this->directory($dir);
+        foreach (scandir($base) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..' || str_starts_with($entry, '_') || str_starts_with($entry, '.')) {
+                continue;
+            }
+            $path = $base . '/' . $entry;
+            if (is_link($path)) {
+                continue;
+            }
+            $child = $dir === '' ? $entry : $dir . '/' . $entry;
+            if (is_dir($path)) {
+                $this->collectRecent($child, $files);
+            } elseif (is_file($path)) {
+                $files[] = ['name' => $child, 'modified' => (int)filemtime($path)];
+            }
+        }
+    }
+
     /** @return array{files: int, folders: int} */
     private function countDirectory(string $dir): array
     {

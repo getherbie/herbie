@@ -81,6 +81,28 @@ final class AdminMediaServiceTest extends Unit
     }
 
     /**
+     * @covers ::recent
+     */
+    public function testRecentReturnsNewestFilesFromSubfolders(): void
+    {
+        file_put_contents($this->dir . '/pics/new.txt', 'new');
+        mkdir($this->dir . '/_private', 0755);
+        file_put_contents($this->dir . '/_private/hidden.txt', 'hidden');
+        touch($this->dir . '/note.txt', 1700000000);
+        touch($this->dir . '/pics/pic.png', 1700000100);
+        touch($this->dir . '/pics/new.txt', 1700000200);
+        touch($this->dir . '/_private/hidden.txt', 1700000300);
+
+        $this->assertSame([
+            ['name' => 'pics/new.txt', 'modified' => 1700000200],
+            ['name' => 'pics/pic.png', 'modified' => 1700000100],
+            ['name' => 'note.txt', 'modified' => 1700000000],
+        ], $this->service->recent(5));
+        $this->assertSame([['name' => 'pics/new.txt', 'modified' => 1700000200]], $this->service->recent(1));
+        $this->assertSame([], $this->service->recent(0));
+    }
+
+    /**
      * @covers ::imageFiles
      */
     public function testImageFilesIncludesImagesFromSubfolders(): void
