@@ -559,8 +559,14 @@ html.admin-html span.avatar {
     font-weight: 600;
 }
 
+/* Only the real link (tree view) gets the link colour used for media
+   file/folder names; the static span in flat view stays body-coloured. */
+a.admin-page-folder-link {
+    color: var(--tblr-link-color);
+}
+
 .admin-page-folder-link:hover {
-    color: var(--tblr-primary);
+    color: var(--tblr-link-hover-color);
     text-decoration: none;
 }
 
