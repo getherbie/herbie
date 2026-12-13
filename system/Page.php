@@ -12,7 +12,6 @@ use DateTimeInterface;
 use DateTimeZone;
 use Exception;
 use InvalidArgumentException;
-use ReturnTypeWillChange;
 
 /**
  * @property string[] $authors
@@ -45,8 +44,9 @@ use ReturnTypeWillChange;
  * @property bool $twig
  * @property string $type
  * @property string $unpublish_at
+ *
+ * @implements \ArrayAccess<string, mixed>
  */
-/** @implements \ArrayAccess<string, mixed> */
 final class Page implements ArrayAccess, \Stringable
 {
     /** @var string[] */
@@ -756,7 +756,6 @@ final class Page implements ArrayAccess, \Stringable
      * @return mixed
      */
     #[\Override]
-    #[ReturnTypeWillChange]
     public function offsetGet($offset): mixed
     {
         return $this->__get($offset);

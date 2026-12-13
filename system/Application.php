@@ -370,8 +370,8 @@ final class Application
 
     /**
      * @param callable $callable
+     * @param array<string, mixed> $options
      */
-    /** @param array<string, mixed> $options */
     public function addTwigFilter(string $name, mixed $callable = null, array $options = []): Application
     {
         $this->twigFilters[] = [$name, $callable, $options];

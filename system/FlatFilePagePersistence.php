@@ -9,15 +9,13 @@ use RecursiveIteratorIterator;
 use Symfony\Component\Finder\SplFileInfo;
 use UnexpectedValueException;
 
-if (!defined('UTF8_BOM')) {
-    define('UTF8_BOM', chr(0xEF) . chr(0xBB) . chr(0xBF));
-}
-
 /**
  * Loads the whole page.
  */
 final class FlatFilePagePersistence implements PagePersistenceInterface
 {
+    private const string UTF8_BOM = "\xEF\xBB\xBF";
+
     private readonly bool $cacheEnable;
     private readonly int $cacheTTL;
     /** @var array<int, string>|null */
@@ -150,7 +148,7 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
      */
     private static function splitFrontMatter(string $content): ?array
     {
-        $matched = preg_match('/^[' . UTF8_BOM . ']*-{3}\r?\n(.*?)\r?\n-{3}\R(.*)/s', $content, $matches);
+        $matched = preg_match('/^[' . self::UTF8_BOM . ']*-{3}\r?\n(.*?)\r?\n-{3}\R(.*)/s', $content, $matches);
 
         return ($matched === 1 && count($matches) === 3) ? [$matches[1], $matches[2]] : null;
     }

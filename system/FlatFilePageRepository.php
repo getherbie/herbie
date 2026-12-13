@@ -8,9 +8,6 @@ final class FlatFilePageRepository implements PageRepositoryInterface
 {
     private ?PageList $pageList = null;
 
-    /**
-     * FlatfilePageRepository constructor.
-     */
     public function __construct(
         private readonly PageFactory $pageFactory,
         private readonly PagePersistenceInterface $pagePersistence,
