@@ -149,12 +149,16 @@ every type; matrix columns recurse through the same conversion.
 - Selections and YAML are validated before writing; invalid values produce
   field errors, never 500s. `color` normalizes to lowercase `#rrggbb`.
 - Default page fields: `title`, `menu_title`, `excerpt`, `status`, `publish_at`,
-  `unpublish_at`, `hidden`, `redirect`, `date`, `created`, `layout`, `type`,
+  `unpublish_at`, `hidden`, `redirect`, `date`, `created`, `modified`, `layout`, `type`,
   `format`, `keep_extension`, `content_type`, `twig`, `cached`, `tags`,
   `categories`, `authors`. `status` uses `togglegroup` (published/draft);
   `redirect` stays `text` because stored values may be relative routes
   without leading slash (e.g. `doc/introduction`), which a `url` field would
   reject in browser and server alike.
+- `date` remains a plain date field. `created` and `modified` are datetime
+  fields (group Info) showing the effective timestamps; leaving them
+  unchanged is not an override (the writer preserves `created` and stamps
+  `modified` on save), changing them overrides the automatic values.
 - `sort` is the one deliberate exception: excluded from page fields and
   rejected when creating one (§3.3).
 - Demo: the website ships a `demo` schema + record (one field per type) under
@@ -252,7 +256,8 @@ Mechanism notes:
   collisions land under a `-2` suffix, expired entries are purged after
   `trashRetentionDays`. Page/data saves and media overwrites first copy the
   current file to `site/runtime/admin-backups/` (keep counts `backupKeep` /
-  `mediaBackupKeep`); restores back up the current state again.
+  `mediaBackupKeep`); restores back up the current state again. Saving a page
+  without changes is a no-op: the file stays untouched and no backup is made.
 
 ## 9. Routes
 

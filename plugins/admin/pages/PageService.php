@@ -217,6 +217,22 @@ final class PageService
         return $this->pageWriter->read($id);
     }
 
+    /**
+     * Effective `created`/`modified` timestamps (front matter value, or the
+     * persistence layer's file-time fallback) for display in the page form.
+     *
+     * @return array{created: string, modified: string}
+     */
+    public function timestamps(string $id): array
+    {
+        foreach ($this->pageRepository->findAll() as $page) {
+            if ($page->getId() === $id) {
+                return ['created' => $page->getCreated(), 'modified' => $page->getModified()];
+            }
+        }
+        return ['created' => '', 'modified' => ''];
+    }
+
     public function hasChildren(string $id): bool
     {
         foreach ($this->pageRepository->findAll() as $page) {
@@ -337,8 +353,57 @@ final class PageService
      */
     public function update(string $id, array $data, array $segments, string $by = ''): void
     {
+        // A save without changes must not touch the page or create a backup.
+        if ($this->isUnchanged($id, $data, $segments)) {
+            return;
+        }
         $this->backupPage($id, $by);
         $this->pageWriter->update($id, $data, $segments, true);
+    }
+
+    /**
+     * Whether replacing the page with $data/$segments would leave its
+     * content unchanged, ignoring the automatic timestamps. Mirrors the
+     * writer's no-op detection (FlatFilePagePersistence segment parsing
+     * included); a non-empty timestamp in $data counts as an override.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, string> $segments
+     */
+    private function isUnchanged(string $id, array $data, array $segments): bool
+    {
+        if (!empty($data['created']) || !empty($data['modified'])) {
+            return false;
+        }
+        $current = $this->find($id);
+        if ($current === null) {
+            return false;
+        }
+        $currentData = $current['data'];
+        unset($currentData['created'], $currentData['modified'], $data['created'], $data['modified']);
+        if ($data != $currentData) {
+            return false;
+        }
+        return $this->canonicalSegments($segments) === $this->canonicalSegments($current['segments']);
+    }
+
+    /**
+     * @param array<string, string> $segments
+     * @return array<string, string>
+     */
+    private function canonicalSegments(array $segments): array
+    {
+        ksort($segments);
+        foreach ($segments as $name => $segment) {
+            if (is_string($segment)) {
+                $segment = str_replace("\r\n", "\n", $segment);
+                if ($name !== 'default' && str_starts_with($segment, "\n")) {
+                    $segment = substr($segment, 1);
+                }
+                $segments[$name] = str_ends_with($segment, "\n") ? $segment : $segment . "\n";
+            }
+        }
+        return $segments;
     }
 
     public function move(string $id, string $parent, string $filename, bool $createRedirects = false): string

@@ -282,6 +282,7 @@ final readonly class ContainerBuilder
                 $c->get(Cache::class),
                 $c->get(PagePersistenceInterface::class),
                 ['extensions' => str_explode_filtered($config->getAsString('fileExtensions.pages'), ',')],
+                $c->get(ClockInterface::class),
             );
         });
 

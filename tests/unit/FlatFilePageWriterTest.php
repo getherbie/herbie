@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use DateTimeImmutable;
+use DateTimeZone;
 use herbie\Alias;
 use herbie\Cache;
 use herbie\Finder;
@@ -34,7 +36,16 @@ class FlatFilePageWriterTest extends Unit
             $cache,
             new Finder(['extensions' => ['md'], 'path' => $this->dir . '/pages']),
         );
-        $this->writer = new FlatFilePageWriter($alias, $cache, $persistence, ['extensions' => ['md']]);
+        $now = new DateTimeImmutable('2026-06-01T12:00:00', new DateTimeZone('Europe/Zurich'));
+        $clock = new class ($now) implements \Psr\Clock\ClockInterface {
+            public function __construct(private readonly DateTimeImmutable $now) {}
+
+            public function now(): DateTimeImmutable
+            {
+                return $this->now;
+            }
+        };
+        $this->writer = new FlatFilePageWriter($alias, $cache, $persistence, ['extensions' => ['md']], $clock);
     }
 
     protected function _after(): void
@@ -108,6 +119,141 @@ class FlatFilePageWriterTest extends Unit
     }
 
     /**
+     * @covers ::create
+     */
+    public function testCreateStampsTimestampsAndRespectsOverrides(): void
+    {
+        $this->writer->create('', 'stamped.md', ['title' => 'Stamped']);
+        $path = $this->dir . '/pages/stamped.md';
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+        $data = Yaml::parse($yaml);
+        $this->assertSame('2026-06-01T12:00:00+02:00', $data['created']);
+        $this->assertSame('2026-06-01T12:00:00+02:00', $data['modified']);
+
+        $this->writer->create('', 'overridden.md', [
+            'title' => 'Overridden',
+            'created' => '2001-02-03T04:05:06+00:00',
+            'modified' => '2002-03-04T05:06:07+00:00',
+        ]);
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->dir . '/pages/overridden.md'));
+        $data = Yaml::parse($yaml);
+        // Overrides are normalized to the clock timezone, instant unchanged.
+        $this->assertSame('2001-02-03T05:05:06+01:00', $data['created']);
+        $this->assertSame('2002-03-04T06:06:07+01:00', $data['modified']);
+    }
+
+    /**
+     * @covers ::update
+     */
+    public function testUpdatePreservesCreatedAndStampsModified(): void
+    {
+        $path = $this->dir . '/pages/existing.md';
+        file_put_contents($path, "---\ntitle: Old\ncreated: '2010-05-06T07:08:09+00:00'\nmodified: '2011-05-06T07:08:09+00:00'\ncustom: keep\n---\nDefault\n");
+
+        $this->writer->update('@page/existing.md', ['title' => 'New'], ['default' => "Updated\n"]);
+
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+        $data = Yaml::parse($yaml);
+        $this->assertSame('2010-05-06T09:08:09+02:00', $data['created']);
+        $this->assertSame('2026-06-01T12:00:00+02:00', $data['modified']);
+        $this->assertSame('keep', $data['custom']);
+    }
+
+    /**
+     * @covers ::update
+     */
+    public function testUpdateBackfillsCreatedFromFileTime(): void
+    {
+        $path = $this->dir . '/pages/existing.md';
+        file_put_contents($path, "---\ntitle: Old\n---\nDefault\n");
+        touch($path, (int)strtotime('2020-01-01T12:00:00Z'));
+
+        $this->writer->update('@page/existing.md', ['title' => 'New'], ['default' => "Updated\n"]);
+
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+        $data = Yaml::parse($yaml);
+        $this->assertSame('2020-01-01T13:00:00+01:00', $data['created']);
+        $this->assertSame('2026-06-01T12:00:00+02:00', $data['modified']);
+    }
+
+    /**
+     * @covers ::update
+     */
+    public function testUpdateRespectsTimestampOverrides(): void
+    {
+        $path = $this->dir . '/pages/existing.md';
+        file_put_contents($path, "---\ntitle: Old\ncreated: '2010-05-06T07:08:09+00:00'\nmodified: '2011-05-06T07:08:09+00:00'\n---\nDefault\n");
+
+        $this->writer->update('@page/existing.md', [
+            'title' => 'New',
+            'created' => '2001-02-03T04:05:06+00:00',
+            'modified' => '2002-03-04T05:06:07+00:00',
+        ], ['default' => "Updated\n"]);
+
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+        $data = Yaml::parse($yaml);
+        $this->assertSame('2001-02-03T05:05:06+01:00', $data['created']);
+        $this->assertSame('2002-03-04T06:06:07+01:00', $data['modified']);
+    }
+
+    /**
+     * @covers ::update
+     */
+    public function testUpdateWithoutChangesDoesNotTouchFile(): void
+    {
+        $path = $this->dir . '/pages/existing.md';
+        $content = "---\ntitle: Old\ncustom: keep\n---\nDefault\n--- box ---\nBox\n";
+        file_put_contents($path, $content);
+        $mtime = (int)strtotime('2020-01-01T12:00:00Z');
+        touch($path, $mtime);
+
+        $this->writer->update('@page/existing.md', ['title' => 'Old'], ['default' => "Default\n"]);
+        $this->writer->update('@page/existing.md', ['title' => 'Old', 'custom' => 'keep'], ['default' => "Default\n", 'box' => "Box\n"], true);
+
+        clearstatcache(true, $path);
+        $this->assertSame($mtime, filemtime($path));
+        // Neither timestamps nor any other content were written.
+        $this->assertSame($content, (string)file_get_contents($path));
+    }
+
+    /**
+     * @covers ::update
+     */
+    public function testUpdateWithChangedSegmentWritesAndStamps(): void
+    {
+        $path = $this->dir . '/pages/existing.md';
+        file_put_contents($path, "---\ntitle: Old\n---\nDefault\n");
+        $mtime = (int)strtotime('2020-01-01T12:00:00Z');
+        touch($path, $mtime);
+
+        $this->writer->update('@page/existing.md', ['title' => 'Old'], ['default' => "Changed\n"]);
+
+        clearstatcache(true, $path);
+        $this->assertNotSame($mtime, filemtime($path));
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+        $data = Yaml::parse($yaml);
+        $this->assertSame('2026-06-01T12:00:00+02:00', $data['modified']);
+    }
+
+    /**
+     * @covers ::update
+     */
+    public function testUpdateWithOnlyTimestampOverrideWrites(): void
+    {
+        $path = $this->dir . '/pages/existing.md';
+        file_put_contents($path, "---\ntitle: Old\n---\nDefault\n");
+        $mtime = (int)strtotime('2020-01-01T12:00:00Z');
+        touch($path, $mtime);
+
+        $this->writer->update('@page/existing.md', ['title' => 'Old', 'modified' => '2001-02-03T04:05:06+00:00'], ['default' => "Default\n"]);
+
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
+        $data = Yaml::parse($yaml);
+        $this->assertSame('2001-02-03T05:05:06+01:00', $data['modified']);
+        $this->assertSame('2020-01-01T13:00:00+01:00', $data['created']);
+    }
+
+    /**
      * @covers ::read
      */
     public function testReadReturnsDataAndSegments(): void
@@ -130,11 +276,17 @@ class FlatFilePageWriterTest extends Unit
     {
         $path = $this->dir . '/pages/existing.md';
         file_put_contents($path, "---\ntitle: Old\ncustom: drop\n---\nDefault\n");
+        touch($path, (int)strtotime('2020-01-01T12:00:00Z'));
 
         $this->writer->update('@page/existing.md', ['title' => 'New'], ['default' => 'Only'], true);
 
         [$yaml, $segments] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($path));
-        $this->assertSame(['title' => 'New'], Yaml::parse($yaml));
+        $data = Yaml::parse($yaml);
+        $this->assertSame('New', $data['title']);
+        $this->assertArrayNotHasKey('custom', $data);
+        // Replace still preserves/backfills created and stamps modified.
+        $this->assertSame('2020-01-01T13:00:00+01:00', $data['created']);
+        $this->assertSame('2026-06-01T12:00:00+02:00', $data['modified']);
         $this->assertSame(['default' => "Only\n"], $segments);
     }
 

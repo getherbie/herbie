@@ -30,6 +30,7 @@ All notable changes to this project will be documented in this file.
 - Admin move redirects: moving or renaming pages (move form or clipboard paste) can optionally record redirects from the old routes to the new ones in the central `redirects` map.
 - Admin pages: pages can be duplicated from the list into a prefilled draft with a `-copy` file name. Moving and deleting whole branches is supported (the branch folder moves or is trashed as one; direct requests without the explicit branch flag stay refused). In the tree view pages move and copy media-style via cut/copy/paste into the viewed level (copy creates a draft and keeps the clipboard); the flat list keeps the explicit move form (with breadcrumb trail, descendant count and return to the flat list) and the prefilled duplicate draft, because it has no current level to paste into.
 - Central route redirects: the new `redirects` setting maps routes without a page to a target route/URL (optionally with a status code); chains are resolved to their final target and preview requests are never redirected.
+- `herbie\FlatFilePageWriter` stamps the `created` and `modified` front matter timestamps (ISO 8601 in the PSR-20 clock's timezone; the container passes the registered clock): provided parseable values override, otherwise `created` is preserved or backfilled from the file time and `modified` is stamped on every write. Updates without content changes leave the file untouched. The read-side fallbacks in `FlatFilePagePersistence` are unchanged.
 
 ### Changed
 - Admin: reformatting data files moved from the Tools page to the Data module (`POST /admin/data/reformat` instead of `POST /admin/tools/reformat`; single files via the row menu, all files via the page header). The route now requires `data.record.update` instead of `tools.reformat`, so editors who may write data records can reformat, too.
@@ -38,6 +39,7 @@ All notable changes to this project will be documented in this file.
 - **Breaking:** `psr/log` raised from `^1.1` to `^3.0`. Custom logger implementations must use the PSR-3 v3 signatures (`string|\Stringable $message`, `: void` return types); `herbie\FileLogger` is updated accordingly.
 - **Breaking:** `psr/http-message` raised from `^1.0` to `^2.0`. Custom PSR-7 message and stream implementations must use the v2 signatures; `herbie\FileRangeStream` already complies, and the supported discovery implementations (Diactoros, Guzzle, Nyholm, Slim) all support v2.
 - **Breaking:** Symfony components (`console`, `finder`, `yaml`, `process`) raised from `^6.4` to `^7.4` (requires PHP >= 8.2). Custom console commands must use the `#[AsCommand]` attribute to define name and description; the `$defaultName`/`$defaultDescription` properties are no longer read.
+- Admin page form: `created` and the new `modified` field are datetime fields showing the effective timestamps (hints explain the automatic values; unchanged values are not overrides, changed ones override). Saving a page without changes creates no backup and does not touch the file. Invalid date/datetime values now render as field errors (400) instead of an unhandled exception.
 
 ## [3.4.0] - 2026-12-05
 

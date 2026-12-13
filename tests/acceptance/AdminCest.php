@@ -628,6 +628,10 @@ final class AdminCest
         Assert::assertSame('page', $stored['type'] ?? null);
         Assert::assertSame('tulpen.jpg', $stored['image'] ?? null);
         Assert::assertSame(false, $stored['hidden'] ?? null);
+        // The writer stamps both timestamps automatically.
+        $createdAt = (string)($stored['created'] ?? '');
+        Assert::assertNotSame('', $createdAt);
+        Assert::assertNotSame('', (string)($stored['modified'] ?? ''));
 
         // An unconfigured front matter value must survive an edit.
         $stored['custom'] = 42;
@@ -681,6 +685,10 @@ final class AdminCest
         $I->seeElement('input[name="data[unpublish_at]"][type="datetime-local"]');
         $I->seeInField('input[name="data[publish_at]"]', '2026-12-05T09:30');
         $I->seeInField('input[name="data[unpublish_at]"]', '2026-12-31T18:00');
+        // created/modified are datetime fields showing the effective values.
+        $I->seeElement('input[name="data[created]"][type="datetime-local"]');
+        $I->seeElement('input[name="data[modified]"][type="datetime-local"]');
+        $I->seeInField('input[name="data[created]"]', substr($createdAt, 0, 16));
         $I->seeElement('img.admin-preview');
         $I->seeInField('input[name="unconfigured[custom]"]', '42');
         $I->see('nicht im Layout');
@@ -726,6 +734,8 @@ final class AdminCest
             'data[unpublish_at]' => '2027-01-01T23:59',
             'data[layout]' => 'default',
             'data[type]' => 'page',
+            'data[created]' => substr($createdAt, 0, 16),
+            'data[modified]' => '2001-02-03T04:05',
             'segments[default][content]' => "Updated content\n",
             'unconfigured[custom]' => '42',
         ]);
@@ -740,7 +750,37 @@ final class AdminCest
         Assert::assertSame('published', $stored['status'] ?? null);
         Assert::assertSame('2026-12-02T08:15', $stored['publish_at'] ?? null);
         Assert::assertSame('2027-01-01T23:59', $stored['unpublish_at'] ?? null);
+        // Unchanged created is preserved verbatim (incl. seconds); a changed
+        // modified overrides the automatic stamp.
+        Assert::assertSame($createdAt, $stored['created'] ?? null);
+        Assert::assertSame('2001-02-03T04:05', substr((string)($stored['modified'] ?? ''), 0, 16));
 
+        // Saving the unchanged form again is a no-op: no new timestamp
+        // (modified keeps the override) and the file stays untouched.
+        $contentBefore = (string)file_get_contents($this->pagePath);
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->submitForm('form.admin-form', [
+            '_csrf' => $token,
+            'id' => '@page/' . self::PAGE,
+            'filename' => self::PAGE,
+            'parent' => '',
+            'data[title]' => 'Updated title',
+            'data[date]' => '2026-12-01',
+            'data[status]' => 'published',
+            'data[publish_at]' => '2026-12-02T08:15',
+            'data[unpublish_at]' => '2027-01-01T23:59',
+            'data[layout]' => 'default',
+            'data[type]' => 'page',
+            'data[created]' => substr($createdAt, 0, 16),
+            'data[modified]' => '2001-02-03T04:05',
+            'segments[default][content]' => "Updated content\n",
+            'unconfigured[custom]' => '42',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertSame($contentBefore, (string)file_get_contents($this->pagePath));
+
+        $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->submitForm($this->deleteForm('@page/' . self::PAGE, 'id'), [
             '_csrf' => $token,
             'id' => '@page/' . self::PAGE,
@@ -749,6 +789,26 @@ final class AdminCest
         $I->see('Seite wurde in den Papierkorb verschoben.', '.alert-success');
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->dontSee('Updated title');
+        Assert::assertFileDoesNotExist($this->pagePath);
+    }
+
+    public function testPageFormInvalidDatetimeShowsFieldError(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/pages/new');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', [
+            'data[title]' => 'Invalid datetime',
+            'data[layout]' => 'default',
+            'data[type]' => 'page',
+            'data[created]' => 'not-a-date',
+            'filename' => self::PAGE,
+            'parent' => '',
+            'segments[default][content]' => "Hello\n",
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->see('Ungültiger Wert für Feld "created".');
         Assert::assertFileDoesNotExist($this->pagePath);
     }
 

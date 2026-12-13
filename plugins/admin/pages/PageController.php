@@ -320,7 +320,20 @@ final class PageController
         $original = $isNew ? null : $this->pageValues($id);
         $legacyType = $this->legacyPageValue($body, $original, 'type');
         $legacyContentType = $this->legacyPageValue($body, $original, 'content_type');
-        $values = $this->pageFormValues($body, $legacyType, $legacyContentType);
+        try {
+            $values = $this->pageFormValues($body, $legacyType, $legacyContentType);
+        } catch (Throwable $e) {
+            // Invalid typed values (e.g. a malformed date/datetime) must
+            // surface as a field error, not an unhandled exception.
+            $values = $this->postedPageValues($body);
+            return $this->responder->render('pages/form.twig', $this->pageContext(
+                $values,
+                $id,
+                $this->responder->fieldErrors($e),
+                $isNew,
+                $returnParams,
+            ), 400);
+        }
         if (!$isNew && $this->pages->find($id) === null) {
             return $this->responder->error($this->responder->translate('pageNotFound'), 404);
         }
@@ -345,6 +358,19 @@ final class PageController
         }
         try {
             $data = $this->pageData($values);
+            if (!$isNew && $original !== null) {
+                // An unchanged timestamp is no override: drop it so the
+                // writer applies its default (preserve/backfill `created`,
+                // stamp `modified`). A changed value is kept as override.
+                foreach (['created', 'modified'] as $key) {
+                    if (
+                        array_key_exists($key, $data)
+                        && (string)($values['data'][$key] ?? '') === (string)($original['data'][$key] ?? '')
+                    ) {
+                        unset($data[$key]);
+                    }
+                }
+            }
             if (!array_key_exists('sort', $data)) {
                 // Enforce an explicit sort value on save: the effective
                 // legacy-derived value becomes part of the front matter.
@@ -895,6 +921,13 @@ final class PageController
                 $values['data'][$key] = $data[$key];
             }
         }
+        // Show the effective timestamps (including the file-time fallback
+        // for pages without front matter values), not just the raw ones.
+        foreach ($this->pages->timestamps($id) as $key => $value) {
+            if ($value !== '') {
+                $values['data'][$key] = $value;
+            }
+        }
         $values['data'] = $this->fields->displayValues($configured, $values['data']);
         if (($values['data']['status'] ?? null) === '' && $this->statusDefaultsToPublished($configured)) {
             $values['data']['status'] = 'published';
@@ -943,6 +976,44 @@ final class PageController
             return null;
         }
         return $posted;
+    }
+
+    /**
+     * Best-effort form values from the raw POST body, used to re-render the
+     * form after a typed-field validation error (when pageFormValues()
+     * itself threw and no converted values exist).
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    private function postedPageValues(array $body): array
+    {
+        $values = $this->emptyPageValues();
+        $values['id'] = is_string($body['id'] ?? null) ? $body['id'] : '';
+        $values['parent'] = is_string($body['parent'] ?? null) ? $body['parent'] : '';
+        $values['filename'] = is_string($body['filename'] ?? null) ? $body['filename'] : '';
+        $postedData = is_array($body['data'] ?? null) ? $body['data'] : [];
+        foreach ($postedData as $key => $value) {
+            if (is_scalar($value) && array_key_exists($key, $values['data'])) {
+                $values['data'][$key] = (string)$value;
+            }
+        }
+        $values['unconfigured'] = $this->responder->decodeMap($body['unconfigured'] ?? []);
+        $postedSegments = is_array($body['segments'] ?? null) ? $body['segments'] : [];
+        foreach ($postedSegments as $key => $segment) {
+            if (!is_array($segment)) {
+                continue;
+            }
+            $values['segments'][] = [
+                'key' => (string)$key,
+                'label' => is_string($segment['label'] ?? null) ? $segment['label'] : (string)$key,
+                'content' => is_string($segment['content'] ?? null) ? $segment['content'] : '',
+            ];
+            if ((string)$key === 'default') {
+                $values['content'] = is_string($segment['content'] ?? null) ? $segment['content'] : '';
+            }
+        }
+        return $values;
     }
 
     /**

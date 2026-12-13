@@ -11,7 +11,8 @@ interface PageWriterInterface
      *
      * @param string $parent Slash separated parent segments, empty for the page root.
      * @param string $filename File name including extension, e.g. "team.md".
-     * @param array<string, mixed> $data Front matter data.
+     * @param array<string, mixed> $data Front matter data. Parseable `created`/`modified`
+     *                                    values override the automatic timestamps.
      */
     public function create(string $parent, string $filename, array $data, string $content = ''): string;
 
@@ -25,7 +26,12 @@ interface PageWriterInterface
     /**
      * Updates front matter and segments of a page.
      *
-     * @param array<string, mixed> $data
+     * @param array<string, mixed> $data Parseable `created`/`modified` values override the
+     *                                    defaults: `created` is otherwise preserved (or
+     *                                    backfilled from the file time), `modified` is
+     *                                    otherwise stamped with the current time.
+     *                                    An update without content changes is a no-op
+     *                                    and leaves the file untouched.
      * @param array<string, string> $segments
      */
     public function update(string $id, array $data, array $segments, bool $replace = false): void;

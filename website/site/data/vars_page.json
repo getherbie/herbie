@@ -30,7 +30,7 @@
     },
     {
         "name": "page.created",
-        "desc": "Creation time of the page. Not set automatically; valid values are formatted as ISO 8601 (`c`).",
+        "desc": "Creation time of the page. Stamped automatically when the page is written (an existing value is preserved, otherwise backfilled from the file time); valid values are formatted as ISO 8601 (`c`).",
         "type": "string",
         "default": ""
     },
@@ -84,7 +84,7 @@
     },
     {
         "name": "page.modified",
-        "desc": "Modification time of the page as an ISO 8601 (`c`) formatted string. Set automatically from the file modification time when loading from file if not provided.",
+        "desc": "Modification time of the page as an ISO 8601 (`c`) formatted string. Stamped automatically on every write (a provided value overrides it); for pages never written through the page writer, derived from the file modification time when loading.",
         "type": "string",
         "default": ""
     },

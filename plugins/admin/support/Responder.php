@@ -442,6 +442,8 @@ final class Responder
         'Authors' => 'authors',
         'Cached' => 'cached',
         'Created' => 'created',
+        'Automatically set on creation. Change only to override.' => 'createdHint',
+        'Automatically set on save. Change only to override.' => 'modifiedHint',
         'Status' => 'status',
         'Publish at' => 'publishAt',
         'Unpublish at' => 'unpublishAt',
