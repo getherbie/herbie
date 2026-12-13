@@ -122,6 +122,34 @@ for(let i = 0; i < links.length; i++) {
     show(0);
 })();
 
+// doc sidebar menu: toggle submenus (current trail starts open via .active)
+document.querySelectorAll('.sidebar .menu li').forEach(function (item) {
+    var submenu = item.querySelector(':scope > ul');
+    if (!submenu) return;
+
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'menu-toggle';
+    toggle.innerHTML = '&#8250;';
+    toggle.setAttribute('aria-label', 'Toggle submenu');
+    toggle.setAttribute('aria-expanded', item.classList.contains('active') ? 'true' : 'false');
+    item.insertBefore(toggle, item.firstChild);
+
+    toggle.addEventListener('click', function () {
+        var open = item.classList.contains('is-open')
+            || (item.classList.contains('active') && !item.classList.contains('is-closed'));
+        if (open) {
+            item.classList.remove('is-open');
+            item.classList.add('is-closed');
+            toggle.setAttribute('aria-expanded', 'false');
+        } else {
+            item.classList.remove('is-closed');
+            item.classList.add('is-open');
+            toggle.setAttribute('aria-expanded', 'true');
+        }
+    });
+});
+
 // demo dropdown: click to toggle, click outside or Escape to close
 document.querySelectorAll('.hero-demo-group').forEach(function (group) {
     var trigger = group.querySelector('.hero-button-demo');

@@ -904,6 +904,20 @@ body.mobile-nav-locked {
 .sidebar {
     padding-left:55px;
 }
+@media (min-width:768px) {
+    .pure-u-md-1-4:has(> .sidebar) {
+        align-self:stretch;
+    }
+    .sidebar {
+        position:sticky;
+        top:5.5rem;
+    }
+    .sidebar .menu {
+        max-height:calc(100vh - 15rem);
+        overflow-y:auto;
+        padding-right:0.25em;
+    }
+}
 
 
 .sidebar h4 {
@@ -971,6 +985,42 @@ body.mobile-nav-locked {
 .sidebar .menu li li a {
     font-weight:400;
     font-size:0.95em;
+}
+.sidebar .menu li {
+    position:relative;
+}
+.sidebar .menu li > ul {
+    display:none;
+}
+.sidebar .menu li.active > ul,
+.sidebar .menu li.is-open > ul {
+    display:block;
+}
+.sidebar .menu li.is-closed > ul {
+    display:none !important;
+}
+.sidebar .menu .menu-toggle {
+    position:absolute;
+    top:0.28em;
+    right:0;
+    display:flex;
+    align-items:center;
+    height:1.4em;
+    padding:0 0.55em;
+    border:0;
+    background:transparent;
+    color:var(--text-muted);
+    font-size:1em;
+    line-height:1.4;
+    cursor:pointer;
+    transition:transform 150ms ease, color 150ms ease;
+}
+.sidebar .menu .menu-toggle:hover,
+.sidebar .menu .menu-toggle:focus {
+    color:var(--accent);
+}
+.sidebar .menu li.is-open > .menu-toggle {
+    transform:rotate(90deg);
 }
 .sidebar-search {
     position:relative;
