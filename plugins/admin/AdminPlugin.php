@@ -192,7 +192,7 @@ final class AdminPlugin extends AbstractPlugin
             $this->safety,
             $config->getAsInt('plugins.admin.mediaBackupKeep', 2),
         );
-        $this->tools = new ToolsService($cache, $this->data, $alias, $this->config);
+        $this->tools = new ToolsService($cache, $alias, $this->config);
         // "show_raw_data" is the name used by the 2.x admin config.
         $showRawData = $config->getAsBool('plugins.admin.showRawData')
             || $config->get('plugins.admin.show_raw_data') === true;

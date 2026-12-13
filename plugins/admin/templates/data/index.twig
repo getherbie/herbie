@@ -9,9 +9,29 @@
                 <div class="col">
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navData')}) }}
                 </div>
-                {% if admin_can('data.schema.create') %}
+                {% if (hasDataFiles and admin_can('data.record.update')) or admin_can('data.schema.create') %}
                 <div class="col-auto ms-auto">
+                    {% if hasDataFiles and admin_can('data.record.update') and admin_can('data.schema.create') %}
+                    <div class="btn-group dropdown">
+                        <a class="btn btn-primary admin-button" href="{{ urls.data_new }}{% if query %}?q={{ query|url_encode }}{% endif %}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>
+                        <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>
+                        <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                            <form method="post" action="{{ urls.data_reformat }}" class="admin-reformat-all">
+                                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                <input type="hidden" name="name" value="{{ reformatAllValue }}">{% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                                <button type="submit" class="dropdown-item admin-link admin-icon-label">{{ admin_icon('reformat') }} {{ admin_t('reformatAllData') }}</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% elseif admin_can('data.schema.create') %}
                     <a class="btn btn-primary admin-button" href="{{ urls.data_new }}{% if query %}?q={{ query|url_encode }}{% endif %}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>
+                    {% else %}
+                    <form method="post" action="{{ urls.data_reformat }}" class="admin-reformat-all">
+                        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                        <input type="hidden" name="name" value="{{ reformatAllValue }}">{% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                        <button type="submit" class="btn btn-outline-primary admin-button">{{ admin_icon('reformat') }} {{ admin_t('reformatAllData') }}</button>
+                    </form>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -101,6 +121,11 @@
                                         <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-bs-toggle="dropdown" aria-label="{{ admin_t('actions') }}" title="{{ admin_t('actions') }}">{{ admin_icon('dots-vertical') }}<span class="visually-hidden"> {{ admin_t('actions') }}</span></button>
                                         <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
                                             <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.data_rename }}?name={{ file.name|url_encode }}{% if query %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('rename') }}">{{ admin_icon('rename') }} {{ admin_t('rename') }}</a>
+                                            <form method="post" action="{{ urls.data_reformat }}" class="admin-reformat">
+                                                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                                <input type="hidden" name="name" value="{{ file.name }}">{% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                                                <button type="submit" class="dropdown-item admin-link admin-icon-label">{{ admin_icon('reformat') }} {{ admin_t('reformatData') }}</button>
+                                            </form>
                                             <hr class="dropdown-divider">
                                             <form method="post" action="{{ urls.data_delete }}" class="admin-delete">
                                                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

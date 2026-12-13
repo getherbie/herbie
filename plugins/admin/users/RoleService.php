@@ -85,6 +85,7 @@ final class RoleService
             'create_empty' => 'data.schema.create',
             'edit' => 'data.record.update',
             'rename' => 'data.record.update',
+            'reformat' => 'data.record.update',
             'delete' => 'data.record.delete',
             'record_new' => 'data.record.create',
             'record_edit' => 'data.record.update',
@@ -103,7 +104,6 @@ final class RoleService
         ],
         'tools' => [
             'index' => 'tools.view',
-            'reformat' => 'tools.reformat',
             'clear' => 'tools.cache',
             'cache' => 'tools.cache',
             'twig_cache' => 'tools.cache',

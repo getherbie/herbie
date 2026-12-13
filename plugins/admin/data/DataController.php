@@ -47,6 +47,8 @@ final class DataController
                 return $this->dataRename($request);
             case 'delete':
                 return $this->dataDelete($request);
+            case 'reformat':
+                return $this->dataReformat($request);
             case 'record_new':
                 return $this->dataRecordNew($request);
             case 'record_edit':
@@ -72,6 +74,8 @@ final class DataController
             ));
         return $this->responder->render('data/index.twig', [
             'files' => $files,
+            'hasDataFiles' => $allFiles !== [],
+            'reformatAllValue' => DataService::REFORMAT_ALL,
             'orphans' => $this->dataSchema->orphans(array_column($allFiles, 'name')),
             'mismatchedFiles' => $this->data->mismatchedFiles(),
             'query' => $query,
@@ -686,6 +690,27 @@ final class DataController
             return $this->responder->error($this->responder->translateException($e), 400);
         }
         $this->session->flash('success', $this->responder->translate('dataRenamed'));
+        return $this->responder->redirect('data/index', $this->searchParams($request));
+    }
+
+    public function dataReformat(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        try {
+            $name = (string)($this->responder->body($request)['name'] ?? '');
+            if ($name === DataService::REFORMAT_ALL) {
+                $this->data->reformatAll($this->session->user());
+                $messageKey = 'allDataReformatted';
+            } else {
+                $this->data->reformat($name, $this->session->user());
+                $messageKey = 'dataReformatted';
+            }
+        } catch (Throwable $e) {
+            return $this->responder->error($this->responder->translateException($e), 400);
+        }
+        $this->session->flash('success', $this->responder->translate($messageKey));
         return $this->responder->redirect('data/index', $this->searchParams($request));
     }
 

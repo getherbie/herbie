@@ -7,7 +7,6 @@ namespace herbie\plugins\admin\tools;
 use herbie\Alias;
 use herbie\Cache;
 use herbie\Config;
-use herbie\plugins\admin\data\DataService;
 use herbie\plugins\admin\support\ImageCachePath;
 use InvalidArgumentException;
 use RecursiveDirectoryIterator;
@@ -16,7 +15,6 @@ use RuntimeException;
 
 final class ToolsService
 {
-    public const string REFORMAT_ALL = '__all__';
     public const array CLEAR_TARGETS = ['system', 'twig', 'images', 'assets', 'all'];
 
     private const array KEEP_FILES = ['.gitignore', '.gitkeep'];
@@ -24,7 +22,6 @@ final class ToolsService
 
     public function __construct(
         private readonly Cache $cache,
-        private readonly DataService $dataService,
         private readonly Alias $alias,
         private readonly Config $config,
     ) {}
@@ -136,27 +133,6 @@ final class ToolsService
             }
         }
         return $size;
-    }
-
-    /** @return array<int, string> */
-    public function dataFiles(): array
-    {
-        return array_map(
-            static fn(array $file): string => $file['name'],
-            $this->dataService->all(),
-        );
-    }
-
-    public function reformat(string $name): void
-    {
-        $this->dataService->reformat($name);
-    }
-
-    public function reformatAll(): void
-    {
-        foreach ($this->dataFiles() as $name) {
-            $this->reformat($name);
-        }
     }
 
     /** @return array<int, array{labelKey: string, value: string, valueKey?: string}> */

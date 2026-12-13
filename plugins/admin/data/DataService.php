@@ -13,6 +13,9 @@ use Symfony\Component\Yaml\Yaml;
 
 final class DataService
 {
+    /** Sentinel name selecting every data file for reformatting. */
+    public const string REFORMAT_ALL = '__all__';
+
     private string $root;
     private readonly string $defaultExtension;
     private readonly TrashService $safety;
@@ -169,13 +172,20 @@ final class DataService
         return Yaml::dump($data, 100, 2);
     }
 
-    public function reformat(string $name): void
+    public function reformat(string $name, string $by = ''): void
     {
         $yaml = $this->read($name);
         if ($yaml === null) {
             throw new InvalidArgumentException('Data file not found.');
         }
-        $this->write($name, $yaml);
+        $this->write($name, $yaml, $by);
+    }
+
+    public function reformatAll(string $by = ''): void
+    {
+        foreach ($this->all() as $file) {
+            $this->reformat($file['name'], $by);
+        }
     }
 
     public function delete(string $name, string $by = ''): void

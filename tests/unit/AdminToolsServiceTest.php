@@ -10,9 +10,7 @@ use herbie\Cache;
 use herbie\Config;
 use herbie\FileCache;
 use herbie\NullCache;
-use herbie\plugins\admin\data\DataService;
 use herbie\plugins\admin\tools\ToolsService;
-use herbie\plugins\admin\trash\TrashService;
 use InvalidArgumentException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -45,7 +43,6 @@ final class AdminToolsServiceTest extends Unit
         $this->alias = new Alias(['@site' => $this->root, '@web' => $this->root . '/web']);
         $this->service = new ToolsService(
             new Cache(new FileCache($this->systemCacheDir)),
-            new DataService($this->alias, new TrashService($this->alias)),
             $this->alias,
             new Config(['plugins' => ['imagine' => ['cachePath' => 'cache/imagine']]]),
         );
@@ -97,27 +94,6 @@ final class AdminToolsServiceTest extends Unit
     }
 
     /**
-     * @covers ::reformatAll
-     */
-    public function testReformatAllFormatsEveryYamlFile(): void
-    {
-        $dataDir = $this->root . '/data';
-        file_put_contents($dataDir . '/first.yml', "items: [one, two]\n");
-        file_put_contents($dataDir . '/second.yaml', "name: test\nflags: {a: true, b: false}\n");
-
-        $this->service->reformatAll();
-
-        $this->assertSame(
-            "items:\n  - one\n  - two\n",
-            (string)file_get_contents($dataDir . '/first.yml'),
-        );
-        $this->assertSame(
-            "name: test\nflags:\n  a: true\n  b: false\n",
-            (string)file_get_contents($dataDir . '/second.yaml'),
-        );
-    }
-
-    /**
      * @covers ::systemInfo
      */
     public function testSystemInfoReportsPathsAndWritableFlags(): void
@@ -161,7 +137,6 @@ final class AdminToolsServiceTest extends Unit
     {
         $service = new ToolsService(
             new Cache(new NullCache()),
-            new DataService($this->alias, new TrashService($this->alias)),
             $this->alias,
             new Config(['plugins' => ['imagine' => ['cachePath' => '../outside']]]),
         );
@@ -226,7 +201,6 @@ final class AdminToolsServiceTest extends Unit
     {
         $service = new ToolsService(
             new Cache(new NullCache()),
-            new DataService($this->alias, new TrashService($this->alias)),
             $this->alias,
             new Config(['plugins' => ['imagine' => ['cachePath' => '../outside']]]),
         );
@@ -295,27 +269,6 @@ final class AdminToolsServiceTest extends Unit
         $this->assertSame(
             ['system' => 7, 'twig' => 0, 'images' => 6, 'assets' => 0],
             $this->service->cacheSizes(),
-        );
-    }
-
-    /**
-     * @covers ::dataFiles
-     * @covers ::reformat
-     */
-    public function testDataFilesListsFilesAndReformatFormatsSingleFile(): void
-    {
-        $dataDir = $this->root . '/data';
-        file_put_contents($dataDir . '/first.yml', "items: [one, two]\n");
-        file_put_contents($dataDir . '/second.yaml', "name: test\n");
-        file_put_contents($dataDir . '/third.json', '{}');
-
-        $this->assertSame(['first.yml', 'second.yaml', 'third.json'], $this->service->dataFiles());
-
-        $this->service->reformat('first.yml');
-
-        $this->assertSame(
-            "items:\n  - one\n  - two\n",
-            (string)file_get_contents($dataDir . '/first.yml'),
         );
     }
 }

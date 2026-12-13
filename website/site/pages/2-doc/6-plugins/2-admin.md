@@ -187,8 +187,9 @@ active plugins, cache sizes and writable paths). It links to these areas:
 - **Data** lists YAML and JSON files from `@site/data`. Configured files are
   edited as lists of typed records with add/remove controls, or one record at a
   time (the mode can be switched per file in the UI); other files use a raw
-  YAML or JSON textarea. Files are normalized on save in their own format.
-  Files can be renamed from the list (the extension is kept, and a configured
+  YAML or JSON textarea. Files are normalized on save in their own format
+  and can be reformatted from the list — one file via its row menu or all
+  files via the split-button dropdown in the page header. Files can be renamed from the list (the extension is kept, and a configured
   data schema moves to the new name). Files whose format differs from the
   configured data repository adapter are marked in the list and are not
   loaded on the website.
@@ -200,8 +201,7 @@ active plugins, cache sizes and writable paths). It links to these areas:
   URLs and deletes files and folders including their contents. Extensions and
   file size are configurable.
 - **Tools** clears the system cache, Twig cache, image cache or published web
-  assets individually or all at once, reformats one or all data files (YAML or JSON), and shows
-  system information.
+  assets individually or all at once and shows system information.
 - **Trash and versions**: deleting a page, data file or medium moves it to the
   trash instead of deleting it outright; entries can be restored by users with
   `trash.update` plus the matching delete permission, while permanently

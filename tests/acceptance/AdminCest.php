@@ -2289,7 +2289,7 @@ final class AdminCest
         $I->seeElement('form.admin-clear-cache select[name="target"] option[value="images"]');
         $I->seeElement('form.admin-clear-cache select[name="target"] option[value="assets"]');
         $I->seeElement('form.admin-clear-cache button.btn-sm');
-        $I->seeElement('form.admin-reformat button.btn-sm');
+        $I->dontSeeElement('form.admin-reformat');
 
         $I->submitForm('form.admin-clear-cache', ['target' => 'system']);
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -2318,28 +2318,7 @@ final class AdminCest
         $I->see('Site-Pfad', '#admin-system-info-modal');
         $I->see('Cache-Grössen', '#admin-system-info-modal');
         $I->see('Aktive Plugins', '#admin-system-info-modal');
-        $I->see('Datendatei formatieren', '.card-title');
-        $I->see('Alle Dateien', 'form.admin-reformat option[value="__all__"]');
-        $I->submitForm('form.admin-reformat', ['name' => self::DATA]);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Datendatei wurde formatiert.', '.alert-success');
-        Assert::assertStringContainsString('items:', (string)file_get_contents($this->dataPath));
-
-        $I->amOnPage('/index.php/admin/tools');
-        $I->submitForm('form.admin-reformat', ['name' => '__all__']);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Alle Datendateien wurden formatiert.', '.alert-success');
-
-        // JSON data files are reformatted in their own format, too.
-        $jsonPath = dirname($this->dataPath) . '/admin-acceptance.json';
-        file_put_contents($jsonPath, '{"title":"Json","n":1}');
-        $I->amOnPage('/index.php/admin/tools');
-        $I->submitForm('form.admin-reformat', ['name' => 'admin-acceptance.json']);
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Datendatei wurde formatiert.', '.alert-success');
-        $json = (string)file_get_contents($jsonPath);
-        Assert::assertStringStartsWith("{\n", $json);
-        Assert::assertStringContainsString('"title": "Json"', $json);
+        $I->dontSee('Datendatei formatieren', '.card-title');
 
         $I->amOnPage('/index.php/admin/tools');
         $token = $I->grabValueFrom('form.admin-clear-cache input[name="_csrf"]');
@@ -2349,6 +2328,49 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
         $I->seeInSource('Ungültiges Cache-Ziel.');
+    }
+
+    public function testDataReformatFormatsSingleAndAllFiles(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        file_put_contents($this->dataPath, "items: [one, two]\n");
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/data');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('form.admin-reformat-all button');
+        // Split-button dropdown: admin.js only keeps a dropdown open when a
+        // .dropdown/.dropup ancestor exists, so the wrapper must carry it.
+        $I->seeElement('.btn-group.dropdown .dropdown-menu form.admin-reformat-all');
+        $I->seeElement($this->reformatForm(self::DATA));
+        $I->submitForm($this->reformatForm(self::DATA), ['name' => self::DATA]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde formatiert.', '.alert-success');
+        Assert::assertSame(
+            "items:\n  - one\n  - two\n",
+            (string)file_get_contents($this->dataPath),
+        );
+
+        // All files at once from the page header.
+        file_put_contents($this->dataPath, "items: [one, two]\n");
+        $I->amOnPage('/index.php/admin/data');
+        $I->submitForm('form.admin-reformat-all', ['name' => '__all__']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Alle Datendateien wurden formatiert.', '.alert-success');
+        Assert::assertSame(
+            "items:\n  - one\n  - two\n",
+            (string)file_get_contents($this->dataPath),
+        );
+
+        // JSON data files are reformatted in their own format, too.
+        $jsonPath = dirname($this->dataPath) . '/admin-acceptance.json';
+        file_put_contents($jsonPath, '{"title":"Json","n":1}');
+        $I->amOnPage('/index.php/admin/data');
+        $I->submitForm($this->reformatForm('admin-acceptance.json'), ['name' => 'admin-acceptance.json']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datendatei wurde formatiert.', '.alert-success');
+        $json = (string)file_get_contents($jsonPath);
+        Assert::assertStringStartsWith("{\n", $json);
+        Assert::assertStringContainsString('"title": "Json"', $json);
     }
 
     public function testFormControlsUseIconsAndExternalScript(AcceptanceTester $I): void
@@ -3473,6 +3495,12 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Anmeldung erfolgreich.', '.alert-success');
+    }
+
+    private function reformatForm(string $name): string
+    {
+        return '//form[contains(concat(" ", normalize-space(@class), " "), " admin-reformat ")'
+            . ' and ./input[@name="name" and @value="' . $name . '"]]';
     }
 
     private function deleteForm(string $name, string $field = 'name'): string

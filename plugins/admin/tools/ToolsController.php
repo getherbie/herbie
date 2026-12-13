@@ -30,8 +30,6 @@ final class ToolsController
             return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
         }
         switch ($action) {
-            case 'reformat':
-                return $this->reformat($request);
             case 'clear':
             case 'cache':
             case 'twig_cache':
@@ -43,29 +41,7 @@ final class ToolsController
 
     public function index(): ResponseInterface
     {
-        return $this->responder->render('tools/index.twig', array_replace([
-            'files' => $this->tools->dataFiles(),
-            'allValue' => ToolsService::REFORMAT_ALL,
-        ], $this->systemContext()));
-    }
-
-    public function reformat(ServerRequestInterface $request): ResponseInterface
-    {
-        $body = $this->responder->body($request);
-        try {
-            $name = (string)($body['name'] ?? '');
-            if ($name === ToolsService::REFORMAT_ALL) {
-                $this->tools->reformatAll();
-                $messageKey = 'allDataReformatted';
-            } else {
-                $this->tools->reformat($name);
-                $messageKey = 'dataReformatted';
-            }
-        } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
-        }
-        $this->session->flash('success', $this->responder->translate($messageKey));
-        return $this->responder->redirect('tools/index');
+        return $this->responder->render('tools/index.twig', $this->systemContext());
     }
 
     public function clear(ServerRequestInterface $request, string $action): ResponseInterface

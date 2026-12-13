@@ -421,6 +421,51 @@ final class AdminDataServiceTest extends Unit
         }
     }
 
+    /**
+     * @covers ::reformat
+     */
+    public function testReformatFormatsSingleFileInItsOwnFormat(): void
+    {
+        file_put_contents($this->dir . '/first.yml', "items: [one, two]\n");
+        file_put_contents($this->dir . '/first.json', '{"title":"Json","n":1}');
+
+        $this->service->reformat('first.yml');
+
+        $this->assertSame(
+            "items:\n  - one\n  - two\n",
+            (string)file_get_contents($this->dir . '/first.yml'),
+        );
+
+        $this->service->reformat('first.json');
+
+        $json = (string)file_get_contents($this->dir . '/first.json');
+        $this->assertStringStartsWith("{\n", $json);
+        $this->assertStringContainsString('"title": "Json"', $json);
+    }
+
+    /**
+     * @covers ::reformatAll
+     * @covers ::reformat
+     */
+    public function testReformatAllFormatsEveryDataFile(): void
+    {
+        file_put_contents($this->dir . '/first.yml', "items: [one, two]\n");
+        file_put_contents($this->dir . '/second.yaml', "name: test\nflags: {a: true, b: false}\n");
+        file_put_contents($this->dir . '/third.json', '{}');
+
+        $this->service->reformatAll();
+
+        $this->assertSame(
+            "items:\n  - one\n  - two\n",
+            (string)file_get_contents($this->dir . '/first.yml'),
+        );
+        $this->assertSame(
+            "name: test\nflags:\n  a: true\n  b: false\n",
+            (string)file_get_contents($this->dir . '/second.yaml'),
+        );
+        $this->assertSame("[]\n", (string)file_get_contents($this->dir . '/third.json'));
+    }
+
     private function expectInvalidDataName(callable $callback): void
     {
         try {

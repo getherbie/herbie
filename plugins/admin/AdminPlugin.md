@@ -29,11 +29,11 @@ workflows (see §11, §12).
 | Dashboard | Linked counts (pages/data/media/trash), attention items (drafts, scheduled, orphans, duplicate routes, expiring trash), five recent pages/data/media files, compact system summary (version, plugins, cache sizes) |
 | Frontend bar | Edit link + logout on rendered pages while logged in (`frontendBar: false` disables) |
 | Pages | Tree + flat views, breadcrumbs, badges (draft, scheduled, expired, invalid schedule, hidden, redirect, route override, orphan, duplicate route, start page), CRUD, layout segment editors, preview (saved + unsaved + new), scheduling, reordering, clipboard move/copy, duplicate, move, branch operations, trash |
-| Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, rename with schema follow-up, orphan schemas, format-mismatch marking, reformat tool |
+| Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, rename with schema follow-up, orphan schemas, format-mismatch marking, reformat single or all files from the list |
 | Media | Folders, upload (whitelist/size), rename (inline modal or page), clipboard cut/copy/paste, lightbox, thumbnails, references list, recursive delete to trash |
 | Managed configuration | Page fields, layouts, types, content types and data schemas as managed lists (plugin defaults + site overrides, source badges, filters) |
 | Users | Accounts with roles, profile page, CLI management, login throttling, password reset by email |
-| Tools | Clear system/Twig/image/asset caches, reformat one or all data files, system paths/info |
+| Tools | Clear system/Twig/image/asset caches, system paths/info |
 | Protection | Trash (30 days default) + restore with per-area rights, backups before overwrites, autosave draft + dirty warning, CSRF, idle timeout |
 
 ## 3. Pages
@@ -112,7 +112,8 @@ workflows (see §11, §12).
   from the configured repository adapter are marked and not loaded on the website.
 - Renaming keeps the extension and moves a configured schema along. Orphan
   schemas (configured, no file) can be edited, materialized as an empty file
-  (adapter format) or removed. The tools page reformats single files or all.
+  (adapter format) or removed. The data list reformats single files (row menu)
+  or all files (split-button dropdown in the page header).
 
 ### 4.2 Media
 
@@ -308,6 +309,7 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `POST /admin/data/remove_orphan` | Remove an orphan schema entry |
 | `GET/POST /admin/data/rename` | Rename a data file (its schema follows) |
 | `POST /admin/data/delete` | Delete data file |
+| `POST /admin/data/reformat` | Reformat a data file (`name`), or all data files (`name=__all__`) |
 | `GET/POST /admin/data/record_new` | Add a record |
 | `GET/POST /admin/data/record_edit?name=...&index=...` | Edit a record |
 | `POST /admin/data/record_delete` | Delete a record |
@@ -320,8 +322,7 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `POST /admin/media/paste` | Paste the clipboard into the current folder |
 | `POST /admin/media/delete` | Delete file or folder (to trash) |
 | `GET /admin/media/references?dir=...&name=...` | List pages and data files referencing a media file or folder |
-| `GET /admin/tools` | Cache and YAML tools |
-| `POST /admin/tools/reformat` | Reformat a data file (or all data files) |
+| `GET /admin/tools` | Cache tools and system info |
 | `POST /admin/tools/clear` | Clear caches (`target`: system, twig, images, assets or all) |
 | `POST /admin/tools/cache` | Clear the system cache |
 | `POST /admin/tools/twig_cache` | Clear the Twig cache |
