@@ -10,15 +10,13 @@ final class PageTree extends AbstractNode implements \Stringable
     public function __toString(): string
     {
         $menuItem = $this->getMenuItem();
-        return (string)$menuItem->getTitle();
+        return (string)($menuItem?->getTitle() ?? '');
     }
 
-    /**
-     * @return mixed
-     */
-    public function getMenuItem()
+    public function getMenuItem(): ?Page
     {
-        return $this->getValue();
+        $value = $this->getValue();
+        return $value instanceof Page ? $value : null;
     }
 
     public function findByRoute(string $route): ?PageTree
