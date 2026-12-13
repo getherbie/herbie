@@ -24,11 +24,9 @@ AGENTS.md
 /website/site/config/*.php
 !/website/site/config/*.dist.php
 
-# admin trash and backups (runtime data)
-/website/site/runtime/admin-trash/
-/website/site/runtime/admin-backups/
-/website/site/runtime/admin-login-throttle/
-/tests/_data/site/runtime/admin-login-throttle/
+# generated runtime data (admin trash/backups, throttles, password-reset state, previews, caches)
+/website/site/runtime/
+/tests/_data/site/runtime/
 # Internal admin docs: kept locally only; the committed overview is docs.md
 /plugins/admin/docs/
 
