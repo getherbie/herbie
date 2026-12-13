@@ -34,6 +34,14 @@ final class TwigStringLoaderTest extends Unit
         $loader->getSourceContext('layout.html');
     }
 
+    public function testGetSourceContextThrowsForNamespacedMarkdownFile(): void
+    {
+        $loader = new TwigStringLoader();
+
+        $this->expectException(LoaderError::class);
+        $loader->getSourceContext('@plugin/markdown/README.md');
+    }
+
     public function testIsLayoutTemplate(): void
     {
         $loader = new TwigStringLoader();
@@ -41,6 +49,8 @@ final class TwigStringLoaderTest extends Unit
         $this->assertTrue($loader->isLayoutTemplate('layout.twig'));
         $this->assertTrue($loader->isLayoutTemplate('layout.html'));
         $this->assertTrue($loader->isLayoutTemplate('@site/layout.twig'));
+        $this->assertTrue($loader->isLayoutTemplate('@plugin/markdown/README.md'));
+        $this->assertTrue($loader->isLayoutTemplate('@plugin/markdown/README.markdown'));
         $this->assertFalse($loader->isLayoutTemplate('{{ page.title }}'));
         $this->assertFalse($loader->isLayoutTemplate('plain text'));
         $this->assertFalse($loader->isLayoutTemplate('layout.md'));

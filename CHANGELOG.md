@@ -48,6 +48,7 @@ All notable changes to this project will be documented in this file.
 - `herbie\FileLogger` uses `Psr\Log\LoggerTrait` and validates log levels in `log()` itself, throwing `Psr\Log\InvalidArgumentException` for unknown levels as PSR-3 requires.
 - `herbie\Assets` keeps its counter, sort state and published-files list per instance instead of in static properties, so separate instances (and long-running workers) no longer share stale state.
 - `herbie\PageList::shuffle()` uses a Fisher-Yates permutation instead of a coin-flip `uksort()` comparator, which did not define a valid order.
+- `herbie\TwigStringLoader` now treats namespaced Markdown files (e.g. `@plugin/markdown/README.md`) as template references instead of string templates, so Twig's `source()` (and `include()`) resolve them through the filesystem loaders instead of returning the literal name. Plain string templates ending in `.md` remain unchanged.
 
 ### Changed
 - Admin: reformatting data files moved from the Tools page to the Data module (`POST /admin/data/reformat` instead of `POST /admin/tools/reformat`; single files via the row menu, all files via the page header). The route now requires `data.record.update` instead of `tools.reformat`, so editors who may write data records can reformat, too.

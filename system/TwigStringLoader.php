@@ -31,6 +31,11 @@ final readonly class TwigStringLoader implements LoaderInterface
             if (in_array($extension, ['twig', 'html'])) {
                 return true;
             }
+            // Namespaced markdown files (@plugin/markdown/README.md) are
+            // template references (e.g. for source()), not string templates.
+            if (str_starts_with($name, '@') && in_array($extension, ['md', 'markdown'])) {
+                return true;
+            }
         }
         return false;
     }
