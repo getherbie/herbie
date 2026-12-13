@@ -1,0 +1,60 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navFieldTypes') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col d-flex align-items-center gap-2">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: admin_t('navFieldTypes'),
+                    }) }}
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'fieldTypesHint'}) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-header gap-2">
+            <div class="card-actions admin-filters ms-auto" role="group" aria-label="{{ admin_t('filter') }}">
+                <div class="btn-group btn-group-sm" role="group">
+                    {% for value, label in filters %}
+                        <a class="btn{% if filter == value %} active{% endif %}"{% if filter == value %} aria-current="true"{% endif %} href="{{ filterUrls[value] }}">{{ label }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive admin-table-wrap">
+            <table class="table table-hover table-vcenter card-table admin-table admin-field-types-table">
+                <thead>
+                <tr>
+                    <th scope="col">{{ admin_t('fieldType') }}</th>
+                    <th scope="col">{{ admin_t('fieldLabel') }}</th>
+                    <th scope="col">{{ admin_t('fieldTypeContext') }}</th>
+                    <th scope="col">{{ admin_t('fieldTypeConstraints') }}</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for type in fieldTypes %}
+                    <tr>
+                        <td><span class="admin-table-label">{{ admin_icon('types') }}<code>{{ type.key }}</code></span></td>
+                        <td>{{ type.label }}</td>
+                        <td>{{ admin_t(type.context) }}</td>
+                        <td>
+                            {% for constraint in type.constraints %}
+                                <span class="badge bg-primary-lt me-1">{{ constraint }}</span>
+                            {% else %}
+                                –
+                            {% endfor %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

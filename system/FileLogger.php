@@ -6,7 +6,9 @@ namespace herbie;
 
 use DateTimeImmutable;
 use DomainException;
+use Psr\Log\InvalidArgumentException;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LoggerTrait;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use Stringable;
@@ -17,6 +19,8 @@ use const PHP_EOL;
 
 final class FileLogger implements LoggerInterface
 {
+    use LoggerTrait;
+
     private const string TAB = "\t";
     private const array LEVELS = [
         LogLevel::DEBUG => 0,
@@ -49,14 +53,6 @@ final class FileLogger implements LoggerInterface
         $this->level = self::LEVELS[$level];
     }
 
-    #[\Override]
-    public function debug(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::DEBUG)) {
-            $this->log(LogLevel::DEBUG, $message, $context);
-        }
-    }
-
     private function logAtThisLevel(string $level): bool
     {
         return self::LEVELS[$level] >= $this->level;
@@ -65,6 +61,13 @@ final class FileLogger implements LoggerInterface
     #[\Override]
     public function log($level, string|Stringable $message, array $context = []): void
     {
+        if (!is_string($level) || !array_key_exists($level, self::LEVELS)) {
+            throw new InvalidArgumentException('The log level must be one of (' . implode(', ', array_keys(self::LEVELS)) . ')');
+        }
+        if (!$this->logAtThisLevel($level)) {
+            return;
+        }
+
         $message = (string)$message;
 
         // Build log line
@@ -75,16 +78,20 @@ final class FileLogger implements LoggerInterface
         $line = $this->formatLine($level, $pid, $message, $data, $exception);
 
         // Log to file
+        $fh = null;
         try {
             $fh = fopen($this->file, 'a');
             if (!$fh) {
                 throw new RuntimeException('File open failed.');
             }
             fwrite($fh, $line);
-            fclose($fh);
         } catch (Throwable $e) {
             $message = "Could not open log file {$this->file} for writing to channel {$this->channel}!";
             throw new RuntimeException($message, 0, $e);
+        } finally {
+            if (is_resource($fh)) {
+                fclose($fh);
+            }
         }
     }
 
@@ -115,10 +122,10 @@ final class FileLogger implements LoggerInterface
         );
 
         // Fail-safe in case json_encode failed
-        return $exceptionData ?: '{"message":"' . $e->getMessage() . '"}';
+        return $exceptionData ?: (json_encode(['message' => $e->getMessage()], JSON_UNESCAPED_SLASHES) ?: '{}');
     }
 
-    private function formatLine(string $level, int $pid, string $message, string $data, string $exception_data): string
+    private function formatLine(string $level, int $pid, string $message, string $data, string $exceptionData): string
     {
         return
             $this->getTime() . self::TAB
@@ -127,67 +134,11 @@ final class FileLogger implements LoggerInterface
             . "[pid:$pid]" . self::TAB
             . str_replace(PHP_EOL, '   ', trim($message)) . self::TAB
             . str_replace(PHP_EOL, '   ', $data) . self::TAB
-            . str_replace(PHP_EOL, '   ', $exception_data) . PHP_EOL;
+            . str_replace(PHP_EOL, '   ', $exceptionData) . PHP_EOL;
     }
 
     private function getTime(): string
     {
         return (new DateTimeImmutable('now'))->format('Y-m-d H:i:s.u');
-    }
-
-    #[\Override]
-    public function info(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::INFO)) {
-            $this->log(LogLevel::INFO, $message, $context);
-        }
-    }
-
-    #[\Override]
-    public function notice(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::NOTICE)) {
-            $this->log(LogLevel::NOTICE, $message, $context);
-        }
-    }
-
-    #[\Override]
-    public function warning(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::WARNING)) {
-            $this->log(LogLevel::WARNING, $message, $context);
-        }
-    }
-
-    #[\Override]
-    public function error(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::ERROR)) {
-            $this->log(LogLevel::ERROR, $message, $context);
-        }
-    }
-
-    #[\Override]
-    public function critical(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::CRITICAL)) {
-            $this->log(LogLevel::CRITICAL, $message, $context);
-        }
-    }
-
-    #[\Override]
-    public function alert(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::ALERT)) {
-            $this->log(LogLevel::ALERT, $message, $context);
-        }
-    }
-
-    #[\Override]
-    public function emergency(string|Stringable $message, array $context = []): void
-    {
-        if ($this->logAtThisLevel(LogLevel::EMERGENCY)) {
-            $this->log(LogLevel::EMERGENCY, $message, $context);
-        }
     }
 }

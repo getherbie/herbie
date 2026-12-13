@@ -1,0 +1,20 @@
+[
+    {
+        "name": "path_readable",
+        "code": "{% if '@site/data' is path_readable %}\n  Path or file is readable\n{% endif %}",
+        "desc": "Tests whether the given alias or filesystem path exists and is readable.",
+        "return": [
+            "bool",
+            "True if the alias or filesystem path exists and is readable."
+        ]
+    },
+    {
+        "name": "path_writable",
+        "code": "{% if '@site/data' is path_writable %}\n  Path or file is writable\n{% endif %}",
+        "desc": "Tests whether the given alias or filesystem path exists and is writable.",
+        "return": [
+            "bool",
+            "True if the alias or filesystem path exists and is writable."
+        ]
+    }
+]

@@ -117,17 +117,23 @@
         ],
         "qa:fix:cs": "./vendor/bin/php-cs-fixer fix",
         "qa:fix:cs-twig": "./vendor/bin/twig-cs-fixer fix --config .twig-cs-fixer.php",
-        "qa:test": "./vendor/bin/codecept run",
+        "qa:test": [
+            "@qa:test:unit",
+            "@qa:test:integration",
+            "@qa:test:website",
+            "@qa:test:acceptance"
+        ],
         "qa:test:unit": "./vendor/bin/codecept run unit",
         "qa:test:integration": "./vendor/bin/codecept run integration",
         "qa:test:acceptance": "./vendor/bin/codecept run acceptance",
         "qa:test:website": "./vendor/bin/codecept run website",
         "qa:test:coverage": "XDEBUG_MODE=coverage ./vendor/bin/codecept run --coverage --coverage-xml --coverage-html",
-        "qa:mutation": "infection run",
+        "qa:test:mutation": "infection run",
         "start:test": "cd tests/_data/web/; php -S localhost:9999 index.php",
         "start:website": "cd website/web/; php -S localhost:9999 index.php",
         "debug:test": "cd tests/_data/web/; HERBIE_DEBUG=1 XDEBUG_MODE=debug php -S localhost:9999 index.php",
-        "debug:website": "cd website/web/; HERBIE_DEBUG=1 XDEBUG_MODE=debug php -S localhost:9999 index.php"
+        "debug:website": "cd website/web/; HERBIE_DEBUG=1 XDEBUG_MODE=debug php -S localhost:9999 index.php",
+        "admin:build-editor": "cd plugins/admin/assets-src/milkdown && npm ci && npm run build && rm -rf node_modules"
     },
     "bin": [
         "herbie"

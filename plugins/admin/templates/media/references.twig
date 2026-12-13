@@ -1,0 +1,59 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+{% set backUrl = urls.media_index ~ (dir ? '?dir=' ~ (dir|url_encode) : '') ~ (query|default('') ? (dir ? '&' : '?') ~ 'q=' ~ (query|url_encode) : '') %}
+
+{% block title %}{{ admin_t('mediaReferences') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: admin_t('mediaReferences'),
+                        trail: [
+                            {label: admin_t('navMedia'), url: backUrl},
+                        ],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-body">
+            <div class="mb-3">
+                <span class="text-muted">{{ isDir ? admin_t('folderName') : admin_t('fileName') }}:</span>
+                <code>{{ path }}</code>
+            </div>
+            {% if references is empty %}
+                <p class="text-muted mb-0">{{ admin_t('mediaNoReferences') }}</p>
+            {% else %}
+                <ul class="list-group list-group-flush">
+                    {% for reference in references %}
+                        <li class="list-group-item">
+                            {% if reference starts with '@page/' %}
+                                <a href="{{ urls.pages_edit }}?id={{ reference|url_encode }}"><code>{{ reference }}</code></a>
+                            {% elseif reference starts with '@site/data/' %}
+                                <a href="{{ urls.data_edit }}?name={{ reference|replace({'@site/data/': ''})|url_encode }}"><code>{{ reference }}</code></a>
+                            {% else %}
+                                <code>{{ reference }}</code>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+        <div class="card-footer admin-actions">
+            <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <input type="hidden" name="dir" value="{{ dir }}">
+                <input type="hidden" name="name" value="{{ name }}">
+                {% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                <button type="submit" class="btn btn-outline-danger admin-danger admin-button admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ isDir ? admin_t('confirmDeleteFolder') : admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} {{ admin_t('delete') }}</button>
+            </form>
+            <a class="btn btn-outline-secondary admin-icon-label" href="{{ backUrl }}" data-admin-back>{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+        </div>
+    </div>
+{% endblock %}

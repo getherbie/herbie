@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace herbie;
 
 use DateTimeImmutable;
+use DateTimeInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -27,23 +28,20 @@ final readonly class PageVisibility
         return $this->previewToken->isPreviewRequest($request ?? $this->request);
     }
 
-    public function isPagePublic(Page $page, ?PageList $pages = null): bool
+    /**
+     * @param callable(string): ?Page $findParentByRoute
+     */
+    public static function isPublicConsideringAncestors(Page $page, DateTimeInterface $now, callable $findParentByRoute): bool
     {
-        $now = $this->clock->now();
         if (!$page->isPublicAt($now)) {
             return false;
-        }
-
-        $pages ??= $this->pageRepository?->findAll();
-        if ($pages === null) {
-            return true;
         }
 
         $parentRoute = $page->getParentRoute();
         $seen = [$page->getRoute() => true];
         while ($parentRoute !== '' && !isset($seen[$parentRoute])) {
             $seen[$parentRoute] = true;
-            $parent = $pages->getItem($parentRoute);
+            $parent = $findParentByRoute($parentRoute);
             if ($parent === null) {
                 return true;
             }
@@ -58,6 +56,17 @@ final readonly class PageVisibility
         }
 
         return !isset($seen[$parentRoute]) || $parentRoute === '';
+    }
+
+    public function isPagePublic(Page $page, ?PageList $pages = null): bool
+    {
+        $now = $this->clock->now();
+        $pages ??= $this->pageRepository?->findAll();
+        if ($pages === null) {
+            return $page->isPublicAt($now);
+        }
+
+        return self::isPublicConsideringAncestors($page, $now, static fn(string $route) => $pages->getItem($route));
     }
 
     public function filter(PageList $pages, ?ServerRequestInterface $request = null): PageList

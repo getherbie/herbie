@@ -66,8 +66,8 @@ final class PreviewUrlCommandTest extends Unit
 
         $this->assertSame(0, $status);
         $display = trim($tester->getDisplay());
-        $this->assertMatchesRegularExpression('#^/draft-page\?preview=(\d+)\.([a-f0-9]{4})$#', $display);
-        $this->assertSame(1, preg_match('#^/draft-page\?preview=(\d+\.[a-f0-9]{4})$#', $display, $matches));
+        $this->assertMatchesRegularExpression('#^/draft-page\?preview=(\d+)\.([a-f0-9]{16})\.([a-f0-9]{16})$#', $display);
+        $this->assertSame(1, preg_match('#^/draft-page\?preview=(\d+\.[a-f0-9]{16}\.[a-f0-9]{16})$#', $display, $matches));
         $token = $matches[1] ?? '';
         $this->assertSame(self::NOW + 3600, (int)explode('.', $token)[0]);
         $previewToken = new PreviewToken(

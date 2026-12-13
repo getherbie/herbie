@@ -9,15 +9,13 @@ use RecursiveIteratorIterator;
 use Symfony\Component\Finder\SplFileInfo;
 use UnexpectedValueException;
 
-if (!defined('UTF8_BOM')) {
-    define('UTF8_BOM', chr(0xEF) . chr(0xBB) . chr(0xBF));
-}
-
 /**
  * Loads the whole page.
  */
 final class FlatFilePagePersistence implements PagePersistenceInterface
 {
+    private const string UTF8_BOM = "\xEF\xBB\xBF";
+
     private readonly bool $cacheEnable;
     private readonly int $cacheTTL;
     /** @var array<int, string>|null */
@@ -101,6 +99,7 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
 
         $data['path'] ??= $path;
 
+        $data['created'] ??= date_format('c', file_mtime($path));
         $data['modified'] ??= date_format('c', file_mtime($path));
 
         if (!isset($data['date'])) {
@@ -112,6 +111,21 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
         }
 
         $data['hidden'] ??= !preg_match('/^[0-9]+-/', $basename);
+
+        if (!isset($data['sort'])) {
+            // Legacy fallback: derive the sort value from the numeric
+            // file/folder prefix until explicit sort values are written.
+            $sortSegment = $basename;
+            if (preg_replace('/^[0-9]+-+/', '', $basename) === 'index') {
+                $folder = dirname($relativePath);
+                if ($folder !== '.' && $folder !== '') {
+                    $sortSegment = basename($folder);
+                }
+            }
+            if (preg_match('/^([0-9]+)-+/', $sortSegment, $sortMatches) === 1) {
+                $data['sort'] = (int)$sortMatches[1];
+            }
+        }
 
         if (!isset($data['route'])) {
             $trimExtension = empty($data['keep_extension']);
@@ -134,7 +148,7 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
      */
     private static function splitFrontMatter(string $content): ?array
     {
-        $matched = preg_match('/^[' . UTF8_BOM . ']*-{3}\r?\n(.*?)\r?\n-{3}\R(.*)/s', $content, $matches);
+        $matched = preg_match('/^[' . self::UTF8_BOM . ']*-{3}\r?\n(.*?)\r?\n-{3}\R(.*)/s', $content, $matches);
 
         return ($matched === 1 && count($matches) === 3) ? [$matches[1], $matches[2]] : null;
     }

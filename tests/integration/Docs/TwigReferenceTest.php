@@ -9,7 +9,6 @@ use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionParameter;
 use RuntimeException;
-use Symfony\Component\Yaml\Yaml;
 use Twig\Environment;
 use Twig\TwigCallableInterface;
 use UnitTester;
@@ -152,8 +151,8 @@ final class TwigReferenceTest extends Unit
      */
     private function reference(string $kind): array
     {
-        $path = dirname(__DIR__, 3) . '/website/site/data/twig_' . $kind . '.yml';
-        $data = Yaml::parseFile($path);
+        $path = dirname(__DIR__, 3) . '/website/site/data/twig_' . $kind . '.json';
+        $data = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($data)) {
             throw new RuntimeException(sprintf('Invalid Twig reference data in %s', $path));
         }

@@ -47,6 +47,9 @@ Please note that the above configuration is only part of the overall configurati
 ## Page properties
 
 With the page property `no_search` individual pages can be excluded from the search.
+While this plugin is enabled, the property is contributed to the admin plugin as a
+page field (`pageFields` in `config.php`), so it appears as a checkbox in the page
+editor. The site config under `plugins.admin.fields` can still override it.
 The page properties for such a page look like this:
 
     ---

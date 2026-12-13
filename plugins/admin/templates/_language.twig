@@ -1,0 +1,10 @@
+<form method="post" action="{{ urls.language }}" class="admin-language admin-inline d-flex align-items-center gap-1"
+      aria-label="{{ admin_t('language') }}">
+    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+    <label class="visually-hidden" for="admin-language-select">{{ admin_t('language') }}</label>
+    <select class="form-select form-select-sm" id="admin-language-select" name="language" data-admin-language-select>
+        {% for code, label in adminLanguages %}
+            <option value="{{ code }}"{% if adminLanguage == code %} selected{% endif %}>{{ label }} ({{ code|upper }})</option>
+        {% endfor %}
+    </select>
+</form>

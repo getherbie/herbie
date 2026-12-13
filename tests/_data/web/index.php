@@ -25,7 +25,11 @@ use herbie\tests\_data\src\TestFilter;
 use Twig\TwigFilter;
 
 if (php_sapi_name() === 'cli-server') {
-    if (preg_match('/\.(?:js|css|gif|jpg|jpeg|png)$/', $_SERVER["REQUEST_URI"])) {
+    $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+    if (($pos = strpos($requestUri, '?')) !== false) {
+        $requestUri = substr($requestUri, 0, $pos);
+    }
+    if (preg_match('/\.(?:js|css|gif|jpg|jpeg|png)$/', $requestUri)) {
         return false;
     }
 }

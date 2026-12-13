@@ -1,0 +1,19 @@
+{
+  "name": "herbie-admin-milkdown",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test:preset": "node preset-test.mjs"
+  },
+  "dependencies": {
+    "@codemirror/language-data": "^6.3.1",
+    "@codemirror/theme-one-dark": "^6.1.2",
+    "@milkdown/crepe": "7.24.0",
+    "@milkdown/kit": "7.24.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "jsdom": "^26.1.0"
+  }
+}

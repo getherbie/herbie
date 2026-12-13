@@ -11,7 +11,7 @@ use Twig\TwigTest;
 
 final class LocalExtensionsPlugin extends AbstractPlugin
 {
-    public function __construct(protected Config $config) {}
+    public function __construct(private readonly Config $config) {}
 
     #[\Override]
     public function consoleCommands(): array

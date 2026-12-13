@@ -62,6 +62,22 @@ final class MediaMiddlewareTest extends Unit
         $this->assertSame('image content', (string)$response->getBody());
     }
 
+    public function testWebmAndMovAreServedInlineAsVideo(): void
+    {
+        foreach (['clip.webm' => 'video/webm', 'clip.mov' => 'video/quicktime'] as $file => $contentType) {
+            file_put_contents($this->mediaDir . '/' . $file, 'video content');
+
+            $response = $this->createMiddleware()->process(
+                $this->requestFor('media/' . $file),
+                $this->terminalHandler(),
+            );
+
+            $this->assertSame(200, $response->getStatusCode(), $file);
+            $this->assertSame($contentType, $response->getHeaderLine('Content-Type'), $file);
+            $this->assertSame('', $response->getHeaderLine('Content-Disposition'), $file);
+        }
+    }
+
     public function testDownloadParameterForcesAnAttachment(): void
     {
         file_put_contents($this->mediaDir . '/über.pdf', '%PDF-1.4 test');
@@ -625,13 +641,52 @@ final class MediaMiddlewareTest extends Unit
         $this->assertSame('image/png', $response->getHeaderLine('Content-Type'));
     }
 
+    /**
+     * @return array<string, array{string, string, bool}>
+     */
+    public static function imageFixtures(): array
+    {
+        return [
+            'png' => ['bild-grafik.png', 'image/png', false],
+            'jpeg' => ['bild-foto.jpg', 'image/jpeg', false],
+            'webp' => ['bild-grafik.webp', 'image/webp', false],
+            'avif' => ['bild-grafik.avif', 'image/avif', false],
+            'gif' => ['bild-animation.gif', 'image/gif', false],
+            'svg' => ['bild-vektor.svg', 'image/svg+xml', true],
+        ];
+    }
+
+    /**
+     * @dataProvider imageFixtures
+     */
+    public function testImageFixturesAreServedWithTheExpectedMediaType(
+        string $file,
+        string $contentType,
+        bool $attachment,
+    ): void {
+        $response = $this->createMiddleware(mediaDir: codecept_data_dir() . '/site/media')->process(
+            $this->requestFor('media/formats/' . $file),
+            $this->terminalHandler(),
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame($contentType, $response->getHeaderLine('Content-Type'));
+        $this->assertGreaterThan(0, $response->getBody()->getSize());
+        if ($attachment) {
+            $this->assertStringContainsString('attachment;', $response->getHeaderLine('Content-Disposition'));
+        } else {
+            $this->assertSame('', $response->getHeaderLine('Content-Disposition'));
+        }
+    }
+
     private function createMiddleware(
         string $mediaUrl = '/media',
         string $webUrl = '/',
         string $baseUrl = '',
+        ?string $mediaDir = null,
     ): MediaMiddleware {
         return new MediaMiddleware(
-            new Alias(['@media' => $this->mediaDir]),
+            new Alias(['@media' => $mediaDir ?? $this->mediaDir]),
             new StreamFactory(),
             new ResponseFactory(),
             new UrlManager(

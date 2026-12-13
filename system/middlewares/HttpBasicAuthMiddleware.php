@@ -10,15 +10,13 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-final class HttpBasicAuthMiddleware implements MiddlewareInterface
+final readonly class HttpBasicAuthMiddleware implements MiddlewareInterface
 {
-    /**
-     * HttpBasicAuthMiddleware constructor.
-     */
+    /** @param array<string, string> $users */
     public function __construct(
         #[\SensitiveParameter]
         private array $users,
-        private readonly ResponseFactoryInterface $responseFactory,
+        private ResponseFactoryInterface $responseFactory,
     ) {}
 
     #[\Override]

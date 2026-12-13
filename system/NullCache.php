@@ -7,7 +7,7 @@ namespace herbie;
 use DateInterval;
 use Psr\SimpleCache\CacheInterface;
 
-final class NullCache implements CacheInterface
+final readonly class NullCache implements CacheInterface
 {
     #[\Override]
     public function get(string $key, mixed $default = null): mixed

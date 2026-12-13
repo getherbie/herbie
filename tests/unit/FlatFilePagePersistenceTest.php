@@ -477,6 +477,36 @@ MD;
     }
 
     /**
+     * @covers ::findById
+     */
+    public function testSortIsDerivedFromPrefixAsLegacyFallback(): void
+    {
+        $base = sys_get_temp_dir() . '/herbie-persistence-' . bin2hex(random_bytes(8));
+        $root = $base . '/pages';
+        mkdir($root . '/2-doc', 0755, true);
+        file_put_contents($root . '/1-index.md', "---\ntitle: Home\n---\nBody\n");
+        file_put_contents($root . '/2-doc/1-index.md', "---\ntitle: Doc\n---\nBody\n");
+        file_put_contents($root . '/2-doc/2-setup.md', "---\ntitle: Setup\n---\nBody\n");
+        file_put_contents($root . '/2-doc/notes.md', "---\ntitle: Notes\n---\nBody\n");
+        file_put_contents($root . '/2-doc/explicit.md', "---\ntitle: Explicit\nsort: 42\nhidden: true\n---\nBody\n");
+
+        try {
+            $persistence = $this->persistence($root);
+
+            $this->assertSame(1, $persistence->findById($root . '/1-index.md')['data']['sort'] ?? null);
+            $this->assertSame(2, $persistence->findById($root . '/2-doc/1-index.md')['data']['sort'] ?? null);
+            $this->assertSame(2, $persistence->findById($root . '/2-doc/2-setup.md')['data']['sort'] ?? null);
+            $this->assertFalse($persistence->findById($root . '/2-doc/2-setup.md')['data']['hidden'] ?? null);
+            $this->assertArrayNotHasKey('sort', $persistence->findById($root . '/2-doc/notes.md')['data']);
+            $this->assertTrue($persistence->findById($root . '/2-doc/notes.md')['data']['hidden'] ?? null);
+            $this->assertSame(42, $persistence->findById($root . '/2-doc/explicit.md')['data']['sort'] ?? null);
+            $this->assertTrue($persistence->findById($root . '/2-doc/explicit.md')['data']['hidden'] ?? null);
+        } finally {
+            $this->removeDirectory($base);
+        }
+    }
+
+    /**
      * @param array<string, mixed> $options
      */
     private function persistence(string $root, array $options = [], ?Cache $cache = null): FlatFilePagePersistence

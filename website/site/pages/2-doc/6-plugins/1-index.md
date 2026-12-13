@@ -17,7 +17,7 @@ The following plugins use external libraries that are not part of Herbie, so ins
 - `imagine` needs `imagine/imagine` `^1.3`
 - `contact` needs `phpmailer/phpmailer` `^6.9` and `altcha-org/altcha` `^2.4`
 
-The system plugins `twig`, `search` and `dummy` have no further dependencies.
+The system plugins `admin`, `twig`, `search` and `dummy` have no further dependencies.
 
 For example, install the library of the markdown plugin with:
 

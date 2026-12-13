@@ -12,9 +12,10 @@ final class Assets
 {
     private const int TYPE_CSS = 0;
     private const int TYPE_JS = 1;
-    private static int $counter = 0;
-    private static bool $sorted = false;
-    private static array $published = [];
+    private int $counter = 0;
+    private bool $sorted = false;
+    /** @var array<string, true> */
+    private array $published = [];
     private array $assets = [];
     private string $assetsDir = '/assets';
     private readonly string $assetsUrl;
@@ -62,7 +63,7 @@ final class Assets
             'attr' => $attr,
             'raw' => $raw,
             'pos' => $pos,
-            'counter' => ++self::$counter,
+            'counter' => ++$this->counter,
             'timestamp' => 0,
         ];
     }
@@ -115,7 +116,7 @@ final class Assets
 
     private function sort(): void
     {
-        if (!self::$sorted) {
+        if (!$this->sorted) {
             uasort($this->assets, function (array $a, array $b): int {
                 if ($a['pos'] === $b['pos']) {
                     if ($a['counter'] < $b['counter']) {
@@ -127,7 +128,7 @@ final class Assets
                 }
                 return 1;
             });
-            self::$sorted = true;
+            $this->sorted = true;
         }
     }
 
@@ -140,7 +141,7 @@ final class Assets
 
             $srcPath = $this->resolveSourcePath($asset['path']);
             $dstPath = $this->assetsPath . '/' . $this->removeAlias($asset['path']);
-            if (isset(self::$published[$dstPath])) {
+            if (isset($this->published[$dstPath])) {
                 continue;
             }
 
@@ -161,7 +162,7 @@ final class Assets
                 copy($srcPath, $dstPath);
             }
             $this->assets[$index]['timestamp'] = file_mtime($dstPath);
-            self::$published[$dstPath] = true;
+            $this->published[$dstPath] = true;
         }
     }
 

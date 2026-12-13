@@ -1,0 +1,13 @@
+{% if action is defined and action %}
+<form method="get" action="{{ action }}" class="admin-search" role="search">
+    {% for name, value in hidden|default([]) %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    <label class="visually-hidden" for="{{ id|default('admin-search') }}">{{ admin_t('search') }}</label>
+    <input class="form-control form-control-sm" id="{{ id|default('admin-search') }}" type="search" name="q" value="{{ query|default('') }}" placeholder="{{ admin_t('search') }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('search') }}" title="{{ admin_t('search') }}">{{ admin_icon('search') }}</button>
+    {% if query|default('') and resetUrl|default('') %}
+        <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ resetUrl }}" aria-label="{{ admin_t('clearSearch') }}" title="{{ admin_t('clearSearch') }}">{{ admin_icon('cancel') }}<span class="admin-action-label">{{ admin_t('clearSearch') }}</span></a>
+    {% endif %}
+</form>
+{% endif %}

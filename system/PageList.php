@@ -80,31 +80,9 @@ final class PageList implements IteratorAggregate, Countable
      */
     public function publicAt(DateTimeInterface $now): PageList
     {
-        $status = [];
-        $isPublic = function (string $route) use (&$isPublic, &$status, $now): bool {
-            if (array_key_exists($route, $status)) {
-                return $status[$route];
-            }
-
-            $page = $this->items[$route] ?? null;
-            if ($page === null) {
-                return $status[$route] = true;
-            }
-
-            // Guard against invalid parent loops in custom page data.
-            $status[$route] = false;
-            $public = $page->isPublicAt($now);
-            $parentRoute = $page->getParentRoute();
-            if ($public && $parentRoute !== '' && $parentRoute !== $route) {
-                $public = $isPublic($parentRoute);
-            }
-
-            return $status[$route] = $public;
-        };
-
         $items = [];
         foreach ($this->items as $route => $page) {
-            if ($isPublic((string)$route)) {
+            if (PageVisibility::isPublicConsideringAncestors($page, $now, fn(string $parentRoute) => $this->items[$parentRoute] ?? null)) {
                 $items[$route] = $page;
             }
         }
@@ -117,8 +95,17 @@ final class PageList implements IteratorAggregate, Countable
      */
     public function shuffle(): PageList
     {
-        $items = $this->items;
-        uksort($items, static fn(): int => random_int(0, 1) <=> 0);
+        $keys = array_keys($this->items);
+        for ($i = count($keys) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$keys[$i], $keys[$j]] = [$keys[$j], $keys[$i]];
+        }
+
+        $items = [];
+        foreach ($keys as $key) {
+            $items[$key] = $this->items[$key];
+        }
+
         return new self($items);
     }
 

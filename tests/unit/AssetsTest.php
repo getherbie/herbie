@@ -52,25 +52,24 @@ final class AssetsTest extends Unit
     }
 
     /**
-     * A file is published only once per process, the static cache survives
-     * across instances.
+     * A file is published only once per Assets instance: a second output
+     * on the same instance must not recopy the published file, even after
+     * its mtime was backdated.
      */
     public function testAssetIsPublishedOnlyOnce(): void
     {
         $marker = $this->fixturePath . '/web/assets/css/first.css';
 
-        $first = $this->createAssets();
-        $first->addCss('@src/css/first.css');
-        $first->outputCss();
+        $assets = $this->createAssets();
+        $assets->addCss('@src/css/first.css');
+        $assets->outputCss();
         // Backdate the published file so a recopy would be visible regardless
         // of the current second.
         touch($marker, time() - 10000);
         clearstatcache(true, $marker);
         $firstModified = filemtime($marker);
 
-        $second = $this->createAssets();
-        $second->addCss('@src/css/first.css');
-        $second->outputCss();
+        $assets->outputCss();
 
         $this->assertSame($firstModified, filemtime($marker));
     }
@@ -112,7 +111,6 @@ final class AssetsTest extends Unit
 
             file_put_contents($src, $original . "\n/* changed */\n");
             touch($src, time() + 5);
-            $this->resetStaticState();
 
             $assets = $this->createAssets();
             $assets->addCss('@src/css/styles.css');
@@ -273,7 +271,6 @@ final class AssetsTest extends Unit
             touch($dst, $sameTime);
             clearstatcache(true, $src);
             clearstatcache(true, $dst);
-            $this->resetStaticState();
 
             $assets = $this->createAssets();
             $assets->addCss('@src/css/styles.css');
@@ -302,7 +299,6 @@ final class AssetsTest extends Unit
             touch($dst, time() - 90000);
             clearstatcache(true, $src);
             clearstatcache(true, $dst);
-            $this->resetStaticState();
 
             $assets = $this->createAssets();
             $assets->addCss('@src/css/styles.css');
@@ -400,25 +396,11 @@ final class AssetsTest extends Unit
         // Start from a clean published-assets directory: leftovers from a
         // previous (possibly killed) test or mutant run must not leak in.
         $this->removePublishedAssets();
-        $this->resetStaticState();
     }
 
     protected function _after(): void
     {
         $this->removePublishedAssets();
-        $this->resetStaticState();
-    }
-
-    /**
-     * Assets caches the published files and the sort state in static properties.
-     */
-    private function resetStaticState(): void
-    {
-        $class = new \ReflectionClass(Assets::class);
-        foreach (['published', 'sorted', 'counter'] as $name) {
-            $property = $class->getProperty($name);
-            $property->setValue(null, in_array($name, ['published'], true) ? [] : ($name === 'sorted' ? false : 0));
-        }
     }
 
     private function removePublishedAssets(): void

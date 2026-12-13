@@ -1,7 +1,0 @@
----
-- route: ''
-  label: About
-- route: doc
-  label: Documentation
-- route: development
-  label: Development

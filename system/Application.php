@@ -85,6 +85,9 @@ final class Application
     private function init(?CacheInterface $cache = null, ?LoggerInterface $logger = null, ?ClockInterface $clock = null, ?ServerRequestInterface $serverRequest = null, ?ResponseFactoryInterface $responseFactory = null, ?ServerRequestFactoryInterface $serverRequestFactory = null, ?StreamFactoryInterface $streamFactory = null): void
     {
         $logDir = $this->applicationPaths->getSite('/runtime/log');
+        if (!is_dir($logDir)) {
+            @mkdir($logDir, 0755, true);
+        }
 
         error_reporting(self::isDebug() ? E_ALL : E_ERROR);
         ini_set('display_errors', self::isDebug() ? '1' : '0');
@@ -367,8 +370,8 @@ final class Application
 
     /**
      * @param callable $callable
+     * @param array<string, mixed> $options
      */
-    /** @param array<string, mixed> $options */
     public function addTwigFilter(string $name, mixed $callable = null, array $options = []): Application
     {
         $this->twigFilters[] = [$name, $callable, $options];

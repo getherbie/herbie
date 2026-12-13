@@ -115,6 +115,14 @@ The pages *sitemap* and *imprint* are not visible in menus and sorting is theref
 The visibility of folders is controlled by the index file in the folders.
 The default can be overridden for any page with `hidden: true` or `hidden: false` in the page properties.
 
+Explicit `sort` and `hidden` properties take precedence over the filename
+conventions: `sort` (integer) defines the position among siblings,
+regardless of any numeric prefix, and `hidden` always wins over the
+prefix rule. Without them, the numeric prefix is used as a legacy
+fallback for both sorting and visibility. The admin panel writes both
+values explicitly when you reorder pages or save a page whose effective
+values were only derived.
+
 ## Disable page or folder
 
 Sometimes you want to disable a page or a whole folder.
