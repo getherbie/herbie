@@ -6,14 +6,11 @@ namespace herbie;
 
 final class JsonDataRepository extends YamlDataRepository implements DataRepositoryInterface
 {
-    /**
-     * YamlDataRepository constructor.
-     */
     #[\Override]
     public function __construct(string $path)
     {
+        parent::__construct($path);
         $this->extensions = ['json'];
-        $this->path = $path;
     }
 
     #[\Override]

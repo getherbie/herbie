@@ -142,13 +142,10 @@ final class DataRepositoryTest extends Unit
         $this->assertArrayHasKey('json', $json->loadAll());
     }
 
-    public function testJsonRepositoryDoesNotCheckTheDirectory(): void
+    public function testJsonMissingDirectoryThrows(): void
     {
-        // the constructor of the parent class is not called, so a missing
-        // directory is not detected while constructing
-        $repository = new JsonDataRepository($this->fixturePath . '/not-existing');
-
-        $this->assertInstanceOf(JsonDataRepository::class, $repository);
+        $this->expectException(SystemException::class);
+        new JsonDataRepository($this->fixturePath . '/not-existing');
     }
 
     protected function _before(): void
