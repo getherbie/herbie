@@ -192,6 +192,7 @@ final readonly class ContainerBuilder
             $c->get(Alias::class),
             $c->get(PreviewToken::class),
             $c->get(ClockInterface::class),
+            $c->get(PageFactory::class),
         ));
 
         $c->set(PageVisibility::class, fn(ContainerInterface $c): \herbie\PageVisibility => new PageVisibility(

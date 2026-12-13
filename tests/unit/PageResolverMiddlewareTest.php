@@ -10,6 +10,7 @@ use herbie\Alias;
 use herbie\Config;
 use herbie\middlewares\PageResolverMiddleware;
 use herbie\Page;
+use herbie\PageFactory;
 use herbie\PageList;
 use herbie\PageRepositoryInterface;
 use herbie\PageVisibility;
@@ -107,6 +108,7 @@ final class PageResolverMiddlewareTest extends Unit
             new Alias(['@site' => sys_get_temp_dir()]),
             new PreviewToken(new Config(['pages' => ['preview' => ['secret' => 'secret', 'ttl' => 3600]]]), $clock),
             $clock,
+            new PageFactory(),
         );
 
         return new PageResolverMiddleware($pageRepository, $this->createUrlManager($route), $this->createPageVisibility(), $store);

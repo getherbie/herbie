@@ -11,6 +11,7 @@ use herbie\Application;
 use herbie\Cache;
 use herbie\Config;
 use herbie\events\LayoutRenderedEvent;
+use herbie\PageFactory;
 use herbie\PagePersistenceInterface;
 use herbie\PageRepositoryInterface;
 use herbie\PageWriterInterface;
@@ -124,6 +125,7 @@ final class AdminPlugin extends AbstractPlugin
         private readonly TwigRenderer $twigRenderer,
         private readonly UrlManager $urlManager,
         private readonly ClockInterface $clock,
+        private readonly PageFactory $pageFactory,
     ) {
         $this->pageRepository = $pageRepository;
         $defaultLanguage = $config->getAsString('plugins.admin.language')
@@ -229,7 +231,7 @@ final class AdminPlugin extends AbstractPlugin
         );
         $this->trashController = new TrashController($this->safety, $this->session, $this->pages, $this->trashRetentionDays, $this->responder);
         $this->dataController = new DataController($this->data, $this->dataSchema, $this->fields, $this->session, $this->media, $this->responder);
-        $this->pageController = new PageController($this->pages, $this->fields, $this->media, $this->session, $this->config, $this->urlManager, $this->clock, new PreviewPayloadStore($alias, new PreviewToken($config, $this->clock), $this->clock), new MilkdownContext($this->config, $this->urlManager, $this->pages), $this->uploadLimits, $this->responder);
+        $this->pageController = new PageController($this->pages, $this->fields, $this->media, $this->session, $this->config, $this->urlManager, $this->clock, new PreviewPayloadStore($alias, new PreviewToken($config, $this->clock), $this->clock, $this->pageFactory), new MilkdownContext($this->config, $this->urlManager, $this->pages), $this->uploadLimits, $this->responder);
         $this->toolsController = new ToolsController($this->tools, $this->session, $this->config, $this->responder);
         $this->dashboardController = new DashboardController($this->media, $this->pages, $this->data, $this->session, $this->trashController, $this->toolsController, $this->responder);
         $this->frontendBarRenderer = new FrontendBar($this->frontendBar, $this->session, $this->responder, $this->iconRenderer, $this->urlManager, $this->pageRepository);

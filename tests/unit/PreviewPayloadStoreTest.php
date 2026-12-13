@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace herbie\tests\unit;
 
+use Ausi\SlugGenerator\SlugGenerator;
 use Codeception\Test\Unit;
 use DateTimeImmutable;
+use DateTimeZone;
 use herbie\Alias;
 use herbie\Config;
+use herbie\PageFactory;
 use herbie\PreviewPayloadStore;
 use herbie\PreviewToken;
 use Laminas\Diactoros\ServerRequest;
@@ -37,6 +40,7 @@ final class PreviewPayloadStoreTest extends Unit
             new Alias(['@site' => $this->directory]),
             new PreviewToken($config, $clock),
             $clock,
+            new PageFactory(new SlugGenerator(), new DateTimeZone('Europe/Zurich')),
         );
     }
 
@@ -59,6 +63,16 @@ final class PreviewPayloadStoreTest extends Unit
         $this->assertNotNull($page);
         $this->assertSame('testpage', $page->getRoute());
         $this->assertSame('Hello preview', $page->getSegment('default'));
+    }
+
+    public function testLoadedPageUsesPageFactory(): void
+    {
+        $token = $this->store->store('testpage', ['tags' => ['Foo Bar']], ['default' => 'x']);
+
+        $page = $this->store->load($this->request($token), 'testpage');
+
+        $this->assertNotNull($page);
+        $this->assertTrue($page->hasTag('Foo Bar'));
     }
 
     public function testConcurrentPreviewsOfDifferentPagesDoNotOverwriteEachOther(): void
@@ -85,7 +99,7 @@ final class PreviewPayloadStoreTest extends Unit
         $this->store->store('testpage', [], ['default' => 'x']);
 
         $this->assertNull($this->store->load(new ServerRequest(), 'testpage'));
-        $this->assertNull($this->store->load($this->request('1999999999.0000'), 'testpage'));
+        $this->assertNull($this->store->load($this->request('1999999999.0000000000000000'), 'testpage'));
     }
 
     public function testLoadReturnsNullAfterExpiry(): void

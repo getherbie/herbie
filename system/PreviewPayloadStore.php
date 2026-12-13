@@ -6,6 +6,7 @@ namespace herbie;
 
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
 
 /**
  * Stores unsaved page content for preview requests.
@@ -21,6 +22,7 @@ final readonly class PreviewPayloadStore
         private Alias $alias,
         private PreviewToken $tokens,
         private ClockInterface $clock,
+        private PageFactory $pageFactory,
     ) {}
 
     /**
@@ -31,8 +33,8 @@ final readonly class PreviewPayloadStore
     {
         $token = $this->tokens->create();
         $directory = $this->directory();
-        if (!is_dir($directory)) {
-            mkdir($directory, 0775, true);
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+            throw new RuntimeException(sprintf('Unable to create preview directory "%s".', $directory));
         }
         $this->prune($directory);
         $payload = [
@@ -41,7 +43,9 @@ final readonly class PreviewPayloadStore
             'data' => $data,
             'segments' => $segments,
         ];
-        file_put_contents($this->path($token, $route), json_encode($payload, JSON_THROW_ON_ERROR));
+        if (@file_put_contents($this->path($token, $route), json_encode($payload, JSON_THROW_ON_ERROR)) === false) {
+            throw new RuntimeException(sprintf('Unable to write preview payload for route "%s".', $route));
+        }
         return $token;
     }
 
@@ -68,7 +72,7 @@ final readonly class PreviewPayloadStore
         $data = $payload['data'];
         $data['route'] = $route;
         $segments = is_array($payload['segments'] ?? null) ? $payload['segments'] : [];
-        return new Page($data, $segments);
+        return $this->pageFactory->newPage($data, $segments);
     }
 
     private function directory(): string
