@@ -126,6 +126,29 @@ final class FileCacheTest extends Unit
         $this->assertNull($cache->get('key'));
     }
 
+    public function testHasReturnsFalseForExpiredEntry(): void
+    {
+        $cache = new FileCache($this->cachePath);
+        $cache->set('key', 'value', 10);
+        $this->backdate('key', time() - 100);
+
+        $this->assertFalse($cache->has('key'));
+        $this->assertNull($cache->get('key'));
+    }
+
+    public function testSetWithNonPositiveTtlDeletesItem(): void
+    {
+        $cache = new FileCache($this->cachePath);
+        $cache->set('key', 'value');
+
+        $this->assertTrue($cache->set('key', 'other', 0));
+        $this->assertFalse($cache->has('key'));
+        $this->assertNull($cache->get('key'));
+
+        $this->assertTrue($cache->set('missing', 'value', -1));
+        $this->assertFalse($cache->has('missing'));
+    }
+
     public function testDateIntervalTtlExpires(): void
     {
         $cache = new FileCache($this->cachePath);

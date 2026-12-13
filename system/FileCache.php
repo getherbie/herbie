@@ -52,7 +52,34 @@ final readonly class FileCache implements CacheInterface
     #[\Override]
     public function has(string $key): bool
     {
-        return file_exists($this->getFilename($this->validateKey($key)));
+        $key = $this->validateKey($key);
+        $cacheFile = $this->getFilename($key);
+
+        if (!file_exists($cacheFile)) {
+            return false;
+        }
+
+        $file = $this->unserialize((string)file_get_contents($cacheFile));
+
+        if (!is_array($file) || ($file['key'] ?? null) !== $key) {
+            return false;
+        }
+
+        if ($this->isExpired($file)) {
+            $this->delete($key);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** @param array<string, mixed> $file */
+    private function isExpired(array $file): bool
+    {
+        $ttl = $file['ttl'] ?? 0;
+
+        return $ttl != 0 && time() - (int)($file['ctime'] ?? 0) > $ttl;
     }
 
     protected function getFilename(string $key): string
@@ -117,7 +144,7 @@ final readonly class FileCache implements CacheInterface
             return $default;
         }
 
-        if ($file['ttl'] != 0 && time() - $file['ctime'] > $file['ttl']) {
+        if ($this->isExpired($file)) {
             $this->delete($key);
 
             return $default;
@@ -173,10 +200,16 @@ final readonly class FileCache implements CacheInterface
             $ttl = (new DateTimeImmutable())->add($ttl)->getTimestamp() - time();
         }
 
+        if ($ttl !== null && $ttl <= 0) {
+            $this->delete($key);
+
+            return true;
+        }
+
         $file = [
             'key' => $key,
             'value' => $value,
-            'ttl' => $ttl,
+            'ttl' => $ttl ?? 0,
             'ctime' => time(),
         ];
 
