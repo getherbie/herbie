@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace herbie;
 
 use Psr\Container\ContainerInterface;
-use Psr\Log\InvalidArgumentException;
 
 final class Container implements ContainerInterface
 {
@@ -19,16 +18,13 @@ final class Container implements ContainerInterface
         return $this->offsetGet($id);
     }
 
-    /**
-     * @return mixed
-     */
-    private function offsetGet(string $offset)
+    private function offsetGet(string $offset): mixed
     {
         if (!$this->offsetExists($offset)) {
             $message = sprintf('Object "%s" is not stored in container', $offset);
-            throw new InvalidArgumentException($message);
+            throw new ContainerNotFoundException($message);
         }
-        if (isset($this->frozen[$offset])) {
+        if (array_key_exists($offset, $this->frozen)) {
             return $this->frozen[$offset];
         }
         if (is_callable($this->values[$offset])) {
@@ -41,7 +37,7 @@ final class Container implements ContainerInterface
 
     private function offsetExists(string $offset): bool
     {
-        return isset($this->frozen[$offset]) || isset($this->values[$offset]);
+        return array_key_exists($offset, $this->frozen) || array_key_exists($offset, $this->values);
     }
 
     #[\Override]
@@ -50,10 +46,7 @@ final class Container implements ContainerInterface
         return $this->offsetExists($id);
     }
 
-    /**
-     * @param mixed $service
-     */
-    public function set(string $id, $service): void
+    public function set(string $id, mixed $service): void
     {
         $this->offsetUnset($id);
         $this->offsetSet($id, $service);
@@ -65,10 +58,7 @@ final class Container implements ContainerInterface
         unset($this->values[$offset]);
     }
 
-    /**
-     * @param mixed $value
-     */
-    private function offsetSet(string $offset, $value): void
+    private function offsetSet(string $offset, mixed $value): void
     {
         $this->values[$offset] = $value;
     }

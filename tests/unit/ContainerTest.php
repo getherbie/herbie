@@ -5,7 +5,7 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Container;
 use Psr\Container\ContainerInterface;
-use Psr\Log\InvalidArgumentException;
+use Psr\Container\NotFoundExceptionInterface;
 use stdClass;
 
 final class ContainerTest extends Unit
@@ -73,8 +73,17 @@ final class ContainerTest extends Unit
     {
         $container = new Container();
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(NotFoundExceptionInterface::class);
         $container->get('not-existing');
+    }
+
+    public function testNullValueIsStored(): void
+    {
+        $container = new Container();
+        $container->set('key', null);
+
+        $this->assertTrue($container->has('key'));
+        $this->assertNull($container->get('key'));
     }
 
     public function testSetOverwritesValue(): void

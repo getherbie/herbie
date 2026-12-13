@@ -98,12 +98,12 @@ function render_exception(Throwable $exception): string
         if (is_string($path)) {
             $message = str_replace($path, '', $message);
         }
-        return sprintf('<pre class="error error--exception error--debug">%s</pre>', $message);
+        return sprintf('<pre class="error error--exception error--debug">%s</pre>', htmlspecialchars($message, ENT_QUOTES, 'UTF-8'));
     }
 
     $format = '%s';
     $message = sprintf($format, $exception->getMessage());
-    return sprintf('<pre class="error error--exception">%s</pre>', $message);
+    return sprintf('<pre class="error error--exception">%s</pre>', htmlspecialchars($message, ENT_QUOTES, 'UTF-8'));
 }
 
 /**
@@ -211,7 +211,7 @@ function handle_internal_webserver_assets(string $file): void
 /**
  * @param class-string<PluginInterface> $pluginClassName
  * @param string[] $whitelist
- * @return array<int, object>
+ * @return array<int, mixed>
  * @throws ContainerExceptionInterface
  * @throws NotFoundExceptionInterface
  * @throws ReflectionException
@@ -229,19 +229,17 @@ function di_constructor_params_from_container(
 
     $constructorParams = [];
     foreach ($constructor->getParameters() as $param) {
-        /** @var ReflectionNamedType|null $type */
+        $placeholder = $param->isDefaultValueAvailable() ? $param->getDefaultValue() : null;
         $type = $param->getType();
-        if ($type === null) {
+        if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
+            $constructorParams[] = $placeholder;
             continue;
         }
         $classNameToInject = $type->getName();
-        if (in_array($classNameToInject, ['string'])) {
-            continue;
-        }
         if (empty($whitelist) || in_array($classNameToInject, $whitelist)) {
             $constructorParams[] = $container->get($classNameToInject);
         } else {
-            $constructorParams[] = null;
+            $constructorParams[] = $placeholder;
         }
     }
     return $constructorParams;

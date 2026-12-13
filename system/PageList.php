@@ -10,27 +10,27 @@ use DateTimeInterface;
 use IteratorAggregate;
 
 /**
- * @implements IteratorAggregate<int, Page>
+ * @implements IteratorAggregate<string, Page>
  */
 final class PageList implements IteratorAggregate, Countable
 {
-    private ?PageTrail $pageTrail = null;
+    /** @var array<string, PageTrail> */
+    private array $pageTrails = [];
 
     private ?PageTree $pageTree = null;
 
-    /**
-     * MenuList constructor.
-     * @param Page[] $items
-     */
+    /** @param array<string, Page> $items */
     public function __construct(private array $items = []) {}
 
     public function addItem(Page $item): void
     {
         $route = $item->getRoute();
         $this->items[$route] = $item;
+        $this->pageTrails = [];
+        $this->pageTree = null;
     }
 
-    /** @return \ArrayIterator<int, Page> */
+    /** @return \ArrayIterator<string, Page> */
     #[\Override]
     public function getIterator(): ArrayIterator
     {
@@ -243,28 +243,26 @@ final class PageList implements IteratorAggregate, Countable
 
     public function getPageTrail(string $requestRoute): PageTrail
     {
-        // It would be possible to have multiple cached page trails.
-        // But in fact, there is always only one for the requested route.
-        if ($this->pageTrail) {
-            return $this->pageTrail;
-        }
+        if (!isset($this->pageTrails[$requestRoute])) {
+            $items = [];
 
-        $items = [];
+            $segments = explode('/', rtrim($requestRoute, '/'));
+            $route = '';
+            $delim = '';
+            foreach ($segments as $segment) {
+                $route .= $delim . $segment;
+                $delim = '/';
 
-        $segments = explode('/', rtrim($requestRoute, '/'));
-        $route = '';
-        $delim = '';
-        foreach ($segments as $segment) {
-            $route .= $delim . $segment;
-            $delim = '/';
-
-            $item = $this->getItem($route);
-            if (isset($item)) {
-                $items[] = $item;
+                $item = $this->getItem($route);
+                if (isset($item)) {
+                    $items[] = $item;
+                }
             }
+
+            $this->pageTrails[$requestRoute] = (new PageFactory())->newPageTrail($items);
         }
 
-        return $this->pageTrail = (new PageFactory())->newPageTrail($items);
+        return $this->pageTrails[$requestRoute];
     }
 
     public function getItem(string $route): ?Page

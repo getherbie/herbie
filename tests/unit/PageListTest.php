@@ -279,6 +279,40 @@ final class PageListTest extends Unit
         $this->assertSame(1, $trail->count());
     }
 
+    public function testGetPageTrailCachesPerRoute(): void
+    {
+        $list = $this->createList([
+            ['route' => 'about', 'path' => '@page/about/index.md', 'title' => 'About'],
+            ['route' => 'about/team', 'path' => '@page/about/team.md', 'title' => 'Team'],
+        ]);
+
+        $teamTrail = $list->getPageTrail('about/team');
+        $aboutTrail = $list->getPageTrail('about');
+
+        $this->assertSame(2, $teamTrail->count());
+        $this->assertSame(1, $aboutTrail->count());
+        $this->assertNotSame($teamTrail, $aboutTrail);
+        $this->assertSame($teamTrail, $list->getPageTrail('about/team'));
+    }
+
+    public function testAddItemInvalidatesPageTreeCache(): void
+    {
+        $list = $this->createList([
+            ['route' => 'about', 'path' => '@page/about/index.md', 'title' => 'About'],
+        ]);
+
+        $this->assertNull($list->getPageTree()->findByRoute('about/team'));
+
+        $list->addItem(new Page(['route' => 'about/team', 'path' => '@page/about/team.md', 'title' => 'Team']));
+
+        $this->assertNotNull($list->getPageTree()->findByRoute('about/team'));
+    }
+
+    public function testPageTreeRootCastToString(): void
+    {
+        $this->assertSame('', (string)new PageTree());
+    }
+
     public function testQuery(): void
     {
         $list = $this->createList([
