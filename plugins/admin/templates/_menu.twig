@@ -60,6 +60,12 @@
             <span class="nav-link-title">{{ admin_t('navFields') }}</span>
         </a>
     </li>
+    <li class="nav-item{% if active == 'fieldtypes' %} active{% endif %}">
+        <a class="nav-link{% if active == 'fieldtypes' %} is-active{% endif %}" href="{{ urls.fields_types }}">
+            <span class="nav-link-icon">{{ admin_icon('types') }}</span>
+            <span class="nav-link-title">{{ admin_t('navFieldTypes') }}</span>
+        </a>
+    </li>
     {% endif %}
     {% if canLayouts %}
     <li class="nav-item{% if active == 'layouts' %} active{% endif %}">

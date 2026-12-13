@@ -46,6 +46,20 @@ final class FieldService
     /** Types whose values may be restricted with `min`/`max`/`step` properties. */
     private const array NUMBER_TYPES = ['number', 'range'];
 
+    /**
+     * Page types whose options come from a fixed source list, mapped to the
+     * translation key describing that source.
+     *
+     * @var array<string, string>
+     */
+    private const array SOURCE_CONSTRAINT_KEYS = [
+        'pagelayout' => 'fieldConstraintLayouts',
+        'pagetype' => 'fieldConstraintTypes',
+        'contenttype' => 'fieldConstraintContentTypes',
+        'pageformat' => 'fieldConstraintFormats',
+        'mediaimage' => 'fieldConstraintMedia',
+    ];
+
     /** @var array<int, string> */
     public const array PAGE_GROUPS = ['General', 'Publishing', 'Visibility', 'Media', 'Tags', 'Info', 'Layout'];
 
@@ -86,6 +100,37 @@ final class FieldService
     public function types(): array
     {
         return $this->types;
+    }
+
+    /** @return list<string> Translation keys describing the constraints a type supports. */
+    public static function typeConstraintKeys(string $type): array
+    {
+        $keys = [];
+        if (in_array($type, self::PATTERN_TYPES, true)) {
+            $keys[] = 'fieldConstraintPattern';
+        }
+        if (in_array($type, self::NUMBER_TYPES, true)) {
+            $keys[] = 'fieldConstraintRange';
+        }
+        if ($type === 'togglegroup') {
+            $keys[] = 'fieldConstraintOptions';
+        }
+        if (isset(self::SOURCE_CONSTRAINT_KEYS[$type])) {
+            $keys[] = self::SOURCE_CONSTRAINT_KEYS[$type];
+        }
+
+        return $keys;
+    }
+
+    /** @return array<string, array{label: string, constraints: list<string>}> */
+    public function pageTypeCatalog(): array
+    {
+        $catalog = [];
+        foreach (self::PAGE_TYPES as $type => $label) {
+            $catalog[$type] = ['label' => $label, 'constraints' => self::typeConstraintKeys($type)];
+        }
+
+        return $catalog;
     }
 
     /** @return array<string, mixed> */

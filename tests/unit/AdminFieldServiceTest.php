@@ -890,4 +890,26 @@ final class AdminFieldServiceTest extends Unit
             $this->assertSame('Invalid field key.', $e->getMessage());
         }
     }
+
+    /**
+     * @covers ::pageTypeCatalog
+     * @covers ::typeConstraintKeys
+     */
+    public function testPageTypeCatalog(): void
+    {
+        $catalog = $this->service->pageTypeCatalog();
+
+        $this->assertSame(array_keys(FieldService::PAGE_TYPES), array_keys($catalog));
+        $this->assertSame(['label' => 'Text', 'constraints' => ['fieldConstraintPattern']], $catalog['text']);
+        $this->assertSame(['fieldConstraintPattern'], $catalog['email']['constraints']);
+        $this->assertSame(['fieldConstraintRange'], $catalog['number']['constraints']);
+        $this->assertSame(['fieldConstraintRange'], $catalog['range']['constraints']);
+        $this->assertSame(['fieldConstraintOptions'], $catalog['togglegroup']['constraints']);
+        $this->assertSame(['fieldConstraintLayouts'], $catalog['pagelayout']['constraints']);
+        $this->assertSame(['fieldConstraintTypes'], $catalog['pagetype']['constraints']);
+        $this->assertSame(['fieldConstraintContentTypes'], $catalog['contenttype']['constraints']);
+        $this->assertSame(['fieldConstraintFormats'], $catalog['pageformat']['constraints']);
+        $this->assertSame(['fieldConstraintMedia'], $catalog['mediaimage']['constraints']);
+        $this->assertSame([], $catalog['checkbox']['constraints']);
+    }
 }

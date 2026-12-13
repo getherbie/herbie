@@ -280,6 +280,7 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `POST /admin/pages/preview` | Preview the current form state (including unsaved changes) |
 | `POST /admin/pages/restore_backup` | Restore a backed-up page version |
 | `GET /admin/fields` | List generic page fields |
+| `GET /admin/fields/types` | Readonly reference of usable field types (page/data, constraints) |
 | `GET/POST /admin/fields/new` | Create a page field |
 | `GET/POST /admin/fields/edit?key=...` | Edit a page field |
 | `POST /admin/fields/delete` | Delete a page field |

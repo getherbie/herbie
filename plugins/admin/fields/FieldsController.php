@@ -32,6 +32,8 @@ final class FieldsController extends ManagedControllerBase
         switch ($action) {
             case 'index':
                 return $this->pageFieldsIndex($request);
+            case 'types':
+                return $this->fieldTypesIndex($request);
             case 'new':
                 return $this->pageFieldForm($request, '');
             case 'edit':
@@ -62,6 +64,65 @@ final class FieldsController extends ManagedControllerBase
         return $this->responder->render('fields/index.twig', array_replace([
             'fields' => $fields,
         ], $this->overviewContext('fields/index', $filter, 'noPageFields')));
+    }
+
+    /**
+     * Readonly reference of all usable field types, merged from the page
+     * field types and the data schema types.
+     */
+    public function fieldTypesIndex(ServerRequestInterface $request): ResponseInterface
+    {
+        $this->responder->setActiveSection('fieldtypes');
+        $filter = (string)($this->responder->query($request)['filter'] ?? 'all');
+        if (!in_array($filter, ['all', 'page', 'data'], true)) {
+            $filter = 'all';
+        }
+        $pageTypes = $this->fields->pageTypeCatalog();
+        $dataTypes = $this->dataSchema->typeCatalog();
+        $types = [];
+        foreach (array_keys($pageTypes + $dataTypes) as $type) {
+            $pageType = $pageTypes[$type] ?? null;
+            $dataType = $dataTypes[$type] ?? null;
+            $constraints = array_values(array_unique([
+                ...($pageType['constraints'] ?? []),
+                ...($dataType['constraints'] ?? []),
+            ]));
+            $types[$type] = [
+                'key' => $type,
+                'label' => $this->responder->translateLabel($pageType['label'] ?? $dataType['label'] ?? $type),
+                'page' => $pageType !== null,
+                'data' => $dataType !== null,
+                'context' => $pageType !== null && $dataType !== null
+                    ? 'fieldTypeContextBoth'
+                    : ($pageType !== null ? 'fieldTypeContextPage' : 'fieldTypeContextData'),
+                'constraints' => array_map(
+                    fn(string $key): string => $this->responder->translate($key),
+                    $constraints,
+                ),
+            ];
+        }
+        ksort($types);
+        if ($filter !== 'all') {
+            $types = array_filter(
+                $types,
+                fn(array $type): bool => $filter === 'page' ? $type['page'] : $type['data'],
+            );
+        }
+        $filterUrls = [];
+        foreach (['all', 'page', 'data'] as $value) {
+            $filterUrls[$value] = $this->responder->withFilter($this->responder->url('fields/types'), $value);
+        }
+
+        return $this->responder->render('fields/field-types.twig', [
+            'fieldTypes' => array_values($types),
+            'filter' => $filter,
+            'filters' => [
+                'all' => $this->responder->translate('filterAll'),
+                'page' => $this->responder->translate('fieldTypeContextPage'),
+                'data' => $this->responder->translate('fieldTypeContextData'),
+            ],
+            'filterUrls' => $filterUrls,
+        ]);
     }
 
     /**

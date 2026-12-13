@@ -48,6 +48,7 @@ final class RoleService
         ],
         'fields' => [
             'index' => 'fields.view',
+            'types' => 'fields.view',
             'new' => 'fields.create',
             'edit' => 'fields.update',
             'delete' => 'fields.delete',

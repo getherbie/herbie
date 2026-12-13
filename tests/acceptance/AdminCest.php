@@ -2434,6 +2434,42 @@ final class AdminCest
         $I->see('Werkzeuge', '.admin-menu .nav-link-title');
     }
 
+    public function testFieldTypesReference(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $I->amOnPage('/index.php/admin/fields/types');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Datentypen', 'h1.page-title');
+        $I->dontSee('Seitenfelder', '.admin-title-breadcrumb');
+        $I->seeElement('.admin-menu a.is-active[href*="fields/types"]');
+        $I->see('mediaimage', '.admin-field-types-table code');
+        $I->see('dropdownlist', '.admin-field-types-table code');
+        $I->see('matrix', '.admin-field-types-table code');
+        $I->see('togglegroup', '.admin-field-types-table code');
+        $I->see('Seiten- und Datenfeld', '.admin-field-types-table');
+        $I->see('Seitenfeld', '.admin-field-types-table');
+        $I->see('Datenfeld', '.admin-field-types-table');
+        $I->see('Muster (Regex)', '.admin-field-types-table');
+        $I->see('Minimum/Maximum/Schritt', '.admin-field-types-table');
+        $I->see('Optionen (items)', '.admin-field-types-table');
+        $I->see('Bilder aus Medien', '.admin-field-types-table');
+        $I->dontSeeElement('a[href*="fields/new"]');
+
+        $I->amOnPage('/index.php/admin/fields/types?filter=data');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('.admin-filters a.active[href*="filter=data"]');
+        $I->dontSee('Seiten- und Datenfeld', '.admin-filters');
+        $I->see('dropdownlist', '.admin-field-types-table code');
+        $I->see('text', '.admin-field-types-table code');
+        $I->dontSee('mediaimage', '.admin-field-types-table code');
+
+        $I->amOnPage('/index.php/admin/fields/types?filter=page');
+        $I->see('mediaimage', '.admin-field-types-table code');
+        $I->see('text', '.admin-field-types-table code');
+        $I->dontSee('dropdownlist', '.admin-field-types-table code');
+    }
+
     public function testPageFieldsManagement(AcceptanceTester $I): void
     {
         /** @var Web $I */

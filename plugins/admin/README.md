@@ -207,7 +207,11 @@ rendered as toggle buttons (like `radiolist`, values validated against
 `items`); `url` accepts absolute URLs and site-internal absolute paths
 (`/contact`). The page `sort` value never becomes a visible form field: it
 is managed through the reorder actions and materialized on save, and a
-stored value is preserved as a hidden unconfigured value.
+stored value is preserved as a hidden unconfigured value. All usable types
+are listed readonly in the admin under Schema & Design → Data types,
+including where each type can be used (page field, data field or both) and
+which constraints it accepts (`pattern`, `min`/`max`/`step`, `items` or a
+fixed source list).
 
 Unconfigured front matter keys and record keys are kept as hidden values when a
 form is saved. Data files without a configuration stay editable as raw YAML.

@@ -60,6 +60,24 @@ final class DataSchemaService
         return self::TYPES;
     }
 
+    /** @return array<string, array{label: string, constraints: list<string>}> */
+    public function typeCatalog(): array
+    {
+        $catalog = [];
+        foreach (self::TYPES as $type => $label) {
+            $constraints = FieldService::typeConstraintKeys($type);
+            if (in_array($type, self::SELECTION_TYPES, true) && !in_array('fieldConstraintOptions', $constraints, true)) {
+                $constraints[] = 'fieldConstraintOptions';
+            }
+            if ($type === 'matrix') {
+                $constraints[] = 'fieldConstraintMatrix';
+            }
+            $catalog[$type] = ['label' => $label, 'constraints' => $constraints];
+        }
+
+        return $catalog;
+    }
+
     /**
      * @param array<int, array<string, mixed>> $rows
      * @return array<string, array<string, mixed>>

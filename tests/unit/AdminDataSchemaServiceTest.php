@@ -1322,6 +1322,24 @@ PHP);
     }
 
     /**
+     * @covers ::typeCatalog
+     */
+    public function testTypeCatalog(): void
+    {
+        $catalog = $this->service->typeCatalog();
+
+        $this->assertSame(array_keys($this->service->types()), array_keys($catalog));
+        $this->assertSame(['label' => 'Text', 'constraints' => ['fieldConstraintPattern']], $catalog['text']);
+        $this->assertSame(['fieldConstraintRange'], $catalog['number']['constraints']);
+        $this->assertSame(['fieldConstraintOptions'], $catalog['dropdownlist']['constraints']);
+        $this->assertSame(['fieldConstraintOptions'], $catalog['checkboxlist']['constraints']);
+        $this->assertSame(['fieldConstraintOptions'], $catalog['togglegroup']['constraints']);
+        $this->assertSame(['fieldConstraintMatrix'], $catalog['matrix']['constraints']);
+        $this->assertSame([], $catalog['checkbox']['constraints']);
+        $this->assertArrayNotHasKey('mediaimage', $catalog);
+    }
+
+    /**
      * @param array<int, mixed> $rows
      */
     private function expectSchemaInvalid(array $rows, string $message): void
