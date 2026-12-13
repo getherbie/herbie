@@ -9,7 +9,17 @@
 
 Herbie is a blazing fast, lightweight, and highly customizable flat-file Content Management System (CMS) running on PHP, Twig, Markdown, Textile, reStructuredText, and other human-readable text files.
 
-Herbie also ships with an optional admin plugin: a web interface at `/admin` for managing pages, data files and media, with users and roles, schema-driven forms, trash and backups. See the [admin plugin documentation](plugins/admin/README.md).
+## Edit your site in the browser
+
+New in 3.5: an optional admin plugin with a complete web interface at `/admin`. Maintain pages, media and data in your browser — no FTP, no Git commits, no database, everything stays in your text files. It comes with schema-driven forms, a publishing workflow (drafts, scheduling, preview links) and a safety net (trash, backups, autosave drafts). See the admin plugin documentation.
+
+| **Dashboard** | **Pages in tree view** | **Page editor** |
+| --- | --- | --- |
+| [![Admin dashboard](website/site/media/admin/dashboard.png)](website/site/media/admin/dashboard.png) | [![Admin pages list](website/site/media/admin/pages.png)](website/site/media/admin/pages.png) | [![Admin page editor](website/site/media/admin/edit.png)](website/site/media/admin/edit.png) |
+| **Data files** | **Media library** | **Page fields** |
+| [![Admin data files](website/site/media/admin/data.png)](website/site/media/admin/data.png) | [![Admin media library](website/site/media/admin/media.png)](website/site/media/admin/media.png) | [![Admin page fields](website/site/media/admin/fields.png)](website/site/media/admin/fields.png) |
+| **Users and roles** | | |
+| [![Admin users](website/site/media/admin/users.png)](website/site/media/admin/users.png) | | |
 
 ## What Herbie Is Built On
 
