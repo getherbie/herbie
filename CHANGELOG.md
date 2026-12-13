@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-13
+
 ### Added
 - PSR-20 Clock support: `herbie\SystemClock` implements `Psr\Clock\ClockInterface`, the container registers the PSR-20 interface (injectable by plugins), and `psr/clock ^1.0` is a new dependency.
 - A custom PSR-20 clock can be passed to `herbie\Application` as fourth constructor argument (like cache and logger); without one, `herbie\SystemClock` is used with the `pages.timezone` config as before.
@@ -304,7 +306,10 @@ The releases `v0.5.0`, `v0.5.1`, `v0.6.0`, `v0.6.1`, `v0.7.0`, `v0.8.0`, `v0.8.1
 The format is based on [Keep a Changelog](http://keepachangelog.com/) 
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
-[Unreleased]: https://github.com/getherbie/herbie/compare/v3.2.1...HEAD
+[Unreleased]: https://github.com/getherbie/herbie/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/getherbie/herbie/compare/v3.4.0...v3.5.0
+[3.4.0]: https://github.com/getherbie/herbie/compare/v3.3.0...v3.4.0
+[3.3.0]: https://github.com/getherbie/herbie/compare/v3.2.1...v3.3.0
 [3.2.1]: https://github.com/getherbie/herbie/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/getherbie/herbie/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/getherbie/herbie/compare/v3.0.0...v3.1.0
