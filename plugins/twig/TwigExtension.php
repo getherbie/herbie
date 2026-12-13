@@ -526,6 +526,9 @@ final class TwigExtension extends AbstractExtension
         $htmlTree->setClass($class);
         $htmlTree->setItemCallback(function (PageTree $node): string {
             $menuItem = $node->getMenuItem();
+            if ($menuItem === null) {
+                return '';
+            }
             $href = $this->urlManager->createUrl($menuItem->getRoute());
             return sprintf('<a href="%s">%s</a>', $href, $menuItem->getMenuTitle());
         });
