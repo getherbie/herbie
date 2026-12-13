@@ -45,6 +45,10 @@ final class AdminCest
     private const string SPECIAL_PAGE = 'admin-special.md';
     private const string DUPLICATE_A = 'admin-duplicate-a.md';
     private const string DUPLICATE_B = 'admin-duplicate-b.md';
+    private const string DRAFT_PAGE = 'admin-draft.md';
+    private const string SCHEDULED_PAGE = 'admin-scheduled.md';
+    private const string EXPIRED_PAGE = 'admin-expired.md';
+    private const string INVALID_PAGE = 'admin-invalid.md';
 
     private string $pagePath;
     private string $dataPath;
@@ -1040,6 +1044,23 @@ final class AdminCest
             'title' => 'Duplicate two',
             'route' => 'duplicate',
         ]) . "---\nTwo\n");
+        file_put_contents($pages . '/' . self::DRAFT_PAGE, "---\n" . Yaml::dump([
+            'title' => 'Draft title',
+            'status' => 'draft',
+        ]) . "---\nDraft\n");
+        file_put_contents($pages . '/' . self::SCHEDULED_PAGE, "---\n" . Yaml::dump([
+            'title' => 'Scheduled title',
+            'publish_at' => '2999-01-01T00:00:00+01:00',
+        ]) . "---\nScheduled\n");
+        file_put_contents($pages . '/' . self::EXPIRED_PAGE, "---\n" . Yaml::dump([
+            'title' => 'Expired title',
+            'publish_at' => '2020-01-01T00:00:00+01:00',
+            'unpublish_at' => '2020-01-02T00:00:00+01:00',
+        ]) . "---\nExpired\n");
+        file_put_contents($pages . '/' . self::INVALID_PAGE, "---\n" . Yaml::dump([
+            'title' => 'Invalid title',
+            'publish_at' => 'not-a-date',
+        ]) . "---\nInvalid\n");
 
         $I->amOnPage('/index.php/admin/pages?view=flat');
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -1048,6 +1069,15 @@ final class AdminCest
         $I->see('Abweichende Route', '.admin-pages-table');
         $I->see('Verwaist', '.admin-pages-table');
         $I->see('Doppelte Route', '.admin-pages-table');
+        // Publication state is shown as a traffic-light dot in its own
+        // column, not as a text badge.
+        $I->seeElement('.admin-pages-table .admin-page-status-published');
+        $I->seeElement('.admin-pages-table .admin-page-status-draft');
+        $I->seeElement('.admin-pages-table .admin-page-status-scheduled');
+        $I->seeElement('.admin-pages-table .admin-page-status-expired');
+        $I->seeElement('.admin-pages-table .admin-page-status-invalid');
+        $I->see('Status', '.admin-pages-table th');
+        $I->see('Eigenschaften', '.admin-pages-table th');
         $I->see('Verwaiste Seiten', 'h2.card-title');
         $I->see('Doppelte Routen', 'h2.card-title');
         $I->see('Duplicate one', '.admin-page-duplicate');
@@ -3626,6 +3656,10 @@ final class AdminCest
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::TEXT_PAGE : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_A : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DUPLICATE_B : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::DRAFT_PAGE : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::SCHEDULED_PAGE : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::EXPIRED_PAGE : '',
+            ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/' . self::INVALID_PAGE : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/admin-search/index.md' : '',
             ($this->pagePath ?? '') !== '' ? dirname($this->pagePath) . '/admin-search/child.md' : '',
         ] as $file) {

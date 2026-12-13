@@ -301,11 +301,15 @@ html.admin-html span.avatar {
 }
 
 .admin-pages-table th:nth-child(1),
-.admin-pages-table td:nth-child(1) { width: 50%; }
+.admin-pages-table td:nth-child(1) { width: 34%; }
 .admin-pages-table th:nth-child(2),
 .admin-pages-table td:nth-child(2) { width: 16%; }
 .admin-pages-table th:nth-child(3),
-.admin-pages-table td:nth-child(3) { width: 14.5rem; }
+.admin-pages-table td:nth-child(3) { width: 20%; }
+.admin-pages-table th:nth-child(4),
+.admin-pages-table td:nth-child(4) { width: 5rem; }
+.admin-pages-table th:nth-child(5),
+.admin-pages-table td:nth-child(5) { width: 14.5rem; }
 
 .admin-data-table th:nth-child(1),
 .admin-data-table td:nth-child(1) { width: 48%; }
@@ -372,8 +376,8 @@ html.admin-html span.avatar {
         width: 14.5rem;
     }
 
-    .admin-pages-table th:nth-child(3),
-    .admin-pages-table td:nth-child(3) {
+    .admin-pages-table th:nth-child(5),
+    .admin-pages-table td:nth-child(5) {
         width: 18.5rem;
     }
 
@@ -445,14 +449,16 @@ html.admin-html span.avatar {
     text-overflow: ellipsis;
 }
 
-/* Enough room for the 2rem thumbnail plus the cell padding. */
+/* Enough room for the preview header and the 2rem thumbnail plus the
+   cell padding (longest header label is Italian "Anteprima"). */
 .admin-table .admin-media-thumb-col {
-    width: 4rem;
+    width: 6rem;
 }
 
-/* Enough room for the default 2.5rem avatar plus the cell padding. */
+/* Enough room for the avatar header and the default 2.5rem avatar plus
+   the cell padding. */
 .admin-table .admin-user-avatar-col {
-    width: 4rem;
+    width: 5rem;
 }
 
 .admin-table .admin-media-thumb {
@@ -493,8 +499,7 @@ html.admin-html span.avatar {
     height: 1.15rem;
 }
 
-/* The label and badge rows shrink below their content width: the title
-   text ellipsises, the badges wrap onto the next line. */
+/* The label shrinks below its content width: the title text ellipsises. */
 .admin-page-title-text,
 .admin-page-folder-title {
     min-width: 0;
@@ -626,6 +631,27 @@ a.admin-page-folder-link {
 .admin-page-badge-warning {
     border-color: var(--ab-danger-border);
     color: var(--ab-danger-color);
+}
+
+/* Publication-state traffic light: green published, yellow scheduled,
+   red draft/expired/invalid (not online; the cell tooltip and the
+   visually-hidden label carry the exact state). */
+.admin-page-status {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--tblr-success);
+}
+
+.admin-page-status-scheduled {
+    background: var(--tblr-warning);
+}
+
+.admin-page-status-draft,
+.admin-page-status-expired,
+.admin-page-status-invalid {
+    background: var(--tblr-danger);
 }
 
 .admin-page-duplicate {
