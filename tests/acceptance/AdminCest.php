@@ -1056,8 +1056,8 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/data?q=schema');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInField('#admin-data-search', 'schema');
-        $I->see(self::SCHEMA_DATA, '.admin-files-table code');
-        $I->dontSee(self::DATA, '.admin-files-table code');
+        $I->see(self::SCHEMA_DATA, '.admin-data-table code');
+        $I->dontSee(self::DATA, '.admin-data-table code');
 
         $I->amOnPage('/index.php/admin/data?q=no-such-data-file');
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -2398,9 +2398,9 @@ final class AdminCest
 
         file_put_contents($this->dataPath, Yaml::dump([]));
         $I->amOnPage('/index.php/admin/data');
-        $I->seeElement('.admin-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-data-table .admin-table-label svg.admin-icon');
         $I->seeElement('.admin-table .btn-sm .admin-action-label');
-        $modified = $I->grabTextFrom('.admin-files-table tbody tr:first-child td:nth-child(4)');
+        $modified = $I->grabTextFrom('.admin-data-table tbody tr:first-child td:nth-child(3)');
         Assert::assertMatchesRegularExpression('/^\d{2}\.\d{2}\.\d{2} \d{2}:\d{2}$/', $modified);
 
         $I->amOnPage('/index.php/admin/media');
@@ -2473,6 +2473,7 @@ final class AdminCest
         $I->dontSee('Seitenfelder', '.admin-title-breadcrumb');
         $I->seeElement('.admin-menu a.is-active[href*="fields/types"]');
         $I->see('mediaimage', '.admin-field-types-table code');
+        $I->seeElement('.admin-field-types-table .admin-table-label svg.admin-icon');
         $I->see('dropdownlist', '.admin-field-types-table code');
         $I->see('matrix', '.admin-field-types-table code');
         $I->see('togglegroup', '.admin-field-types-table code');
@@ -2508,6 +2509,7 @@ final class AdminCest
         $I->see('Seitenfelder', 'h1.page-title');
         $I->seeElement('.admin-menu a.is-active');
         $I->see('image', '.admin-fields-table code');
+        $I->seeElement('.admin-fields-table .admin-table-label svg.admin-icon');
         $I->seeElement('a[href*="fields/new"]');
 
         $I->see('Plugin', '.admin-fields-table');
@@ -2644,7 +2646,7 @@ final class AdminCest
         $I->see('Layouts', 'h1.page-title');
         $I->seeElement('.admin-menu a.is-active');
         $I->see('default.twig', '.admin-layouts-table code');
-        $I->seeElement('.admin-layouts-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-layouts-table .admin-table-label svg.admin-icon');
         $I->see('Alle', '.admin-filters');
         $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
         $I->see('Dateistatus', '.admin-layouts-table th');
@@ -2861,7 +2863,7 @@ final class AdminCest
         $I->see('recipe', '.admin-types-table code');
         $I->see('Recipe', '.admin-types-table');
         $I->see('Site', '.admin-types-table');
-        $I->seeElement('.admin-types-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-types-table .admin-table-label svg.admin-icon');
 
         $I->amOnPage('/index.php/admin/pages/new');
         $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
@@ -3028,7 +3030,7 @@ final class AdminCest
         $I->see('application/pdf', '.admin-content-types-table code');
         $I->see('PDF', '.admin-content-types-table');
         $I->see('Site', '.admin-content-types-table');
-        $I->seeElement('.admin-content-types-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-content-types-table .admin-table-label svg.admin-icon');
 
         $I->amOnPage('/index.php/admin/pages/new');
         $I->seeElement('form.admin-form .admin-field[data-type="contenttype"] select[name="data[content_type]"]');

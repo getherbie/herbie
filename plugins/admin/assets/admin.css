@@ -289,33 +289,34 @@ html.admin-html span.avatar {
 
 .admin-table th,
 .admin-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
     vertical-align: middle;
     white-space: nowrap;
 }
 
-.admin-users-table {
-    min-width: 34rem;
-    table-layout: auto;
-}
-
-.admin-users-table th:first-child,
-.admin-users-table td:first-child {
-    width: 5rem;
-}
-
 .admin-users-table th:last-child,
 .admin-users-table td:last-child {
-    width: 12rem;
+    width: 7.5rem;
 }
 
 .admin-pages-table th:nth-child(1),
-.admin-pages-table td:nth-child(1) { width: 26%; }
+.admin-pages-table td:nth-child(1) { width: 30%; }
 .admin-pages-table th:nth-child(2),
 .admin-pages-table td:nth-child(2) { width: 16%; }
 .admin-pages-table th:nth-child(3),
-.admin-pages-table td:nth-child(3) { width: 22%; }
+.admin-pages-table td:nth-child(3) { width: 20%; }
 .admin-pages-table th:nth-child(4),
-.admin-pages-table td:nth-child(4) { width: 36%; }
+.admin-pages-table td:nth-child(4) { width: 14.5rem; }
+
+.admin-data-table th:nth-child(1),
+.admin-data-table td:nth-child(1) { width: 48%; }
+.admin-data-table th:nth-child(2),
+.admin-data-table td:nth-child(2) { width: 12%; }
+.admin-data-table th:nth-child(3),
+.admin-data-table td:nth-child(3) { width: 20%; }
+.admin-data-table th:nth-child(4),
+.admin-data-table td:nth-child(4) { width: 7.5rem; }
 
 .admin-files-table th:nth-child(2),
 .admin-files-table td:nth-child(2) { width: 32%; }
@@ -324,22 +325,149 @@ html.admin-html span.avatar {
 .admin-files-table th:nth-child(4),
 .admin-files-table td:nth-child(4) { width: 20%; }
 .admin-files-table th:nth-child(5),
-.admin-files-table td:nth-child(5) { width: 36%; }
+.admin-files-table td:nth-child(5) { width: 7.5rem; }
 
 .admin-records-table th:nth-child(1),
-.admin-records-table td:nth-child(1) { width: 3.5rem; }
+.admin-records-table td:nth-child(1) { width: 4rem; }
 
 .admin-records-table th:nth-child(3),
-.admin-records-table td:nth-child(3) { width: 14rem; }
+.admin-records-table td:nth-child(3) { width: 7.5rem; }
 
-.admin-table td:nth-child(2),
-.admin-table td:nth-child(3) {
+/* Action columns never wrap: below the label breakpoint they fit the
+   icon-only buttons, above it the widest labelled combination. */
+.admin-fields-table th:last-child,
+.admin-fields-table td:last-child,
+.admin-layouts-table th:last-child,
+.admin-layouts-table td:last-child,
+.admin-types-table th:last-child,
+.admin-types-table td:last-child,
+.admin-content-types-table th:last-child,
+.admin-content-types-table td:last-child {
+    width: 7.5rem;
+}
+
+.admin-trash-table th:last-child,
+.admin-trash-table td:last-child {
+    width: 7.5rem;
+}
+
+.admin-orphan-table td:last-child {
+    width: 7.5rem;
+}
+
+/* Above the breakpoint the action labels are visible (see the
+   admin-action-label rule below), so the action columns take the width
+   of their widest labelled button combination. */
+@media (min-width: 1200px) {
+    .admin-users-table th:last-child,
+    .admin-users-table td:last-child,
+    .admin-records-table th:nth-child(3),
+    .admin-records-table td:nth-child(3),
+    .admin-fields-table th:last-child,
+    .admin-fields-table td:last-child,
+    .admin-layouts-table th:last-child,
+    .admin-layouts-table td:last-child,
+    .admin-types-table th:last-child,
+    .admin-types-table td:last-child,
+    .admin-content-types-table th:last-child,
+    .admin-content-types-table td:last-child {
+        width: 14.5rem;
+    }
+
+    .admin-pages-table th:nth-child(4),
+    .admin-pages-table td:nth-child(4) {
+        width: 18.5rem;
+    }
+
+    .admin-data-table th:nth-child(4),
+    .admin-data-table td:nth-child(4),
+    .admin-orphan-table td:last-child {
+        width: 11.5rem;
+    }
+
+    .admin-files-table th:nth-child(5),
+    .admin-files-table td:nth-child(5) {
+        width: 11rem;
+    }
+
+    .admin-trash-table th:last-child,
+    .admin-trash-table td:last-child {
+        width: 17rem;
+    }
+}
+
+/* The last cell holds the row actions (buttons, dropdowns) and must stay
+   visible; every other cell truncates instead of spilling into its
+   neighbour. Block children (segment lists) ellipsise per line, and the
+   field-type constraint badges wrap onto the next line. */
+.admin-table td:last-child {
+    overflow: visible;
+}
+
+.admin-table td:not(:last-child) > div {
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
+.admin-field-types-table td:last-child {
+    white-space: normal;
+}
+
+/* Icon as part of the label cell (like the page title), not a separate
+   column. The media thumbnail column is the only exception. */
+.admin-table-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--admin-icon-gap);
+    max-width: 100%;
+    vertical-align: middle;
+}
+
+/* Same glyph size as the page-title and media icon-cell icons. */
+.admin-table-label .admin-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.admin-table-label > code,
+.admin-table-label > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-user-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--admin-icon-gap);
+    max-width: 100%;
+    min-width: 0;
+}
+
+.admin-user-label .avatar {
+    flex: none;
+}
+
+.admin-user-text {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.admin-user-text > div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Media only: folder/file icons in the thumbnail column. Fixed-size
+   glyph cells must never ellipsize: engines that squeeze the fixed
+   column below the icon width at narrow table widths would draw ellipsis
+   dots next to the icon. Visible overflow lets the icon paint into the
+   cell padding instead (the next cell's text starts after its own
+   padding, so nothing overlaps). */
 .admin-table .admin-icon-cell {
-    width: 2.5rem;
+    overflow: visible;
+    text-overflow: clip;
+    width: 4rem;
     color: var(--tblr-muted);
     white-space: nowrap;
 }
@@ -377,16 +505,29 @@ html.admin-html span.avatar {
     align-items: center;
     flex-wrap: nowrap;
     gap: 0.35rem;
+    min-width: 0;
 }
 
 .admin-page-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
     white-space: nowrap;
 }
 
 .admin-page-label .admin-icon {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 1.15rem;
+    height: 1.15rem;
     color: var(--tblr-muted);
+}
+
+/* The label and badge rows shrink below their content width: the title
+   text ellipsises, the badges wrap onto the next line. */
+.admin-page-title-text,
+.admin-page-folder-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Matches the compact filter pills so the tree toolbar keeps the same height. */
@@ -438,6 +579,7 @@ html.admin-html span.avatar {
     display: inline-flex;
     align-items: center;
     gap: var(--admin-icon-gap);
+    min-width: 0;
     color: var(--tblr-body-color);
     text-decoration: none;
     font-weight: 600;
@@ -470,6 +612,7 @@ html.admin-html span.avatar {
 
 .admin-page-child-count {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     min-width: 1.25rem;
@@ -484,6 +627,7 @@ html.admin-html span.avatar {
 
 .admin-page-badges {
     display: inline-flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     gap: 0.25rem;
 }
@@ -561,11 +705,8 @@ html.admin-html span.avatar {
 
 .admin-table .admin-actions,
 .admin-orphan-table .admin-actions {
+    flex-wrap: nowrap;
     justify-content: flex-end;
-}
-
-.admin-orphan-table td:first-child {
-    width: 100%;
 }
 
 /* Forms */

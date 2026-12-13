@@ -45,7 +45,7 @@
                     <tbody>
                     {% for field in fields %}
                         <tr>
-                            <td><code>{{ field.key }}</code></td>
+                            <td><span class="admin-table-label">{{ admin_icon('fields') }}<code>{{ field.key }}</code></span></td>
                             <td><span class="admin-source admin-source--{{ field.managed.status }}">{{ field.sourceLabel }}</span></td>
                             <td>{{ field.label|default(field.key) }}</td>
                             <td>{{ field.type|default('text') }}</td>

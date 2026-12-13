@@ -25,7 +25,6 @@
                 <table class="table table-hover table-vcenter card-table admin-table admin-users-table">
                     <thead>
                     <tr>
-                        <th scope="col">{{ admin_t('avatar') }}</th>
                         <th scope="col">{{ admin_t('username') }}</th>
                         <th scope="col">{{ admin_t('role') }}</th>
                         <th scope="col">{{ admin_t('language') }}</th>
@@ -35,12 +34,14 @@
                     <tbody>
                     {% for user in users %}
                         <tr>
-                            <td class="admin-avatar-cell">
-                                {{ include('@plugin/admin/templates/_avatar.twig', {avatar: user.avatar, initials: user.initials, label: user.displayName ?: user.user}) }}
-                            </td>
                             <td>
-                                {% if user.displayName %}<div>{{ user.displayName }}</div>{% endif %}
-                                <code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge text-bg-info">{{ roleLabels[user.role]|default(user.role) }}</span>{% endif %}
+                                <span class="admin-user-label">
+                                    {{ include('@plugin/admin/templates/_avatar.twig', {avatar: user.avatar, initials: user.initials, label: user.displayName ?: user.user}) }}
+                                    <span class="admin-user-text">
+                                        {% if user.displayName %}<div>{{ user.displayName }}</div>{% endif %}
+                                        <code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge text-bg-info">{{ roleLabels[user.role]|default(user.role) }}</span>{% endif %}
+                                    </span>
+                                </span>
                             </td>
                             <td>{{ roleLabels[user.role]|default(user.role) }}</td>
                             <td>{{ user.language ? languages[user.language]|default(user.language) : admin_t('defaultOption') }}</td>

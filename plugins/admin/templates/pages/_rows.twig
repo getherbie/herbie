@@ -15,7 +15,7 @@
                             </a>
                         {% endif %}
                     {% else %}
-                        {{ admin_file_icon(page.id) }}{{ page.title }}
+                        {{ admin_file_icon(page.id) }}<span class="admin-page-title-text" title="{{ page.title }}">{{ page.title }}</span>
                     {% endif %}
                 </span>
                 <span class="admin-page-badges">

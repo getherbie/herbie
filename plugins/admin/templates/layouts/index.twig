@@ -34,7 +34,6 @@
                 <table class="table table-hover table-vcenter card-table admin-table admin-layouts-table">
                     <thead>
                     <tr>
-                        <th scope="col" class="w-1"></th>
                         <th scope="col">{{ admin_t('layoutFile') }}</th>
                         <th scope="col">{{ admin_t('status') }}</th>
                         <th scope="col">{{ admin_t('segments') }}</th>
@@ -45,8 +44,7 @@
                     <tbody>
                     {% for layout in layouts %}
                         <tr>
-                            <td class="admin-icon-cell">{{ admin_icon('layout') }}</td>
-                            <td><code>{{ layout.file }}</code> <span class="text-muted small ms-1">{{ layout.name }}</span></td>
+                            <td><span class="admin-table-label">{{ admin_icon('layout') }}<code>{{ layout.file }}</code><span class="text-muted small">{{ layout.name }}</span></span></td>
                             <td><span class="admin-source admin-source--{{ layout.managed.status }}">{{ layout.sourceLabel }}</span></td>
                             <td>
                                 {% for segment in layout.segments %}

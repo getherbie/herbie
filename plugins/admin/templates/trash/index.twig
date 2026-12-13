@@ -29,7 +29,6 @@
                 <table class="table table-hover table-vcenter card-table admin-table admin-trash-table">
                     <thead>
                     <tr>
-                        <th scope="col" class="w-1"></th>
                         <th scope="col">{{ admin_t('fileName') }}</th>
                         <th scope="col">{{ admin_t('trashOriginal') }}</th>
                         <th scope="col">{{ admin_t('deletedAt') }}</th>
@@ -40,8 +39,7 @@
                     <tbody>
                     {% for entry in entries %}
                         <tr>
-                            <td class="admin-icon-cell">{{ admin_icon(entry.type == 'data' ? 'data' : entry.type == 'media' ? 'media' : 'pages') }}</td>
-                            <td><code>{{ entry.name }}</code></td>
+                            <td><span class="admin-table-label">{{ admin_icon(entry.type == 'data' ? 'data' : entry.type == 'media' ? 'media' : 'pages') }}<code>{{ entry.name }}</code></span></td>
                             <td><code>{{ entry.original }}</code></td>
                             <td>{{ entry.deletedAt|date('d.m.y H:i') }}</td>
                             <td>{{ entry.deletedBy }}</td>
