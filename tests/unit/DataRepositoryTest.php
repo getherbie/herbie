@@ -105,10 +105,12 @@ final class DataRepositoryTest extends Unit
         $this->assertSame(['name' => 'Home', 'route' => ''], $data['menu']);
     }
 
-    public function testMissingDirectoryThrows(): void
+    public function testMissingDirectoryThrowsOnLoad(): void
     {
+        $repository = new YamlDataRepository($this->fixturePath . '/not-existing');
+
         $this->expectException(SystemException::class);
-        new YamlDataRepository($this->fixturePath . '/not-existing');
+        $repository->load('menu');
     }
 
     public function testLoadJsonFile(): void
@@ -142,10 +144,12 @@ final class DataRepositoryTest extends Unit
         $this->assertArrayHasKey('json', $json->loadAll());
     }
 
-    public function testJsonMissingDirectoryThrows(): void
+    public function testJsonMissingDirectoryThrowsOnLoad(): void
     {
+        $repository = new JsonDataRepository($this->fixturePath . '/not-existing');
+
         $this->expectException(SystemException::class);
-        new JsonDataRepository($this->fixturePath . '/not-existing');
+        $repository->load('menu');
     }
 
     protected function _before(): void

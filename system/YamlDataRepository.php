@@ -20,19 +20,9 @@ class YamlDataRepository implements DataRepositoryInterface
     /** @var array<string, array<string, mixed>> */
     private array $parsed = [];
 
-    /**
-     * YamlDataRepository constructor.
-     * @throws SystemException
-     */
     #[\Override]
     public function __construct(protected string $path)
     {
-        if (!is_dir($this->path)) {
-            throw SystemException::directoryNotExist($this->path);
-        }
-        if (!is_readable($this->path)) {
-            throw SystemException::directoryNotReadable($this->path);
-        }
         $this->extensions = ['yml', 'yaml'];
     }
 
@@ -55,6 +45,12 @@ class YamlDataRepository implements DataRepositoryInterface
     protected function scanPaths(): array
     {
         if ($this->paths === null) {
+            if (!is_dir($this->path)) {
+                throw SystemException::directoryNotExist($this->path);
+            }
+            if (!is_readable($this->path)) {
+                throw SystemException::directoryNotReadable($this->path);
+            }
             $this->paths = [];
             $this->names = [];
             foreach ($this->getFinder() as $file) {
