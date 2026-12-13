@@ -1,190 +1,119 @@
-# Imagine System Plugin
+# Imagine
 
-`Imagine` is a [Herbie](http://github.com/getherbie) system plugin that integrates [Imagine](https://imagine.readthedocs.io/en/stable/) into your website.
-
-Thanks to Imagine, images can be edited with predefined filters, applying various effects.
-Imagine itself is an object-oriented library for image manipulation.
-It is based on a well thought design and uses some best practices.
+The `imagine` plugin integrates the [Imagine](https://imagine.readthedocs.io/en/stable/)
+library into Herbie. It generates resized copies of images and applies
+predefined filters and effects to them, exposed through a Twig function and
+filter.
 
 ## Installation
 
-The plugin is installed already.
+The plugin is part of Herbie and needs no separate installation, but it
+requires the Imagine package:
 
-The plugin needs the following PHP package, Herbie throws an exception on start if it is missing:
+~~~bash
+composer require imagine/imagine:^1.3
+~~~
 
-    composer require imagine/imagine
-
-To activate it, add `imagine` to the `enabledPlugins` configuration option.
+Then enable it in `site/config/main.php` (keep the names of any other plugins
+you already use):
 
 ~~~php
 return [
-    'enabledPlugins' => 'imagine'
+    'enabledPlugins' => 'imagine',
 ];
 ~~~
 
 ## Configuration
 
-Under `plugins.imagine` the following options are available:
+The plugin is configured under `plugins.imagine`. These are the defaults,
+including the always-available `default` collection:
 
 ~~~php
 return [
     'plugins' => [
         'imagine' => [
             'cachePath' => 'cache/imagine',
-            'collections' => []
-        ]
-    ]
-];
-~~~
-
-`cachePath` is a web-relative path below `@web`. The generated image files are stored there
-independent of the current working directory, and the generated URLs use the same path.
-
-Examples:
-
-~~~php
-// default: files are written to web/cache/imagine and served from /cache/imagine/...
-'cachePath' => 'cache/imagine',
-~~~
-
-~~~php
-// custom web-relative path: files are written to web/media/cache and served from /media/cache/...
-'cachePath' => 'media/cache',
-~~~
-
-## Filter sets
-
-To use Imagine in Herbie, one or more filter collections must be defined, each containing one or more filters.
-
-The following default collection is always enabled.
-
-~~~php
-return [
-    // ...
-    'collections' => [
-        'default' => [
-            'filters' => [
-                'thumbnail' => [
-                    'size' => [360, 240],
-                    'mode' => 'outbound'
-                ]
-            ]
-        ]
-    ]
-    // ...
-];
-~~~
-
-In the following configuration example, we see two simple collections for scaling and cropping an image.
-
-~~~php
-'imagine'
-    'collections' => [
-        'resize' => [
-            'filters' => [
-                'thumbnail' => [
-                    'size' => [280, 280],
-                    'mode' => 'inset',
+            'collections' => [
+                'default' => [
+                    'cache' => true,
+                    'filters' => [
+                        'thumbnail' => [
+                            'size' => [360, 240],
+                            'mode' => 'outbound',
+                        ],
+                    ],
                 ],
             ],
         ],
-        'crop' => [
-            'filters' => [
-                'crop' => [
-                    'start' => [0, 0],
-                    'size' => [560, 560],
-                ],
-            ],
-        ],        
     ],
-],
+];
 ~~~
 
-With the above configuration you set two Imagine collections `resize` and `crop` that can be applied to images in your project.
+- `cachePath` is a web-relative path below `@web`. Generated image files are
+  stored there independent of the current working directory, and the generated
+  URLs use the same path (the default writes to `web/cache/imagine` and
+  serves from `/cache/imagine/...`). Absolute paths and `..` above the web
+  root are rejected.
+- `collections` defines the filter sets that can be applied to images. Each
+  collection contains one or more filters and supports these options:
+  - `filters` (array): the filters to apply
+  - `quality` (int, optional): quality value passed to Imagine when saving
+    the image
+  - `cache` (bool, optional): cache the generated image and reuse it on
+    subsequent requests (default: `true`)
 
-- A resize collection to resize an image to a size of 280 x 280 pixels
-- A crop collection to crop an image to a size of 560 x 560 pixels
+For example, two collections for scaling and cropping:
 
-Each collection supports these options:
-
-- `filters` (array): the filters to apply
-- `quality` (int, optional): quality value passed to Imagine when saving the image
-- `cache` (bool, optional): cache the generated image and reuse it on subsequent requests (default: `true`)
+~~~php
+return [
+    'plugins' => [
+        'imagine' => [
+            'collections' => [
+                'resize' => [
+                    'filters' => [
+                        'thumbnail' => [
+                            'size' => [280, 280],
+                            'mode' => 'inset',
+                        ],
+                    ],
+                ],
+                'crop' => [
+                    'filters' => [
+                        'crop' => [
+                            'start' => [0, 0],
+                            'size' => [560, 560],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ],
+];
+~~~
 
 ## Usage
 
-With the activation of the system plugin, one Twig filter and one Twig function are available.
+Paths are resolved like `file_url()`: paths below the media route (`/media/...`
+or `media/...`) are read from `@media`; every other path is relative to the
+web root. Paths with `..` are rejected.
 
-### Imagine Twig Filter
+The Twig filter returns the URL of the generated image:
 
-<table>
-    <tr class="code">
-        <th>Parameter</th>
-        <th>Type</th>
-        <th>Description</th>
-        <th>Default</th>
-    </tr>
-    <tr class="param">
-        <td>path</td>
-        <td>string</td>
-        <td>The path to an image. Paths below the media route (<code>/media/...</code> or <code>media/...</code>) are read from @media; every other path is relative to the web root.</td>
-        <td></td>
-    </tr>
-    <tr class="param">
-        <td>collection</td>
-        <td>string</td>
-        <td>The filter collection to be applied.</td>
-        <td>default</td>
-    </tr>
-    <tr class="return">
-        <td>[return]</td>
-        <td>string</td>
-        <td colspan="2">The string the web url to the cached image.</td>
-    </tr>
-</table>
+~~~twig
+<img class="resize" src="{{ '/media/portrait.jpg'|imagine('resize') }}" alt="Portrait">
+~~~
 
-Example:
+The Twig function returns a complete `img` element; the third argument holds
+additional HTML attributes:
 
-    <img class="resize" src="{{ '/media/portrait.jpg'|imagine('resize') }}" alt="Portrait">
+~~~twig
+{{ imagine('/media/portrait.jpg', 'crop', {class: 'crop', alt: 'Portrait'}) }}
+~~~
 
-### Imagine Twig Function
+Both take the image `path` and an optional `collection` name (default:
+`default`).
 
-<table>
-    <tr class="code">
-        <th>Parameter</th>
-        <th>Type</th>
-        <th>Description</th>
-        <th>Default</th>
-    </tr>
-    <tr class="param">
-        <td>path</td>
-        <td>string</td>
-        <td>The path to an image. Paths below the media route (<code>/media/...</code> or <code>media/...</code>) are read from @media; every other path is relative to the web root.</td>
-        <td></td>
-    </tr>
-    <tr class="param">
-        <td>collection</td>
-        <td>string</td>
-        <td>The filter collection to be applied.</td>
-        <td>default</td>
-    </tr>
-    <tr class="param">
-        <td>attribs</td>
-        <td>Array</td>
-        <td>Attributes for the generated img HTML element.</td>
-        <td>[]</td>
-    </tr>
-    <tr class="return">
-        <td>[return]</td>
-        <td>string</td>
-        <td colspan="2">The generated img HTML element.</td>
-    </tr>
-</table>
+## More information
 
-Example:
-
-    {{ imagine('/media/portrait.jpg', 'crop', {class: 'crop', alt: 'Portrait'}) }}
-
-## More Information
-
-For more information, see <https://herbie.tebe.ch>.
+The Herbie documentation describes how image paths, caching and URLs work:
+[Images, files and downloads](https://herbie.tebe.ch/doc/contents/images-and-files).

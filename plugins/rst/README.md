@@ -1,59 +1,54 @@
-# Rst System Plugin
+# reStructuredText
 
-`Rst` is a [Herbie](http://github.com/getherbie) system plugin that enables parsing of reStructuredText files.
-
-The plugin itself uses the Composer package `doctrine/rst-parser` under the hood.
+The `rst` plugin parses reStructuredText page content with the
+[doctrine/rst-parser](https://packagist.org/packages/doctrine/rst-parser)
+package.
 
 ## Installation
 
-The plugin is installed already.
+The plugin is part of Herbie and needs no separate installation, but it
+requires the parser package:
 
-To activate it, add `rst` to the `enabledPlugins` configuration option.
+~~~bash
+composer require doctrine/rst-parser:^0.5.2
+~~~
+
+Then enable it in `site/config/main.php` (keep the names of any other plugins
+you already use):
 
 ~~~php
 return [
-    'enabledPlugins' => 'rst'
+    'enabledPlugins' => 'rst',
 ];
 ~~~
 
-To enable reStructuredText parsing, the following PHP package must be installed:
-
-- [doctrine/rst-parser](https://packagist.org/packages/doctrine/rst-parser)
-
-To do so, run the following Composer command:
-
-    composer require doctrine/rst-parser
-
 ## Configuration
 
-Under `plugins.rst` the following options are available:
+The plugin is configured under `plugins.rst`. These are the defaults:
 
 ~~~php
 return [
     'plugins' => [
         'rst' => [
             'enableTwigFilter' => true,
-            'enableTwigFunction' => true
-        ]
-    ]
+            'enableTwigFunction' => true,
+        ],
+    ],
 ];
 ~~~
 
+`enableTwigFilter` and `enableTwigFunction` register the Twig filter and
+function described under Usage.
+
 ## Usage
 
-If the plugin is installed and activated properly, content is parsed with the reStructuredText parser.
-The prerequisite for this is that `page.format` is equal to `rst`.
+Content is parsed when the plugin is enabled and a page’s format is `rst`
+(the parser registers that format for `.rst` files).
 
-In addition, depending on the above configuration, both a Twig filter and a Twig function are available.
+~~~twig
+{{ 'My reStructuredText formatted content'|rst }}
+~~~
 
-The Twig `rst` filter can be applied as follows:
-
-    {{ 'My reStructured text formated content'|rst }}
-
-And the Twig `rst` function like this:
-
-    {{ rst('My reStructured text formated content') }}
-
-## More Information
-
-For more information, see <https://herbie.tebe.ch>.
+~~~twig
+{{ rst('My reStructuredText formatted content') }}
+~~~

@@ -58,7 +58,7 @@ System plugins need no separate installation, but some of them use external
 libraries that are not part of Herbie. Install the library of each plugin you
 enable:
 
-- `admin` needs `phpmailer/phpmailer` `^7.0` (for password-reset mail)
+- `admin` needs `phpmailer/phpmailer` `^7.0`
 - `contact` needs `phpmailer/phpmailer` `^7.0` and `altcha-org/altcha` `^2.4`
 - `imagine` needs `imagine/imagine` `^1.3`
 - `markdown` needs `league/commonmark` `^2.10`

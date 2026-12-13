@@ -3,7 +3,7 @@ title: Homepage
 hero:
   eyebrow: Flat-file CMS
   title: Websites built from text files.
-  subtitle: Herbie is a blazing fast, lightweight, and highly customizable CMS running on PHP, Twig, Markdown, and YAML. No database required.
+  subtitle: Herbie is a blazing fast, lightweight, and highly customizable CMS running on PHP, Twig, Markdown, and YAML. No database required — and with the new admin interface, you can edit everything comfortably in the browser.
   primary_label: Get started
   primary_route: doc/first-steps/quickstart
   demo_label: View demos
@@ -33,6 +33,44 @@ hero:
       url: https://packagist.org/packages/getherbie/herbie
       image: https://img.shields.io/packagist/php-v/getherbie/herbie.svg
 ---
+
+<div class="admin-highlight">
+    <h2>Edit your site in the browser</h2>
+    <p>The optional admin plugin adds a complete web interface at <code>/admin</code> — so you can maintain your finished site without FTP or Git:</p>
+    <div class="admin-gallery" data-gallery aria-roledescription="carousel" aria-label="Admin interface screenshots">
+        <div class="admin-gallery-main">
+            <img class="admin-shot admin-gallery-slide is-active" src="/media/admin/dashboard.png" alt="Admin dashboard with counts for pages, data, media and trash" data-caption="Dashboard: pages, data, media and trash at a glance.">
+            <img class="admin-shot admin-gallery-slide" src="/media/admin/pages.png" alt="Admin pages list in tree view with search and status indicators" data-caption="Pages in tree view, with search and status indicators.">
+            <img class="admin-shot admin-gallery-slide" src="/media/admin/edit.png" alt="Page editor with general fields, content editor and publishing sidebar" data-caption="Page editor with publishing sidebar.">
+            <img class="admin-shot admin-gallery-slide" src="/media/admin/data.png" alt="Admin data files list with a JSON data file" data-caption="Data files, edited as typed records.">
+            <img class="admin-shot admin-gallery-slide" src="/media/admin/media.png" alt="Media library with folders, uploads and previews" data-caption="Media library with folders and previews.">
+            <img class="admin-shot admin-gallery-slide" src="/media/admin/fields.png" alt="Page fields overview with plugin defaults and site overrides" data-caption="Page fields from the plugin and your site.">
+            <img class="admin-shot admin-gallery-slide" src="/media/admin/users.png" alt="Users list with roles" data-caption="Users and their roles.">
+            <button type="button" class="admin-gallery-prev" aria-label="Previous screenshot">&#8249;</button>
+            <button type="button" class="admin-gallery-next" aria-label="Next screenshot">&#8250;</button>
+        </div>
+        <p class="admin-gallery-caption">Dashboard: pages, data, media and trash at a glance.</p>
+    </div>
+</div>
+
+<div class="feature-grid">
+    <div class="feature-card">
+        <h3>{{ icon('folder2-open', 20, 20) }} Everything stays a file</h3>
+        <p>The admin edits the same text and data files your site runs on — Git-versioned, portable to any PHP host, no database lock-in.</p>
+    </div>
+    <div class="feature-card">
+        <h3>{{ icon('tags', 20, 20) }} Forms fitted to your content</h3>
+        <p>Field, layout and data schemas from your config become tailored editors — records stay plain YAML/JSON files.</p>
+    </div>
+    <div class="feature-card">
+        <h3>{{ icon('people-fill', 20, 20) }} Publish when you're ready</h3>
+        <p>New pages start as drafts, publication windows can be scheduled, and signed preview links show unfinished work only to people you share them with.</p>
+    </div>
+    <div class="feature-card">
+        <h3>{{ icon('archive', 20, 20) }} Nothing gets lost</h3>
+        <p>Mistakes are recoverable: deletions go to the trash, overwrites are backed up, and drafts autosave in your browser.</p>
+    </div>
+</div>
 
 ## What Herbie Is Built On
 

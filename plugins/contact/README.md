@@ -1,132 +1,157 @@
-# Herbie Contact Plugin
+# Contact
 
-Contact is a [Herbie](https://github.com/getherbie) plugin that allows you to add a simple contact form to your website.
-Such a form consists of the fields name, email and message.
+The `contact` plugin adds a contact form with name, email and message fields
+to a Herbie website. Submissions are sent by mail and protected by several
+lightweight checks against spam (see Spam protection below).
 
 ## Installation
 
-The contact plugin is part of Herbie and needs no separate installation.
-When enabled, Herbie checks the plugin's Composer requirements and reports if a required package is missing.
+The plugin is part of Herbie and needs no separate installation, but it
+requires two Composer packages. Herbie throws an exception naming a missing
+or outdated package when the plugin is enabled:
+
+~~~bash
+composer require phpmailer/phpmailer:^7.0 altcha-org/altcha:^2.4
+~~~
+
+Then enable it in `site/config/main.php` (keep the names of any other plugins
+you already use):
 
 ~~~php
 return [
-    // a comma-separated list of plugins to be activated
     'enabledPlugins' => 'contact',
 ];
 ~~~
 
-The plugin requires `phpmailer/phpmailer` (`^6.9`) and `altcha-org/altcha` (`^2.4`).
-
 ## Configuration
 
-Under `plugins.contact` the following options are available.
+The plugin is configured under `plugins.contact`. These are the defaults:
 
-The email address to which the form will be sent:
+~~~php
+return [
+    'plugins' => [
+        'contact' => [
+            'recipient' => 'me@example.com',
+            'template' => null,
+            'honeypots' => ['phone', 'website'],
+            'copy' => [
+                'enabled' => false,
+                'defaultChecked' => false,
+            ],
+            'csrf' => [
+                'secret' => '',
+                'tokenTtlSeconds' => 900,
+            ],
+            'captcha' => [
+                'secret' => '',
+                'cost' => 5000,
+                'ttlSeconds' => 900,
+            ],
+            'form' => [
+                'minAgeSeconds' => 3,
+                'maxAgeSeconds' => 900,
+            ],
+            'rateLimit' => [
+                'maxRequests' => 5,
+                'windowSeconds' => 3600,
+            ],
+            'smtp' => [
+                'host' => 'localhost',
+                'port' => 587,
+                'auth' => false,
+                'username' => '',
+                'password' => '',
+                'encryption' => 'tls',
+            ],
+        ],
+    ],
+];
+~~~
 
-    recipient: (string)
+The options in brief:
 
-Aliased template path to custom form template:
-
-    template: (string)
-
-Names of the hidden honeypot fields that must stay empty. The built-in form renders every configured field dynamically. Names must start with a letter and contain only letters, digits, `_` or `-`; empty, invalid or reserved values fall back to `phone` and `website`:
-
-    honeypots: (array of strings), default ['phone', 'website']
-
-Sender copy settings under `plugins.contact.copy`. Disabled by default; when enabled, the form shows an opt-in checkbox and sends a separate confirmation mail with a copy of the message to the entered address:
-
-    copy:
-        enabled: (bool) show the checkbox and send the copy, default false
-        defaultChecked: (bool) initial state of the checkbox, default false
-
-The copy is only sent after the original mail was delivered. If the copy fails, the submission is still reported as successful and the error is logged. Its subject and intro line are translated via the `mailSubjectCopy` and `mailCopyIntro` message keys.
-
-CSRF settings under `plugins.contact.csrf`. The secret is required; rendering the form fails if it is empty or still a placeholder like <plugin_contact_csrf_secret>. The token is signed and bound to a signed, per-browser cookie (`herbie_contact_csrf`), so no server session is needed:
-
-    csrf:
-        secret: (string)
-        tokenTtlSeconds: (int) token and cookie lifetime, default 900 (60..3600)
-
-The cookie is `HttpOnly`, `SameSite=Lax`, scoped to `/`, and marked `Secure` on HTTPS requests. It carries a signed issued-at timestamp that matches the hidden token's timestamp when the form is rendered, and the server checks both against the same TTL. Rotating `csrf.secret` invalidates outstanding cookies and tokens immediately. A submission is accepted only when the form token and the cookie carry the same signed nonce. The `csrf_token()` Twig function is deprecated since 3.3.0 and will be removed in 4.0; `contact_form()` passes the token to its template as the `csrf_token` variable, so custom templates do not need the function.
-
-ALTCHA proof-of-work settings under `plugins.contact.captcha`. The secret is required; rendering the form fails if it is empty or still a placeholder like <plugin_contact_captcha_secret>. Values outside the given range are clamped:
-
-    captcha:
-        secret: (string)
-        cost: (int) PBKDF2 iterations, default 5000 (1000..100000)
-        ttlSeconds: (int) challenge lifetime, default 900 (60..3600)
-
-`cost` controls the proof-of-work difficulty and only affects newly created challenges; already issued challenges stay valid because their cost is stored in the signed payload. The default `ttlSeconds` matches the CSRF token and form age limits (15 min), so a form does not expire earlier than the surrounding checks.
-
-Form and rate limit settings (values outside the given range are clamped):
-
-    form:
-        minAgeSeconds: (int) minimum form age, default 3 (0..60)
-        maxAgeSeconds: (int) maximum form age, default 900 (60..3600)
-    rateLimit:
-        maxRequests: (int) submissions per IP and window, default 5 (1..100)
-        windowSeconds: (int) rate limit window, default 3600 (60..86400)
-
-SMTP connection settings are configured under `plugins.contact.smtp`:
-
-    smtp:
-        host: (string) SMTP server hostname
-        port: (int) SMTP server port, typically 587 for STARTTLS or 465 for SMTPS
-        auth: (bool) whether SMTP authentication is enabled
-        username: (string) SMTP username
-        password: (string) SMTP password
-        encryption: (string) `tls`, `ssl`, or an empty string for no encryption
-
-SMTP defaults (`localhost`, 587, TLS) are only fallbacks and do not send mail on their own. Configure `smtp` for your provider and keep credentials out of version control.
+- `recipient`: the email address the form is sent to.
+- `template`: aliased path to a custom form template; `null` uses the
+  built-in template.
+- `honeypots`: names of hidden fields that must stay empty. The built-in form
+  renders exactly these fields. Names must start with a letter and contain
+  only letters, digits, `_` or `-`; empty, invalid or reserved values fall
+  back to `phone` and `website`.
+- `copy.enabled` shows an opt-in checkbox on the form and, when checked, sends
+  a confirmation mail with a copy of the message to the entered address;
+  `copy.defaultChecked` sets the initial state of the checkbox. The copy is
+  sent only after the original mail was delivered; if it fails, the
+  submission is still reported as successful and the error is logged.
+- `csrf.secret` and `captcha.secret` are required: rendering the form fails
+  while either is empty or still a placeholder. Generate long random values
+  and keep them stable — rotating a secret invalidates outstanding forms.
+  `csrf.tokenTtlSeconds` (60–3600) is the token and cookie lifetime;
+  `captcha.cost` (1000–100000) is the ALTCHA proof-of-work difficulty for
+  newly created challenges, and `captcha.ttlSeconds` (60–3600) the challenge
+  lifetime. Values outside the given ranges are clamped.
+- `form.minAgeSeconds` (0–60) and `form.maxAgeSeconds` (60–3600) bound the
+  accepted age of a rendered form.
+- `rateLimit.maxRequests` (1–100) and `rateLimit.windowSeconds` (60–86400)
+  limit submissions per IP address and window. This requires a PSR-16 cache;
+  without one, no limit is applied. The IP is read from `REMOTE_ADDR`, so a
+  reverse proxy must set it correctly.
+- `smtp` configures the mail transport (`host`, `port`, `auth`, `username`,
+  `password`, `encryption` with `tls`, `ssl` or an empty string). The defaults
+  (`localhost`, 587, TLS) are only fallbacks and do not send mail on their own.
+  Configure `smtp` for your provider and keep credentials out of version
+  control.
 
 ## Spam protection
 
-The plugin applies five lightweight checks, configured with the options above:
+Five lightweight checks protect every submission; a failed check rejects the
+submission without sending mail (honeypot and form-age failures silently
+pretend success):
 
-- **CSRF:** Each form render creates a signed token tied to a signed per-browser cookie. The server rejects submissions with a missing, expired, altered or mismatched token/cookie pair and does not send an email.
-- **ALTCHA proof-of-work:** Each form render embeds a signed challenge. The bundled widget computes the solution in the browser (the default widget needs one checkbox interaction) and submits it in the hidden `altcha` field. The server rejects submissions with a missing, invalid, or expired solution before any email is sent. The secret must match between challenge creation and verification.
-- **Honeypots:** The hidden fields listed in `honeypots` (`phone` and `website` by default) must stay empty. The built-in form renders exactly these fields. If a bot fills one of them, the form pretends success and no email is sent.
-- **Form age:** The hidden `form_time` field records when the form was rendered. Submissions faster than `form.minAgeSeconds` or older than `form.maxAgeSeconds` are silently rejected (3 s and 15 min by default). The CSRF token has its own `csrf.tokenTtlSeconds` (15 min by default) and rejects future timestamps.
-- **Rate limit:** At most `rateLimit.maxRequests` submissions per `rateLimit.windowSeconds` and IP address (5 per hour by default). This requires a PSR-16 `CacheInterface` implementation; without a cache, no limit is applied. The IP is read from `REMOTE_ADDR`, so a reverse proxy must set it correctly.
+- **CSRF:** each form render creates a signed token tied to a signed
+  per-browser cookie, so no server session is needed. Submissions with a
+  missing, expired, altered or mismatched token/cookie pair are rejected —
+  browsers must accept cookies for the form to be submittable.
+- **ALTCHA proof-of-work:** each render embeds a signed challenge; the
+  bundled widget (hosted locally, no third-party scripts) computes the
+  solution in the browser. JavaScript must be enabled for this. Submissions
+  with a missing, invalid or expired solution are rejected.
+- **Honeypots:** the hidden fields listed in `honeypots` must stay empty. If
+  a bot fills one of them, the form pretends success and no email is sent.
+- **Form age:** the hidden `form_time` field records when the form was
+  rendered. Submissions faster than `form.minAgeSeconds` or older than
+  `form.maxAgeSeconds` are silently rejected (3 s and 15 min by default).
+- **Rate limit:** at most `rateLimit.maxRequests` submissions per
+  `rateLimit.windowSeconds` and IP address (5 per hour by default).
 
-Custom templates must keep the hidden fields `csrf_token`, `form_time`, the `altcha` field created by the widget, and every field listed in `honeypots`, otherwise these checks cannot work. Field names used for real input (`name`, `email`, `message`, `form_time`, `csrf_token`, `altcha`, `button`, `send_copy`) cannot be used as honeypots.
+Custom templates must keep the hidden fields `csrf_token`, `form_time`, the
+`altcha` field created by the widget, and every field listed in `honeypots`,
+otherwise these checks cannot work. `contact_form()` passes the CSRF token to
+its template as the `csrf_token` variable.
 
-The widget script `assets/altcha.min.js` is hosted locally; the contact page loads no third-party scripts and makes no external requests. Proof-of-work requires JavaScript to be enabled in the browser. Because the challenge and solution are bound to the signing secret, keep `captcha.secret` stable for the lifetime of an open form; rotating it invalidates outstanding challenges.
+## Usage
 
-## Notes
+The contact form must not be served from cache, because each render creates
+dynamic security tokens. Set `cached: false` on the contact page; it is not
+necessary to disable page caching globally:
 
-The contact form must not be served from cache, because each render creates dynamic security tokens (CSRF, ALTCHA and `form_time`).
+~~~markdown
+---
+title: Contact form
+cached: false
+---
 
-Set `cached: false` on the contact page:
+# Contact form
 
-    ---
-    title: Contact form
-    cached: false
-    ---
+Please fill in all fields of the contact form:
 
-The page renderer only caches pages whose `cached` property is `true`, so it is not necessary to disable `components.pageRendererMiddleware.cache` globally if the contact page is marked as `cached: false`.
+{{ contact_form() }}
 
-The form is rendered with the `contact_form()` Twig function. The old `contact()` name is deprecated since 3.3.0 and will be removed in 4.0.
+We can also be reached via email or phone at...
+~~~
 
-    {{ contact_form() }}
+The form is rendered with the `contact_form()` Twig function. The old
+`contact()` name is deprecated since 3.3.0 and will be removed in 4.0.
 
-Additional content can be placed before or after the function call.
-A complete contact page looks like this:
-
-    ---
-    title: Contact form
-    cached: false
-    ---
-
-    # Contact form
-
-    Please fill in all fields of the contact form:
-
-    {{ contact_form() }}
-
-    We can also be reached via email or phone at...
-
-## Demo
+## More information
 
 A live demo can be viewed at <https://herbie.tebe.ch/contact>.
-```

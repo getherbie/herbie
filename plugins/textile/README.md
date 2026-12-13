@@ -1,59 +1,53 @@
-# Textile System Plugin
+# Textile
 
-`Textile` is a [Herbie](http://github.com/getherbie) system plugin that enables parsing of Textile files.
-
-The plugin itself uses the Composer package `netcarver/textile` under the hood.
+The `textile` plugin parses Textile page content with the
+[netcarver/textile](https://packagist.org/packages/netcarver/textile) package.
 
 ## Installation
 
-The plugin is installed already.
+The plugin is part of Herbie and needs no separate installation, but it
+requires the parser package:
 
-To activate it, add `textile` to the `enabledPlugins` configuration option.
+~~~bash
+composer require netcarver/textile:^4.0
+~~~
+
+Then enable it in `site/config/main.php` (keep the names of any other plugins
+you already use):
 
 ~~~php
 return [
-    'enabledPlugins' => 'textile'
+    'enabledPlugins' => 'textile',
 ];
 ~~~
 
-To enable Textile parsing, the following PHP package must be installed:
-
-- [netcarver/textile](https://packagist.org/packages/netcarver/textile)
-
-To do so, run the following Composer command:
-
-    composer require netcarver/textile
-
 ## Configuration
 
-Under `plugins.textile` the following options are available:
+The plugin is configured under `plugins.textile`. These are the defaults:
 
 ~~~php
 return [
     'plugins' => [
         'textile' => [
             'enableTwigFilter' => true,
-            'enableTwigFunction' => true
-        ]
-    ]
+            'enableTwigFunction' => true,
+        ],
+    ],
 ];
 ~~~
 
+`enableTwigFilter` and `enableTwigFunction` register the Twig filter and
+function described under Usage.
+
 ## Usage
 
-If the plugin is installed and activated properly, content is parsed with the Textile parser.
-The prerequisite for this is that `page.format` is equal to `textile`.
+Content is parsed when the plugin is enabled and a page’s format is `textile`
+(the parser registers that format for `.textile` files).
 
-In addition, depending on the above configuration, both a Twig filter and a Twig function are available.
+~~~twig
+{{ 'My Textile formatted content'|textile }}
+~~~
 
-The Twig `textile` filter can be applied as follows:
-
-    {{ 'My Textile formated content'|textile }}
-
-And the Twig `textile` function like this:
-
-    {{ textile('My Textile formated content') }}
-
-## More Information
-
-For more information, see <https://herbie.tebe.ch>.
+~~~twig
+{{ textile('My Textile formatted content') }}
+~~~

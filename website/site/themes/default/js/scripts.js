@@ -93,6 +93,35 @@ for(let i = 0; i < links.length; i++) {
     }
 }
 
+// screenshot gallery (admin docs): main image with prev/next, no autoplay
+(function () {
+    var gallery = document.querySelector('[data-gallery]');
+    if (!gallery) return;
+
+    var slides = Array.prototype.slice.call(gallery.querySelectorAll('.admin-gallery-slide'));
+    var caption = gallery.querySelector('.admin-gallery-caption');
+    var prev = gallery.querySelector('.admin-gallery-prev');
+    var next = gallery.querySelector('.admin-gallery-next');
+    if (!slides.length) return;
+
+    var index = 0;
+
+    function show(i) {
+        index = (i + slides.length) % slides.length;
+        slides.forEach(function (slide, j) {
+            slide.classList.toggle('is-active', j === index);
+        });
+        if (caption) {
+            caption.textContent = slides[index].getAttribute('data-caption') || '';
+        }
+    }
+
+    if (prev) prev.addEventListener('click', function () { show(index - 1); });
+    if (next) next.addEventListener('click', function () { show(index + 1); });
+
+    show(0);
+})();
+
 // demo dropdown: click to toggle, click outside or Escape to close
 document.querySelectorAll('.hero-demo-group').forEach(function (group) {
     var trigger = group.querySelector('.hero-button-demo');

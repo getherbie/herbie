@@ -1,77 +1,75 @@
-# Herbie Search Plugin
+# Search
 
-Search is a [Herbie](http://github.com/getherbie) plugin that allows you to provide your website with a simple but useful search engine.
+The `search` plugin adds a simple search to a Herbie website: a search form
+and a results list that searches the rendered page content, highlights the
+search terms and caches the results.
 
 ## Installation
 
-The plugin is part of Herbie and needs no installation.
-It is activated in the configuration file.
+The plugin is part of Herbie, has no dependencies and needs no separate
+installation. Enable it in `site/config/main.php` (keep the names of any other
+plugins you already use):
 
 ~~~php
 return [
-    // a comma-separated list of plugins to be activated
     'enabledPlugins' => 'search',
 ];
 ~~~
 
 ## Configuration
 
-The following options are available in the configuration file.
+The plugin is configured under `plugins.search`. These are the defaults:
 
 ~~~php
 return [
-    'plugins' => [        
+    'plugins' => [
         'search' => [
-            // path to twig form template
-            'formTemplate' => '@plugin/search/templates/form.twig',
-            // path to twig results template
-            'resultsTemplate' => '@plugin/search/templates/results.twig',
-            // enable the internal search cache (default: true)
+            'formTemplate' => null,
+            'resultsTemplate' => null,
             'useCache' => true,
         ],
     ],
 ];
 ~~~
 
-Please note that the above configuration is only part of the overall configuration.
+- `formTemplate` and `resultsTemplate` are aliased paths to custom Twig
+  templates for the form and the results; `null` uses the built-in templates.
+- `useCache` enables the internal search cache.
 
-## Behavior
+## Usage
+
+Create a search page that renders the form and the results with the
+`search_form()` and `search_results()` Twig functions. The search page itself
+must not be cached and should be excluded from the index:
+
+~~~markdown
+---
+title: Search
+cached: false
+hidden: true
+no_search: true
+---
+
+# Search
+
+{{ search_form() }}
+
+{{ search_results() }}
+~~~
+
+Behavior:
 
 - **Multi-term queries:** all search terms must match (AND logic).
 - **Exact search:** append `?exact=1` to the URL or use the checkbox in the
   search form. The full query must then appear as a contiguous phrase.
-- **Excluded pages:** pages with `no_search: true` are not indexed.
+- **Excluded pages:** pages with `no_search: true` are not indexed. While
+  this plugin is enabled, the property appears as a checkbox in the admin
+  page editor.
 - **Hidden pages:** pages with `hidden: true` are hidden from menus but are
   still included in search results unless `no_search: true` is set.
+- **Cache:** results are cached per page, so editing one page does not
+  invalidate all search results.
 
-## Page properties
+## More information
 
-With the page property `no_search` individual pages can be excluded from the search.
-While this plugin is enabled, the property is contributed to the admin plugin as a
-page field (`pageFields` in `config.php`), so it appears as a checkbox in the page
-editor. The site config under `plugins.admin.fields` can still override it.
-The page properties for such a page look like this:
-
-    ---
-    title: My page
-    no_search: true
-    ---
-
-A complete search page looks like this:
-
-    ---
-    title: Search
-    cached: false
-    hidden: true
-    no_search: true
-    ---
-    
-    # Search
-    
-    {{ search_form() }}
-    
-    {{ search_results() }}
-
-## Demo
-
-A live demo can be viewed at <https://herbie.tebe.ch/search>
+A live demo can be viewed at <https://herbie.tebe.ch/search>.

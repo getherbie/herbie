@@ -24,6 +24,12 @@ final class WebsiteCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeInTitle('Herbie CMS - A simple flat-file content management system');
         $I->see('Websites built from text files.', 'h1');
+        $I->see('Edit your site in the browser', 'h2');
+        $I->seeElement('.feature-card');
+        $I->seeElement('.admin-gallery');
+        $I->seeElement('img.admin-gallery-slide[src="/media/admin/dashboard.png"].is-active');
+        $I->seeElement('img.admin-gallery-slide[src="/media/admin/users.png"]');
+        $I->see('The optional admin plugin adds');
         $I->see('What Herbie Is Built On', 'h2');
     }
 
@@ -342,8 +348,29 @@ final class WebsiteCest
         $I->seeElement('a[href="https://github.com/getherbie/herbie/tree/3.x/plugins/contact"]');
         $I->seeElement('a[href="https://github.com/getherbie/herbie/tree/3.x/plugins/search"]');
         $I->seeElement('a[href="doc/plugins/admin"]');
-        $I->seeElement('a[href="doc/contents/markdown"]');
+        $I->seeElement('a[href="doc/plugins/markdown"]');
+        $I->seeElement('a[href="doc/plugins/twig"]');
         $I->seeElement('a[href*="twig-functions#plugin-functions"]');
+    }
+
+    public function testDocPluginPages(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        foreach (['admin', 'contact', 'dummy', 'imagine', 'markdown', 'rst', 'search', 'textile', 'twig'] as $plugin) {
+            $I->amOnPage('/doc/plugins/' . $plugin);
+            $I->seeResponseCodeIs(HttpCode::OK);
+            $this->seeRenderedContent($I);
+        }
+
+        $I->amOnPage('/doc/plugins/markdown');
+        $I->see('Markdown', 'h1');
+        $I->see('On this page', '.toc-title');
+        $I->see('league/commonmark', '.content');
+
+        $I->amOnPage('/doc/plugins/admin');
+        $I->see('Admin', 'h1');
+        $I->dontSeeElement('.admin-gallery');
+        $I->see('loginMaxAttempts', '.content');
     }
 
     public function testDocExtending(AcceptanceTester $I): void

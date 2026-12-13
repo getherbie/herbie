@@ -9,6 +9,8 @@
 
 Herbie is a blazing fast, lightweight, and highly customizable flat-file Content Management System (CMS) running on PHP, Twig, Markdown, Textile, reStructuredText, and other human-readable text files.
 
+Herbie also ships with an optional admin plugin: a web interface at `/admin` for managing pages, data files and media, with users and roles, schema-driven forms, trash and backups. See the [admin plugin documentation](plugins/admin/README.md).
+
 ## What Herbie Is Built On
 
 Herbie relies on battle-tested libraries:
