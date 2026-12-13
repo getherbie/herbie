@@ -1939,6 +1939,10 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Ordner wurde angelegt.', '.alert-success');
         Assert::assertDirectoryExists($this->mediaDir . '/' . self::FOLDER);
+        // Folders cannot be previewed: their name link opens them, only files get a preview button.
+        $I->seeElement('a[href*="?dir=' . self::FOLDER . '"]');
+        $I->dontSeeElement('//tr[.//a[contains(@href, "?dir=' . self::FOLDER . '")]]//a[@aria-label="Vorschau"]');
+        $I->seeElement('.admin-actions a[aria-label="Vorschau"][href*="/media/tulpen.jpg"]');
 
         $I->amOnPage('/index.php/admin/media?dir=' . self::FOLDER);
         $I->seeResponseCodeIs(HttpCode::OK);
