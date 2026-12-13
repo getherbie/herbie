@@ -136,6 +136,62 @@ PHP;
     }
 
     /**
+     * @covers ::consume
+     */
+    public function testReadOnlyConsumeInvalidatesToken(): void
+    {
+        $service = $this->service();
+        $service->request('admin', '203.0.113.10', 'https://example.org/admin/password/reset');
+        Assert::assertCount(1, $this->sentMails);
+        $token = $this->extractToken($this->sentMails[0]['body']);
+
+        // The account becomes read-only after the token was issued: the
+        // token must be consumed (invalidated), not left usable.
+        $schema = new DataSchemaService(new Alias(['@site' => $this->root]));
+        $user = $schema->users()['admin'];
+        $user['readOnly'] = true;
+        $schema->updateUser('admin', $user);
+
+        Assert::assertNull($service->consume($token, 'new-secret'));
+        Assert::assertFalse($service->tokenIsValid($token));
+        $users = (new DataSchemaService(new Alias(['@site' => $this->root])))->users();
+        Assert::assertTrue(password_verify('secret', $users['admin']['password']));
+    }
+
+    /**
+     * @covers ::consume
+     */
+    public function testFailedPasswordSaveRestoresTokenForRetry(): void
+    {
+        $service = $this->service();
+        $service->request('admin', '203.0.113.11', 'https://example.org/admin/password/reset');
+        $token = $this->extractToken($this->sentMails[0]['body']);
+
+        // Make saving the new password fail deterministically - even
+        // when the test suite runs as root, where chmod would not block
+        // writes: move the site config directory away while consuming.
+        $configDir = $this->root . '/config';
+        $hiddenDir = $this->root . '/config-hidden';
+        rename($configDir, $hiddenDir);
+        try {
+            try {
+                $service->consume($token, 'new-secret');
+                $this->fail('Consume unexpectedly succeeded without a site config.');
+            } catch (\RuntimeException $e) {
+                Assert::assertNotSame('', $e->getMessage());
+            }
+            // The claimed token was restored for a retry with the same link.
+            Assert::assertTrue($service->tokenIsValid($token));
+        } finally {
+            rename($hiddenDir, $configDir);
+        }
+
+        Assert::assertSame('admin', $service->consume($token, 'new-secret'));
+        $users = (new DataSchemaService(new Alias(['@site' => $this->root])))->users();
+        Assert::assertTrue(password_verify('new-secret', $users['admin']['password']));
+    }
+
+    /**
      * @covers ::request
      * @covers ::tokenIsValid
      */

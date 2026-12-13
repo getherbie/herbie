@@ -82,9 +82,10 @@ final readonly class PreviewPayloadStore
 
     private function path(string $token, string $route): string
     {
-        // Tokens are deterministic per expiry second, so keying by the
-        // token alone would let concurrent previews of different pages
-        // overwrite each other; include the route in the file key.
+        // Preview tokens carry a random nonce (PreviewToken::create()),
+        // so each store() gets its own file; keying by token + route
+        // additionally keeps payloads for different routes apart even
+        // if a caller reuses one token string for several stores.
         return $this->directory() . '/' . hash('sha256', $token . '|' . $route) . '.json';
     }
 

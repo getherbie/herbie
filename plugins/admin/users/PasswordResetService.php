@@ -141,34 +141,61 @@ final class PasswordResetService
         if ($newPassword === '') {
             return null;
         }
-        $username = $this->matchUsername($token);
-        if ($username === null) {
+        // Atomically match and remove the token under the state lock, so
+        // two concurrent requests with the same token cannot both pass
+        // validation: only the claim winner may change the password.
+        $claimed = $this->findToken($token, true);
+        if ($claimed === null) {
             return null;
         }
+        $username = $claimed['username'];
         if (($this->dataSchema->users()[$username]['readOnly'] ?? false)) {
+            // The claimed token stays consumed: it must not become
+            // usable again if the account is unlocked later.
             return null;
         }
-        $this->update(function (array &$state) use ($username): bool {
-            unset($state['tokens'][$username]);
-            return true;
-        });
-        $this->dataSchema->savePasswordHash($username, password_hash($newPassword, PASSWORD_DEFAULT));
+        try {
+            $this->dataSchema->savePasswordHash($username, password_hash($newPassword, PASSWORD_DEFAULT));
+        } catch (Throwable $e) {
+            // The token was already claimed above; restore it (unless a
+            // newer token replaced it meanwhile) so the user can retry
+            // the same link once writing works again.
+            $this->update(function (array &$state) use ($claimed, $token, $username): bool {
+                if (isset($state['tokens'][$username])) {
+                    return false;
+                }
+                $state['tokens'][$username] = [
+                    'hash' => hash('sha256', $token),
+                    'expires' => $claimed['expires'],
+                ];
+                return true;
+            });
+            throw $e;
+        }
         return $username;
     }
 
-    /**
-     * Finds the token owner, prunes expired tokens and reports whether
-     * the stored state changed (and must be written back).
-     */
     private function matchUsername(string $token): ?string
+    {
+        return $this->findToken($token, false)['username'] ?? null;
+    }
+
+    /**
+     * Finds the token owner under the state lock, pruning expired tokens.
+     * With $consume the matched token is removed in the same locked
+     * update, making consumption atomic against concurrent requests.
+     *
+     * @return array{username: string, expires: int}|null
+     */
+    private function findToken(string $token, bool $consume): ?array
     {
         if (preg_match('/^[a-f0-9]{64}$/', $token) !== 1) {
             return null;
         }
         $now = time();
         $tokenHash = hash('sha256', $token);
-        $matched = null;
-        $this->update(function (array &$state) use ($now, $tokenHash, &$matched): bool {
+        $found = null;
+        $this->update(function (array &$state) use ($consume, $now, $tokenHash, &$found): bool {
             $changed = false;
             foreach ($state['tokens'] as $username => $entry) {
                 if (!is_array($entry) || (int)($entry['expires'] ?? 0) <= $now) {
@@ -177,12 +204,17 @@ final class PasswordResetService
                     continue;
                 }
                 if (is_string($entry['hash'] ?? null) && hash_equals($entry['hash'], $tokenHash)) {
-                    $matched = (string)$username;
+                    $found = ['username' => (string)$username, 'expires' => (int)$entry['expires']];
+                    if ($consume) {
+                        unset($state['tokens'][$username]);
+                        $changed = true;
+                    }
+                    break;
                 }
             }
             return $changed;
         });
-        return $matched;
+        return $found;
     }
 
     /**

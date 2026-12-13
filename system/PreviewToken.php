@@ -10,12 +10,18 @@ use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 
+use function bin2hex;
+use function random_bytes;
+
 final readonly class PreviewToken
 {
     private const int DEFAULT_TTL = 60 * 60;
 
     /** Length of the truncated HMAC tag in hex characters (64 bit). */
     private const int TAG_LENGTH = 16;
+
+    /** Length of the per-token random nonce in hex characters. */
+    private const int NONCE_LENGTH = 16;
 
     public function __construct(private Config $config, private ClockInterface $clock) {}
 
@@ -39,18 +45,28 @@ final readonly class PreviewToken
         }
 
         $expires = ($now ?? $this->clock->now())->getTimestamp() + $ttl;
-        return $expires . '.' . substr(hash_hmac('sha256', (string)$expires, $secret), 0, self::TAG_LENGTH);
+        // A random nonce per token keeps tokens (and the preview payload
+        // files keyed by them) unique even for several previews created
+        // within the same expiry second.
+        $payload = $expires . '.' . bin2hex(random_bytes(intdiv(self::NONCE_LENGTH, 2)));
+        return $payload . '.' . substr(hash_hmac('sha256', $payload, $secret), 0, self::TAG_LENGTH);
     }
 
     public function isValid(string $token, ?DateTimeInterface $now = null): bool
     {
         $secret = $this->secret();
-        if ($secret === '' || preg_match('/^(\d{1,12})\.([a-f0-9]{' . self::TAG_LENGTH . '})$/', $token, $matches) !== 1) {
+        // Current format: expires.nonce.tag. The nonce-less legacy format
+        // (expires.tag) stays accepted until its tokens expire, so preview
+        // links issued before an upgrade keep working for their TTL.
+        $tagLength = self::TAG_LENGTH;
+        $nonceLength = self::NONCE_LENGTH;
+        if ($secret === '' || preg_match('/^(\d{1,12})(?:\.([a-f0-9]{' . $nonceLength . '}))?\.([a-f0-9]{' . $tagLength . '})$/', $token, $matches) !== 1) {
             return false;
         }
 
-        $expected = substr(hash_hmac('sha256', $matches[1], $secret), 0, self::TAG_LENGTH);
-        if (!hash_equals($expected, $matches[2])) {
+        $payload = $matches[2] !== '' ? $matches[1] . '.' . $matches[2] : $matches[1];
+        $expected = substr(hash_hmac('sha256', $payload, $secret), 0, self::TAG_LENGTH);
+        if (!hash_equals($expected, $matches[3])) {
             return false;
         }
 

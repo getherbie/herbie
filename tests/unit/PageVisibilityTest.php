@@ -200,6 +200,29 @@ final class PageVisibilityTest extends Unit
         $this->assertFalse($this->previewToken->isValid($token . 'x', $now));
     }
 
+    public function testPreviewTokensAreUniquePerCallWithinSameSecond(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+
+        $first = $this->previewToken->create(60, $now);
+        $second = $this->previewToken->create(60, $now);
+
+        $this->assertNotSame($first, $second);
+        $this->assertTrue($this->previewToken->isValid($first, $now));
+        $this->assertTrue($this->previewToken->isValid($second, $now));
+    }
+
+    public function testPreviewTokenAcceptsLegacyNoncelessFormat(): void
+    {
+        $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');
+        $expires = $now->getTimestamp() + 60;
+        $legacy = $expires . '.' . substr(hash_hmac('sha256', (string)$expires, 'secret'), 0, 16);
+
+        $this->assertTrue($this->previewToken->isValid($legacy, $now));
+        $this->assertTrue($this->previewToken->isValid($legacy, $now->modify('+60 seconds')));
+        $this->assertFalse($this->previewToken->isValid($legacy, $now->modify('+61 seconds')));
+    }
+
     public function testPreviewTokenTrimsSecretWhitespace(): void
     {
         $now = new DateTimeImmutable('2026-06-01T12:00:00+00:00');

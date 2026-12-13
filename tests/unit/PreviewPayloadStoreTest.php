@@ -77,14 +77,25 @@ final class PreviewPayloadStoreTest extends Unit
 
     public function testConcurrentPreviewsOfDifferentPagesDoNotOverwriteEachOther(): void
     {
-        // Tokens are deterministic per expiry second: both stores share
-        // the same token string, so payloads must be keyed by route too.
         $tokenA = $this->store->store('pagea', [], ['default' => 'A']);
         $tokenB = $this->store->store('pageb', [], ['default' => 'B']);
-        $this->assertSame($tokenA, $tokenB);
 
         $this->assertSame('A', $this->store->load($this->request($tokenA), 'pagea')?->getSegment('default'));
         $this->assertSame('B', $this->store->load($this->request($tokenB), 'pageb')?->getSegment('default'));
+    }
+
+    public function testConcurrentPreviewsOfSameRouteDoNotOverwriteEachOther(): void
+    {
+        // Regression test: preview tokens used to be deterministic per
+        // expiry second, so two previews of the same route within one
+        // second shared one payload file and the first preview URL showed
+        // the second payload. Tokens now carry a random nonce.
+        $tokenA = $this->store->store('samepage', [], ['default' => 'A']);
+        $tokenB = $this->store->store('samepage', [], ['default' => 'B']);
+
+        $this->assertNotSame($tokenA, $tokenB);
+        $this->assertSame('A', $this->store->load($this->request($tokenA), 'samepage')?->getSegment('default'));
+        $this->assertSame('B', $this->store->load($this->request($tokenB), 'samepage')?->getSegment('default'));
     }
 
     public function testLoadReturnsNullForOtherRoute(): void

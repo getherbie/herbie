@@ -193,7 +193,8 @@ every type; matrix columns recurse through the same conversion.
   whether an account exists.
 - **Password reset by email:** public `/admin/password/forgot` +
   `/admin/password/reset`; identifier is user name or email. Tokens are stored
-  hashed with expiry (default 1 h) and single use under
+  hashed with expiry (default 1 h) and atomically single use (matched and
+  removed in one locked update; restored if saving the new password fails) under
   `site/runtime/admin-password-reset/`; requests are throttled per identifier
   and IP; the confirmation is always the same generic message. Mail goes via
   PHPMailer (`phpmailer/phpmailer` ^7.0 — the same requirement as the contact
