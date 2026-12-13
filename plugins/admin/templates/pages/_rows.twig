@@ -1,7 +1,7 @@
 <tbody>
 {% for page in pages %}
     <tr>
-        <td class="admin-page-title" style="--admin-depth: {{ page.depth }}"{% if page.breadcrumb %} title="{{ page.breadcrumb }}"{% endif %}>
+        <td class="admin-page-title" style="--admin-depth: {{ page.depth }}" title="{{ page.breadcrumb ? page.breadcrumb ~ ' · ' ~ page.id : page.id }}">
             <span class="admin-page-title-inner">
                 <span class="admin-page-label">
                     {% if page.hasChildren and page.id != homepageId %}
@@ -33,7 +33,6 @@
             </span>
         </td>
         <td title="{{ page.route }}">{{ page.route }}</td>
-        <td title="{{ page.id }}"><code>{{ page.id }}</code></td>
         <td class="text-end">
             <div class="admin-actions">
                 {% if page.previewUrl|default('') != '' %}<a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ page.previewUrl }}" target="_blank" rel="noopener" aria-label="{{ admin_t('preview') }}" title="{{ admin_t('preview') }}">{{ admin_icon('eye') }}<span class="visually-hidden"> {{ admin_t('preview') }}</span></a>{% endif %}
