@@ -78,17 +78,12 @@
                         <td></td>
                         <td class="text-end">
                             <div class="admin-actions">
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('mediaReferences') }}" title="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }}<span class="admin-action-label"> {{ admin_t('mediaReferences') }}</span></a>
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ folder }}" data-admin-rename-path="{{ (dir ? dir ~ '/' : '') ~ folder }}" data-admin-rename-label="{{ admin_t('folderName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('rename') }}<span class="admin-action-label"> {{ admin_t('rename') }}</span></a>
-                                <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
-                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                                    <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-                                    <input type="hidden" name="name" value="{{ folder }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ (referenceCounts[(dir ? dir ~ '/' : '') ~ folder]|default(0)) > 0 ? admin_t('confirmDeleteReferenced', {count: referenceCounts[(dir ? dir ~ '/' : '') ~ folder]}) : admin_t('confirmDeleteFolder') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
-                                </form>
+                                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ urls.media_index }}?dir={{ (dir ? dir ~ '/' : '') ~ folder|url_encode }}" aria-label="{{ admin_t('preview') }}" title="{{ admin_t('preview') }}">{{ admin_icon('eye') }}<span class="admin-action-label"> {{ admin_t('preview') }}</span></a>
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-bs-toggle="dropdown" aria-label="{{ admin_t('actions') }}" title="{{ admin_t('actions') }}">{{ admin_icon('dots-vertical') }}<span class="visually-hidden"> {{ admin_t('actions') }}</span></button>
                                     <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                                        <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ folder }}" data-admin-rename-path="{{ (dir ? dir ~ '/' : '') ~ folder }}" data-admin-rename-label="{{ admin_t('folderName') }}" aria-label="{{ admin_t('rename') }}">{{ admin_icon('rename') }} {{ admin_t('rename') }}</a>
+                                        <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ folder|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }} {{ admin_t('mediaReferences') }}</a>
                                         <form method="post" action="{{ urls.media_clipboard }}" class="admin-clipboard-action">
                                             <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                             <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
@@ -102,6 +97,13 @@
                                             <input type="hidden" name="name" value="{{ folder }}">
                                             <input type="hidden" name="mode" value="copy">
                                             <button type="submit" class="dropdown-item admin-link admin-icon-label">{{ admin_icon('copy-file') }} {{ admin_t('copy') }}</button>
+                                        </form>
+                                        <hr class="dropdown-divider">
+                                        <form method="post" action="{{ urls.media_delete }}" class="admin-delete">
+                                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                            <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+                                            <input type="hidden" name="name" value="{{ folder }}">
+                                            <button type="submit" class="dropdown-item admin-link admin-icon-label text-danger" onclick="return confirm('{{ (referenceCounts[(dir ? dir ~ '/' : '') ~ folder]|default(0)) > 0 ? admin_t('confirmDeleteReferenced', {count: referenceCounts[(dir ? dir ~ '/' : '') ~ folder]}) : admin_t('confirmDeleteFolder') }}')">{{ admin_icon('delete') }} {{ admin_t('delete') }}</button>
                                         </form>
                                     </div>
                                 </div>
@@ -134,17 +136,12 @@
                         <td>{{ file.modified|date('d.m.y H:i') }}</td>
                         <td class="text-end">
                             <div class="admin-actions">
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('mediaReferences') }}" title="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }}<span class="admin-action-label"> {{ admin_t('mediaReferences') }}</span></a>
-                                <a class="btn btn-sm btn-outline-secondary admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ file.name }}" data-admin-rename-path="{{ path }}" data-admin-rename-label="{{ admin_t('fileName') }}" aria-label="{{ admin_t('rename') }}" title="{{ admin_t('rename') }}">{{ admin_icon('rename') }}<span class="admin-action-label"> {{ admin_t('rename') }}</span></a>
-                                <form method="post" action="{{ urls.media_delete }}" class="admin-inline admin-delete">
-                                    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                                    <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
-                                    <input type="hidden" name="name" value="{{ file.name }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ (referenceCounts[path]|default(0)) > 0 ? admin_t('confirmDeleteReferenced', {count: referenceCounts[path]}) : admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
-                                </form>
+                                <a class="btn btn-sm btn-outline-primary admin-icon-label" href="{{ fileUrl }}" target="_blank" rel="noopener"{% if isImage %} data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"{% endif %} aria-label="{{ admin_t('preview') }}" title="{{ admin_t('preview') }}">{{ admin_icon('eye') }}<span class="admin-action-label"> {{ admin_t('preview') }}</span></a>
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-bs-toggle="dropdown" aria-label="{{ admin_t('actions') }}" title="{{ admin_t('actions') }}">{{ admin_icon('dots-vertical') }}<span class="visually-hidden"> {{ admin_t('actions') }}</span></button>
                                     <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                                        <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.media_rename }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" data-admin-rename-dir="{{ dir }}" data-admin-rename-name="{{ file.name }}" data-admin-rename-path="{{ path }}" data-admin-rename-label="{{ admin_t('fileName') }}" aria-label="{{ admin_t('rename') }}">{{ admin_icon('rename') }} {{ admin_t('rename') }}</a>
+                                        <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.media_references }}?dir={{ dir|url_encode }}&name={{ file.name|url_encode }}{% if query is defined and query != '' %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('mediaReferences') }}">{{ admin_icon('info') }} {{ admin_t('mediaReferences') }}</a>
                                         <form method="post" action="{{ urls.media_clipboard }}" class="admin-clipboard-action">
                                             <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                             <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
@@ -161,6 +158,13 @@
                                         </form>
                                         <button type="button" class="dropdown-item admin-link admin-icon-label admin-copy" data-admin-copy="{{ fileUrl }}" data-admin-copy-label="{{ admin_t('copiedUrl') }}">{{ admin_icon('copy') }} {{ admin_t('copyUrl') }}</button>
                                         <a class="dropdown-item admin-link admin-icon-label" href="{{ fileUrl }}?download">{{ admin_icon('download') }} {{ admin_t('download') }}</a>
+                                        <hr class="dropdown-divider">
+                                        <form method="post" action="{{ urls.media_delete }}" class="admin-delete">
+                                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                            <input type="hidden" name="dir" value="{{ dir }}">{% for name, value in listParams|default([]) %}{% if name != 'dir' %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+                                            <input type="hidden" name="name" value="{{ file.name }}">
+                                            <button type="submit" class="dropdown-item admin-link admin-icon-label text-danger" onclick="return confirm('{{ (referenceCounts[path]|default(0)) > 0 ? admin_t('confirmDeleteReferenced', {count: referenceCounts[path]}) : admin_t('confirmDelete') }}')">{{ admin_icon('delete') }} {{ admin_t('delete') }}</button>
+                                        </form>
                                     </div>
                                 </div>
                             </div>

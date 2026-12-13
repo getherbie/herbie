@@ -1464,6 +1464,7 @@ final class AdminCest
 
         $I->amOnPage('/index.php/admin/pages?view=tree&parent=' . urlencode($parentId));
         $I->seeResponseCodeIs(HttpCode::OK);
+        $I->seeElement('.admin-pages-table button[data-bs-toggle="dropdown"]');
         $order = (string)$I->grabTextFrom('.admin-pages-table');
         Assert::assertLessThan(strpos($order, 'Beta'), strpos($order, 'Alpha'));
 
