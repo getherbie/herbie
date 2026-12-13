@@ -28,6 +28,7 @@
                         <th scope="col">{{ admin_t('username') }}</th>
                         <th scope="col">{{ admin_t('role') }}</th>
                         <th scope="col">{{ admin_t('language') }}</th>
+                        <th scope="col" class="admin-user-avatar-col"></th>
                         <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
                     </thead>
@@ -35,16 +36,14 @@
                     {% for user in users %}
                         <tr>
                             <td>
-                                <span class="admin-user-label">
-                                    {{ include('@plugin/admin/templates/_avatar.twig', {avatar: user.avatar, initials: user.initials, label: user.displayName ?: user.user}) }}
-                                    <span class="admin-user-text">
-                                        {% if user.displayName %}<div>{{ user.displayName }}</div>{% endif %}
-                                        <code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge text-bg-info">{{ roleLabels[user.role]|default(user.role) }}</span>{% endif %}
-                                    </span>
-                                </span>
+                                <span class="admin-table-label">{{ admin_icon('user') }}<span class="admin-user-text">
+                                    {% if user.displayName %}<div>{{ user.displayName }}</div>{% endif %}
+                                    <code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge text-bg-info">{{ roleLabels[user.role]|default(user.role) }}</span>{% endif %}
+                                </span></span>
                             </td>
                             <td>{{ roleLabels[user.role]|default(user.role) }}</td>
                             <td>{{ user.language ? languages[user.language]|default(user.language) : admin_t('defaultOption') }}</td>
+                            <td class="admin-user-avatar-col">{{ include('@plugin/admin/templates/_avatar.twig', {avatar: user.avatar, initials: user.initials, label: user.displayName ?: user.user}) }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.users_edit }}?user={{ user.user|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>

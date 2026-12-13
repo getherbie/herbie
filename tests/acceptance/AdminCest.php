@@ -3139,6 +3139,7 @@ final class AdminCest
         $I->see('AD', '.navbar-footer .avatar-sm');
         $I->dontSeeElement('.navbar-footer a[href*="/admin/users"]');
         $I->dontSeeElement('.admin-users-table th.w-1');
+        $I->seeElement('.admin-users-table .admin-table-label svg.admin-icon');
         $I->see('admin', '.admin-users-table code');
         $I->seeElement('.admin-users-table .avatar');
         $I->see('AD', '.admin-users-table .avatar');

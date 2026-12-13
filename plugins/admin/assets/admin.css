@@ -414,7 +414,7 @@ html.admin-html span.avatar {
 }
 
 /* Icon as part of the label cell (like the page title), not a separate
-   column. The media thumbnail column is the only exception. */
+   column. The media thumbnail and user avatar columns are the only exceptions. */
 .admin-table-label {
     display: inline-flex;
     align-items: center;
@@ -437,18 +437,6 @@ html.admin-html span.avatar {
     text-overflow: ellipsis;
 }
 
-.admin-user-label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--admin-icon-gap);
-    max-width: 100%;
-    min-width: 0;
-}
-
-.admin-user-label .avatar {
-    flex: none;
-}
-
 .admin-user-text {
     min-width: 0;
     overflow: hidden;
@@ -461,6 +449,11 @@ html.admin-html span.avatar {
 
 /* Enough room for the 2rem thumbnail plus the cell padding. */
 .admin-table .admin-media-thumb-col {
+    width: 4rem;
+}
+
+/* Enough room for the default 2.5rem avatar plus the cell padding. */
+.admin-table .admin-user-avatar-col {
     width: 4rem;
 }
 
