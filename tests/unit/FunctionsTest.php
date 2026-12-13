@@ -3,12 +3,15 @@
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\Cache;
-use Psr\SimpleCache\CacheInterface;
-
 use Exception;
+use herbie\Cache;
+use herbie\Config;
+use Psr\Container\ContainerInterface;
+use Psr\SimpleCache\CacheInterface;
+use RuntimeException;
 
 use function herbie\di_class_whitelist;
+use function herbie\di_constructor_params_from_container;
 use function herbie\is_digit;
 use function herbie\is_natural;
 use function herbie\render_exception;
@@ -82,4 +85,48 @@ class FunctionsTest extends Unit
         $this->assertContains(Cache::class, $whitelist);
         $this->assertContains(CacheInterface::class, $whitelist);
     }
+
+    public function testDiConstructorParamsKeepParameterPositions(): void
+    {
+        $config = new Config(['key' => 'value']);
+        $container = new class ($config) implements ContainerInterface {
+            public function __construct(private Config $config) {}
+
+            public function get(string $id): mixed
+            {
+                if ($id === Config::class) {
+                    return $this->config;
+                }
+                throw new RuntimeException('Unexpected container lookup: ' . $id);
+            }
+
+            public function has(string $id): bool
+            {
+                return $id === Config::class;
+            }
+        };
+
+        $params = di_constructor_params_from_container(DiParamsFixture::class, $container, di_class_whitelist());
+
+        $this->assertCount(5, $params);
+        $this->assertNull($params[0]);
+        $this->assertSame('default-name', $params[1]);
+        $this->assertSame(5, $params[2]);
+        $this->assertNull($params[3]);
+        $this->assertSame($config, $params[4]);
+
+        $fixture = new DiParamsFixture(...$params);
+        $this->assertSame($config, $fixture->config);
+    }
+}
+
+final class DiParamsFixture
+{
+    public function __construct(
+        public $untyped,
+        public string $name = 'default-name',
+        public int $count = 5,
+        public Config|string|null $maybe = null,
+        public ?Config $config = null,
+    ) {}
 }
