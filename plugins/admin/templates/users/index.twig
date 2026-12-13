@@ -38,7 +38,7 @@
                             <td>
                                 <span class="admin-table-label">{{ admin_icon('user') }}<span class="admin-user-text">
                                     {% if user.displayName %}<div>{{ user.displayName }}</div>{% endif %}
-                                    <code>{{ user.user }}</code>{% if user.user == currentUser %} <span class="badge text-bg-info">{{ roleLabels[user.role]|default(user.role) }}</span>{% endif %}
+                                    <code>{{ user.user }}</code>
                                 </span></span>
                             </td>
                             <td>{{ roleLabels[user.role]|default(user.role) }}</td>

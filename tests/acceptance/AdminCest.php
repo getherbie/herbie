@@ -3206,6 +3206,7 @@ final class AdminCest
         $I->seeElement('a[href*="users/new"]');
         $I->see('Rolle', 'th');
         $I->see('Admin', '.admin-users-table');
+        $I->dontSeeElement('.admin-users-table .badge');
 
         $I->amOnPage('/index.php/admin/users/new');
         $I->seeResponseCodeIs(HttpCode::OK);
