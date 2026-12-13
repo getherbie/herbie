@@ -318,12 +318,12 @@ html.admin-html span.avatar {
 .admin-data-table th:nth-child(4),
 .admin-data-table td:nth-child(4) { width: 7.5rem; }
 
+/* Media: the name column takes the remaining space; size and modified
+   keep their shares, thumbnail and actions their fixed widths. */
 .admin-files-table th:nth-child(2),
-.admin-files-table td:nth-child(2) { width: 32%; }
+.admin-files-table td:nth-child(2) { width: 12%; }
 .admin-files-table th:nth-child(3),
-.admin-files-table td:nth-child(3) { width: 12%; }
-.admin-files-table th:nth-child(4),
-.admin-files-table td:nth-child(4) { width: 20%; }
+.admin-files-table td:nth-child(3) { width: 20%; }
 .admin-files-table th:nth-child(5),
 .admin-files-table td:nth-child(5) { width: 7.5rem; }
 
@@ -430,7 +430,8 @@ html.admin-html span.avatar {
 }
 
 .admin-table-label > code,
-.admin-table-label > span {
+.admin-table-label > span,
+.admin-table-label > a {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -456,25 +457,6 @@ html.admin-html span.avatar {
 .admin-user-text > div {
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-/* Media only: folder/file icons in the thumbnail column. Fixed-size
-   glyph cells must never ellipsize: engines that squeeze the fixed
-   column below the icon width at narrow table widths would draw ellipsis
-   dots next to the icon. Visible overflow lets the icon paint into the
-   cell padding instead (the next cell's text starts after its own
-   padding, so nothing overlaps). */
-.admin-table .admin-icon-cell {
-    overflow: visible;
-    text-overflow: clip;
-    width: 4rem;
-    color: var(--tblr-muted);
-    white-space: nowrap;
-}
-
-.admin-table .admin-icon-cell .admin-icon {
-    width: 1.15rem;
-    height: 1.15rem;
 }
 
 /* Enough room for the 2rem thumbnail plus the cell padding. */
@@ -518,7 +500,6 @@ html.admin-html span.avatar {
 .admin-page-label .admin-icon {
     width: 1.15rem;
     height: 1.15rem;
-    color: var(--tblr-muted);
 }
 
 /* The label and badge rows shrink below their content width: the title
@@ -592,10 +573,6 @@ html.admin-html span.avatar {
 
 .admin-page-folder-link:hover .admin-page-folder-title {
     text-decoration: underline;
-}
-
-.admin-page-folder-link .admin-icon {
-    color: var(--tblr-primary);
 }
 
 .admin-page-folder-static {

@@ -2404,7 +2404,7 @@ final class AdminCest
         Assert::assertMatchesRegularExpression('/^\d{2}\.\d{2}\.\d{2} \d{2}:\d{2}$/', $modified);
 
         $I->amOnPage('/index.php/admin/media');
-        $I->seeElement('.admin-table .admin-icon-cell svg.admin-icon');
+        $I->seeElement('.admin-files-table .admin-table-label svg.admin-icon');
         $I->seeElement('.admin-table .btn-sm .admin-action-label');
 
         $I->amOnPage('/index.php/admin/data/edit?name=' . self::DATA);
