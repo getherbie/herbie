@@ -48,9 +48,9 @@ final class IconRenderer
         'cache' => '<path d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6"/>',
         'code' => '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
         'reformat' => '<path d="M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2"/>',
-        'logout' => '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
-        'login' => '<path d="M14 4h5v16h-5M10 8L6 12l4 4M6 12h10"/>',
-        // The 'folder', 'cut', 'copy-file' and 'paste' icons above and the file
+        'logout' => '<path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2M9 12h12l-3-3M18 15l3-3"/>',
+        'login' => '<path d="M9 8v-2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-2"/><path d="M3 12h13l-3-3"/><path d="M13 15l3-3"/>',
+        // The 'login', 'logout', 'folder', 'cut', 'copy-file' and 'paste' icons above and the file
         // icons from here on ('file', 'filetype-*') are from Tabler Icons
         // (https://tabler.io/icons): MIT License, Copyright (c) 2020-2026 Paweł Kuna.
         // Source: https://github.com/tabler/tabler-icons (icons/outline).

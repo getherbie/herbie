@@ -362,8 +362,11 @@
             const width = rect.width - paddingLeft - paddingRight;
             root.style.setProperty('--admin-toast-width', `${width}px`);
             root.style.setProperty('--admin-toast-left', `${rect.left + paddingLeft + width / 2}px`);
-            document.querySelector('.admin-toasts')?.classList.add('is-positioned');
         }
+        // Standalone pages (login, password reset) have no #admin-content
+        // to position against; their alerts are positioned by CSS relative
+        // to the card and must still become visible.
+        document.querySelector('.admin-toasts')?.classList.add('is-positioned');
     }
     syncToasts();
     window.addEventListener('resize', syncToasts);
@@ -407,6 +410,12 @@
         }, 200);
     }
     function scheduleToast(alert) {
+        // Standalone auth pages (login, password reset) have no
+        // #admin-content; their messages stay until dismissed manually
+        // so a failed login cannot vanish unnoticed after the redirect.
+        if (!adminContent) {
+            return;
+        }
         const createdAt = Number(alert.dataset.adminCreated) || Date.now();
         const remaining = toastDelay(alert) - (Date.now() - createdAt);
         setTimeout(function () {

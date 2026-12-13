@@ -233,6 +233,19 @@ html.admin-html span.avatar {
     visibility: visible;
 }
 
+/* Standalone auth pages (login, password reset) have no content
+   column to position against; anchor their alerts to the card
+   below it, centred on the card with the card's own width. */
+.admin-login .admin-toasts {
+    position: absolute;
+    top: calc(100% + 1rem);
+    bottom: auto;
+    left: 50%;
+    width: 100%;
+    transform: translateX(-50%);
+    visibility: visible;
+}
+
 .admin-toasts .alert {
     --tblr-alert-bg: color-mix(
         in srgb,
