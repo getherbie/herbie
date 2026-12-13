@@ -9,6 +9,21 @@ use herbie\Application;
 
 final class ApplicationTest extends Unit
 {
+    public function testIsDebugParsesBooleanEnvValues(): void
+    {
+        $previous = getenv('HERBIE_DEBUG');
+        try {
+            foreach (['1' => true, 'true' => true, 'yes' => true, '0' => false, 'false' => false, 'no' => false, '' => false] as $value => $expected) {
+                putenv('HERBIE_DEBUG=' . $value);
+                $this->assertSame($expected, Application::isDebug(), sprintf('HERBIE_DEBUG=%s', $value));
+            }
+            putenv('HERBIE_DEBUG');
+            $this->assertFalse(Application::isDebug());
+        } finally {
+            putenv($previous === false ? 'HERBIE_DEBUG' : 'HERBIE_DEBUG=' . $previous);
+        }
+    }
+
     public function testGetHerbiePathAppendsSuffix(): void
     {
         $this->assertSame(

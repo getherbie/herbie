@@ -112,7 +112,8 @@ final class Application
     public static function isDebug(): bool
     {
         // Read on every call to avoid stale values in tests/workers.
-        return (bool)getenv('HERBIE_DEBUG');
+        $value = getenv('HERBIE_DEBUG');
+        return $value !== false && filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     public function getLogger(): LoggerInterface
