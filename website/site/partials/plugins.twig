@@ -15,6 +15,11 @@
                 </table>
             {% endif %}
             <p class="links">
+                {% if item.doc %}
+                    <a class="plugin-link" href="{{ item.doc }}">
+                        Documentation
+                    </a>
+                {% endif %}
                 {% if item.github %}
                     <a class="plugin-link" target="_blank" href="{{ item.github }}">
                         {{ icon('github') }} GitHub

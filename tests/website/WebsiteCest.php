@@ -341,6 +341,8 @@ final class WebsiteCest
         $I->see('Twig', '.plugin');
         $I->seeElement('a[href="https://github.com/getherbie/herbie/tree/3.x/plugins/contact"]');
         $I->seeElement('a[href="https://github.com/getherbie/herbie/tree/3.x/plugins/search"]');
+        $I->seeElement('a[href="doc/plugins/admin"]');
+        $I->seeElement('a[href="doc/contents/markdown"]');
         $I->seeElement('a[href*="twig-functions#plugin-functions"]');
     }
 
