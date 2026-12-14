@@ -1,0 +1,51 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('createDataFile') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: admin_t('createDataFile'),
+                        trail: [{label: admin_t('navData'), url: urls.data_index}],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-body">
+            {% if schemas is not empty %}
+            <form method="post" action="{{ formAction }}" class="admin-form">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="admin-data-schema">{{ admin_t('dataschema') }}</label>
+                        <select class="form-select" id="admin-data-schema" name="name" required>
+                            {% for schema in schemas %}
+                                <option value="{{ schema }}"{% if schema == selected %} selected{% endif %}>{{ schema }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="admin-hint">{{ admin_t('createDataFileHint') }}</div>
+                    </div>
+                </div>
+                {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
+                <div class="admin-actions mt-4">
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ urls.data_index }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                    <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('createDataFile') }}</button>
+                </div>
+            </form>
+            {% else %}
+            <p class="admin-hint mb-3">{{ admin_t('noOrphanSchemas') }}</p>
+            {% if admin_can('dataschemas.create') %}
+            <a class="btn btn-primary admin-button" href="{{ urls.dataschemas_new }}">{{ admin_icon('plus') }} {{ admin_t('addDataschema') }}</a>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

@@ -21,6 +21,7 @@ use herbie\plugins\admin\contenttypes\ContentTypeService;
 use herbie\plugins\admin\data\DataController;
 use herbie\plugins\admin\data\DataSchemaService;
 use herbie\plugins\admin\data\DataService;
+use herbie\plugins\admin\dataschemas\DataschemasController;
 use herbie\plugins\admin\fields\FieldsController;
 use herbie\plugins\admin\fields\FieldService;
 use herbie\plugins\admin\layouts\LayoutsController;
@@ -92,6 +93,7 @@ final class AdminPlugin extends AbstractPlugin
     private readonly PasswordResetController $passwordResetController;
     private readonly TrashController $trashController;
     private readonly DataController $dataController;
+    private readonly DataschemasController $dataschemasController;
     private readonly PageController $pageController;
     private readonly ToolsController $toolsController;
     private readonly DashboardController $dashboardController;
@@ -233,6 +235,7 @@ final class AdminPlugin extends AbstractPlugin
         );
         $this->trashController = new TrashController($this->safety, $this->session, $this->pages, $this->trashRetentionDays, $this->responder);
         $this->dataController = new DataController($this->data, $this->dataSchema, $this->fields, $this->session, $this->media, $this->responder);
+        $this->dataschemasController = new DataschemasController($this->data, $this->dataSchema, $this->session, $this->responder);
         $this->pageController = new PageController($this->pages, $this->fields, $this->media, $this->session, $this->config, $this->urlManager, $this->clock, new PreviewPayloadStore($alias, new PreviewToken($config, $this->clock), $this->clock, $this->pageFactory), new MilkdownContext($this->config, $this->urlManager, $this->pages), $this->uploadLimits, $this->responder);
         $this->toolsController = new ToolsController($this->tools, $this->session, $this->config, $this->responder);
         $this->dashboardController = new DashboardController($this->media, $this->pages, $this->data, $this->session, $this->trashController, $this->toolsController, $this->responder);
@@ -347,6 +350,7 @@ final class AdminPlugin extends AbstractPlugin
         'contenttypes' => [ContentTypesController::class, 'contentTypes'],
         'users' => [UserController::class, 'handle'],
         'data' => [DataController::class, 'handle'],
+        'dataschemas' => [DataschemasController::class, 'dataschemas'],
         'media' => [MediaController::class, 'handle'],
         'tools' => [ToolsController::class, 'handle'],
         'trash' => [TrashController::class, 'handle'],
@@ -444,6 +448,7 @@ final class AdminPlugin extends AbstractPlugin
             [ContentTypesController::class, 'contentTypes'] => $this->contentTypesController->contentTypes($request, $subAction),
             [UserController::class, 'handle'] => $this->userController->handle($request, $subAction),
             [DataController::class, 'handle'] => $this->dataController->handle($request, $subAction),
+            [DataschemasController::class, 'dataschemas'] => $this->dataschemasController->dataschemas($request, $subAction),
             [MediaController::class, 'handle'] => $this->mediaController->handle($request, $subAction),
             [ToolsController::class, 'handle'] => $this->toolsController->handle($request, $subAction),
             [TrashController::class, 'handle'] => $this->trashController->handle($request, $subAction),

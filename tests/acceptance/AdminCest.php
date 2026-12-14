@@ -1706,16 +1706,23 @@ final class AdminCest
             ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
         ]));
 
-        $I->amOnPage('/index.php/admin/data');
-        $I->seeElement('a[href*="/admin/data/rename?name=' . urlencode(self::DATA) . '"]');
+        // Renaming is schema work: it happens in the data schema form and
+        // moves the data file with the schema entry.
+        $I->amOnPage('/index.php/admin/dataschemas');
+        $I->seeElement('a[href*="/admin/dataschemas/edit?name=admin-acceptance"]');
 
-        $I->amOnPage('/index.php/admin/data/rename?name=' . self::DATA);
+        $I->amOnPage('/index.php/admin/dataschemas/edit?name=admin-acceptance');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->seeElement('form.admin-rename');
-        $I->seeInField('#admin-data-rename-name', 'admin-acceptance');
-        $I->submitForm('form.admin-rename', ['newName' => 'admin-renamed']);
+        $I->seeInField('input[name="name"]', 'admin-acceptance');
+        $I->dontSeeElement('input[name="name"][readonly]');
+        $I->submitForm('form.admin-form', [
+            'name' => 'admin-renamed',
+            'schema[0][key]' => 'title',
+            'schema[0][label]' => 'Title',
+            'schema[0][type]' => 'text',
+        ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Datendatei wurde umbenannt.', '.alert-success');
+        $I->see('Schemaeintrag "admin-renamed" wurde gespeichert.', '.alert-success');
         Assert::assertFileDoesNotExist($this->dataPath);
         Assert::assertFileExists($renamedPath);
         Assert::assertStringContainsString('Test', (string)file_get_contents($renamedPath));
@@ -1731,8 +1738,13 @@ final class AdminCest
 
         // Renaming onto an existing file is rejected.
         file_put_contents($this->orphanDataPath, "[]\n");
-        $I->amOnPage('/index.php/admin/data/rename?name=' . $renamedName);
-        $I->submitForm('form.admin-rename', ['newName' => 'orphan']);
+        $I->amOnPage('/index.php/admin/dataschemas/edit?name=admin-renamed');
+        $I->submitForm('form.admin-form', [
+            'name' => 'orphan',
+            'schema[0][key]' => 'title',
+            'schema[0][label]' => 'Title',
+            'schema[0][type]' => 'text',
+        ]);
         $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
         $I->see('Eine Datendatei mit diesem Namen existiert bereits.');
         Assert::assertFileExists($renamedPath);
@@ -1742,7 +1754,7 @@ final class AdminCest
     {
         /** @var Web $I */
         $this->login($I);
-        $I->amOnPage('/index.php/admin/data/new');
+        $I->amOnPage('/index.php/admin/dataschemas/new');
         $I->seeElement('form.admin-form [data-admin-add]');
         $I->seeElement('[data-admin-schema-row] .card-header [data-admin-remove][title]');
         $I->dontSeeElement('[data-admin-schema-row] .card-body [data-admin-remove]');
@@ -1767,9 +1779,9 @@ final class AdminCest
             'schema[2][config]' => "name: text\nvalue: text",
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Datendatei wurde angelegt.', '.alert-success');
-        Assert::assertFileExists($schemaPath);
-        Assert::assertSame([], Yaml::parse((string)file_get_contents($schemaPath)));
+        $I->see('Datenschema "admin-schema" wurde erstellt.', '.alert-success');
+        // The schema exists, but no data file was created with it.
+        Assert::assertFileDoesNotExist($schemaPath);
 
         $config = require $this->configPath;
         $schema = $config['plugins']['admin']['data']['admin-schema']['config'] ?? null;
@@ -1779,6 +1791,14 @@ final class AdminCest
             ['name' => ['type' => 'text'], 'value' => ['type' => 'text']],
             $schema['params']['config'] ?? null,
         );
+
+        // Creating the data file from the schema lands in the record editor.
+        $I->amOnPage('/index.php/admin/data/create_file?schema=admin-schema');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', ['name' => 'admin-schema']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Leere Datendatei "' . $schemaFileName . '" wurde angelegt.', '.alert-success');
+        Assert::assertFileExists($schemaPath);
 
         $I->amOnPage('/index.php/admin/data/edit?name=' . $schemaFileName);
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -1799,11 +1819,11 @@ final class AdminCest
         Assert::assertSame('markdown', $records[0]['format'] ?? null);
     }
 
-    public function testDataNewRequiresCsrf(AcceptanceTester $I): void
+    public function testDataschemaNewRequiresCsrf(AcceptanceTester $I): void
     {
         /** @var Web $I */
         $this->login($I);
-        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+        $I->sendAjaxPostRequest('/index.php/admin/dataschemas/new', [
             'name' => self::SCHEMA_DATA,
             'schema[0][key]' => 'title',
             'schema[0][type]' => 'text',
@@ -1824,34 +1844,32 @@ final class AdminCest
         $debugConfig = require $this->configPath;
         Assert::assertArrayHasKey('orphan', $debugConfig['plugins']['admin']['data']);
 
-        $I->sendAjaxPostRequest('/index.php/admin/data/create_empty', ['name' => 'orphan']);
+        $I->sendAjaxPostRequest('/index.php/admin/dataschemas/delete', ['name' => 'orphan']);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
-        $I->sendAjaxPostRequest('/index.php/admin/data/remove_orphan', ['name' => 'orphan']);
-        $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
-        $I->sendAjaxPostRequest('/index.php/admin/data/edit_orphan', ['name' => 'orphan.yml']);
+        $I->sendAjaxPostRequest('/index.php/admin/dataschemas/edit', ['name' => 'orphan.yml']);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
 
-        $createForm = '//form[contains(@action, "/data/create_empty") and ./input[@name="name" and @value="orphan"]]';
-        $removeForm = '//form[contains(@action, "/data/remove_orphan") and ./input[@name="name" and @value="orphan"]]';
+        $removeForm = '//form[contains(@action, "/dataschemas/delete") and ./input[@name="name" and @value="orphan"]]';
 
-        $I->amOnPage('/index.php/admin/data');
+        $I->amOnPage('/index.php/admin/dataschemas');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('orphan', '.card code');
-        $I->seeElement('a[href*="/data/edit_orphan?name=orphan"]');
+        $I->see('orphan', '.admin-dataschemas-table code');
+        $I->see('Verwaist', '.admin-dataschemas-table');
+        $I->seeElement('a[href*="/dataschemas/edit?name=orphan"]');
 
         $adapter = $debugConfig['components']['dataRepository']['adapter'] ?? 'json';
         $extension = $adapter === 'json' ? 'json' : 'yml';
         $orphanFileName = 'orphan.' . $extension;
         $orphanPath = dirname($this->orphanDataPath) . '/' . $orphanFileName;
 
-        $I->amOnPage('/index.php/admin/data/edit_orphan?name=orphan');
+        $I->amOnPage('/index.php/admin/dataschemas/edit?name=orphan');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Schemaeintrag bearbeiten', 'h1.page-title');
-        $I->seeInField('input[name="name"]', $orphanFileName);
-        $I->seeElement('form.admin-form input[name="name"][readonly].admin-readonly[aria-readonly="true"]');
+        $I->see('Datenschema bearbeiten', 'h1.page-title');
+        $I->seeInField('input[name="name"]', 'orphan');
+        $I->dontSeeElement('form.admin-form input[name="name"][readonly]');
         $I->seeInField('input[name="schema[0][label]"]', 'Title');
         $I->submitForm('form.admin-form', [
-            'name' => $orphanFileName,
+            'name' => 'orphan',
             'schema[0][key]' => 'title',
             'schema[0][label]' => 'Changed',
             'schema[0][type]' => 'text',
@@ -1860,15 +1878,16 @@ final class AdminCest
         $config = require $this->configPath;
         Assert::assertSame('Changed', $config['plugins']['admin']['data']['orphan']['config']['title']['label']);
 
-        $I->amOnPage('/index.php/admin/data');
-        $I->submitForm($createForm, []);
+        $I->amOnPage('/index.php/admin/data/create_file?schema=orphan');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', ['name' => 'orphan']);
         $I->see('Leere Datendatei "' . $orphanFileName . '" wurde angelegt.', '.alert-success');
         Assert::assertFileExists($orphanPath);
         $config = require $this->configPath;
         Assert::assertArrayHasKey('orphan', $config['plugins']['admin']['data']);
 
         unlink($orphanPath);
-        $I->amOnPage('/index.php/admin/data');
+        $I->amOnPage('/index.php/admin/dataschemas');
         $I->submitForm($removeForm, []);
         $I->see('Schemaeintrag "orphan" wurde entfernt.', '.alert-success');
         $config = require $this->configPath;
@@ -1880,11 +1899,11 @@ final class AdminCest
     {
         /** @var Web $I */
         $this->login($I);
-        $I->amOnPage('/index.php/admin/data/new');
+        $I->amOnPage('/index.php/admin/dataschemas/new');
         $token = $I->grabValueFrom('input[name="_csrf"]');
         $before = (string)file_get_contents($this->configPath);
 
-        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+        $I->sendAjaxPostRequest('/index.php/admin/dataschemas/new', [
             '_csrf' => $token,
             'name' => 'admin-schema',
             'schema[0][key]' => 'title',
@@ -1897,7 +1916,7 @@ final class AdminCest
         Assert::assertFileDoesNotExist($this->schemaDataPath);
         Assert::assertSame($before, (string)file_get_contents($this->configPath));
 
-        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+        $I->sendAjaxPostRequest('/index.php/admin/dataschemas/new', [
             '_csrf' => $token,
             'name' => 'Bad.yml',
             'schema[0][key]' => 'title',
@@ -1910,7 +1929,7 @@ final class AdminCest
         Assert::assertFileDoesNotExist(codecept_data_dir() . '/site/data/Bad.yml');
         Assert::assertSame($before, (string)file_get_contents($this->configPath));
 
-        $I->sendAjaxPostRequest('/index.php/admin/data/new', [
+        $I->sendAjaxPostRequest('/index.php/admin/dataschemas/new', [
             '_csrf' => $token,
             'name' => 'admin-schema.yml',
             'schema[0][key]' => 'title',
@@ -3674,7 +3693,7 @@ final class AdminCest
         $I->see('Seiten', '.admin-menu .nav-link-title');
         $I->see('Daten', '.admin-menu .nav-link-title');
         $I->see('Medien', '.admin-menu .nav-link-title');
-        foreach (['fields', 'layouts', 'types', 'contenttypes', 'users', 'tools'] as $area) {
+        foreach (['fields', 'layouts', 'types', 'contenttypes', 'dataschemas', 'users', 'tools'] as $area) {
             $I->dontSeeElement('.admin-menu a[href*="/admin/' . $area . '"]');
             $I->amOnPage('/index.php/admin/' . $area);
             $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
@@ -3684,13 +3703,13 @@ final class AdminCest
         $I->dontSeeElement('.admin-cache-quick');
         $I->dontSeeElement('.admin-system-card');
 
-        foreach (['data/new', 'data/edit_orphan?name=menu', 'data/remove_orphan', 'data/create_empty'] as $route) {
+        foreach (['dataschemas/new', 'dataschemas/edit?name=menu', 'dataschemas/delete'] as $route) {
             $I->amOnPage('/index.php/admin/' . $route);
             $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
         }
         $I->amOnPage('/index.php/admin/data');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->dontSeeElement('a[href*="/admin/data/new"]');
+        $I->seeElement('a[href*="/admin/data/create_file"]');
         $I->dontSeeElement('.admin-orphan-table');
 
         $I->amOnPage('/index.php/admin/pages/new');

@@ -29,7 +29,8 @@ workflows (see §11, §12).
 | Dashboard | Linked counts (pages/data/media/trash), attention items (drafts, scheduled, orphans, duplicate routes, expiring trash), five recent pages/data/media files, compact system summary (version, plugins, cache sizes) |
 | Frontend bar | Edit link + logout on rendered pages while logged in (`frontendBar: false` disables) |
 | Pages | Tree + flat views, breadcrumbs, badges (draft, scheduled, expired, invalid schedule, hidden, redirect, route override, orphan, duplicate route, start page), CRUD, layout segment editors, preview (saved + unsaved + new), scheduling, reordering, clipboard move/copy, duplicate, move, branch operations, trash |
-| Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, rename with schema follow-up, orphan schemas, format-mismatch marking, reformat single or all files from the list |
+| Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, create a data file from a schema, format-mismatch marking, reformat single or all files from the list |
+| Data schemas | Definition and maintenance of data structures (fields per data name) under Schema & Design, including renaming a schema together with its data file; orphaned schemas (without a data file) can be removed there |
 | Media | Folders, upload (whitelist/size), rename (inline modal or page), clipboard cut/copy/paste, lightbox, thumbnails, references list, recursive delete to trash |
 | Managed configuration | Page fields (core and custom), layouts, page types, content types and data schemas as managed lists (plugin defaults + site overrides, source badges, filters) |
 | Users | Accounts with roles, profile page, CLI management, login throttling, password reset by email |
@@ -341,18 +342,18 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `GET/POST /admin/users/edit?user=...` | Edit a user |
 | `POST /admin/users/delete` | Delete a user |
 | `GET /admin/data` | List data files (search) |
-| `GET/POST /admin/data/new` | Create data file |
+| `GET/POST /admin/data/create_file` | Create a data file from an existing schema |
 | `GET/POST /admin/data/edit?name=...` | Edit data file |
-| `GET/POST /admin/data/edit_orphan?name=...` | Edit an orphan schema entry |
-| `POST /admin/data/create_empty` | Create the empty file for an orphan schema |
-| `POST /admin/data/remove_orphan` | Remove an orphan schema entry |
-| `GET/POST /admin/data/rename` | Rename a data file (its schema follows) |
 | `POST /admin/data/delete` | Delete data file |
 | `POST /admin/data/reformat` | Reformat a data file (`name`), or all data files (`name=__all__`) |
 | `GET/POST /admin/data/record_new` | Add a record |
 | `GET/POST /admin/data/record_edit?name=...&index=...` | Edit a record |
 | `POST /admin/data/record_delete` | Delete a record |
 | `POST /admin/data/restore_backup` | Restore a backed-up data file version |
+| `GET /admin/dataschemas` | List data schemas (with/without data file) |
+| `GET/POST /admin/dataschemas/new` | Define a new data schema |
+| `GET/POST /admin/dataschemas/edit?name=...` | Edit a data schema (renaming it also renames its data file) |
+| `POST /admin/dataschemas/delete` | Remove an orphaned data schema |
 | `GET /admin/media?dir=...` | Browse media folder |
 | `POST /admin/media/folder` | Create folder |
 | `POST /admin/media/upload` | Upload files |

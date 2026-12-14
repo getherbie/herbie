@@ -9,11 +9,13 @@
                 <div class="col">
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navData')}) }}
                 </div>
-                {% if (hasDataFiles and admin_can('data.record.update')) or admin_can('data.schema.create') %}
+                {% set showCreateFile = admin_can('data.record.create') %}
+                {% set showReformat = hasDataFiles and admin_can('data.record.update') %}
+                {% if showCreateFile or showReformat %}
                 <div class="col-auto ms-auto">
-                    {% if hasDataFiles and admin_can('data.record.update') and admin_can('data.schema.create') %}
+                    {% if showCreateFile and showReformat %}
                     <div class="btn-group dropdown">
-                        <a class="btn btn-primary admin-button" href="{{ urls.data_new }}{% if query %}?q={{ query|url_encode }}{% endif %}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>
+                        <a class="btn btn-primary admin-button" href="{{ urls.data_create_file }}">{{ admin_icon('plus') }} {{ admin_t('createDataFile') }}</a>
                         <button type="button" class="btn btn-primary admin-button dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ admin_t('actions') }}"><span class="visually-hidden">{{ admin_t('actions') }}</span></button>
                         <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
                             <form method="post" action="{{ urls.data_reformat }}" class="admin-reformat-all">
@@ -23,8 +25,8 @@
                             </form>
                         </div>
                     </div>
-                    {% elseif admin_can('data.schema.create') %}
-                    <a class="btn btn-primary admin-button" href="{{ urls.data_new }}{% if query %}?q={{ query|url_encode }}{% endif %}">{{ admin_icon('plus') }} {{ admin_t('newData') }}</a>
+                    {% elseif showCreateFile %}
+                    <a class="btn btn-primary admin-button" href="{{ urls.data_create_file }}">{{ admin_icon('plus') }} {{ admin_t('createDataFile') }}</a>
                     {% else %}
                     <form method="post" action="{{ urls.data_reformat }}" class="admin-reformat-all">
                         <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -49,45 +51,6 @@
                 {% endfor %}
             </ul>
             <button type="button" class="btn-close" aria-label="{{ admin_t('close') }}"></button>
-        </div>
-    {% endif %}
-
-    {% if orphans and admin_can('data.schema.update') %}
-        <div class="card mb-3">
-            <div class="card-header">{{ admin_t('orphansHint') }}</div>
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-sm table-vcenter card-table admin-table admin-orphan-table mb-0">
-                    <tbody>
-                    {% for name in orphans %}
-                        <tr>
-                            <td><code>{{ name }}</code></td>
-                            <td class="text-end">
-                                <div class="admin-actions">
-                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_edit_orphan }}?name={{ name|url_encode }}{% if query %}&q={{ query|url_encode }}{% endif %}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
-                                    <div class="dropdown">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-bs-toggle="dropdown" aria-label="{{ admin_t('actions') }}" title="{{ admin_t('actions') }}">{{ admin_icon('dots-vertical') }}<span class="visually-hidden"> {{ admin_t('actions') }}</span></button>
-                                        <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
-                                            <form method="post" action="{{ urls.data_create_empty }}" class="admin-create-empty">
-                                                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                                                <input type="hidden" name="name" value="{{ name }}">{% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-                                                <button type="submit" class="dropdown-item admin-link admin-icon-label">{{ admin_icon('file') }} {{ admin_t('createEmptyFile') }}</button>
-                                            </form>
-                                            <hr class="dropdown-divider">
-                                            <form method="post" action="{{ urls.data_remove_orphan }}" class="admin-delete">
-                                                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-                                                <input type="hidden" name="name" value="{{ name }}">{% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-                                                <button type="submit" class="dropdown-item admin-link admin-icon-label text-danger"
-                                                        onclick="return confirm('{{ admin_t('confirmRemoveOrphan') }}')">{{ admin_icon('delete') }} {{ admin_t('removeEntry') }}</button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
         </div>
     {% endif %}
 
@@ -118,7 +81,6 @@
                                     <div class="dropdown">
                                         <button type="button" class="btn btn-sm btn-outline-secondary admin-icon-label" data-bs-toggle="dropdown" aria-label="{{ admin_t('actions') }}" title="{{ admin_t('actions') }}">{{ admin_icon('dots-vertical') }}<span class="visually-hidden"> {{ admin_t('actions') }}</span></button>
                                         <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
-                                            <a class="dropdown-item admin-link admin-icon-label" href="{{ urls.data_rename }}?name={{ file.name|url_encode }}{% if query %}&q={{ query|url_encode }}{% endif %}" aria-label="{{ admin_t('rename') }}">{{ admin_icon('rename') }} {{ admin_t('rename') }}</a>
                                             <form method="post" action="{{ urls.data_reformat }}" class="admin-reformat">
                                                 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
                                                 <input type="hidden" name="name" value="{{ file.name }}">{% for name, value in listParams|default([]) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}

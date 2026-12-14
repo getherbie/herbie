@@ -1,0 +1,68 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ admin_t('navDataschemas') }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col d-flex align-items-center gap-2">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navDataschemas')}) }}
+                    {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'dataschemasHint'}) }}
+                </div>
+                {% if admin_can('dataschemas.create') %}
+                <div class="col-auto ms-auto">
+                    <a class="btn btn-primary admin-button" href="{{ urls.dataschemas_new }}">{{ admin_icon('plus') }} {{ admin_t('addDataschema') }}</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        {% if schemas %}
+            <div class="table-responsive admin-table-wrap">
+                <table class="table table-hover table-vcenter card-table admin-table admin-dataschemas-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">{{ admin_t('fileName') }}</th>
+                        <th scope="col">{{ admin_t('dataschemaFields') }}</th>
+                        <th scope="col">{{ admin_t('status') }}</th>
+                        <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for schema in schemas %}
+                        <tr>
+                            <td><span class="admin-table-label">{{ admin_icon('data') }}<code>{{ schema.name }}</code></span></td>
+                            <td>{{ schema.fieldCount }}</td>
+                            <td><span class="admin-source admin-source--{{ schema.hasFile ? 'default' : 'overridden' }}">{{ admin_t(schema.hasFile ? 'dataschemaWithFile' : 'dataschemaOrphan') }}</span></td>
+                            <td class="text-end">
+                                <div class="admin-actions">
+                                    {% if admin_can('dataschemas.update') %}
+                                    <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.dataschemas_edit }}?name={{ schema.name|url_encode }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>
+                                    {% endif %}
+                                    {% if not schema.hasFile and admin_can('data.record.create') %}
+                                    <a class="btn btn-sm btn-outline-secondary admin-icon-label" aria-label="{{ admin_t('createDataFile') }}" title="{{ admin_t('createDataFile') }}" href="{{ urls.data_create_file }}?schema={{ schema.name|url_encode }}">{{ admin_icon('file') }} <span class="admin-action-label">{{ admin_t('createDataFile') }}</span></a>
+                                    {% endif %}
+                                    {% if not schema.hasFile and admin_can('dataschemas.delete') %}
+                                        <form method="post" action="{{ urls.dataschemas_delete }}" class="admin-inline admin-delete">
+                                            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                                            <input type="hidden" name="name" value="{{ schema.name }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger admin-danger admin-icon-label" aria-label="{{ admin_t('delete') }}" title="{{ admin_t('delete') }}" onclick="return confirm('{{ admin_t('confirmRemoveOrphan') }}')">{{ admin_icon('delete') }} <span class="admin-action-label">{{ admin_t('delete') }}</span></button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="card-body"><p class="empty-title">{{ admin_t('noDataschemas') }}</p></div>
+        {% endif %}
+    </div>
+{% endblock %}

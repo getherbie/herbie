@@ -609,6 +609,12 @@ final class DataSchemaService
         return true;
     }
 
+    /** @return array<string, array<string, mixed>> All configured schemas by data name. */
+    public function schemas(): array
+    {
+        return $this->sectionEntries('data');
+    }
+
     /**
      * @param array<int, string> $fileNames
      * @return array<int, string>

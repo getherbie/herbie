@@ -5,6 +5,7 @@
 {% set canLayouts = admin_can('layouts.view') %}
 {% set canTypes = admin_can('types.view') %}
 {% set canContentTypes = admin_can('contenttypes.view') %}
+{% set canDataschemas = admin_can('dataschemas.view') %}
 {% set canUsers = admin_can('users.view') %}
 {% set canTools = admin_can('tools.view') %}
 {% set canTrash = admin_can('trash.view') %}
@@ -50,7 +51,7 @@
         </a>
     </li>
     {% endif %}
-    {% if canFields or canLayouts or canTypes or canContentTypes %}
+    {% if canFields or canLayouts or canTypes or canContentTypes or canDataschemas %}
     <li class="nav-section-title">{{ admin_t('navSectionSchema') }}</li>
     {% endif %}
     {% if canFields %}
@@ -88,6 +89,14 @@
         <a class="nav-link{% if active == 'contenttypes' %} is-active{% endif %}" href="{{ urls.contenttypes_index }}">
             <span class="nav-link-icon">{{ admin_icon('contenttypes') }}</span>
             <span class="nav-link-title">{{ admin_t('navContentTypes') }}</span>
+        </a>
+    </li>
+    {% endif %}
+    {% if canDataschemas %}
+    <li class="nav-item{% if active == 'dataschemas' %} active{% endif %}">
+        <a class="nav-link{% if active == 'dataschemas' %} is-active{% endif %}" href="{{ urls.dataschemas_index }}">
+            <span class="nav-link-icon">{{ admin_icon('data') }}</span>
+            <span class="nav-link-title">{{ admin_t('navDataschemas') }}</span>
         </a>
     </li>
     {% endif %}

@@ -101,7 +101,7 @@ final class AdminRoutePermissionTest extends Unit
 
     public function testPermissionMappingsUseKnownNamespaces(): void
     {
-        $namespaces = ['pages', 'media', 'data', 'fields', 'layouts', 'types', 'contenttypes', 'users', 'tools', 'trash'];
+        $namespaces = ['pages', 'media', 'data', 'dataschemas', 'fields', 'layouts', 'types', 'contenttypes', 'users', 'tools', 'trash'];
 
         foreach (RoleService::ROUTE_PERMISSIONS as $section => $permissions) {
             foreach ($permissions as $action => $permission) {

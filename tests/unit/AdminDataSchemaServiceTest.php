@@ -1383,4 +1383,17 @@ PHP);
         }
     }
 
+
+    /**
+     * @covers ::schemas
+     */
+    public function testSchemasListsConfiguredSchemas(): void
+    {
+        $this->assertArrayHasKey('menu', $this->service->schemas());
+        $this->service->save('events.yml', ['title' => ['label' => 'Title', 'type' => 'text']]);
+        $this->assertSame(
+            ['label' => 'Title', 'type' => 'text'],
+            $this->service->schemas()['events']['config']['title'] ?? null,
+        );
+    }
 }
