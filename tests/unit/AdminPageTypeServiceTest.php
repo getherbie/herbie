@@ -34,6 +34,31 @@ final class AdminPageTypeServiceTest extends Unit
     /**
      * @covers ::type
      */
+    public function testTypeAcceptsAndValidatesFieldReferences(): void
+    {
+        $this->assertSame(
+            ['event', ['label' => 'Event', 'fields' => ['price', 'teaser']]],
+            $this->service->type(
+                ['value' => 'event', 'label' => 'Event', 'fields' => ['price', ' teaser ', 'price', '']],
+                ['price', 'teaser'],
+            ),
+        );
+        $this->assertSame(
+            ['page', ['label' => 'Page']],
+            $this->service->type(['value' => 'page', 'label' => 'Page', 'fields' => []], ['price']),
+        );
+
+        try {
+            $this->service->type(['value' => 'event', 'label' => 'Event', 'fields' => ['nope']], ['price']);
+            $this->fail('Unknown field reference was accepted.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid page type fields.', $e->getMessage());
+        }
+    }
+
+    /**
+     * @covers ::type
+     */
     public function testTypeRejectsInvalidValue(): void
     {
         $this->expectException(InvalidArgumentException::class);

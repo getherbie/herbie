@@ -64,14 +64,14 @@
     // submit() bypasses required-field validation: previewing the segment
     // set must also work before the form is filled in completely.
     document.addEventListener('change', function (event) {
-        if (!event.target.matches('select[name="data[layout]"]')) {
+        if (!event.target.matches('select[name="data[layout]"], select[name="data[type]"]')) {
             return;
         }
         const form = event.target.form;
         if (!form) {
             return;
         }
-        const flag = form.querySelector('input[name="layout_preview"]');
+        const flag = form.querySelector('input[name="form_preview"]');
         if (flag) {
             flag.value = '1';
         }
@@ -746,7 +746,7 @@
     const autosaveForm = document.querySelector('form.admin-form[data-admin-autosave]');
     if (autosaveForm) {
         const autosaveKey = 'herbie-admin-autosave:' + window.location.pathname + window.location.search;
-        const skippedNames = new Set(['_csrf', 'layout_preview', 'data[layout]']);
+        const skippedNames = new Set(['_csrf', 'form_preview', 'data[layout]', 'data[type]']);
         let submitted = false;
         let suppressUnloadWarning = false;
 
@@ -846,10 +846,11 @@
             clearTimeout(saveTimer);
             saveTimer = setTimeout(autosaveStore, 800);
         });
-        // The layout change re-renders the form via a programmatic submit;
-        // store the draft first and do not warn about leaving the page.
+        // A layout or page type change re-renders the form via a
+        // programmatic submit; store the draft first and do not warn
+        // about leaving the page.
         document.addEventListener('change', function (event) {
-            if (event.target.matches('select[name="data[layout]"]')) {
+            if (event.target.matches('select[name="data[layout]"], select[name="data[type]"]')) {
                 autosaveStore();
                 suppressUnloadWarning = true;
             }

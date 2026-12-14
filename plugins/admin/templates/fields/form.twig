@@ -79,6 +79,14 @@
                         <label class="form-label" for="admin-field-pattern">{{ admin_t('fieldPattern') }}</label>
                         <input class="form-control" id="admin-field-pattern" type="text" name="pattern" value="{{ row.pattern|default('') }}">
                     </div>
+                    <div class="col-md-12">
+                        <input type="hidden" name="enabled_present" value="1">
+                        <label class="form-check admin-inline-checkbox">
+                            <input class="form-check-input" type="checkbox" name="enabled" value="1"{% if row.enabled %} checked{% endif %}>
+                            {{ admin_t('fieldEnabled') }}
+                        </label>
+                        <div class="admin-hint">{{ admin_t('fieldDisabledHint') }}</div>
+                    </div>
                 </div>
                 {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
                 <div class="admin-actions mt-4">

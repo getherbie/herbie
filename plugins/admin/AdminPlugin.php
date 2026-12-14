@@ -181,7 +181,7 @@ final class AdminPlugin extends AbstractPlugin
             [
                 'fields' => $this->dataSchema->pageFields(),
                 'layouts' => $this->dataSchema->layouts(),
-                'types' => $this->dataSchema->pageTypes(),
+                'pageTypes' => $this->dataSchema->pageTypes(),
                 'contentTypes' => $this->dataSchema->contentTypes(),
             ],
         );
@@ -203,8 +203,10 @@ final class AdminPlugin extends AbstractPlugin
             $config->getAsArray('plugins.admin.layouts'),
             $config->getAsArray('plugins.admin.data'),
             $showRawData,
-            $config->getAsArray('plugins.admin.types'),
+            $config->getAsArray('plugins.admin.pageTypes'),
             $config->getAsArray('plugins.admin.contentTypes'),
+            $config->getAsString('plugins.admin.defaultPageType'),
+            $this->pluginCommonFields($config),
         );
         $this->frontendBar = $config->getAsBool('plugins.admin.frontendBar', true);
         $this->iconRenderer = new IconRenderer();
@@ -212,7 +214,7 @@ final class AdminPlugin extends AbstractPlugin
         $this->mediaController = new MediaController($this->media, $this->session, $this->iconRenderer, $this->uploadLimits, $this->responder);
         $this->fieldsController = new FieldsController($this->fields, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
         $this->layoutsController = new LayoutsController($this->layoutService, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
-        $this->typesController = new TypesController($this->pageTypes, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
+        $this->typesController = new TypesController($this->pageTypes, $this->fields, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
         $this->contentTypesController = new ContentTypesController($this->contentTypes, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
         $this->userController = new UserController($this->dataSchema, $this->session, $this->roles, $this->defaultRole, $this->responder);
         $this->authController = new AuthController($this->session, $this->responder);
@@ -244,6 +246,25 @@ final class AdminPlugin extends AbstractPlugin
      *
      * @return array<string, array<string, mixed>>
      */
+    /**
+     * Custom field keys declared as common (shown on pages of every type)
+     * by enabled plugins in their config under "commonFields".
+     *
+     * @return list<string>
+     */
+    private function pluginCommonFields(Config $config): array
+    {
+        $keys = [];
+        foreach (str_explode_filtered($config->getAsString('enabledPlugins'), ',') as $pluginKey) {
+            foreach ($config->getAsArray(sprintf('plugins.%s.commonFields', $pluginKey)) as $fieldKey) {
+                if (is_scalar($fieldKey) && trim((string)$fieldKey) !== '' && !in_array(trim((string)$fieldKey), $keys, true)) {
+                    $keys[] = trim((string)$fieldKey);
+                }
+            }
+        }
+        return $keys;
+    }
+
     private function pluginPageFields(Config $config): array
     {
         $fields = [];

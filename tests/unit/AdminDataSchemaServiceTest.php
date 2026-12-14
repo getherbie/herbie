@@ -103,13 +103,13 @@ PHP);
     }
 
     /**
-     * @covers ::types
+     * @covers ::dataFieldTypes
      * @covers ::schema
      */
     public function testPackageOneTypesAreAvailableWithConstraints(): void
     {
         foreach (['number', 'email', 'url', 'tel', 'password', 'color', 'range', 'togglegroup'] as $type) {
-            $this->assertArrayHasKey($type, $this->service->types());
+            $this->assertArrayHasKey($type, $this->service->dataFieldTypes());
         }
 
         $schema = $this->service->schema([
@@ -137,13 +137,13 @@ PHP);
     }
 
     /**
-     * @covers ::types
+     * @covers ::dataFieldTypes
      * @covers ::schema
      */
     public function testDateTypeIsAvailable(): void
     {
-        $this->assertArrayHasKey('date', $this->service->types());
-        $this->assertArrayHasKey('datetime', $this->service->types());
+        $this->assertArrayHasKey('date', $this->service->dataFieldTypes());
+        $this->assertArrayHasKey('datetime', $this->service->dataFieldTypes());
         $this->assertSame(
             ['published' => ['label' => 'Published', 'type' => 'date']],
             $this->service->schema([['key' => 'published', 'label' => 'Published', 'type' => 'date']]),
@@ -730,11 +730,30 @@ PHP;
         $this->service->savePageType('recipe', $type);
 
         $config = require $this->configPath;
-        $this->assertSame($type, $config['plugins']['admin']['types']['recipe']);
+        $this->assertSame($type, $config['plugins']['admin']['pageTypes']['recipe']);
         $this->assertSame(['recipe' => $type], $this->service->pageTypes());
         $this->assertSame('de', $config['language']);
         $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
         $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
+    }
+
+    /**
+     * @covers ::removePageField
+     */
+    public function testRemovePageFieldDropsPageTypeReferences(): void
+    {
+        $this->service->savePageField('price', ['label' => 'Price', 'type' => 'number']);
+        $this->service->savePageField('teaser', ['label' => 'Teaser', 'type' => 'textarea']);
+        $this->service->savePageType('event', ['label' => 'Event', 'fields' => ['price', 'teaser']]);
+
+        $this->assertTrue($this->service->removePageField('price'));
+        $config = require $this->configPath;
+        $this->assertArrayNotHasKey('price', $config['plugins']['admin']['fields'] ?? []);
+        $this->assertSame(['teaser'], $config['plugins']['admin']['pageTypes']['event']['fields'] ?? null);
+
+        $this->assertTrue($this->service->removePageField('teaser'));
+        $config = require $this->configPath;
+        $this->assertSame(['label' => 'Event'], $config['plugins']['admin']['pageTypes']['event'] ?? null);
     }
 
     /**
@@ -761,8 +780,8 @@ PHP;
 return [
     'plugins' => [
         'admin' => [
-            'types' => [],
-            'types' => [
+            'pageTypes' => [],
+            'pageTypes' => [
                 'xxx' => ['label' => 'XXX'],
             ],
         ],
@@ -786,8 +805,8 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'types' => [],
-            'types' => [
+            'pageTypes' => [],
+            'pageTypes' => [
                 'xxx' => ['label' => 'XXX'],
             ],
         ],
@@ -798,11 +817,11 @@ PHP);
         $this->service->savePageType('recipe', ['label' => 'Recipe']);
 
         $source = (string)file_get_contents($this->configPath);
-        $this->assertSame(2, substr_count($source, "'types' => ["));
+        $this->assertSame(2, substr_count($source, "'pageTypes' => ["));
         $config = require $this->configPath;
         $this->assertSame(
             ['xxx' => ['label' => 'XXX'], 'recipe' => ['label' => 'Recipe']],
-            $config['plugins']['admin']['types'],
+            $config['plugins']['admin']['pageTypes'],
         );
     }
 
@@ -1227,7 +1246,7 @@ return [
                     'route' => ['label' => 'Route', 'type' => 'text'],
                 ]],
             ],
-            'types' => [
+            'pageTypes' => [
                 'events' => ['label' => 'Event type'],
             ],
         ],
@@ -1240,7 +1259,7 @@ PHP);
 
         $config = require $this->configPath;
         $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config']);
-        $this->assertSame(['label' => 'Event type'], $config['plugins']['admin']['types']['events']);
+        $this->assertSame(['label' => 'Event type'], $config['plugins']['admin']['pageTypes']['events']);
     }
 
     /**
@@ -1324,13 +1343,13 @@ PHP);
     }
 
     /**
-     * @covers ::typeCatalog
+     * @covers ::dataFieldTypeCatalog
      */
     public function testTypeCatalog(): void
     {
-        $catalog = $this->service->typeCatalog();
+        $catalog = $this->service->dataFieldTypeCatalog();
 
-        $this->assertSame(array_keys($this->service->types()), array_keys($catalog));
+        $this->assertSame(array_keys($this->service->dataFieldTypes()), array_keys($catalog));
         $this->assertSame(['label' => 'Text', 'constraints' => ['fieldConstraintPattern']], $catalog['text']);
         $this->assertSame(['fieldConstraintRange'], $catalog['number']['constraints']);
         $this->assertSame(['fieldConstraintOptions'], $catalog['dropdownlist']['constraints']);

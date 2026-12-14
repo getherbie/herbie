@@ -34,6 +34,9 @@ return [
             'layouts' => [
                 'default.twig' => ['segments' => ['' => 'Content']],
             ],
+            'pageTypes' => [
+                'page' => ['label' => 'Page', 'fields' => ['image']],
+            ],
             'data' => [
                 'admin-acceptance' => ['config' => [
                     'title' => ['label' => 'Title', 'type' => 'text'],

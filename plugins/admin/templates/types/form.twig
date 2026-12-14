@@ -37,6 +37,30 @@
                         <input class="form-control" id="admin-type-label" type="text" name="label" value="{{ label }}" required>
                         {% if errors.label is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.label }}</div>{% endif %}
                     </div>
+                    <div class="col-md-12">
+                        <div class="form-label">{{ admin_t('pageTypeFields') }}</div>
+                        {% for value, label in fieldOptions %}
+                            <label class="form-check admin-inline-checkbox">
+                                <input class="form-check-input" type="checkbox" name="fields[]" value="{{ value }}"{% if value in selectedFields|default([]) %} checked{% endif %}>
+                                {{ label }} <code>{{ value }}</code>
+                            </label>
+                        {% else %}
+                            <div class="admin-hint">{{ admin_t('noCustomFields') }}</div>
+                        {% endfor %}
+                        <div class="admin-hint">{{ admin_t('pageTypeFieldsHint') }}</div>
+                        {% if errors.fields is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.fields }}</div>{% endif %}
+                    </div>
+                    {% if coreFieldOptions is not empty %}
+                    <div class="col-md-12 admin-corefields-overview">
+                        <div class="form-label">{{ admin_t('pageTypeCoreFields') }}</div>
+                        <p class="mb-1 d-flex flex-wrap gap-1">
+                            {% for value, label in coreFieldOptions %}
+                                <span class="admin-source admin-source--default">{{ label }} <code>{{ value }}</code></span>
+                            {% endfor %}
+                        </p>
+                        <div class="admin-hint">{{ admin_t('pageTypeCoreFieldsHint') }}</div>
+                    </div>
+                    {% endif %}
                 </div>
                 {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
                 <div class="admin-actions mt-4">

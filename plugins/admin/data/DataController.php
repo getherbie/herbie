@@ -139,7 +139,7 @@ final class DataController
 
     public function dataEditOrphan(ServerRequestInterface $request): ResponseInterface
     {
-        $types = array_map(fn(string $label): string => $this->responder->translateLabel($label), $this->dataSchema->types());
+        $types = array_map(fn(string $label): string => $this->responder->translateLabel($label), $this->dataSchema->dataFieldTypes());
         $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
         $name = (string)($this->responder->query($request)['name'] ?? '');
 
@@ -246,7 +246,7 @@ final class DataController
 
     public function dataNew(ServerRequestInterface $request): ResponseInterface
     {
-        $types = array_map(fn(string $label): string => $this->responder->translateLabel($label), $this->dataSchema->types());
+        $types = array_map(fn(string $label): string => $this->responder->translateLabel($label), $this->dataSchema->dataFieldTypes());
         if ($request->getMethod() === 'GET') {
             return $this->responder->render('data/new.twig', $this->schemaFormContext('', [], $types, [], false, null, $this->responder->searchQuery($request)));
         }
@@ -763,7 +763,7 @@ final class DataController
             if ($key !== '') {
                 $seen[$key] = true;
             }
-            if ($message === 'Invalid field type.' && !array_key_exists($type, $this->dataSchema->types())) {
+            if ($message === 'Invalid field type.' && !array_key_exists($type, $this->dataSchema->dataFieldTypes())) {
                 return "schema[$index][type]";
             }
             if ($message === 'Invalid field options.' && in_array($type, ['dropdownlist', 'radiolist', 'checkboxlist'], true)) {

@@ -270,8 +270,8 @@ final class PageController
     {
         $errors = [];
         $required = $this->responder->translate('requiredFields');
-        $title = $values['data']['title'] ?? '';
-        if (!is_string($title) || trim($title) === '') {
+        $title = $values['data']['title'] ?? null;
+        if ($title !== null && (!is_string($title) || trim($title) === '')) {
             $errors['title'] = $required;
             $errors['data[title]'] = $required;
         }
@@ -337,7 +337,7 @@ final class PageController
         if (!$isNew && $this->pages->find($id) === null) {
             return $this->responder->error($this->responder->translate('pageNotFound'), 404);
         }
-        if (($body['layout_preview'] ?? '') === '1') {
+        if (($body['form_preview'] ?? '') === '1') {
             $values['segments'] = $this->segmentsForLayout($values);
             foreach ($values['segments'] as $segment) {
                 if ($segment['key'] === 'default') {
@@ -431,6 +431,7 @@ final class PageController
             'fields' => $this->fieldDefinitions(
                 is_string($type) ? $type : null,
                 is_string($contentType) ? $contentType : null,
+                is_array($values['data'] ?? null) ? $values['data'] : [],
             ),
             'fieldGroups' => $this->responder->groupLabels(),
             'showRawData' => $this->fields->showRawData(),
@@ -865,28 +866,41 @@ final class PageController
      */
     private function emptyPageValues(): array
     {
-        $configured = $this->fields->fields();
-        $values = [
+        return [
             'id' => '',
             'parent' => '',
             'filename' => '',
-            'data' => $this->fields->emptyValues($configured),
+            'data' => $this->defaultPageData($this->fields->fieldsFor(null)),
             'unconfigured' => [],
             'content' => '',
             'segments' => [],
         ];
-        if (array_key_exists('twig', $values['data'])) {
-            $values['data']['twig'] = true;
+    }
+
+    /**
+     * @param array<string, mixed> $definitions
+     * @return array<string, mixed>
+     */
+    private function defaultPageData(array $definitions): array
+    {
+        $data = $this->fields->emptyValues($definitions);
+        if (array_key_exists('type', $data) && ($data['type'] ?? '') === '') {
+            // An empty type resolves to the default page type for field
+            // visibility; preselect it so the form shows the effective type.
+            $data['type'] = $this->fields->defaultPageType();
         }
-        if (array_key_exists('cached', $values['data'])) {
-            $values['data']['cached'] = true;
+        if (array_key_exists('twig', $data)) {
+            $data['twig'] = true;
         }
-        if (array_key_exists('status', $values['data']) && $this->statusDefaultsToPublished($configured)) {
+        if (array_key_exists('cached', $data)) {
+            $data['cached'] = true;
+        }
+        if (array_key_exists('status', $data) && $this->statusDefaultsToPublished($definitions)) {
             // An empty status means published in the core; show that
             // default instead of an unselected selection field.
-            $values['data']['status'] = 'published';
+            $data['status'] = 'published';
         }
-        return $values;
+        return $data;
     }
 
     /**
@@ -915,8 +929,14 @@ final class PageController
         }
         $values = $this->emptyPageValues();
         $data = is_array($page['data'] ?? null) ? $page['data'] : [];
-        $configured = $this->fields->fields();
-        foreach ($configured as $key => $field) {
+        $configured = $this->fields->allFields();
+        // Fields only appear for matching page types; a stored (non-empty)
+        // value stays visible so it can still be edited or cleared.
+        $visible = $this->fields->fieldsFor(
+            is_string($data['type'] ?? null) ? $data['type'] : null,
+            $data,
+        );
+        foreach ($visible as $key => $field) {
             if (array_key_exists($key, $data)) {
                 $values['data'][$key] = $data[$key];
             }
@@ -934,7 +954,11 @@ final class PageController
         }
         $known = ['title', 'menu_title', 'layout', 'type', 'date', 'redirect', 'hidden', 'format', 'path', 'modified', 'route', 'parent_route', 'id', 'parent_id', 'created', 'cached', 'twig'];
         foreach ($data as $key => $value) {
-            if (!array_key_exists($key, $configured) && !in_array($key, $known, true)) {
+            // Disabled fields are not rendered, but their stored values
+            // must survive a replace-save: carry them as unconfigured
+            // (hidden) values like unknown front matter keys.
+            $disabled = is_array($configured[$key] ?? null) && !FieldService::isEnabled($configured[$key]);
+            if ($disabled || (!array_key_exists($key, $configured) && !in_array($key, $known, true))) {
                 $values['unconfigured'][$key] = $value;
             }
         }
@@ -993,6 +1017,10 @@ final class PageController
         $values['parent'] = is_string($body['parent'] ?? null) ? $body['parent'] : '';
         $values['filename'] = is_string($body['filename'] ?? null) ? $body['filename'] : '';
         $postedData = is_array($body['data'] ?? null) ? $body['data'] : [];
+        $values['data'] = $this->defaultPageData($this->fields->fieldsFor(
+            is_string($postedData['type'] ?? null) ? $postedData['type'] : null,
+            $postedData,
+        ));
         foreach ($postedData as $key => $value) {
             if (is_scalar($value) && array_key_exists($key, $values['data'])) {
                 $values['data'][$key] = (string)$value;
@@ -1033,7 +1061,7 @@ final class PageController
         $values['filename'] = is_string($body['filename'] ?? null) ? $body['filename'] : '';
         $postedData = is_array($body['data'] ?? null) ? $body['data'] : [];
         $values['data'] = $this->fields->values(
-            $this->fieldDefinitions($legacyType, $legacyContentType),
+            $this->fieldDefinitions($legacyType, $legacyContentType, $postedData),
             $postedData,
         );
         $values['unconfigured'] = $this->responder->decodeMap($body['unconfigured'] ?? []);
@@ -1128,15 +1156,24 @@ final class PageController
     }
 
     /**
+     * Field definitions visible for the page described by $data (its `type`
+     * front matter value, plus keys with a value already present in $data).
+     *
      * @param string|null $legacyType A stored page type that is no longer managed.
      * @param string|null $legacyContentType A stored content type that is no longer managed.
+     * @param array<string, mixed> $data
      * @return array<string, array<string, mixed>>
      */
     private function fieldDefinitions(
         ?string $legacyType = null,
         ?string $legacyContentType = null,
+        array $data = [],
     ): array {
-        $fields = $this->responder->localizeFields($this->fields->withItems($this->fields->fields(), $this->media->imageFiles()));
+        $visible = $this->fields->fieldsFor(
+            is_string($data['type'] ?? null) ? $data['type'] : null,
+            $data,
+        );
+        $fields = $this->responder->localizeFields($this->fields->withItems($visible, $this->media->imageFiles()));
         $fields = $this->withLegacyItem($fields, 'type', $legacyType);
         return $this->withLegacyItem($fields, 'content_type', $legacyContentType);
     }

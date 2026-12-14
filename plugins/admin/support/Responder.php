@@ -63,6 +63,8 @@ final class Responder
         'Data file points outside of the data directory.' => 'dataOutsideRoot',
         'Data schema is empty.' => 'schemaEmpty',
         'Invalid field key.' => 'invalidFieldKey',
+        'Core fields are managed separately.' => 'invalidCoreField',
+        'Invalid page type fields.' => 'invalidPageTypeFields',
         'Duplicate field key.' => 'duplicateFieldKey',
         'Invalid field type.' => 'invalidFieldType',
         'Invalid field group.' => 'invalidFieldGroup',

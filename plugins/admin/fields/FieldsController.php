@@ -50,7 +50,8 @@ final class FieldsController extends ManagedControllerBase
         $filter = $this->responder->listFilter($request);
         $fields = [];
         foreach ($this->managedConfig->entries('fields', $filter) as $key => $managed) {
-            $row = $this->pageFieldRow($key, $managed['definition']);
+            $definition = $this->fields->allFields()[$key] ?? $managed['definition'];
+            $row = $this->pageFieldRow($key, is_array($definition) ? $definition : $managed['definition']);
             $row['managed'] = $managed;
             $row = array_replace($row, $this->managedRowActions(
                 'fields/edit',
@@ -78,7 +79,7 @@ final class FieldsController extends ManagedControllerBase
             $filter = 'all';
         }
         $pageTypes = $this->fields->pageTypeCatalog();
-        $dataTypes = $this->dataSchema->typeCatalog();
+        $dataTypes = $this->dataSchema->dataFieldTypeCatalog();
         $types = [];
         foreach (array_keys($pageTypes + $dataTypes) as $type) {
             $pageType = $pageTypes[$type] ?? null;
@@ -127,7 +128,7 @@ final class FieldsController extends ManagedControllerBase
 
     /**
      * @param array<string, mixed> $field
-     * @return array<string, string>
+     * @return array<string, bool|list<string>|string>
      */
     private function pageFieldRow(string $key, array $field): array
     {
@@ -142,7 +143,36 @@ final class FieldsController extends ManagedControllerBase
             'max' => isset($field['max']) && is_scalar($field['max']) ? (string)$field['max'] : '',
             'step' => isset($field['step']) && is_scalar($field['step']) ? (string)$field['step'] : '',
             'pattern' => (string)($field['pattern'] ?? ''),
+            'core' => $this->fields->isCoreField($key),
+            'enabled' => array_key_exists('enabled_present', $field)
+                ? !empty($field['enabled'])
+                : $this->fields->isEnabledField($key),
+            'usedBy' => $this->fieldUsedBy($key),
         ];
+    }
+
+    private function fieldUsedBy(string $key): string
+    {
+        $usage = $this->fields->fieldUsage($key);
+        if (!$usage['enabled']) {
+            return $this->responder->translate('fieldDisabled');
+        }
+        if ($this->fields->isCoreField($key)) {
+            return $this->responder->translate('fieldCore');
+        }
+        if ($this->fields->isPluginCommonField($key)) {
+            return $this->responder->translate('fieldPluginCommon');
+        }
+        if ($usage['pageTypes'] === []) {
+            return $this->responder->translate('fieldUnused');
+        }
+        $parts = [];
+        foreach ($usage['pageTypes'] as $value) {
+            $definition = $this->fields->pageTypes()[$value] ?? null;
+            $label = is_array($definition) ? ($definition['label'] ?? $value) : $value;
+            $parts[] = $this->responder->translateLabel(is_scalar($label) ? (string)$label : $value);
+        }
+        return implode(', ', $parts);
     }
 
     /**
@@ -159,7 +189,7 @@ final class FieldsController extends ManagedControllerBase
     }
 
     /**
-     * @param array<string, string> $row
+     * @param array<string, bool|list<string>|string> $row
      * @param array<string, string> $errors
      * @return array<string, mixed>
      */
@@ -204,6 +234,9 @@ final class FieldsController extends ManagedControllerBase
             $editing ? ['key' => $key] : [],
             $filter,
         );
+        if ($editing && $this->fields->isCoreField($key)) {
+            return $this->coreFieldForm($request, $key, $managed, $filter, $action);
+        }
         $heading = $this->responder->translate($editing
             ? ($managed['site'] ? 'editField' : 'overwriteField')
             : 'addField');
@@ -260,12 +293,125 @@ final class FieldsController extends ManagedControllerBase
         );
     }
 
+    /**
+     * Reduced edit form for core fields in the unified list: label, group
+     * and the enabled switch, plus the widget type except for mandatory
+     * fields — the key is structural and stays fixed.
+     * Mandatory fields (title/layout/type) always stay enabled.
+     *
+     * @param array<string, mixed> $managed
+     */
+    private function coreFieldForm(
+        ServerRequestInterface $request,
+        string $key,
+        array $managed,
+        string $filter,
+        string $action,
+    ): ResponseInterface {
+        $definition = $this->fields->allFields()[$key] ?? $managed['definition'];
+        $definition = is_array($definition) ? $definition : [];
+        $heading = $this->responder->translate($managed['site'] ? 'editCoreField' : 'overwriteCoreField');
+        if ($request->getMethod() === 'GET') {
+            return $this->responder->render('fields/core-form.twig', $this->coreFieldFormContext(
+                $key,
+                $definition,
+                [],
+                $action,
+                $heading,
+                $filter,
+                $managed,
+            ));
+        }
+        if (!$this->responder->isPostWithValidCsrf($request)) {
+            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
+        }
+        $body = $this->responder->body($request);
+        try {
+            [, $field] = $this->managedFormParse(
+                $body,
+                true,
+                $key,
+                fn(array $b): array => [$key, $this->fields->coreField($key, $b, $definition)],
+                'fields',
+                'Invalid field key.',
+                'Duplicate field key.',
+            );
+            if ($managed['site']) {
+                if (!$this->dataSchema->updatePageField($key, $field)) {
+                    throw new RuntimeException('Site config section not found.');
+                }
+            } else {
+                $this->dataSchema->savePageField($key, $field);
+            }
+        } catch (Throwable $e) {
+            $row = $definition;
+            $row['label'] = (string)($body['label'] ?? '');
+            if (!in_array($key, FieldService::MANDATORY_FIELDS, true) && isset($body['type'])) {
+                $row['type'] = (string)$body['type'];
+            }
+            $row['group'] = (string)($body['group'] ?? '');
+            $row['enabled'] = !empty($body['enabled']) || in_array($key, FieldService::MANDATORY_FIELDS, true);
+            return $this->responder->render('fields/core-form.twig', $this->coreFieldFormContext(
+                $key,
+                $row,
+                $this->pageFieldErrors($e),
+                $action,
+                $heading,
+                $filter,
+                $managed,
+            ), 400);
+        }
+        return $this->managedSaveRedirect(
+            $request,
+            'fieldSaved',
+            'fields/index',
+            $filter,
+            'fields/edit',
+            ['key' => $key],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $definition
+     * @param array<string, string> $errors
+     * @param array<string, mixed>|null $managed
+     * @return array<string, mixed>
+     */
+    private function coreFieldFormContext(
+        string $key,
+        array $definition,
+        array $errors,
+        string $action,
+        string $heading,
+        string $filter = 'all',
+        ?array $managed = null,
+    ): array {
+        $mandatory = in_array($key, FieldService::MANDATORY_FIELDS, true);
+        return [
+            'key' => $key,
+            'label' => (string)($definition['label'] ?? ''),
+            'type' => (string)($definition['type'] ?? 'text'),
+            'group' => (string)($definition['group'] ?? ''),
+            'enabled' => $mandatory || FieldService::isEnabled($definition),
+            'mandatory' => $mandatory,
+            'errors' => $errors,
+            'formAction' => $action,
+            'heading' => $heading,
+            'filter' => $filter,
+            'managed' => $managed,
+            'indexUrl' => $this->responder->withFilter($this->responder->url('fields/index'), $filter),
+            'groups' => $this->responder->groupLabelsFor(FieldService::PAGE_GROUPS),
+            'types' => $this->translateMap(FieldService::PAGE_TYPES),
+        ];
+    }
+
     private function pageFieldErrors(Throwable $e): array
     {
         $key = match ($e->getMessage()) {
             'Invalid field key.', 'Duplicate field key.' => 'key',
             'Invalid field type.' => 'type',
             'Invalid field group.' => 'group',
+            'Core fields are managed separately.' => 'key',
             default => 'common',
         };
         return [$key => $this->responder->translateException($e)];

@@ -234,7 +234,7 @@ Page and data forms are schema-driven. The plugin supplies generic defaults
 and the core fields in `plugins/admin/config.php`; site-specific fields,
 layout names and segments, page types and data-file schemas belong in
 `site/config/main.php` under `plugins.admin.fields`, `plugins.admin.layouts`,
-`plugins.admin.types`, `plugins.admin.contentTypes` and
+`plugins.admin.pageTypes`, `plugins.admin.contentTypes` and
 `plugins.admin.data`. For example:
 
 ~~~php
@@ -251,7 +251,7 @@ return [
                 'default.twig' => ['segments' => ['' => 'Content']],
                 'landing.twig' => ['segments' => ['' => 'Content', 'boxes' => 'Boxes']],
             ],
-            'types' => [
+            'pageTypes' => [
                 'recipe' => ['label' => 'Recipe'],
             ],
             'data' => [
@@ -268,6 +268,18 @@ return [
 The rules in brief:
 
 - Page fields are keyed by front matter name and can be grouped with `group`.
+  The structural core fields (title, layout, type, status, …) are marked
+  entries in the same list: their label, group, enabled switch and —
+  except for title/layout/type — widget type can be changed, but the key
+  is fixed and they cannot be deleted. Any
+  field can be hidden in all page forms with `'enabled' => false`
+  (stored values are preserved, type assignments are kept), which is how
+  slim sites trim unused fields; the mandatory core fields
+  title/layout/type always stay enabled.
+  Which custom fields a page shows is assigned on the page type
+  definitions (`pageTypes.<type>.fields`); new fields are unassigned
+  until added to a page type there, and a stored value always stays
+  visible. Pages without a `type` use `defaultPageType`.
   Supported types are `text`, `textarea`, `number`, `email`, `url`, `tel`,
   `password`, `color`, `range`, `date`, `datetime`, `checkbox`,
   `togglegroup`, `multitext`, `yaml`, `label`, `pagelayout`, `pagetype`,
@@ -321,7 +333,7 @@ pages/data and system information; the pages/data/media lists support
   renaming, cut/copy/paste, thumbnails with lightbox, public URL copying,
   deletion including contents; deleting warns about referencing pages.
 - **Schema & Design** manages page fields, layouts, types and content types
-  as described above, and lists the available data types read-only.
+  as described above, and lists the available form elements read-only.
 - **Users** manages the accounts from `plugins.admin.users`. The user name is
   read-only when editing, leaving the password empty keeps the stored hash,
   and the current or last remaining user cannot be deleted.

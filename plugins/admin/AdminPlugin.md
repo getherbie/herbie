@@ -31,7 +31,7 @@ workflows (see §11, §12).
 | Pages | Tree + flat views, breadcrumbs, badges (draft, scheduled, expired, invalid schedule, hidden, redirect, route override, orphan, duplicate route, start page), CRUD, layout segment editors, preview (saved + unsaved + new), scheduling, reordering, clipboard move/copy, duplicate, move, branch operations, trash |
 | Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, rename with schema follow-up, orphan schemas, format-mismatch marking, reformat single or all files from the list |
 | Media | Folders, upload (whitelist/size), rename (inline modal or page), clipboard cut/copy/paste, lightbox, thumbnails, references list, recursive delete to trash |
-| Managed configuration | Page fields, layouts, types, content types and data schemas as managed lists (plugin defaults + site overrides, source badges, filters) |
+| Managed configuration | Page fields (core and custom), layouts, page types, content types and data schemas as managed lists (plugin defaults + site overrides, source badges, filters) |
 | Users | Accounts with roles, profile page, CLI management, login throttling, password reset by email |
 | Tools | Clear system/Twig/image/asset caches, system paths/info |
 | Protection | Trash (30 days default) + restore with per-area rights, backups before overwrites, autosave draft + dirty warning, CSRF, idle timeout |
@@ -146,6 +146,26 @@ every type; matrix columns recurse through the same conversion.
 | Lists/structured | `multitext`, `matrix`, `yaml`, `label` | String lists; rows of typed columns; arbitrary YAML; read-only value |
 | Page/media | `pagelayout`, `pagetype`, `contenttype`, `pageformat`, `mediaimage` | Option lists resolved from layouts/types/content types/formats/media files |
 
+- One unified field registry (`plugins.admin.fields`): the structural core
+  properties are marked entries in the same list (fixed key, no page-type
+  restriction, not deletable; label, group, enabled switch and — except
+  for title/layout/type — widget type are editable). Field definitions only describe the field
+  itself; which custom fields a page shows is assigned on the page type
+  definitions (`pageTypes.<type>.fields`) — the single assignment source —
+  with new fields unassigned until added to a page type there. Any core
+  field can be hidden in all page forms with `'enabled' => false` —
+  stored values are preserved like unconfigured front matter, assignments
+  are kept — except the
+  mandatory fields `title`/`layout`/`type`, which steer the page form
+  itself (required title, segments, scope) and always stay enabled. The
+  layout is not part of field visibility: it stays a presentation concern
+  (segment editors). A stored (non-empty) value keeps its field visible so
+  it stays editable. Pages without a `type` use `defaultPageType`.
+  Changing the page type re-renders the form server-side (same preview
+  mechanism as a layout change). All definition sources (plugin defaults,
+  plugin `pageFields`/`commonFields` declarations and site config) pass
+  through the same normalization in `FieldService` (plugin-declared common
+  fields are system fields shown on every page type).
 - Selections and YAML are validated before writing; invalid values produce
   field errors, never 500s. `color` normalizes to lowercase `#rrggbb`.
 - Default page fields: `title`, `menu_title`, `excerpt`, `status`, `publish_at`,
@@ -300,7 +320,7 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `POST /admin/pages/preview` | Preview the current form state (including unsaved changes) |
 | `POST /admin/pages/restore_backup` | Restore a backed-up page version |
 | `GET /admin/fields` | List generic page fields |
-| `GET /admin/fields/types` | Readonly reference of usable field types (page/data, constraints) |
+| `GET /admin/fields/types` | Readonly reference of usable form elements (page/data, constraints) |
 | `GET/POST /admin/fields/new` | Create a page field |
 | `GET/POST /admin/fields/edit?key=...` | Edit a page field |
 | `POST /admin/fields/delete` | Delete a page field |
@@ -394,7 +414,7 @@ list of what may come later).
    current directory (media/data).
 5. **Approval workflow / audit log** — today only draft/published + time window.
 
-**P2:** contact-form inbox; field types packages 2/3 (`tags` chip UX,
+**P2:** contact-form inbox; form element packages 2/3 (`tags` chip UX,
 `file`/`files`, `page`, `slug`; then `array`, `images`, `upload`);
 copyright registry; redirect-map administration UI; menu builder; SEO default
 fields; content i18n/hreflang; drag-and-drop reordering and collapsible menu

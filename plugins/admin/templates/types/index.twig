@@ -31,7 +31,7 @@
                 </div>
             </div>
         </div>
-        {% if types %}
+        {% if pageTypes %}
             <div class="table-responsive admin-table-wrap">
                 <table class="table table-hover table-vcenter card-table admin-table admin-types-table">
                     <thead>
@@ -43,7 +43,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    {% for type in types %}
+                    {% for type in pageTypes %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('types') }}<code>{{ type.value }}</code></span></td>
                             <td><span class="admin-source admin-source--{{ type.managed.status }}">{{ type.sourceLabel }}</span></td>
