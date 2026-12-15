@@ -130,6 +130,9 @@ final class DataschemasController
         $rawName = trim(is_string($body['name'] ?? null) ? $body['name'] : '');
         $postedName = pathinfo($rawName, PATHINFO_FILENAME);
         $rows = $this->postedRows($body);
+        $originalName = $name;
+        $schemaRenamed = false;
+        $fileRenamed = false;
         try {
             if (preg_match('/^[a-z0-9][a-z0-9_-]*$/', $rawName) !== 1) {
                 throw new InvalidArgumentException('Invalid data file name.');
@@ -159,14 +162,23 @@ final class DataschemasController
                     throw new RuntimeException('Schema entry not found.');
                 }
                 $name = $postedName;
+                $schemaRenamed = true;
                 if ($existingFile !== null) {
                     $this->data->rename($existingFile, $postedName . '.' . pathinfo($existingFile, PATHINFO_EXTENSION));
+                    $fileRenamed = true;
                 }
             }
             if (!$this->dataSchema->update($name . '.yml', $newSchema)) {
                 throw new RuntimeException('Schema entry not found.');
             }
         } catch (Throwable $e) {
+            // If the schema entry was renamed but its data file could not
+            // be moved, roll the entry back so config and file stay in
+            // sync and the form points at the (still valid) old name.
+            if ($schemaRenamed && !$fileRenamed
+                && $this->dataSchema->renameSchema($name . '.yml', $originalName . '.yml')) {
+                $name = $originalName;
+            }
             $errors = $this->responder->fieldErrors($e);
             $rowKey = $this->schemaErrorKey($rows, $e->getMessage());
             if ($rowKey !== '') {

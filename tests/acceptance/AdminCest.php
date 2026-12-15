@@ -1750,6 +1750,43 @@ final class AdminCest
         Assert::assertFileExists($renamedPath);
     }
 
+    public function testDataschemaRenameRollsBackWhenDataFileCannotMove(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+        $renamedPath = dirname($this->dataPath) . '/admin-renamed.yml';
+        file_put_contents($this->dataPath, "- title: Test\n");
+        $schemaService = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schemaService->remove(self::DATA);
+        $schemaService->save(self::DATA, $schemaService->schema([
+            ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
+        ]));
+
+        // With the data directory read-only the schema entry is renamed
+        // first, but moving the data file must fail — the entry has to be
+        // rolled back so config and file name stay in sync.
+        $dataDir = dirname($this->dataPath);
+        chmod($dataDir, 0555);
+        try {
+            $I->amOnPage('/index.php/admin/dataschemas/edit?name=admin-acceptance');
+            $I->submitForm('form.admin-form', [
+                'name' => 'admin-renamed',
+                'schema[0][key]' => 'title',
+                'schema[0][label]' => 'Title',
+                'schema[0][type]' => 'text',
+            ]);
+            $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        } finally {
+            chmod($dataDir, 0755);
+        }
+
+        $config = require $this->configPath;
+        Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
+        Assert::assertArrayNotHasKey('admin-renamed', $config['plugins']['admin']['dataSchemas']);
+        Assert::assertFileExists($this->dataPath);
+        Assert::assertFileDoesNotExist($renamedPath);
+    }
+
     public function testDataCreateDefinesSchema(AcceptanceTester $I): void
     {
         /** @var Web $I */
