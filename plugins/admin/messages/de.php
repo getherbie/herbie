@@ -18,7 +18,7 @@ return [
     'avatar' => 'Avatar',
     'avatarHint' => 'Pfad im Medienverzeichnis oder vollständige http(s)-URL.',
     'back' => 'Zurück',
-    'brand' => 'Herbie Admin',
+    'brand' => 'Herbie CMS',
     'breadcrumb' => 'Navigationspfad',
     'cacheAndAssets' => 'Cache & Assets',
     'cacheAndAssetsHint' => 'Generierte Dateien werden beim nächsten Aufruf neu erstellt.',

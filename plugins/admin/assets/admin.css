@@ -158,6 +158,13 @@ html.admin-html span.avatar {
     text-transform: none;
 }
 
+.admin-brand-version {
+    color: var(--tblr-muted);
+    font-size: 0.75em;
+    font-weight: 400;
+    margin-inline-start: 0.35rem;
+}
+
 [data-bs-theme='dark'] .admin-brand,
 [data-bs-theme='dark'] .admin-brand:hover,
 [data-bs-theme='dark'] .admin-brand:focus {

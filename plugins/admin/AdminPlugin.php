@@ -152,7 +152,7 @@ final class AdminPlugin extends AbstractPlugin
             $config->getAsInt('plugins.admin.loginLockoutSeconds', 900),
             $config->getAsInt('plugins.admin.loginIpMaxAttempts', 30),
         );
-        $this->responder = new Responder($this->session, $this->twigRenderer, $this->responseFactory, $this->urlManager, $config, $messagesPath, $defaultLanguage);
+        $this->responder = new Responder($this->session, $this->twigRenderer, $this->responseFactory, $this->urlManager, $config, $messagesPath, $defaultLanguage, $this->roles);
         $this->safety = new TrashService($alias);
         $this->trashRetentionDays = $config->getAsInt('plugins.admin.trashRetentionDays', 30);
         $backupKeep = $config->getAsInt('plugins.admin.backupKeep', 5);

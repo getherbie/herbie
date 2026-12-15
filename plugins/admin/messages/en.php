@@ -17,7 +17,7 @@ return [
     'avatar' => 'Avatar',
     'avatarHint' => 'Path in the media directory or a full http(s) URL.',
     'back' => 'Back',
-    'brand' => 'Herbie Admin',
+    'brand' => 'Herbie CMS',
     'breadcrumb' => 'Breadcrumb',
     'cacheAndAssets' => 'Cache & assets',
     'cacheAndAssetsHint' => 'Generated files are recreated on the next request.',

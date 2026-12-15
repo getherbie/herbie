@@ -7,6 +7,7 @@ namespace herbie\plugins\admin\support;
 use herbie\Application;
 use herbie\Config;
 use herbie\plugins\admin\support\ManagedConfigService;
+use herbie\plugins\admin\users\RoleService;
 use herbie\plugins\admin\users\Session;
 use herbie\Translator;
 use herbie\TwigRenderer;
@@ -32,9 +33,22 @@ final class Responder
         private readonly Config $config,
         private readonly string $messagesPath,
         string $defaultLanguage,
+        private readonly array $roles = [],
     ) {
         $this->translator = $this->createTranslator($defaultLanguage, $messagesPath);
         $this->currentLanguage = $defaultLanguage;
+    }
+
+    private function roleLabel(string $role): string
+    {
+        if ($role === '') {
+            return '';
+        }
+        $definition = is_array($this->roles[$role] ?? null) ? $this->roles[$role] : [];
+        $labelKey = (string)($definition['labelKey'] ?? '');
+        return $labelKey !== ''
+            ? $this->translate($labelKey)
+            : RoleService::label($role, $definition);
     }
 
     public function setActiveSection(string $section): void
@@ -235,6 +249,7 @@ final class Responder
             'urls' => $this->urls(),
             'user' => $username,
             'userRole' => $profile['role'],
+            'userRoleLabel' => $this->roleLabel((string)($profile['role'] ?? '')),
             'readOnly' => $profile['readOnly'],
             'userAvatar' => $this->userAvatarUrl($profile['avatar']),
             'userInitials' => $this->userInitials($profile, $username),
