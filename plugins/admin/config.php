@@ -78,7 +78,7 @@ return [
     // page forms with 'enabled' => false (any custom field can be parked
     // the same way, without losing its type assignment). A stored value of an
     // enabled field always stays visible.
-    'fields' => [
+    'pageFields' => [
         'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
         'menu_title' => ['label' => 'Menu title', 'type' => 'text', 'group' => 'General'],
         'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'group' => 'General'],
@@ -119,11 +119,6 @@ return [
     // is not part of field visibility).
     'pageTypes' => [
         'page' => ['label' => 'Page'],
-        'navigation' => ['label' => 'Navigation'],
-        'search' => ['label' => 'Search'],
-        'rss' => ['label' => 'RSS'],
-        'data' => ['label' => 'Data page'],
-        'site' => ['label' => 'Site page'],
     ],
     // Built-in content types; site/config/main.php can add or override entries here.
     'contentTypes' => [
@@ -133,7 +128,7 @@ return [
         'text/xml' => ['label' => 'XML'],
     ],
     // Site-specific record schemas, keyed by data file name without extension.
-    'data' => [],
+    'dataSchemas' => [],
     // Comma separated list of uploadable file extensions.
     'mediaExtensions' => 'png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods',
     // Maximum upload size in bytes, 0 disables the limit.

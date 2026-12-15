@@ -22,14 +22,17 @@ use herbie\plugins\admin\data\DataController;
 use herbie\plugins\admin\data\DataSchemaService;
 use herbie\plugins\admin\data\DataService;
 use herbie\plugins\admin\dataschemas\DataschemasController;
-use herbie\plugins\admin\fields\FieldsController;
 use herbie\plugins\admin\fields\FieldService;
+use herbie\plugins\admin\fieldtypes\FieldTypesController;
 use herbie\plugins\admin\layouts\LayoutsController;
 use herbie\plugins\admin\layouts\LayoutService;
 use herbie\plugins\admin\media\MediaController;
 use herbie\plugins\admin\media\MediaService;
+use herbie\plugins\admin\pagefields\PageFieldsController;
 use herbie\plugins\admin\pages\PageController;
 use herbie\plugins\admin\pages\PageService;
+use herbie\plugins\admin\pagetypes\PageTypesController;
+use herbie\plugins\admin\pagetypes\PageTypeService;
 use herbie\plugins\admin\support\FrontendBar;
 use herbie\plugins\admin\support\IconRenderer;
 use herbie\plugins\admin\support\Languages;
@@ -44,8 +47,6 @@ use herbie\plugins\admin\tools\ToolsController;
 use herbie\plugins\admin\tools\ToolsService;
 use herbie\plugins\admin\trash\TrashController;
 use herbie\plugins\admin\trash\TrashService;
-use herbie\plugins\admin\types\PageTypeService;
-use herbie\plugins\admin\types\TypesController;
 use herbie\plugins\admin\users\AuthController;
 use herbie\plugins\admin\users\CreateUserCommand;
 use herbie\plugins\admin\users\ListUsersCommand;
@@ -84,9 +85,10 @@ final class AdminPlugin extends AbstractPlugin
     private readonly IconRenderer $iconRenderer;
     private readonly UploadLimits $uploadLimits;
     private readonly MediaController $mediaController;
-    private readonly FieldsController $fieldsController;
+    private readonly PageFieldsController $pageFieldsController;
+    private readonly FieldTypesController $fieldTypesController;
     private readonly LayoutsController $layoutsController;
-    private readonly TypesController $typesController;
+    private readonly PageTypesController $pageTypesController;
     private readonly ContentTypesController $contentTypesController;
     private readonly UserController $userController;
     private readonly AuthController $authController;
@@ -174,14 +176,14 @@ final class AdminPlugin extends AbstractPlugin
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
         $pluginDefaults = is_array($pluginDefaults) ? $pluginDefaults : [];
         $pluginPageFields = $this->pluginPageFields($config);
-        $pluginDefaults['fields'] = $this->mergePageFields(
-            is_array($pluginDefaults['fields'] ?? null) ? $pluginDefaults['fields'] : [],
+        $pluginDefaults['pageFields'] = $this->mergePageFields(
+            is_array($pluginDefaults['pageFields'] ?? null) ? $pluginDefaults['pageFields'] : [],
             $pluginPageFields,
         );
         $this->managedConfig = new ManagedConfigService(
             $pluginDefaults,
             [
-                'fields' => $this->dataSchema->pageFields(),
+                'pageFields' => $this->dataSchema->pageFields(),
                 'layouts' => $this->dataSchema->layouts(),
                 'pageTypes' => $this->dataSchema->pageTypes(),
                 'contentTypes' => $this->dataSchema->contentTypes(),
@@ -201,9 +203,9 @@ final class AdminPlugin extends AbstractPlugin
         $showRawData = $config->getAsBool('plugins.admin.showRawData')
             || $config->get('plugins.admin.show_raw_data') === true;
         $this->fields = new FieldService(
-            $this->mergePageFields($config->getAsArray('plugins.admin.fields'), $pluginPageFields),
+            $this->mergePageFields($config->getAsArray('plugins.admin.pageFields'), $pluginPageFields),
             $config->getAsArray('plugins.admin.layouts'),
-            $config->getAsArray('plugins.admin.data'),
+            $config->getAsArray('plugins.admin.dataSchemas'),
             $showRawData,
             $config->getAsArray('plugins.admin.pageTypes'),
             $config->getAsArray('plugins.admin.contentTypes'),
@@ -214,9 +216,10 @@ final class AdminPlugin extends AbstractPlugin
         $this->iconRenderer = new IconRenderer();
         $this->uploadLimits = new UploadLimits($config);
         $this->mediaController = new MediaController($this->media, $this->session, $this->iconRenderer, $this->uploadLimits, $this->responder);
-        $this->fieldsController = new FieldsController($this->fields, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
+        $this->pageFieldsController = new PageFieldsController($this->fields, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
+        $this->fieldTypesController = new FieldTypesController($this->fields, $this->dataSchema, $this->responder);
         $this->layoutsController = new LayoutsController($this->layoutService, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
-        $this->typesController = new TypesController($this->pageTypes, $this->fields, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
+        $this->pageTypesController = new PageTypesController($this->pageTypes, $this->fields, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
         $this->contentTypesController = new ContentTypesController($this->contentTypes, $this->managedConfig, $this->dataSchema, $this->session, $this->responder);
         $this->userController = new UserController($this->dataSchema, $this->session, $this->roles, $this->defaultRole, $this->responder);
         $this->authController = new AuthController($this->session, $this->responder);
@@ -263,7 +266,7 @@ final class AdminPlugin extends AbstractPlugin
 
     /**
      * Page fields declared by enabled plugins as "pageFields" in their config.
-     * Later plugins override earlier ones; site config in plugins.admin.fields
+     * Later plugins override earlier ones; site config in plugins.admin.pageFields
      * still overrides every plugin default.
      *
      * @return array<string, array<string, mixed>>
@@ -272,6 +275,12 @@ final class AdminPlugin extends AbstractPlugin
     {
         $fields = [];
         foreach (str_explode_filtered($config->getAsString('enabledPlugins'), ',') as $pluginKey) {
+            // The admin plugin's own pageFields section is the registry
+            // itself (merged over the plugin defaults above), not a
+            // plugin declaration to merge into those defaults.
+            if ($pluginKey === 'admin') {
+                continue;
+            }
             $declared = $config->getAsArray(sprintf('plugins.%s.pageFields', $pluginKey));
             foreach ($declared as $key => $field) {
                 if (is_string($key) && is_array($field)) {
@@ -344,9 +353,10 @@ final class AdminPlugin extends AbstractPlugin
     /** @var array<string, array{0: class-string, 1: string}> Section to [controller class, method]. */
     private const ROUTES = [
         'pages' => [PageController::class, 'handle'],
-        'fields' => [FieldsController::class, 'fields'],
+        'pagefields' => [PageFieldsController::class, 'pageFields'],
+        'fieldtypes' => [FieldTypesController::class, 'fieldTypes'],
         'layouts' => [LayoutsController::class, 'layouts'],
-        'types' => [TypesController::class, 'types'],
+        'pagetypes' => [PageTypesController::class, 'pageTypes'],
         'contenttypes' => [ContentTypesController::class, 'contentTypes'],
         'users' => [UserController::class, 'handle'],
         'data' => [DataController::class, 'handle'],
@@ -442,9 +452,10 @@ final class AdminPlugin extends AbstractPlugin
         // whose [class, method] pair matches no arm falls through to 404.
         return match ([$controllerClass, $method]) {
             [PageController::class, 'handle'] => $this->pageController->handle($request, $subAction),
-            [FieldsController::class, 'fields'] => $this->fieldsController->fields($request, $subAction),
+            [PageFieldsController::class, 'pageFields'] => $this->pageFieldsController->pageFields($request, $subAction),
+            [FieldTypesController::class, 'fieldTypes'] => $this->fieldTypesController->fieldTypes($request, $subAction),
             [LayoutsController::class, 'layouts'] => $this->layoutsController->layouts($request, $subAction),
-            [TypesController::class, 'types'] => $this->typesController->types($request, $subAction),
+            [PageTypesController::class, 'pageTypes'] => $this->pageTypesController->pageTypes($request, $subAction),
             [ContentTypesController::class, 'contentTypes'] => $this->contentTypesController->contentTypes($request, $subAction),
             [UserController::class, 'handle'] => $this->userController->handle($request, $subAction),
             [DataController::class, 'handle'] => $this->dataController->handle($request, $subAction),

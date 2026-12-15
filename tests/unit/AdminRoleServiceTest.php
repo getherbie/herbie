@@ -25,9 +25,9 @@ final class AdminRoleServiceTest extends Unit
         Assert::assertSame('editor', $defaults['defaultRole']);
         Assert::assertArrayHasKey('admin', $defaults['roles']);
         Assert::assertArrayHasKey('editor', $defaults['roles']);
-        Assert::assertTrue(RoleService::can($defaults['roles'], 'admin', 'fields.delete'));
+        Assert::assertTrue(RoleService::can($defaults['roles'], 'admin', 'pagefields.delete'));
         Assert::assertTrue(RoleService::can($defaults['roles'], 'editor', 'pages.create'));
-        Assert::assertFalse(RoleService::can($defaults['roles'], 'editor', 'fields.view'));
+        Assert::assertFalse(RoleService::can($defaults['roles'], 'editor', 'pagefields.view'));
     }
 
     /**

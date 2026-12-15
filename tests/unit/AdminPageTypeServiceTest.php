@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\types\PageTypeService;
+use herbie\plugins\admin\pagetypes\PageTypeService;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\types\PageTypeService
+ * @coversDefaultClass \herbie\plugins\admin\pagetypes\PageTypeService
  */
 final class AdminPageTypeServiceTest extends Unit
 {

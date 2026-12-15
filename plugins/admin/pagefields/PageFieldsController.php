@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace herbie\plugins\admin\fields;
+namespace herbie\plugins\admin\pagefields;
 
 use herbie\plugins\admin\data\DataSchemaService;
+use herbie\plugins\admin\fields\FieldService;
 use herbie\plugins\admin\support\ManagedConfigService;
 use herbie\plugins\admin\support\ManagedControllerBase;
 use herbie\plugins\admin\support\Responder;
@@ -15,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 use Throwable;
 
-final class FieldsController extends ManagedControllerBase
+final class PageFieldsController extends ManagedControllerBase
 {
     public function __construct(
         private readonly FieldService $fields,
@@ -27,13 +28,11 @@ final class FieldsController extends ManagedControllerBase
         parent::__construct($managedConfig, $dataSchema, $session, $responder);
     }
 
-    public function fields(ServerRequestInterface $request, string $action): ResponseInterface
+    public function pageFields(ServerRequestInterface $request, string $action): ResponseInterface
     {
         switch ($action) {
             case 'index':
                 return $this->pageFieldsIndex($request);
-            case 'types':
-                return $this->fieldTypesIndex($request);
             case 'new':
                 return $this->pageFieldForm($request, '');
             case 'edit':
@@ -49,81 +48,22 @@ final class FieldsController extends ManagedControllerBase
     {
         $filter = $this->responder->listFilter($request);
         $fields = [];
-        foreach ($this->managedConfig->entries('fields', $filter) as $key => $managed) {
+        foreach ($this->managedConfig->entries('pageFields', $filter) as $key => $managed) {
             $definition = $this->fields->allFields()[$key] ?? $managed['definition'];
             $row = $this->pageFieldRow($key, is_array($definition) ? $definition : $managed['definition']);
             $row['managed'] = $managed;
             $row = array_replace($row, $this->managedRowActions(
-                'fields/edit',
+                'pagefields/edit',
                 ['key' => $key],
-                'fields/delete',
+                'pagefields/delete',
                 $managed,
                 $filter,
             ));
             $fields[] = $row;
         }
-        return $this->responder->render('fields/index.twig', array_replace([
+        return $this->responder->render('pagefields/index.twig', array_replace([
             'fields' => $fields,
-        ], $this->overviewContext('fields/index', $filter, 'noPageFields')));
-    }
-
-    /**
-     * Readonly reference of all usable field types, merged from the page
-     * field types and the data schema types.
-     */
-    public function fieldTypesIndex(ServerRequestInterface $request): ResponseInterface
-    {
-        $this->responder->setActiveSection('fieldtypes');
-        $filter = (string)($this->responder->query($request)['filter'] ?? 'all');
-        if (!in_array($filter, ['all', 'page', 'data'], true)) {
-            $filter = 'all';
-        }
-        $pageTypes = $this->fields->pageTypeCatalog();
-        $dataTypes = $this->dataSchema->dataFieldTypeCatalog();
-        $types = [];
-        foreach (array_keys($pageTypes + $dataTypes) as $type) {
-            $pageType = $pageTypes[$type] ?? null;
-            $dataType = $dataTypes[$type] ?? null;
-            $constraints = array_values(array_unique([
-                ...($pageType['constraints'] ?? []),
-                ...($dataType['constraints'] ?? []),
-            ]));
-            $types[$type] = [
-                'key' => $type,
-                'label' => $this->responder->translateLabel($pageType['label'] ?? $dataType['label'] ?? $type),
-                'page' => $pageType !== null,
-                'data' => $dataType !== null,
-                'context' => $pageType !== null && $dataType !== null
-                    ? 'fieldTypeContextBoth'
-                    : ($pageType !== null ? 'fieldTypeContextPage' : 'fieldTypeContextData'),
-                'constraints' => array_map(
-                    fn(string $key): string => $this->responder->translate($key),
-                    $constraints,
-                ),
-            ];
-        }
-        ksort($types);
-        if ($filter !== 'all') {
-            $types = array_filter(
-                $types,
-                fn(array $type): bool => $filter === 'page' ? $type['page'] : $type['data'],
-            );
-        }
-        $filterUrls = [];
-        foreach (['all', 'page', 'data'] as $value) {
-            $filterUrls[$value] = $this->responder->withFilter($this->responder->url('fields/types'), $value);
-        }
-
-        return $this->responder->render('fields/field-types.twig', [
-            'fieldTypes' => array_values($types),
-            'filter' => $filter,
-            'filters' => [
-                'all' => $this->responder->translate('filterAll'),
-                'page' => $this->responder->translate('fieldTypeContextPage'),
-                'data' => $this->responder->translate('fieldTypeContextData'),
-            ],
-            'filterUrls' => $filterUrls,
-        ]);
+        ], $this->overviewContext('pagefields/index', $filter, 'noPageFields')));
     }
 
     /**
@@ -158,7 +98,7 @@ final class FieldsController extends ManagedControllerBase
             return $this->responder->translate('fieldDisabled');
         }
         if ($this->fields->isCoreField($key)) {
-            return $this->responder->translate('fieldCore');
+            return $this->responder->translate('fieldUsedEverywhere');
         }
         if ($this->fields->isPluginCommonField($key)) {
             return $this->responder->translate('fieldPluginCommon');
@@ -210,7 +150,7 @@ final class FieldsController extends ManagedControllerBase
             'editing' => $editing,
             'filter' => $filter,
             'managed' => $managed,
-            'indexUrl' => $this->responder->withFilter($this->responder->url('fields/index'), $filter),
+            'indexUrl' => $this->responder->withFilter($this->responder->url('pagefields/index'), $filter),
             'types' => $this->translateMap(FieldService::PAGE_TYPES),
             'groups' => $this->responder->groupLabelsFor(FieldService::PAGE_GROUPS),
         ];
@@ -225,12 +165,12 @@ final class FieldsController extends ManagedControllerBase
     {
         $filter = $this->responder->listFilter($request);
         $editing = $key !== '';
-        $managed = $editing ? $this->managedEntry('fields', $key) : null;
+        $managed = $editing ? $this->managedEntry('pageFields', $key) : null;
         if ($editing && $managed === null) {
             return $this->responder->error($this->responder->translate('fieldNotFound'), 404);
         }
         $action = $this->responder->actionUrl(
-            $editing ? 'fields/edit' : 'fields/new',
+            $editing ? 'pagefields/edit' : 'pagefields/new',
             $editing ? ['key' => $key] : [],
             $filter,
         );
@@ -241,7 +181,7 @@ final class FieldsController extends ManagedControllerBase
             ? ($managed['site'] ? 'editField' : 'overwriteField')
             : 'addField');
         if ($request->getMethod() === 'GET') {
-            return $this->responder->render('fields/form.twig', $this->pageFieldFormContext(
+            return $this->responder->render('pagefields/form.twig', $this->pageFieldFormContext(
                 $this->pageFieldRow($key, $editing ? $managed['definition'] : []),
                 [],
                 $action,
@@ -261,7 +201,7 @@ final class FieldsController extends ManagedControllerBase
                 $editing,
                 $key,
                 fn(array $b): array => $this->fields->pageField($b),
-                'fields',
+                'pageFields',
                 'Invalid field key.',
                 'Duplicate field key.',
             );
@@ -273,7 +213,7 @@ final class FieldsController extends ManagedControllerBase
                 $this->dataSchema->savePageField($postedKey, $field);
             }
         } catch (Throwable $e) {
-            return $this->responder->render('fields/form.twig', $this->pageFieldFormContext(
+            return $this->responder->render('pagefields/form.twig', $this->pageFieldFormContext(
                 $this->pageFieldRow($editing ? $key : (string)($body['key'] ?? ''), $body),
                 $this->pageFieldErrors($e),
                 $action,
@@ -286,9 +226,9 @@ final class FieldsController extends ManagedControllerBase
         return $this->managedSaveRedirect(
             $request,
             'fieldSaved',
-            'fields/index',
+            'pagefields/index',
             $filter,
-            'fields/edit',
+            'pagefields/edit',
             ['key' => $postedKey],
         );
     }
@@ -312,7 +252,7 @@ final class FieldsController extends ManagedControllerBase
         $definition = is_array($definition) ? $definition : [];
         $heading = $this->responder->translate($managed['site'] ? 'editCoreField' : 'overwriteCoreField');
         if ($request->getMethod() === 'GET') {
-            return $this->responder->render('fields/core-form.twig', $this->coreFieldFormContext(
+            return $this->responder->render('pagefields/core-form.twig', $this->coreFieldFormContext(
                 $key,
                 $definition,
                 [],
@@ -332,7 +272,7 @@ final class FieldsController extends ManagedControllerBase
                 true,
                 $key,
                 fn(array $b): array => [$key, $this->fields->coreField($key, $b, $definition)],
-                'fields',
+                'pageFields',
                 'Invalid field key.',
                 'Duplicate field key.',
             );
@@ -351,7 +291,7 @@ final class FieldsController extends ManagedControllerBase
             }
             $row['group'] = (string)($body['group'] ?? '');
             $row['enabled'] = !empty($body['enabled']) || in_array($key, FieldService::MANDATORY_FIELDS, true);
-            return $this->responder->render('fields/core-form.twig', $this->coreFieldFormContext(
+            return $this->responder->render('pagefields/core-form.twig', $this->coreFieldFormContext(
                 $key,
                 $row,
                 $this->pageFieldErrors($e),
@@ -364,9 +304,9 @@ final class FieldsController extends ManagedControllerBase
         return $this->managedSaveRedirect(
             $request,
             'fieldSaved',
-            'fields/index',
+            'pagefields/index',
             $filter,
-            'fields/edit',
+            'pagefields/edit',
             ['key' => $key],
         );
     }
@@ -399,7 +339,7 @@ final class FieldsController extends ManagedControllerBase
             'heading' => $heading,
             'filter' => $filter,
             'managed' => $managed,
-            'indexUrl' => $this->responder->withFilter($this->responder->url('fields/index'), $filter),
+            'indexUrl' => $this->responder->withFilter($this->responder->url('pagefields/index'), $filter),
             'groups' => $this->responder->groupLabelsFor(FieldService::PAGE_GROUPS),
             'types' => $this->translateMap(FieldService::PAGE_TYPES),
         ];
@@ -424,7 +364,7 @@ final class FieldsController extends ManagedControllerBase
         }
         $key = trim((string)($this->responder->body($request)['key'] ?? ''));
         $filter = $this->responder->listFilter($request);
-        $managed = $this->managedEntry('fields', $key);
+        $managed = $this->managedEntry('pageFields', $key);
         if ($managed === null) {
             return $this->responder->error($this->responder->translate('fieldNotFound'), 404);
         }
@@ -437,6 +377,6 @@ final class FieldsController extends ManagedControllerBase
         $this->session->flash('success', $this->responder->translate(
             $managed['override'] ? 'fieldDefaultRestored' : 'fieldDeleted',
         ));
-        return $this->responder->redirectToList('fields/index', $filter);
+        return $this->responder->redirectToList('pagefields/index', $filter);
     }
 }

@@ -101,7 +101,7 @@ final class AdminRoutePermissionTest extends Unit
 
     public function testPermissionMappingsUseKnownNamespaces(): void
     {
-        $namespaces = ['pages', 'media', 'data', 'dataschemas', 'fields', 'layouts', 'types', 'contenttypes', 'users', 'tools', 'trash'];
+        $namespaces = ['pages', 'media', 'data', 'dataschemas', 'pagefields', 'fieldtypes', 'layouts', 'pagetypes', 'contenttypes', 'users', 'tools', 'trash'];
 
         foreach (RoleService::ROUTE_PERMISSIONS as $section => $permissions) {
             foreach ($permissions as $action => $permission) {
@@ -133,7 +133,7 @@ final class AdminRoutePermissionTest extends Unit
     {
         $roles = RoleService::defaults()['roles'];
 
-        foreach (['fields', 'layouts', 'types', 'contenttypes', 'dataschemas', 'users', 'tools'] as $section) {
+        foreach (['pagefields', 'fieldtypes', 'layouts', 'pagetypes', 'contenttypes', 'dataschemas', 'users', 'tools'] as $section) {
             foreach (RoleService::ROUTE_PERMISSIONS[$section] as $action => $permission) {
                 Assert::assertFalse(
                     RoleService::can($roles, 'editor', $permission),

@@ -81,7 +81,7 @@ final class AdminCest
         $this->childPath = $this->pageFolder . '/' . self::CHILD_PAGE;
         $this->movedPath = $site . '/pages/' . self::MOVED_PAGE;
         $this->cleanup();
-        $this->resetLoginThrottle();
+        $this->resetThrottles();
         file_put_contents($this->uploadPath, "Upload content\n");
     }
 
@@ -89,7 +89,7 @@ final class AdminCest
     {
         $this->restoreConfig();
         $this->cleanup();
-        $this->resetLoginThrottle();
+        $this->resetThrottles();
     }
 
     public function testLoginIsRequired(AcceptanceTester $I): void
@@ -1728,8 +1728,8 @@ final class AdminCest
         Assert::assertStringContainsString('Test', (string)file_get_contents($renamedPath));
 
         $config = require $this->configPath;
-        Assert::assertArrayHasKey('admin-renamed', $config['plugins']['admin']['data']);
-        Assert::assertArrayNotHasKey('admin-acceptance', $config['plugins']['admin']['data']);
+        Assert::assertArrayHasKey('admin-renamed', $config['plugins']['admin']['dataSchemas']);
+        Assert::assertArrayNotHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
 
         // The schema followed the file, so the record form is still available.
         $I->amOnPage('/index.php/admin/data/edit?name=' . $renamedName);
@@ -1784,7 +1784,7 @@ final class AdminCest
         Assert::assertFileDoesNotExist($schemaPath);
 
         $config = require $this->configPath;
-        $schema = $config['plugins']['admin']['data']['admin-schema']['config'] ?? null;
+        $schema = $config['plugins']['admin']['dataSchemas']['admin-schema']['config'] ?? null;
         Assert::assertSame('text', $schema['title']['type'] ?? null);
         Assert::assertSame(['markdown' => 'Markdown', 'raw' => 'Raw'], $schema['format']['items'] ?? null);
         Assert::assertSame(
@@ -1842,7 +1842,7 @@ final class AdminCest
             ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
         ]));
         $debugConfig = require $this->configPath;
-        Assert::assertArrayHasKey('orphan', $debugConfig['plugins']['admin']['data']);
+        Assert::assertArrayHasKey('orphan', $debugConfig['plugins']['admin']['dataSchemas']);
 
         $I->sendAjaxPostRequest('/index.php/admin/dataschemas/delete', ['name' => 'orphan']);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
@@ -1876,7 +1876,7 @@ final class AdminCest
         ]);
         $I->see('Schemaeintrag "orphan" wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame('Changed', $config['plugins']['admin']['data']['orphan']['config']['title']['label']);
+        Assert::assertSame('Changed', $config['plugins']['admin']['dataSchemas']['orphan']['config']['title']['label']);
 
         $I->amOnPage('/index.php/admin/data/create_file?schema=orphan');
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -1884,15 +1884,15 @@ final class AdminCest
         $I->see('Leere Datendatei "' . $orphanFileName . '" wurde angelegt.', '.alert-success');
         Assert::assertFileExists($orphanPath);
         $config = require $this->configPath;
-        Assert::assertArrayHasKey('orphan', $config['plugins']['admin']['data']);
+        Assert::assertArrayHasKey('orphan', $config['plugins']['admin']['dataSchemas']);
 
         unlink($orphanPath);
         $I->amOnPage('/index.php/admin/dataschemas');
         $I->submitForm($removeForm, []);
         $I->see('Schemaeintrag "orphan" wurde entfernt.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertArrayNotHasKey('orphan', $config['plugins']['admin']['data']);
-        Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['data']);
+        Assert::assertArrayNotHasKey('orphan', $config['plugins']['admin']['dataSchemas']);
+        Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
     }
 
     public function testDataNewRejectsInvalidInput(AcceptanceTester $I): void
@@ -2580,11 +2580,11 @@ final class AdminCest
     {
         /** @var Web $I */
         $this->login($I);
-        $I->amOnPage('/index.php/admin/fields/types');
+        $I->amOnPage('/index.php/admin/fieldtypes');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feldtypen', 'h1.page-title');
         $I->dontSee('Seitenfelder', '.admin-title-breadcrumb');
-        $I->seeElement('.admin-menu a.is-active[href*="fields/types"]');
+        $I->seeElement('.admin-menu a.is-active[href*="/admin/fieldtypes"]');
         $I->see('mediaimage', '.admin-field-types-table code');
         $I->seeElement('.admin-field-types-table .admin-table-label svg.admin-icon');
         $I->see('dropdownlist', '.admin-field-types-table code');
@@ -2599,7 +2599,7 @@ final class AdminCest
         $I->see('Bilder aus Medien', '.admin-field-types-table');
         $I->dontSeeElement('a[href*="fields/new"]');
 
-        $I->amOnPage('/index.php/admin/fields/types?filter=data');
+        $I->amOnPage('/index.php/admin/fieldtypes?filter=data');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeElement('.admin-filters a.active[href*="filter=data"]');
         $I->dontSee('Seiten- und Datenfeld', '.admin-filters');
@@ -2607,7 +2607,7 @@ final class AdminCest
         $I->see('text', '.admin-field-types-table code');
         $I->dontSee('mediaimage', '.admin-field-types-table code');
 
-        $I->amOnPage('/index.php/admin/fields/types?filter=page');
+        $I->amOnPage('/index.php/admin/fieldtypes?filter=page');
         $I->see('mediaimage', '.admin-field-types-table code');
         $I->see('text', '.admin-field-types-table code');
         $I->dontSee('dropdownlist', '.admin-field-types-table code');
@@ -2617,29 +2617,29 @@ final class AdminCest
     {
         /** @var Web $I */
         $this->login($I);
-        $I->amOnPage('/index.php/admin/fields');
+        $I->amOnPage('/index.php/admin/pagefields');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Seitenfelder', 'h1.page-title');
         $I->seeElement('.admin-menu a.is-active');
-        $I->see('image', '.admin-fields-table code');
-        $I->seeElement('.admin-fields-table .admin-table-label svg.admin-icon');
-        $I->seeElement('a[href*="fields/new"]');
+        $I->see('image', '.admin-pagefields-table code');
+        $I->seeElement('.admin-pagefields-table .admin-table-label svg.admin-icon');
+        $I->seeElement('a[href*="pagefields/new"]');
 
-        $I->see('Plugin', '.admin-fields-table');
-        $I->see('Kernfeld', '.admin-fields-table');
+        $I->see('Site', '.admin-pagefields-table');
+        $I->see('Kernfeld', '.admin-pagefields-table');
         $I->see('Alle', '.admin-filters');
         $I->seeElement('.card-header.gap-2 .admin-filters.ms-auto');
-        $I->seeElement('a[href*="fields/edit?key=title"]');
+        $I->seeElement('a[href*="pagefields/edit?key=title"]');
         $I->dontSeeElement($this->deleteForm('title', 'key'));
         $token = $I->grabValueFrom('input[name="_csrf"]');
-        $I->sendAjaxPostRequest('/index.php/admin/fields/delete', [
+        $I->sendAjaxPostRequest('/index.php/admin/pagefields/delete', [
             '_csrf' => $token,
             'key' => 'title',
         ]);
         $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
         $I->seeInSource('Plugin-Felder können nicht gelöscht werden.');
 
-        $I->amOnPage('/index.php/admin/fields/edit?key=title');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=title');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Kernfeld überschreiben', 'h1.page-title');
         $I->see('Dieses Feld stammt aus dem Plugin-Standard.', '.admin-hint');
@@ -2652,23 +2652,23 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame('Titel (Site)', $config['plugins']['admin']['fields']['title']['label'] ?? null);
+        Assert::assertSame('Titel (Site)', $config['plugins']['admin']['pageFields']['title']['label'] ?? null);
 
-        $I->amOnPage('/index.php/admin/fields');
-        $I->see('Überschrieben', '.admin-fields-table');
+        $I->amOnPage('/index.php/admin/pagefields');
+        $I->see('Überschrieben', '.admin-pagefields-table');
         $I->seeElement($this->deleteForm('title', 'key'));
         $I->submitForm($this->deleteForm('title', 'key'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertArrayNotHasKey('title', $config['plugins']['admin']['fields'] ?? []);
+        Assert::assertArrayNotHasKey('title', $config['plugins']['admin']['pageFields'] ?? []);
 
-        $I->amOnPage('/index.php/admin/fields?filter=defaults');
+        $I->amOnPage('/index.php/admin/pagefields?filter=defaults');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('title', '.admin-fields-table code');
-        $I->dontSee('image', '.admin-fields-table code');
+        $I->see('title', '.admin-pagefields-table code');
+        $I->dontSee('image', '.admin-pagefields-table code');
 
-        $I->amOnPage('/index.php/admin/fields/new');
+        $I->amOnPage('/index.php/admin/pagefields/new');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld hinzufügen', 'h1.page-title');
         $I->seeElement('form.admin-form input[name="_csrf"]');
@@ -2690,11 +2690,11 @@ final class AdminCest
             'group' => 'General',
             'placeholder' => 'Optional',
             'hint' => 'Shown on every page',
-        ], $config['plugins']['admin']['fields']['teaser_text'] ?? null);
+        ], $config['plugins']['admin']['pageFields']['teaser_text'] ?? null);
 
         // New fields are unassigned by default; attach the teaser to the
         // page type so it shows on the pages checked below.
-        $I->amOnPage('/index.php/admin/types/edit?value=page');
+        $I->amOnPage('/index.php/admin/pagetypes/edit?value=page');
         $I->submitForm('form.admin-form', [
             'value' => 'page',
             'label' => 'Page',
@@ -2709,9 +2709,9 @@ final class AdminCest
             $I->seeElement('input[name="data[teaser_text]"]');
         }
 
-        $I->amOnPage('/index.php/admin/fields');
+        $I->amOnPage('/index.php/admin/pagefields');
         $I->seeElement('a[href*="fields/edit?key=teaser_text"]');
-        $I->amOnPage('/index.php/admin/fields/edit?key=teaser_text');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=teaser_text');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld bearbeiten', 'h1.page-title');
         $I->seeElement('form.admin-form input[name="key"][readonly].admin-readonly[aria-readonly="true"]');
@@ -2726,17 +2726,17 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame('Changed teaser', $config['plugins']['admin']['fields']['teaser_text']['label'] ?? null);
-        Assert::assertSame('textarea', $config['plugins']['admin']['fields']['teaser_text']['type'] ?? null);
-        Assert::assertSame('Media', $config['plugins']['admin']['fields']['teaser_text']['group'] ?? null);
+        Assert::assertSame('Changed teaser', $config['plugins']['admin']['pageFields']['teaser_text']['label'] ?? null);
+        Assert::assertSame('textarea', $config['plugins']['admin']['pageFields']['teaser_text']['type'] ?? null);
+        Assert::assertSame('Media', $config['plugins']['admin']['pageFields']['teaser_text']['group'] ?? null);
 
-        $I->amOnPage('/index.php/admin/fields/edit?key=missing');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=missing');
         $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
         $I->see('Fehler 404', 'h1');
         $I->see('Nicht gefunden.', '.admin-error-message');
         $I->see('Zum Dashboard', '.admin-login-card .admin-button');
 
-        $I->amOnPage('/index.php/admin/fields/new');
+        $I->amOnPage('/index.php/admin/pagefields/new');
         $I->submitForm('form.admin-form', [
             'key' => 'Bad-Key',
             'label' => 'Invalid',
@@ -2746,18 +2746,18 @@ final class AdminCest
         $I->see('Ungültiger Feldname.', '.admin-field-error');
         $I->dontSeeElement('form.admin-form input[name="key"][readonly]');
 
-        $I->sendAjaxPostRequest('/index.php/admin/fields/new', [
+        $I->sendAjaxPostRequest('/index.php/admin/pagefields/new', [
             'key' => 'no_token',
             'type' => 'text',
         ]);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
 
-        $I->amOnPage('/index.php/admin/fields');
+        $I->amOnPage('/index.php/admin/pagefields');
         $I->submitForm($this->deleteForm('teaser_text', 'key'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde entfernt.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertArrayNotHasKey('teaser_text', $config['plugins']['admin']['fields'] ?? []);
+        Assert::assertArrayNotHasKey('teaser_text', $config['plugins']['admin']['pageFields'] ?? []);
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
         $I->dontSeeElement('input[name="data[teaser_text]"]');
     }
@@ -2769,7 +2769,7 @@ final class AdminCest
 
         // Create a custom field: the definition stays plain, and the field
         // starts out unassigned (creation writes no type assignment).
-        $I->amOnPage('/index.php/admin/fields/new');
+        $I->amOnPage('/index.php/admin/pagefields/new');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->submitForm('form.admin-form', [
             'key' => 'price',
@@ -2782,7 +2782,7 @@ final class AdminCest
         $config = require $this->configPath;
         Assert::assertSame(
             ['label' => 'Price', 'type' => 'number', 'group' => 'General'],
-            $config['plugins']['admin']['fields']['price'] ?? null,
+            $config['plugins']['admin']['pageFields']['price'] ?? null,
         );
         Assert::assertSame(
             ['label' => 'Page', 'fields' => ['image']],
@@ -2795,7 +2795,7 @@ final class AdminCest
         $I->dontSeeElement('input[name="data[price]"]');
 
         // Assign it to the "page" type in the page type form.
-        $I->amOnPage('/index.php/admin/types/edit?value=page');
+        $I->amOnPage('/index.php/admin/pagetypes/edit?value=page');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->submitForm('form.admin-form', [
             'value' => 'page',
@@ -2811,7 +2811,7 @@ final class AdminCest
         );
 
         // Assign the field to a new "event" page type as well.
-        $I->amOnPage('/index.php/admin/types/new');
+        $I->amOnPage('/index.php/admin/pagetypes/new');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->submitForm('form.admin-form', [
             'value' => 'event',
@@ -2825,6 +2825,15 @@ final class AdminCest
             ['label' => 'Event', 'fields' => ['price']],
             $config['plugins']['admin']['pageTypes']['event'] ?? null,
         );
+
+        // And a defined type without the price field for the preview checks.
+        $I->amOnPage('/index.php/admin/pagetypes/new');
+        $I->submitForm('form.admin-form', [
+            'value' => 'landing',
+            'label' => 'Landing',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Typ wurde gespeichert.', '.alert-success');
 
         // The fixture index page has no type and resolves to the default
         // page type, so the assigned field shows there.
@@ -2840,7 +2849,7 @@ final class AdminCest
             '_csrf' => $token,
             'form_preview' => '1',
             'data[title]' => 'Typed price page',
-            'data[type]' => 'navigation',
+            'data[type]' => 'landing',
             'filename' => self::PAGE,
             'parent' => '',
         ]);
@@ -2881,7 +2890,7 @@ final class AdminCest
         $I->submitForm('form.admin-form', [
             '_csrf' => $token,
             'form_preview' => '1',
-            'data[type]' => 'navigation',
+            'data[type]' => 'landing',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeElement('input[name="data[price]"]');
@@ -2889,7 +2898,7 @@ final class AdminCest
 
         // The enabled switch parks the field without losing its assignment:
         // disabling hides it everywhere, re-enabling restores it as-is.
-        $I->amOnPage('/index.php/admin/fields/edit?key=price');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=price');
         $I->seeElement('input[name="enabled"][checked]');
         $I->uncheckOption('input[name="enabled"]');
         $I->submitForm('form.admin-form', [
@@ -2901,13 +2910,13 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertFalse($config['plugins']['admin']['fields']['price']['enabled'] ?? true);
+        Assert::assertFalse($config['plugins']['admin']['pageFields']['price']['enabled'] ?? true);
         Assert::assertSame(['price'], $config['plugins']['admin']['pageTypes']['event']['fields'] ?? null);
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
         $I->dontSeeElement('input[name="data[price]"]');
 
-        $I->amOnPage('/index.php/admin/fields/edit?key=price');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=price');
         $I->dontSeeElement('input[name="enabled"][checked]');
         $I->submitForm('form.admin-form', [
             'key' => 'price',
@@ -2918,7 +2927,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $config = require $this->configPath;
-        Assert::assertArrayNotHasKey('enabled', $config['plugins']['admin']['fields']['price'] ?? []);
+        Assert::assertArrayNotHasKey('enabled', $config['plugins']['admin']['pageFields']['price'] ?? []);
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
         $I->seeElement('input[name="data[price]"]');
@@ -2928,7 +2937,7 @@ final class AdminCest
     {
         /** @var Web $I */
         $this->login($I);
-        $I->amOnPage('/index.php/admin/fields/edit?key=publish_at');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=publish_at');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Kernfeld überschreiben', 'h1.page-title');
         $I->seeElement('form.admin-form input[name="key"][readonly].admin-readonly[aria-readonly="true"]');
@@ -2942,9 +2951,9 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame('Veröffentlichen am', $config['plugins']['admin']['fields']['publish_at']['label'] ?? null);
-        Assert::assertSame('datetime', $config['plugins']['admin']['fields']['publish_at']['type'] ?? null);
-        Assert::assertFalse($config['plugins']['admin']['fields']['publish_at']['enabled'] ?? true);
+        Assert::assertSame('Veröffentlichen am', $config['plugins']['admin']['pageFields']['publish_at']['label'] ?? null);
+        Assert::assertSame('datetime', $config['plugins']['admin']['pageFields']['publish_at']['type'] ?? null);
+        Assert::assertFalse($config['plugins']['admin']['pageFields']['publish_at']['enabled'] ?? true);
 
         // The disabled core field disappears from the page form.
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
@@ -2953,25 +2962,25 @@ final class AdminCest
         $I->seeElement('input[name="data[unpublish_at]"]');
 
         // The disabled core field is absent from the type form overview too.
-        $I->amOnPage('/index.php/admin/types/edit?value=page');
+        $I->amOnPage('/index.php/admin/pagetypes/edit?value=page');
         $I->dontSeeElement('//div[contains(@class, "admin-corefields-overview")]//code[normalize-space()="publish_at"]');
         $I->seeElement('//div[contains(@class, "admin-corefields-overview")]//code[normalize-space()="title"]');
 
         // Restoring the plugin default brings label and visibility back.
-        $I->amOnPage('/index.php/admin/fields');
-        $I->see('Überschrieben', '.admin-fields-table');
+        $I->amOnPage('/index.php/admin/pagefields');
+        $I->see('Überschrieben', '.admin-pagefields-table');
         $I->submitForm($this->deleteForm('publish_at', 'key'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertArrayNotHasKey('publish_at', $config['plugins']['admin']['fields'] ?? []);
+        Assert::assertArrayNotHasKey('publish_at', $config['plugins']['admin']['pageFields'] ?? []);
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
         $I->seeElement('input[name="data[publish_at]"]');
 
         // Non-mandatory core fields can change their widget type in the
         // same unified list (excerpt: textarea -> text).
-        $I->amOnPage('/index.php/admin/fields/edit?key=excerpt');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=excerpt');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->seeElement('select[name="type"] option[value="textarea"][selected]');
         $I->submitForm('form.admin-form', [
@@ -2984,7 +2993,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame('text', $config['plugins']['admin']['fields']['excerpt']['type'] ?? null);
+        Assert::assertSame('text', $config['plugins']['admin']['pageFields']['excerpt']['type'] ?? null);
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
         $I->seeElement('input[name="data[excerpt]"]');
@@ -3000,7 +3009,7 @@ final class AdminCest
 
         // Disable a custom field (image), a datetime core field
         // (publish_at) and a multitext core field (tags, array value).
-        $I->amOnPage('/index.php/admin/fields/edit?key=image');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=image');
         $I->uncheckOption('input[name="enabled"]');
         $I->submitForm('form.admin-form', [
             'key' => 'image',
@@ -3010,7 +3019,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
 
-        $I->amOnPage('/index.php/admin/fields/edit?key=publish_at');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=publish_at');
         $I->uncheckOption('input[name="enabled"]');
         $I->submitForm('form.admin-form', [
             'key' => 'publish_at',
@@ -3019,7 +3028,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
 
-        $I->amOnPage('/index.php/admin/fields/edit?key=tags');
+        $I->amOnPage('/index.php/admin/pagefields/edit?key=tags');
         $I->uncheckOption('input[name="enabled"]');
         $I->submitForm('form.admin-form', [
             'key' => 'tags',
@@ -3205,12 +3214,12 @@ final class AdminCest
     {
         /** @var Web $I */
         $this->login($I);
-        $I->amOnPage('/index.php/admin/types');
+        $I->amOnPage('/index.php/admin/pagetypes');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Seitentypen', 'h1.page-title');
         $I->seeElement('.admin-menu a.is-active');
-        $I->see('page', '.admin-types-table code');
-        $I->see('Plugin', '.admin-types-table');
+        $I->see('page', '.admin-pagetypes-table code');
+        $I->see('Überschrieben', '.admin-pagetypes-table');
         $I->seeElement('.admin-hint-toggle');
         $I->click('.admin-hint-toggle summary');
         $I->see('Diese Seitentypen erscheinen im Seitenformular unter Layout › Seitentyp.', '.admin-hint-panel');
@@ -3221,17 +3230,8 @@ final class AdminCest
         // The fixture assigns the `image` field to the page type, so
         // `page` is already a site override (restore button visible).
         $I->seeElement($this->deleteForm('page', 'value'));
-        $I->dontSeeElement($this->deleteForm('search', 'value'));
 
-        $token = $I->grabValueFrom('input[name="_csrf"]');
-        $I->sendAjaxPostRequest('/index.php/admin/types/delete', [
-            '_csrf' => $token,
-            'value' => 'search',
-        ]);
-        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
-        $I->seeInSource('Plugin-Typen können nicht gelöscht werden.');
-
-        $I->amOnPage('/index.php/admin/types/edit?value=page');
+        $I->amOnPage('/index.php/admin/pagetypes/edit?value=page');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Seitentyp bearbeiten', 'h1.page-title');
         $I->seeElement('//div[contains(@class, "admin-corefields-overview")]//code[normalize-space()="title"]');
@@ -3244,8 +3244,8 @@ final class AdminCest
         $config = require $this->configPath;
         Assert::assertSame(['label' => 'Eigene Seite', 'fields' => ['image']], $config['plugins']['admin']['pageTypes']['page'] ?? null);
 
-        $I->amOnPage('/index.php/admin/types');
-        $I->see('Überschrieben', '.admin-types-table');
+        $I->amOnPage('/index.php/admin/pagetypes');
+        $I->see('Überschrieben', '.admin-pagetypes-table');
         $I->seeElement($this->deleteForm('page', 'value'));
         $I->submitForm($this->deleteForm('page', 'value'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -3253,12 +3253,21 @@ final class AdminCest
         $config = require $this->configPath;
         Assert::assertArrayNotHasKey('page', $config['plugins']['admin']['pageTypes'] ?? []);
 
-        $I->amOnPage('/index.php/admin/types?filter=defaults');
-        $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('page', '.admin-types-table code');
-        $I->dontSee('recipe', '.admin-types-table code');
+        // The restored plugin default itself cannot be deleted.
+        $token = $I->grabValueFrom('input[name="_csrf"]');
+        $I->sendAjaxPostRequest('/index.php/admin/pagetypes/delete', [
+            '_csrf' => $token,
+            'value' => 'page',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
+        $I->seeInSource('Plugin-Typen können nicht gelöscht werden.');
 
-        $I->amOnPage('/index.php/admin/types/new');
+        $I->amOnPage('/index.php/admin/pagetypes?filter=defaults');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('page', '.admin-pagetypes-table code');
+        $I->dontSee('recipe', '.admin-pagetypes-table code');
+
+        $I->amOnPage('/index.php/admin/pagetypes/new');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Seitentyp hinzufügen', 'h1.page-title');
         $I->seeElement('form.admin-form input[name="_csrf"]');
@@ -3272,20 +3281,20 @@ final class AdminCest
         $config = require $this->configPath;
         Assert::assertSame(['label' => 'Recipe'], $config['plugins']['admin']['pageTypes']['recipe'] ?? null);
 
-        $I->amOnPage('/index.php/admin/types');
-        $I->see('recipe', '.admin-types-table code');
-        $I->see('Recipe', '.admin-types-table');
-        $I->see('Site', '.admin-types-table');
-        $I->seeElement('.admin-types-table .admin-table-label svg.admin-icon');
+        $I->amOnPage('/index.php/admin/pagetypes');
+        $I->see('recipe', '.admin-pagetypes-table code');
+        $I->see('Recipe', '.admin-pagetypes-table');
+        $I->see('Site', '.admin-pagetypes-table');
+        $I->seeElement('.admin-pagetypes-table .admin-table-label svg.admin-icon');
 
         $I->amOnPage('/index.php/admin/pages/new');
         $I->seeElement('form.admin-form .admin-field[data-type="pagetype"] select[name="data[type]"]');
         $I->see('Recipe', 'select[name="data[type]"] option[value="recipe"]');
         $I->see('Seite', 'select[name="data[type]"] option[value="page"]');
 
-        $I->amOnPage('/index.php/admin/types?filter=site');
+        $I->amOnPage('/index.php/admin/pagetypes?filter=site');
         $I->seeElement('a[href*="types/edit?value=recipe"][href*="filter=site"]');
-        $I->amOnPage('/index.php/admin/types/edit?value=recipe&filter=site');
+        $I->amOnPage('/index.php/admin/pagetypes/edit?value=recipe&filter=site');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Seitentyp bearbeiten', 'h1.page-title');
         $I->seeElement('form.admin-form[action*="filter=site"]');
@@ -3302,10 +3311,10 @@ final class AdminCest
         $config = require $this->configPath;
         Assert::assertSame('Recipes', $config['plugins']['admin']['pageTypes']['recipe']['label'] ?? null);
 
-        $I->amOnPage('/index.php/admin/types/edit?value=missing');
+        $I->amOnPage('/index.php/admin/pagetypes/edit?value=missing');
         $I->seeResponseCodeIs(HttpCode::NOT_FOUND);
 
-        $I->amOnPage('/index.php/admin/types/new');
+        $I->amOnPage('/index.php/admin/pagetypes/new');
         $I->submitForm('form.admin-form', [
             'value' => 'recipe',
             'label' => 'Duplicate',
@@ -3313,7 +3322,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
         $I->see('Ein Typ mit diesem Wert existiert bereits.', '.admin-field-error');
 
-        $I->amOnPage('/index.php/admin/types/new');
+        $I->amOnPage('/index.php/admin/pagetypes/new');
         $I->submitForm('form.admin-form', [
             'value' => 'Bad Value',
             'label' => 'Invalid',
@@ -3321,13 +3330,13 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
         $I->see('Ungültiger Seitentyp.', '.admin-field-error');
 
-        $I->sendAjaxPostRequest('/index.php/admin/types/new', [
+        $I->sendAjaxPostRequest('/index.php/admin/pagetypes/new', [
             'value' => 'post',
             'label' => 'Post',
         ]);
         $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
 
-        $I->amOnPage('/index.php/admin/types?filter=site');
+        $I->amOnPage('/index.php/admin/pagetypes?filter=site');
         $I->submitForm($this->deleteForm('recipe', 'value'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde entfernt.', '.alert-success');
@@ -3749,7 +3758,7 @@ final class AdminCest
         $I->see('Seiten', '.admin-menu .nav-link-title');
         $I->see('Daten', '.admin-menu .nav-link-title');
         $I->see('Medien', '.admin-menu .nav-link-title');
-        foreach (['fields', 'layouts', 'types', 'contenttypes', 'dataschemas', 'users', 'tools'] as $area) {
+        foreach (['pagefields', 'fieldtypes', 'layouts', 'pagetypes', 'contenttypes', 'dataschemas', 'users', 'tools'] as $area) {
             $I->dontSeeElement('.admin-menu a[href*="/admin/' . $area . '"]');
             $I->amOnPage('/index.php/admin/' . $area);
             $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
@@ -3894,7 +3903,7 @@ final class AdminCest
         $I->amOnPage('/index.php/admin/pages');
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Seiten', '.admin-menu .nav-link-title');
-        foreach (['fields', 'users', 'tools'] as $area) {
+        foreach (['pagefields', 'users', 'tools'] as $area) {
             $I->dontSeeElement('.admin-menu a[href*="/admin/' . $area . '"]');
             $I->amOnPage('/index.php/admin/' . $area);
             $I->seeResponseCodeIs(HttpCode::FORBIDDEN);
@@ -4029,11 +4038,16 @@ final class AdminCest
      * test workspace until the IP lockout (30 attempts) trips mid-suite
      * and every following login fails.
      */
-    private function resetLoginThrottle(): void
+    private function resetThrottles(): void
     {
-        $path = codecept_data_dir() . '/site/runtime/admin-login-throttle/attempts.json';
-        if (is_file($path)) {
-            unlink($path);
+        foreach ([
+            '/site/runtime/admin-login-throttle/attempts.json',
+            '/site/runtime/admin-password-reset/tokens.json',
+        ] as $file) {
+            $path = codecept_data_dir() . $file;
+            if (is_file($path)) {
+                unlink($path);
+            }
         }
     }
 

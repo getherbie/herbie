@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace herbie\plugins\admin\types;
+namespace herbie\plugins\admin\pagetypes;
 
 use InvalidArgumentException;
 

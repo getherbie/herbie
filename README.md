@@ -17,7 +17,7 @@ New in 3.5: an optional admin plugin with a complete web interface at `/admin`. 
 | --- | --- | --- |
 | [![Admin dashboard](website/site/media/admin/dashboard.png)](website/site/media/admin/dashboard.png) | [![Admin pages list](website/site/media/admin/pages.png)](website/site/media/admin/pages.png) | [![Admin page editor](website/site/media/admin/edit.png)](website/site/media/admin/edit.png) |
 | **Data files** | **Media library** | **Page fields** |
-| [![Admin data files](website/site/media/admin/data.png)](website/site/media/admin/data.png) | [![Admin media library](website/site/media/admin/media.png)](website/site/media/admin/media.png) | [![Admin page fields](website/site/media/admin/fields.png)](website/site/media/admin/fields.png) |
+| [![Admin data files](website/site/media/admin/data.png)](website/site/media/admin/data.png) | [![Admin media library](website/site/media/admin/media.png)](website/site/media/admin/media.png) | [![Admin page fields](website/site/media/admin/pagefields.png)](website/site/media/admin/pagefields.png) |
 | **Users and roles** | | |
 | [![Admin users](website/site/media/admin/users.png)](website/site/media/admin/users.png) | | |
 

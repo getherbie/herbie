@@ -231,7 +231,7 @@ final class DataSchemaService
     /** @return array<string, array<string, mixed>> */
     public function pageFields(): array
     {
-        return $this->sectionEntries('fields');
+        return $this->sectionEntries('pageFields');
     }
 
     /** @return array<string, array<string, mixed>> */
@@ -258,7 +258,7 @@ final class DataSchemaService
         if (preg_match('/^[a-z][a-z0-9_]*$/', $key) !== 1) {
             throw new InvalidArgumentException('Invalid field key.');
         }
-        $this->saveSectionEntry('fields', $key, $field, 'Duplicate field key.');
+        $this->saveSectionEntry('pageFields', $key, $field, 'Duplicate field key.');
     }
 
     /** @param array<string, mixed> $layout */
@@ -282,7 +282,7 @@ final class DataSchemaService
     /** @param array<string, mixed> $field */
     public function updatePageField(string $key, array $field): bool
     {
-        return $this->updateSectionEntry('fields', $key, $field);
+        return $this->updateSectionEntry('pageFields', $key, $field);
     }
 
     /** @param array<string, mixed> $layout */
@@ -305,7 +305,7 @@ final class DataSchemaService
 
     public function removePageField(string $key): bool
     {
-        if (!$this->removeSectionEntry('fields', $key)) {
+        if (!$this->removeSectionEntry('pageFields', $key)) {
             return false;
         }
         // Drop dangling references to the deleted field in site page type
@@ -462,21 +462,21 @@ final class DataSchemaService
         try {
             $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
             try {
-                $data = $this->editor->findArray($source, 'data', $admin['open'], $admin['end']);
+                $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
                 $section = substr($source, $data['open'], $data['end'] - $data['open']);
                 if (preg_match('~[\'"]' . preg_quote($name, '~') . '[\'"]\s*=>~', $section) === 1) {
                     throw new InvalidArgumentException('Data schema already exists.');
                 }
                 $updated = $this->editor->insertEntry($source, $data, $name, ['config' => $schema]);
             } catch (RuntimeException) {
-                $updated = $this->editor->insertEntry($source, $admin, 'data', [$name => ['config' => $schema]]);
+                $updated = $this->editor->insertEntry($source, $admin, 'dataSchemas', [$name => ['config' => $schema]]);
             }
         } catch (RuntimeException) {
             $updated = $this->editor->insertEntry(
                 $source,
                 $plugins,
                 'admin',
-                ['data' => [$name => ['config' => $schema]]],
+                ['dataSchemas' => [$name => ['config' => $schema]]],
             );
         }
         $this->editor->writeFile($path, $updated);
@@ -501,7 +501,7 @@ final class DataSchemaService
         try {
             $plugins = $this->editor->findArray($source, 'plugins');
             $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'data', $admin['open'], $admin['end']);
+            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
         } catch (RuntimeException) {
             return false;
         }
@@ -531,7 +531,7 @@ final class DataSchemaService
         try {
             $plugins = $this->editor->findArray($source, 'plugins');
             $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'data', $admin['open'], $admin['end']);
+            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
         } catch (RuntimeException) {
             return false;
         }
@@ -555,7 +555,7 @@ final class DataSchemaService
         try {
             $plugins = $this->editor->findArray($source, 'plugins');
             $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'data', $admin['open'], $admin['end']);
+            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
         } catch (RuntimeException) {
             return null;
         }
@@ -597,7 +597,7 @@ final class DataSchemaService
         try {
             $plugins = $this->editor->findArray($source, 'plugins');
             $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'data', $admin['open'], $admin['end']);
+            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
         } catch (RuntimeException) {
             return false;
         }
@@ -612,7 +612,7 @@ final class DataSchemaService
     /** @return array<string, array<string, mixed>> All configured schemas by data name. */
     public function schemas(): array
     {
-        return $this->sectionEntries('data');
+        return $this->sectionEntries('dataSchemas');
     }
 
     /**
@@ -633,7 +633,7 @@ final class DataSchemaService
         try {
             $plugins = $this->editor->findArray($source, 'plugins');
             $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'data', $admin['open'], $admin['end']);
+            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
         } catch (RuntimeException) {
             return [];
         }

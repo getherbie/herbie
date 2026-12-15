@@ -370,7 +370,7 @@ final class WebsiteCest
         $I->amOnPage('/doc/plugins/admin');
         $I->see('Admin', 'h1');
         $I->dontSeeElement('.admin-gallery');
-        $I->see('loginMaxAttempts', '.content');
+        $I->see('backupKeep', '.content');
     }
 
     public function testDocExtending(AcceptanceTester $I): void

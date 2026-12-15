@@ -11,10 +11,10 @@ use Symfony\Component\Yaml\Yaml;
 use Throwable;
 
 /**
- * Page form fields configured under plugins.admin.fields (one registry for
+ * Page form fields configured under plugins.admin.pageFields (one registry for
  * structural core properties and site-specific custom fields),
  * plugins.admin.pageTypes, plugins.admin.layouts,
- * plugins.admin.contentTypes and plugins.admin.data. Field definitions
+ * plugins.admin.contentTypes and plugins.admin.dataSchemas. Field definitions
  * only describe the field itself; which custom fields a page shows is
  * assigned on the page type definitions (their 'fields' lists) — there is
  * exactly one assignment source. Core fields are the registry entries

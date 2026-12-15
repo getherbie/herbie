@@ -60,98 +60,28 @@ hash the plugin refuses to start.
 The plugin is configured under `plugins.admin` in `site/config/main.php`. The
 operational settings and their defaults are:
 
-<table class="pure-table pure-table-horizontal">
-    <thead>
-        <tr>
-            <th>Option</th>
-            <th>Default</th>
-            <th>Description</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td><code>users</code></td>
-            <td><code>[]</code></td>
-            <td>Required. Map of user names to password hashes; see <em>Users and roles</em> below</td>
-        </tr>
-        <tr>
-            <td><code>roles</code></td>
-            <td><code>admin</code>, <code>editor</code></td>
-            <td>Named roles with <code>label</code> or <code>labelKey</code> and <code>permissions</code>; site entries add to or override the defaults</td>
-        </tr>
-        <tr>
-            <td><code>defaultRole</code></td>
-            <td><code>editor</code></td>
-            <td>Role assigned to accounts created in the admin panel</td>
-        </tr>
-        <tr>
-            <td><code>language</code></td>
-            <td>site language</td>
-            <td>Default UI language (<code>de</code>, <code>en</code>, <code>it</code> or <code>fr</code>); a user record overrides it at login</td>
-        </tr>
-        <tr>
-            <td><code>sessionTimeout</code></td>
-            <td><code>1800</code></td>
-            <td>Idle timeout of the admin session, in seconds</td>
-        </tr>
-        <tr>
-            <td><code>loginMaxAttempts</code> / <code>loginLockoutSeconds</code> / <code>loginIpMaxAttempts</code></td>
-            <td><code>5</code> / <code>900</code> / <code>30</code></td>
-            <td>Failed logins per user name resp. per client IP (across all user names) before lockout for the lockout duration in seconds; <code>0</code> for an attempt limit disables it</td>
-        </tr>
-        <tr>
-            <td><code>mail</code></td>
-            <td><code>[]</code></td>
-            <td>Password-reset mail: <code>from</code>, <code>fromName</code>, an optional <code>file</code> to write the mail to instead of sending it, and <code>smtp</code> settings (<code>host</code>, <code>port</code>, <code>auth</code>, <code>username</code>, <code>password</code>, <code>encryption</code>)</td>
-        </tr>
-        <tr>
-            <td><code>passwordResetTtlSeconds</code> / <code>passwordResetMaxRequests</code> / <code>passwordResetWindowSeconds</code></td>
-            <td><code>3600</code> / <code>5</code> / <code>3600</code></td>
-            <td>Password-reset link validity in seconds, and reset requests per identifier and IP within the window; the form always confirms the same way, so it does not reveal existing accounts</td>
-        </tr>
-        <tr>
-            <td><code>frontendBar</code></td>
-            <td><code>true</code></td>
-            <td>Show a small edit bar on frontend pages while logged in; set <code>false</code> to hide it</td>
-        </tr>
-        <tr>
-            <td><code>showRawData</code></td>
-            <td><code>false</code></td>
-            <td>Show escaped raw values below the configured form fields (the 2.x name <code>show_raw_data</code> is accepted as an alias)</td>
-        </tr>
-        <tr>
-            <td><code>mediaExtensions</code></td>
-            <td>built-in list</td>
-            <td>Comma-separated whitelist of uploadable file extensions; see <code>plugins/admin/config.php</code> for the default list</td>
-        </tr>
-        <tr>
-            <td><code>mediaMaxSize</code></td>
-            <td><code>5242880</code></td>
-            <td>Maximum upload size in bytes; <code>0</code> disables the limit. PHP <code>post_max_size</code> must cover this value multiplied by the number of files uploaded at once</td>
-        </tr>
-        <tr>
-            <td><code>trashRetentionDays</code></td>
-            <td><code>30</code></td>
-            <td>Days deleted items stay in the trash before they can be purged from the trash page; <code>0</code> disables the expiry purge</td>
-        </tr>
-        <tr>
-            <td><code>backupKeep</code> / <code>mediaBackupKeep</code></td>
-            <td><code>5</code> / <code>2</code></td>
-            <td>Backup versions kept per overwritten page or data file (<code>backupKeep</code>; <code>0</code> disables backups) resp. media upload (<code>mediaBackupKeep</code>)</td>
-        </tr>
-    </tbody>
-</table>
+- `users` (required): map of user names to password hashes; see *Users and roles* below.
+- `roles`: named roles with `label` or `labelKey` and `permissions`; site entries add to or override the defaults.
+- `defaultRole` (`editor`): role assigned to accounts created in the admin panel.
+- `language`: default UI language (`de`, `en`, `it` or `fr`); a user record overrides it at login.
+- `mail`: password-reset mail with `from`, an optional `file` to write the mail to instead of sending it, and `smtp` settings (`host`, `port`, `auth`, `username`, `password`, `encryption`).
+- `frontendBar` (`true`): show a small edit bar on frontend pages while logged in; set `false` to hide it.
+- `showRawData` (`false`): show escaped raw values below the configured form fields (the 2.x name `show_raw_data` is accepted as an alias).
+- `mediaExtensions` / `mediaMaxSize` (5 MB): comma-separated whitelist of uploadable file extensions and the maximum upload size in bytes (`0` disables the limit); see `plugins/admin/config.php` for the defaults.
+- `trashRetentionDays` (`30`): days deleted items stay in the trash before they can be purged (`0` disables the expiry purge).
+- `backupKeep` (`5`) / `mediaBackupKeep` (`2`): backup versions kept per overwritten page or data file resp. media upload (`0` disables backups).
 
-The remaining settings, `fields`, `layouts`, `pageTypes`, `contentTypes` and
-`data`, define the form schemas and are covered under
+Operational settings not listed above (session timeout, login and
+password-reset throttling) have defaults in `plugins/admin/config.php`
+and rarely need adjustment.
+
+The remaining settings, `pageFields`, `layouts`, `pageTypes`, `contentTypes` and
+`dataSchemas`, define the form schemas and are covered under
 [Field schemas](#field-schemas).
 
 Never commit plain-text passwords; store only hashes and serve the site over
-HTTPS (otherwise sessions and passwords travel in clear text). After the
-configured failed logins, a user name or client IP stays locked for
-`loginLockoutSeconds`; deleting the counters in
-`site/runtime/admin-login-throttle/` unlocks everyone early (server access
-required).
+HTTPS (otherwise sessions and passwords travel in clear text). Repeated
+failed logins lock the account (and IP) temporarily.
 
 Users with an email address can request a reset link at
 `/admin/password/forgot` (linked from the login page): valid for
@@ -191,7 +121,7 @@ plugin and can be extended or overridden per site:
 
 A permission is an exact key (`pages.create`), a namespace wildcard
 (`pages.*`) or `*`; namespaces: `pages`, `media`, `data`, `dataschemas`,
-`fields`, `layouts`, `types`, `contenttypes`, `users`, `tools`, `trash`.
+`pagefields`, `fieldtypes`, `layouts`, `pagetypes`, `contenttypes`, `users`, `tools`, `trash`.
 Access is checked server-side on every route (403 on denial; hidden menus
 are only cosmetic). Panel-created accounts get `defaultRole` (`editor` by
 default); legacy users without `role` remain admins; an unknown role is
@@ -234,9 +164,9 @@ demo accounts and users before enablement; set it in the user form or with
 Page and data forms are schema-driven. The plugin supplies generic defaults
 and the core fields in `plugins/admin/config.php`; site-specific fields,
 layout names and segments, page types and data-file schemas belong in
-`site/config/main.php` under `plugins.admin.fields`, `plugins.admin.layouts`,
+`site/config/main.php` under `plugins.admin.pageFields`, `plugins.admin.layouts`,
 `plugins.admin.pageTypes`, `plugins.admin.contentTypes` and
-`plugins.admin.data`. For example:
+`plugins.admin.dataSchemas`. For example:
 
 ~~~php
 <?php
@@ -244,7 +174,7 @@ layout names and segments, page types and data-file schemas belong in
 return [
     'plugins' => [
         'admin' => [
-            'fields' => [
+            'pageFields' => [
                 'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
                 'format' => ['items' => ['markdown' => 'Markdown', 'raw' => 'Raw']],
             ],
@@ -255,7 +185,7 @@ return [
             'pageTypes' => [
                 'recipe' => ['label' => 'Recipe'],
             ],
-            'data' => [
+            'dataSchemas' => [
                 'menu' => ['config' => [
                     'route' => ['label' => 'Route', 'type' => 'text'],
                     'label' => ['label' => 'Label', 'type' => 'text'],
@@ -281,23 +211,21 @@ The rules in brief:
   definitions (`pageTypes.<type>.fields`); new fields are unassigned
   until added to a page type there, and a stored value always stays
   visible. Pages without a `type` use `defaultPageType`.
-  Supported types are `text`, `textarea`, `number`, `email`, `url`, `tel`,
-  `password`, `color`, `range`, `date`, `datetime`, `checkbox`,
+  Supported field types are `text`, `textarea`, `number`, `email`, `url`,
+  `tel`, `password`, `color`, `range`, `date`, `datetime`, `checkbox`,
   `togglegroup`, `multitext`, `yaml`, `label`, `pagelayout`, `pagetype`,
-  `contenttype`, `pageformat` and `mediaimage`. The `date` type stores
-  `YYYY-MM-DD`; `number` and `range` accept `min`, `max` and `step`, and the
-  text-like types accept a `pattern` that values must match completely.
-- Data record fields support the basic types above (without `pagelayout`,
+  `contenttype`, `pageformat` and `mediaimage`; the **Field types**
+  reference in the admin panel lists the constraints each type supports
+  (such as `min`/`max`/`step` or `pattern`).
+- Data record fields support the basic field types above (without `pagelayout`,
   `pagetype`, `contenttype`, `pageformat` and `mediaimage`) plus `dropdownlist`,
   `radiolist`, `checkboxlist` and `matrix`. They are configured per data file
-  under `data.<file name without extension>.config`.
+  under `dataSchemas.<file name without extension>.config`.
 - Selection fields (`pagelayout`, `pagetype`, `contenttype`, `pageformat`,
   `mediaimage`, data selection types) take their options from the configured
   `layouts`/`pageTypes`/`contentTypes`, the page formats, all `@media` images, or
   an explicit `items` list. Pages reference a layout by name without
-  extension; its segments decide which editors the form shows (empty key =
-  default segment; segments not defined by the layout stay editable, marked
-  as not rendered).
+  extension; its segments decide which editors the form shows.
 - `pageTypes`/`contentTypes` populate the `type`/`content_type` dropdowns; a
   stored value no longer managed stays selectable until saved differently
   (old pages are not silently changed).
@@ -324,9 +252,9 @@ pages/data and system information; the pages/data/media lists support
   expired pages are badged, not hidden. Create/edit/move/copy/delete
   including whole branches; new pages start as drafts (Publishing group:
   `status`, `publish_at`, `unpublish_at`); tree rows reorder via up/down
-  buttons; moves can record a redirect in the central `redirects` map. With
-  `pages.preview.secret`, non-public pages get a preview link; the form
-  preview button renders unsaved content, also for new pages.
+  buttons; moves can record a redirect in the central `redirects` map. The
+  form preview button renders unsaved content, also for new pages; with
+  `pages.preview.secret` configured, non-public pages get a preview link.
 - **Data**: YAML/JSON files in `@site/data`, edited as typed records (whole
   list or per record) if configured, otherwise raw; saved normalized in their
   own format and reformattable from the list. A data file can be created for
@@ -370,10 +298,9 @@ Once enabled:
 
 ## Editor bundle
 
-The Milkdown editor bundle is not part of the Composer package: build it with
-`composer admin:build-editor` in a checkout (Node/npm required) or from
-`plugins/admin/assets-src/milkdown` in the installed package. Without it,
-forms fall back to textareas.
+The Milkdown editor is optional: without the built editor bundle, page
+forms fall back to plain textareas. Building the bundle is described in
+`AdminPlugin.md`.
 
 ## Security notes
 

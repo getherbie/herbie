@@ -15,7 +15,7 @@ final class AdminConfigTest extends Unit
         $config = require __DIR__ . '/../../plugins/admin/config.php';
 
         /** @var array<string, mixed> $fields */
-        $fields = $config['fields'] ?? [];
+        $fields = $config['pageFields'] ?? [];
         Assert::assertArrayHasKey('title', $fields);
         Assert::assertArrayHasKey('menu_title', $fields);
         Assert::assertArrayHasKey('layout', $fields);
@@ -30,7 +30,7 @@ final class AdminConfigTest extends Unit
         Assert::assertArrayHasKey('text/html', $config['contentTypes'] ?? []);
         Assert::assertArrayNotHasKey('items', $fields['content_type'] ?? []);
         Assert::assertArrayNotHasKey('image', $fields);
-        Assert::assertSame([], $config['data'] ?? null);
+        Assert::assertSame([], $config['dataSchemas'] ?? null);
     }
 
     public function testPluginDefaultsAllowVideoAndOfficeUploads(): void
@@ -66,11 +66,11 @@ final class AdminConfigTest extends Unit
 
         /** @var array<string, mixed> $admin */
         $admin = $config['plugins']['admin'] ?? [];
-        Assert::assertArrayNotHasKey('title', $admin['fields'] ?? []);
-        Assert::assertSame('mediaimage', $admin['fields']['image']['type'] ?? null);
+        Assert::assertArrayNotHasKey('title', $admin['pageFields'] ?? []);
+        Assert::assertSame('mediaimage', $admin['pageFields']['image']['type'] ?? null);
         Assert::assertArrayHasKey('doc.twig', $admin['layouts'] ?? []);
         Assert::assertSame(['page' => ['label' => 'Page', 'fields' => ['image']]], $admin['pageTypes'] ?? null);
         Assert::assertSame([], $admin['contentTypes'] ?? null);
-        Assert::assertArrayHasKey('status', $admin['data']['plugins']['config'] ?? []);
+        Assert::assertArrayHasKey('status', $admin['dataSchemas']['plugins']['config'] ?? []);
     }
 }

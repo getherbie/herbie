@@ -44,7 +44,7 @@ hero:
             <img class="admin-shot admin-gallery-slide" src="/media/admin/edit.png" alt="Page editor with general fields, content editor and publishing sidebar" data-caption="Page editor with publishing sidebar.">
             <img class="admin-shot admin-gallery-slide" src="/media/admin/data.png" alt="Admin data files list with a JSON data file" data-caption="Data files, edited as typed records.">
             <img class="admin-shot admin-gallery-slide" src="/media/admin/media.png" alt="Media library with folders, uploads and previews" data-caption="Media library with folders and previews.">
-            <img class="admin-shot admin-gallery-slide" src="/media/admin/fields.png" alt="Page fields overview with plugin defaults and site overrides" data-caption="Page fields from the plugin and your site.">
+            <img class="admin-shot admin-gallery-slide" src="/media/admin/pagefields.png" alt="Page fields overview with plugin defaults and site overrides" data-caption="Page fields from the plugin and your site.">
             <img class="admin-shot admin-gallery-slide" src="/media/admin/users.png" alt="Users list with roles" data-caption="Users and their roles.">
             <button type="button" class="admin-gallery-prev" aria-label="Previous screenshot">&#8249;</button>
             <button type="button" class="admin-gallery-next" aria-label="Next screenshot">&#8250;</button>

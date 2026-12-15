@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace herbie\plugins\admin\types;
+namespace herbie\plugins\admin\pagetypes;
 
 use herbie\plugins\admin\data\DataSchemaService;
 use herbie\plugins\admin\fields\FieldService;
@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 use Throwable;
 
-final class TypesController extends ManagedControllerBase
+final class PageTypesController extends ManagedControllerBase
 {
     public function __construct(
         private readonly PageTypeService $pageTypes,
@@ -29,11 +29,11 @@ final class TypesController extends ManagedControllerBase
         parent::__construct($managedConfig, $dataSchema, $session, $responder);
     }
 
-    public function types(ServerRequestInterface $request, string $action): ResponseInterface
+    public function pageTypes(ServerRequestInterface $request, string $action): ResponseInterface
     {
         switch ($action) {
             case 'index':
-                return $this->typesIndex($request);
+                return $this->pageTypesIndex($request);
             case 'new':
                 return $this->typeForm($request, '');
             case 'edit':
@@ -45,7 +45,7 @@ final class TypesController extends ManagedControllerBase
         }
     }
 
-    public function typesIndex(ServerRequestInterface $request): ResponseInterface
+    public function pageTypesIndex(ServerRequestInterface $request): ResponseInterface
     {
         $filter = $this->responder->listFilter($request);
         $types = [];
@@ -55,16 +55,16 @@ final class TypesController extends ManagedControllerBase
                 'label' => $this->typeLabel($value, $managed['definition']),
                 'managed' => $managed,
             ], $this->managedRowActions(
-                'types/edit',
+                'pagetypes/edit',
                 ['value' => $value],
-                'types/delete',
+                'pagetypes/delete',
                 $managed,
                 $filter,
             ));
         }
-        return $this->responder->render('types/index.twig', array_replace([
+        return $this->responder->render('pagetypes/index.twig', array_replace([
             'pageTypes' => $types,
-        ], $this->overviewContext('types/index', $filter, 'noTypes')));
+        ], $this->overviewContext('pagetypes/index', $filter, 'noTypes')));
     }
 
     public function typeValue(ServerRequestInterface $request): string
@@ -97,7 +97,7 @@ final class TypesController extends ManagedControllerBase
             'editing' => $editing,
             'filter' => $filter,
             'managed' => $managed,
-            'indexUrl' => $this->responder->withFilter($this->responder->url('types/index'), $filter),
+            'indexUrl' => $this->responder->withFilter($this->responder->url('pagetypes/index'), $filter),
             'fieldOptions' => $this->fieldOptions(),
             'coreFieldOptions' => $this->coreFieldOptions(),
             'selectedFields' => $selectedFields,
@@ -113,7 +113,7 @@ final class TypesController extends ManagedControllerBase
             return $this->responder->error($this->responder->translate('typeNotFound'), 404);
         }
         $action = $this->responder->actionUrl(
-            $editing ? 'types/edit' : 'types/new',
+            $editing ? 'pagetypes/edit' : 'pagetypes/new',
             $editing ? ['value' => $value] : [],
             $filter,
         );
@@ -122,7 +122,7 @@ final class TypesController extends ManagedControllerBase
             : 'addType');
         if ($request->getMethod() === 'GET') {
             $label = $editing ? $this->typeLabel($value, $managed['definition']) : '';
-            return $this->responder->render('types/form.twig', $this->typeFormContext(
+            return $this->responder->render('pagetypes/form.twig', $this->typeFormContext(
                 $value,
                 $label,
                 [],
@@ -156,7 +156,7 @@ final class TypesController extends ManagedControllerBase
                 $this->dataSchema->savePageType($postedValue, $type);
             }
         } catch (Throwable $e) {
-            return $this->responder->render('types/form.twig', $this->typeFormContext(
+            return $this->responder->render('pagetypes/form.twig', $this->typeFormContext(
                 $editing ? $value : (string)($body['value'] ?? ''),
                 (string)($body['label'] ?? ''),
                 $this->typeErrors($e),
@@ -171,9 +171,9 @@ final class TypesController extends ManagedControllerBase
         return $this->managedSaveRedirect(
             $request,
             'typeSaved',
-            'types/index',
+            'pagetypes/index',
             $filter,
-            'types/edit',
+            'pagetypes/edit',
             ['value' => $postedValue],
         );
     }
@@ -274,6 +274,6 @@ final class TypesController extends ManagedControllerBase
         $this->session->flash('success', $this->responder->translate(
             $managed['override'] ? 'typeDefaultRestored' : 'typeDeleted',
         ));
-        return $this->responder->redirectToList('types/index', $filter);
+        return $this->responder->redirectToList('pagetypes/index', $filter);
     }
 }

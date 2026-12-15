@@ -1,9 +1,10 @@
 {% set canPages = admin_can('pages.view') %}
 {% set canData = admin_can('data.view') %}
 {% set canMedia = admin_can('media.view') %}
-{% set canFields = admin_can('fields.view') %}
+{% set canPageFields = admin_can('pagefields.view') %}
+{% set canFieldTypes = admin_can('fieldtypes.view') %}
 {% set canLayouts = admin_can('layouts.view') %}
-{% set canTypes = admin_can('types.view') %}
+{% set canPageTypes = admin_can('pagetypes.view') %}
 {% set canContentTypes = admin_can('contenttypes.view') %}
 {% set canDataschemas = admin_can('dataschemas.view') %}
 {% set canUsers = admin_can('users.view') %}
@@ -51,19 +52,21 @@
         </a>
     </li>
     {% endif %}
-    {% if canFields or canLayouts or canTypes or canContentTypes or canDataschemas %}
+    {% if canPageFields or canFieldTypes or canLayouts or canPageTypes or canContentTypes or canDataschemas %}
     <li class="nav-section-title">{{ admin_t('navSectionSchema') }}</li>
     {% endif %}
-    {% if canFields %}
-    <li class="nav-item{% if active == 'fields' %} active{% endif %}">
-        <a class="nav-link{% if active == 'fields' %} is-active{% endif %}" href="{{ urls.fields_index }}">
+    {% if canPageFields %}
+    <li class="nav-item{% if active == 'pagefields' %} active{% endif %}">
+        <a class="nav-link{% if active == 'pagefields' %} is-active{% endif %}" href="{{ urls.pagefields_index }}">
             <span class="nav-link-icon">{{ admin_icon('fields') }}</span>
             <span class="nav-link-title">{{ admin_t('navFields') }}</span>
         </a>
     </li>
+    {% endif %}
+    {% if canFieldTypes %}
     <li class="nav-item{% if active == 'fieldtypes' %} active{% endif %}">
-        <a class="nav-link{% if active == 'fieldtypes' %} is-active{% endif %}" href="{{ urls.fields_types }}">
-            <span class="nav-link-icon">{{ admin_icon('types') }}</span>
+        <a class="nav-link{% if active == 'fieldtypes' %} is-active{% endif %}" href="{{ urls.fieldtypes_index }}">
+            <span class="nav-link-icon">{{ admin_icon('fieldtypes') }}</span>
             <span class="nav-link-title">{{ admin_t('navFieldTypes') }}</span>
         </a>
     </li>
@@ -76,9 +79,9 @@
         </a>
     </li>
     {% endif %}
-    {% if canTypes %}
-    <li class="nav-item{% if active == 'types' %} active{% endif %}">
-        <a class="nav-link{% if active == 'types' %} is-active{% endif %}" href="{{ urls.types_index }}">
+    {% if canPageTypes %}
+    <li class="nav-item{% if active == 'pagetypes' %} active{% endif %}">
+        <a class="nav-link{% if active == 'pagetypes' %} is-active{% endif %}" href="{{ urls.pagetypes_index }}">
             <span class="nav-link-icon">{{ admin_icon('types') }}</span>
             <span class="nav-link-title">{{ admin_t('navTypes') }}</span>
         </a>
