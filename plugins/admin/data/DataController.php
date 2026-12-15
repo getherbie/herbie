@@ -88,7 +88,7 @@ final class DataController
 
     /**
      * Creates an empty data file for an existing schema (orphan schemas
-     * are defined under Schema & Design; this stays a content action).
+     * are defined under Structure; this stays a content action).
      */
     public function dataCreateFile(ServerRequestInterface $request): ResponseInterface
     {

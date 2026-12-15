@@ -1911,7 +1911,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
         $I->seeInSource('class="invalid-feedback d-block admin-field-error');
-        $I->seeInSource('Ungültiges Formularelement.');
+        $I->seeInSource('Ungültiger Feldtyp.');
         $I->dontSeeInSource('alert alert-danger');
         Assert::assertFileDoesNotExist($this->schemaDataPath);
         Assert::assertSame($before, (string)file_get_contents($this->configPath));
@@ -2582,7 +2582,7 @@ final class AdminCest
         $this->login($I);
         $I->amOnPage('/index.php/admin/fields/types');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Formularelemente', 'h1.page-title');
+        $I->see('Feldtypen', 'h1.page-title');
         $I->dontSee('Seitenfelder', '.admin-title-breadcrumb');
         $I->seeElement('.admin-menu a.is-active[href*="fields/types"]');
         $I->see('mediaimage', '.admin-field-types-table code');

@@ -30,7 +30,7 @@ workflows (see §11, §12).
 | Frontend bar | Edit link + logout on rendered pages while logged in (`frontendBar: false` disables) |
 | Pages | Tree + flat views, breadcrumbs, badges (draft, scheduled, expired, invalid schedule, hidden, redirect, route override, orphan, duplicate route, start page), CRUD, layout segment editors, preview (saved + unsaved + new), scheduling, reordering, clipboard move/copy, duplicate, move, branch operations, trash |
 | Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, create a data file from a schema, format-mismatch marking, reformat single or all files from the list |
-| Data schemas | Definition and maintenance of data structures (fields per data name) under Schema & Design, including renaming a schema together with its data file; orphaned schemas (without a data file) can be removed there |
+| Data schemas | Definition and maintenance of data structures (fields per data name) under Structure, including renaming a schema together with its data file; orphaned schemas (without a data file) can be removed there |
 | Media | Folders, upload (whitelist/size), rename (inline modal or page), clipboard cut/copy/paste, lightbox, thumbnails, references list, recursive delete to trash |
 | Managed configuration | Page fields (core and custom), layouts, page types, content types and data schemas as managed lists (plugin defaults + site overrides, source badges, filters) |
 | Users | Accounts with roles, profile page, CLI management, login throttling, password reset by email |
@@ -321,7 +321,7 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `POST /admin/pages/preview` | Preview the current form state (including unsaved changes) |
 | `POST /admin/pages/restore_backup` | Restore a backed-up page version |
 | `GET /admin/fields` | List generic page fields |
-| `GET /admin/fields/types` | Readonly reference of usable form elements (page/data, constraints) |
+| `GET /admin/fields/types` | Readonly reference of usable field types (page/data, constraints) |
 | `GET/POST /admin/fields/new` | Create a page field |
 | `GET/POST /admin/fields/edit?key=...` | Edit a page field |
 | `POST /admin/fields/delete` | Delete a page field |
@@ -415,7 +415,7 @@ list of what may come later).
    current directory (media/data).
 5. **Approval workflow / audit log** — today only draft/published + time window.
 
-**P2:** contact-form inbox; form element packages 2/3 (`tags` chip UX,
+**P2:** contact-form inbox; field type packages 2/3 (`tags` chip UX,
 `file`/`files`, `page`, `slug`; then `array`, `images`, `upload`);
 copyright registry; redirect-map administration UI; menu builder; SEO default
 fields; content i18n/hreflang; drag-and-drop reordering and collapsible menu

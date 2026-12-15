@@ -331,13 +331,13 @@ pages/data and system information; the pages/data/media lists support
   list or per record) if configured, otherwise raw; saved normalized in their
   own format and reformattable from the list. A data file can be created for
   an existing data schema; renaming a data file belongs to the data schema
-  form under Schema & Design. Files whose format differs from the data
+  form under Structure. Files whose format differs from the data
   adapter are marked and not loaded on the website.
 - **Media**: `@media` folders, uploads (optionally replacing existing files),
   renaming, cut/copy/paste, thumbnails with lightbox, public URL copying,
   deletion including contents; deleting warns about referencing pages.
-- **Schema & Design** manages page fields, layouts, page types, content types
-  and data schemas as described above, and lists the available form elements
+- **Structure** manages page fields, layouts, page types, content types
+  and data schemas as described above, and lists the available field types
   read-only.
 - **Users** manages the accounts from `plugins.admin.users`. The user name is
   read-only when editing, leaving the password empty keeps the stored hash,
