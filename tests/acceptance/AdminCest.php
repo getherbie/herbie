@@ -2991,6 +2991,62 @@ final class AdminCest
         $I->dontSeeElement('textarea[name="data[excerpt]"]');
     }
 
+    public function testDisabledFieldsKeepStoredValuesOnSave(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+
+        file_put_contents($this->pagePath, "---\ntitle: Disabled Values\nimage: 'keep-me.jpg'\npublish_at: '2026-12-05T09:30'\ntags: [one, two]\n---\n\nBody\n");
+
+        // Disable a custom field (image), a datetime core field
+        // (publish_at) and a multitext core field (tags, array value).
+        $I->amOnPage('/index.php/admin/fields/edit?key=image');
+        $I->uncheckOption('input[name="enabled"]');
+        $I->submitForm('form.admin-form', [
+            'key' => 'image',
+            'label' => 'Image',
+            'type' => 'mediaimage',
+            'group' => 'Media',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $I->amOnPage('/index.php/admin/fields/edit?key=publish_at');
+        $I->uncheckOption('input[name="enabled"]');
+        $I->submitForm('form.admin-form', [
+            'key' => 'publish_at',
+            'label' => 'Publish at',
+            'group' => 'Publishing',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $I->amOnPage('/index.php/admin/fields/edit?key=tags');
+        $I->uncheckOption('input[name="enabled"]');
+        $I->submitForm('form.admin-form', [
+            'key' => 'tags',
+            'label' => 'Tags',
+            'group' => 'Tags',
+        ]);
+        $I->seeResponseCodeIs(HttpCode::OK);
+
+        $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->dontSeeElement('input[name="data[image]"]');
+        $I->dontSeeElement('input[name="data[publish_at]"]');
+        $I->seeElement('input[name="data[title]"]');
+
+        // Saving while the fields are disabled must not lose their
+        // stored values.
+        $I->submitForm('form.admin-form', []);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->see('Seite wurde gespeichert.', '.alert-success');
+
+        [$yaml] = FlatFilePagePersistence::parseFileContent((string)file_get_contents($this->pagePath));
+        $stored = Yaml::parse($yaml);
+        Assert::assertSame('keep-me.jpg', $stored['image'] ?? null);
+        Assert::assertStringContainsString('2026-12-05', (string)($stored['publish_at'] ?? ''));
+        Assert::assertSame(['one', 'two'], $stored['tags'] ?? null);
+    }
+
     public function testLayoutsManagement(AcceptanceTester $I): void
     {
         /** @var Web $I */

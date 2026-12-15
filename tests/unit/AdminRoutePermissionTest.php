@@ -133,7 +133,7 @@ final class AdminRoutePermissionTest extends Unit
     {
         $roles = RoleService::defaults()['roles'];
 
-        foreach (['fields', 'layouts', 'types', 'contenttypes', 'users', 'tools'] as $section) {
+        foreach (['fields', 'layouts', 'types', 'contenttypes', 'dataschemas', 'users', 'tools'] as $section) {
             foreach (RoleService::ROUTE_PERMISSIONS[$section] as $action => $permission) {
                 Assert::assertFalse(
                     RoleService::can($roles, 'editor', $permission),

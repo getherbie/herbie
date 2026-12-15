@@ -243,13 +243,6 @@ final class AdminPlugin extends AbstractPlugin
     }
 
     /**
-     * Page fields declared by enabled plugins as "pageFields" in their config.
-     * Later plugins override earlier ones; site config in plugins.admin.fields
-     * still overrides every plugin default.
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    /**
      * Custom field keys declared as common (shown on pages of every type)
      * by enabled plugins in their config under "commonFields".
      *
@@ -268,6 +261,13 @@ final class AdminPlugin extends AbstractPlugin
         return $keys;
     }
 
+    /**
+     * Page fields declared by enabled plugins as "pageFields" in their config.
+     * Later plugins override earlier ones; site config in plugins.admin.fields
+     * still overrides every plugin default.
+     *
+     * @return array<string, array<string, mixed>>
+     */
     private function pluginPageFields(Config $config): array
     {
         $fields = [];

@@ -153,13 +153,15 @@ final class DataschemasController
                         throw new InvalidArgumentException('A data file with this name already exists.');
                     }
                 }
-                if ($existingFile !== null) {
-                    $this->data->rename($existingFile, $postedName . '.' . pathinfo($existingFile, PATHINFO_EXTENSION));
-                }
+                // Schema entry first: a missing entry must fail before
+                // the data file is moved.
                 if (!$this->dataSchema->renameSchema($name . '.yml', $postedName . '.yml')) {
                     throw new RuntimeException('Schema entry not found.');
                 }
                 $name = $postedName;
+                if ($existingFile !== null) {
+                    $this->data->rename($existingFile, $postedName . '.' . pathinfo($existingFile, PATHINFO_EXTENSION));
+                }
             }
             if (!$this->dataSchema->update($name . '.yml', $newSchema)) {
                 throw new RuntimeException('Schema entry not found.');

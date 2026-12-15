@@ -68,7 +68,6 @@ final class DataController
             'files' => $files,
             'hasDataFiles' => $allFiles !== [],
             'reformatAllValue' => DataService::REFORMAT_ALL,
-            'orphanSchemas' => $this->dataSchema->orphans(array_column($allFiles, 'name')),
             'mismatchedFiles' => $this->data->mismatchedFiles(),
             'query' => $query,
             'listParams' => $this->responder->listParams($request, self::CONTEXT_KEYS),

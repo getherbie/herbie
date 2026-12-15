@@ -270,8 +270,8 @@ final class PageController
     {
         $errors = [];
         $required = $this->responder->translate('requiredFields');
-        $title = $values['data']['title'] ?? null;
-        if ($title !== null && (!is_string($title) || trim($title) === '')) {
+        $title = $values['data']['title'] ?? '';
+        if (!is_string($title) || trim($title) === '') {
             $errors['title'] = $required;
             $errors['data[title]'] = $required;
         }

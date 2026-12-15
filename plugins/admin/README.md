@@ -26,7 +26,7 @@ return [
         'admin' => [
             'users' => [
                 'admin' => [
-                    'password' => password_hash('a-long-random-password', PASSWORD_DEFAULT),
+                    'password' => '<plugin_admin_password_hash>',
                     'role' => 'admin',
                 ],
             ],
@@ -35,9 +35,10 @@ return [
 ];
 ~~~
 
-Then open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is
-disabled) and sign in. Replace the example password with a long, random one.
-Better still, store only the generated hash in the config, as described next.
+Replace `<plugin_admin_password_hash>` with the generated hash as described
+in the next section (never store the plain-text password itself), then open
+`/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled) and
+sign in.
 
 ### Password hashes
 
@@ -45,7 +46,7 @@ Generate the hash with the same PHP version that serves the site and store
 only the hash:
 
 ~~~bash
-php -r "echo password_hash('a-long-random-password', PASSWORD_DEFAULT), PHP_EOL;"
+php -r "echo password_hash('YOUR-LONG-RANDOM-PASSWORD', PASSWORD_DEFAULT), PHP_EOL;"
 ~~~
 
 Copy the complete output in single quotes (in double quotes PHP would read
@@ -141,7 +142,7 @@ operational settings and their defaults are:
     </tbody>
 </table>
 
-The remaining settings, `fields`, `layouts`, `types`, `contentTypes` and
+The remaining settings, `fields`, `layouts`, `pageTypes`, `contentTypes` and
 `data`, define the form schemas and are covered under
 [Field schemas](#field-schemas).
 
@@ -189,12 +190,12 @@ plugin and can be extended or overridden per site:
   trash stays reserved to roles with `trash.delete`.
 
 A permission is an exact key (`pages.create`), a namespace wildcard
-(`pages.*`) or `*`; namespaces: `pages`, `media`, `data`, `fields`,
-`layouts`, `types`, `contenttypes`, `users`, `tools`, `trash`. Access is
-checked server-side on every route (403 on denial; hidden menus are only
-cosmetic). Panel-created accounts get `defaultRole` (`editor` by default);
-legacy users without `role` remain admins; an unknown role is rejected at
-startup.
+(`pages.*`) or `*`; namespaces: `pages`, `media`, `data`, `dataschemas`,
+`fields`, `layouts`, `types`, `contenttypes`, `users`, `tools`, `trash`.
+Access is checked server-side on every route (403 on denial; hidden menus
+are only cosmetic). Panel-created accounts get `defaultRole` (`editor` by
+default); legacy users without `role` remain admins; an unknown role is
+rejected at startup.
 
 To add a custom role, for example a read-only `reader`:
 
@@ -292,23 +293,25 @@ The rules in brief:
   under `data.<file name without extension>.config`.
 - Selection fields (`pagelayout`, `pagetype`, `contenttype`, `pageformat`,
   `mediaimage`, data selection types) take their options from the configured
-  `layouts`/`types`/`contentTypes`, the page formats, all `@media` images, or
+  `layouts`/`pageTypes`/`contentTypes`, the page formats, all `@media` images, or
   an explicit `items` list. Pages reference a layout by name without
   extension; its segments decide which editors the form shows (empty key =
   default segment; segments not defined by the layout stay editable, marked
   as not rendered).
-- `types`/`contentTypes` populate the `type`/`content_type` dropdowns; a
+- `pageTypes`/`contentTypes` populate the `type`/`content_type` dropdowns; a
   stored value no longer managed stays selectable until saved differently
   (old pages are not silently changed).
 - Unconfigured front matter and record keys are kept unchanged when a form is
   saved. Data files without a schema stay editable as raw YAML or JSON.
 
-The **Page fields**/**Layouts**/**Types**/**Content types** overviews merge
-plugin defaults with site entries (source badge per row: `Plugin`, `Site` or
-overridden). Editing a plugin-only entry creates a site override (they
-cannot be deleted; deleting an override restores the default; site-only
-entries can be deleted). Layouts must reference a file in the active theme
-(or its parent) with at least one segment; the list shows if the file exists.
+The **Page fields**/**Layouts**/**Page types**/**Content types** overviews
+merge plugin defaults with site entries (source badge per row: `Plugin`,
+`Site` or overridden). Editing a plugin-only entry creates a site override
+(they cannot be deleted; deleting an override restores the default;
+site-only entries can be deleted). Layouts must reference a file in the
+active theme (or its parent) with at least one segment; the list shows if
+the file exists. The **Data schemas** overview lists every configured
+schema and whether its data file exists.
 
 ## Using the admin area
 
@@ -326,14 +329,16 @@ pages/data and system information; the pages/data/media lists support
   preview button renders unsaved content, also for new pages.
 - **Data**: YAML/JSON files in `@site/data`, edited as typed records (whole
   list or per record) if configured, otherwise raw; saved normalized in their
-  own format, renamable (a configured schema moves along), reformattable from
-  the list. Files whose format differs from the data adapter are marked and
-  not loaded on the website.
+  own format and reformattable from the list. A data file can be created for
+  an existing data schema; renaming a data file belongs to the data schema
+  form under Schema & Design. Files whose format differs from the data
+  adapter are marked and not loaded on the website.
 - **Media**: `@media` folders, uploads (optionally replacing existing files),
   renaming, cut/copy/paste, thumbnails with lightbox, public URL copying,
   deletion including contents; deleting warns about referencing pages.
-- **Schema & Design** manages page fields, layouts, types and content types
-  as described above, and lists the available form elements read-only.
+- **Schema & Design** manages page fields, layouts, page types, content types
+  and data schemas as described above, and lists the available form elements
+  read-only.
 - **Users** manages the accounts from `plugins.admin.users`. The user name is
   read-only when editing, leaving the password empty keeps the stored hash,
   and the current or last remaining user cannot be deleted.
