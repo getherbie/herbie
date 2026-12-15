@@ -33,18 +33,10 @@ final class DataController
         switch ($action) {
             case 'index':
                 return $this->dataIndex($request);
-            case 'remove_orphan':
-                return $this->dataRemoveOrphan($request);
-            case 'create_empty':
-                return $this->dataCreateEmpty($request);
-            case 'edit_orphan':
-                return $this->dataEditOrphan($request);
-            case 'new':
-                return $this->dataNew($request);
+            case 'create_file':
+                return $this->dataCreateFile($request);
             case 'edit':
                 return $this->dataForm($request, (string)($this->responder->query($request)['name'] ?? ''));
-            case 'rename':
-                return $this->dataRename($request);
             case 'delete':
                 return $this->dataDelete($request);
             case 'reformat':
@@ -76,7 +68,6 @@ final class DataController
             'files' => $files,
             'hasDataFiles' => $allFiles !== [],
             'reformatAllValue' => DataService::REFORMAT_ALL,
-            'orphans' => $this->dataSchema->orphans(array_column($allFiles, 'name')),
             'mismatchedFiles' => $this->data->mismatchedFiles(),
             'query' => $query,
             'listParams' => $this->responder->listParams($request, self::CONTEXT_KEYS),
@@ -95,193 +86,47 @@ final class DataController
         return array_merge($params, $this->responder->listParams($request, self::CONTEXT_KEYS));
     }
 
-    public function dataRemoveOrphan(ServerRequestInterface $request): ResponseInterface
+    /**
+     * Creates an empty data file for an existing schema (orphan schemas
+     * are defined under Structure; this stays a content action).
+     */
+    public function dataCreateFile(ServerRequestInterface $request): ResponseInterface
     {
+        $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
+        if ($request->getMethod() === 'GET') {
+            $selected = trim((string)($this->responder->query($request)['schema'] ?? ''));
+            return $this->responder->render('data/create_file.twig', [
+                'schemas' => $orphans,
+                'selected' => in_array($selected, $orphans, true) ? $selected : '',
+                'formAction' => $this->responder->url('data/create_file'),
+                'errors' => [],
+            ]);
+        }
         if (!$this->responder->isPostWithValidCsrf($request)) {
             return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
         }
-        $name = (string)($this->responder->body($request)['name'] ?? '');
-        $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
+        $name = pathinfo(trim((string)($this->responder->body($request)['name'] ?? '')), PATHINFO_FILENAME);
         if (!in_array($name, $orphans, true)) {
-            return $this->responder->error($this->responder->translate('notFound'), 400);
-        }
-        try {
-            $removed = $this->dataSchema->remove($name . '.yml');
-        } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
-        }
-        if (!$removed) {
-            return $this->responder->error($this->responder->translate('notFound'), 400);
-        }
-        $this->session->flash('success', $this->responder->translate('orphanEntryRemoved', ['name' => $name]));
-        return $this->responder->redirect('data/index', $this->searchParams($request));
-    }
-
-    public function dataCreateEmpty(ServerRequestInterface $request): ResponseInterface
-    {
-        if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
-        }
-        $name = (string)($this->responder->body($request)['name'] ?? '');
-        $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
-        if (!in_array($name, $orphans, true)) {
-            return $this->responder->error($this->responder->translate('notFound'), 400);
+            return $this->responder->render('data/create_file.twig', [
+                'schemas' => $orphans,
+                'selected' => $name,
+                'formAction' => $this->responder->url('data/create_file'),
+                'errors' => ['common' => $this->responder->translate('notFound')],
+            ], 400);
         }
         $fileName = $name . '.' . $this->data->defaultExtension();
         try {
             $this->data->create($fileName);
         } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
+            return $this->responder->render('data/create_file.twig', [
+                'schemas' => $orphans,
+                'selected' => $name,
+                'formAction' => $this->responder->url('data/create_file'),
+                'errors' => ['common' => $this->responder->translateException($e)],
+            ], 400);
         }
         $this->session->flash('success', $this->responder->translate('orphanFileCreated', ['name' => $fileName]));
-        return $this->responder->redirect('data/index', $this->searchParams($request));
-    }
-
-    public function dataEditOrphan(ServerRequestInterface $request): ResponseInterface
-    {
-        $types = array_map(fn(string $label): string => $this->responder->translateLabel($label), $this->dataSchema->types());
-        $orphans = $this->dataSchema->orphans(array_column($this->data->all(), 'name'));
-        $name = (string)($this->responder->query($request)['name'] ?? '');
-
-        if ($request->getMethod() === 'GET') {
-            if (!in_array($name, $orphans, true)) {
-                return $this->responder->error($this->responder->translate('notFound'), 404);
-            }
-            $schema = $this->dataSchema->schemaFor($name . '.yml');
-            if ($schema === null) {
-                return $this->responder->error($this->responder->translate('notFound'), 404);
-            }
-            return $this->responder->render('data/new.twig', $this->schemaFormContext($name, $schema, $types, [], true, null, $this->responder->searchQuery($request)));
-        }
-
-        if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
-        }
-        $body = $this->responder->body($request);
-        $name = pathinfo(is_string($body['name'] ?? null) ? $body['name'] : '', PATHINFO_FILENAME);
-        if (!in_array($name, $orphans, true)) {
-            return $this->responder->error($this->responder->translate('notFound'), 400);
-        }
-        $posted = is_array($body['schema'] ?? null) ? array_values($body['schema']) : [];
-        $rows = array_map(static fn(mixed $row): array => is_array($row) ? $row : [], $posted);
-        try {
-            $schema = $this->dataSchema->schema($rows);
-            if (!$this->dataSchema->update($name . '.yml', $schema)) {
-                throw new RuntimeException('Schema entry not found.');
-            }
-        } catch (Throwable $e) {
-            $errors = $this->responder->fieldErrors($e);
-            $rowKey = $this->schemaErrorKey($rows, $e->getMessage());
-            if ($rowKey !== '') {
-                $errors = [$rowKey => $errors['schema'] ?? ''];
-            }
-            return $this->responder->render('data/new.twig', $this->schemaFormContext($name, $rows, $types, $errors, true, null, $this->responder->searchQuery($request)), 400);
-        }
-        $this->session->flash('success', $this->responder->translate('orphanSchemaSaved', ['name' => $name]));
-        return $this->responder->saveCloseRequested($request)
-            ? $this->responder->redirect('data/index', $this->searchParams($request))
-            : $this->responder->redirect('data/edit_orphan', $this->searchParams($request, ['name' => $name]));
-    }
-
-    /**
-     * @param array<array-key, mixed> $schema
-     * @param array<string, string> $types
-     * @param array<string, string> $errors
-     * @return array<string, mixed>
-     */
-    private function schemaFormContext(
-        string $name,
-        array $schema,
-        array $types,
-        array $errors,
-        bool $editing,
-        ?array $rows = null,
-        string $query = '',
-    ): array {
-        return [
-            'name' => $name === '' ? '' : ($editing ? $name . '.' . $this->data->defaultExtension() : $name),
-            'defaultExtension' => $this->data->defaultExtension(),
-            'types' => $types,
-            'schemaRows' => $rows ?? $this->schemaRows($schema),
-            'errors' => $errors,
-            'query' => $query,
-            'listParams' => $query === '' ? [] : ['q' => $query],
-            'formTitle' => $this->responder->translate($editing ? 'editOrphan' : 'newData'),
-            'formAction' => $this->responder->url($editing ? 'data/edit_orphan' : 'data/new'),
-            'nameReadOnly' => $editing,
-        ];
-    }
-
-    private function schemaRows(array $schema): array
-    {
-        $rows = [];
-        foreach ($schema as $key => $field) {
-            if (!is_array($field)) {
-                continue;
-            }
-            $row = ['key' => (string)$key] + $field;
-            if (isset($field['items']) && is_array($field['items'])) {
-                $row['items'] = $this->mapToText($field['items']);
-            }
-            if (isset($field['config']) && is_array($field['config'])) {
-                $columns = [];
-                foreach ($field['config'] as $column => $definition) {
-                    $columns[$column] = is_array($definition) ? ($definition['type'] ?? 'text') : (string)$definition;
-                }
-                $row['config'] = $this->mapToText($columns);
-            }
-            $rows[] = $row;
-        }
-        return $rows === [] ? [[]] : $rows;
-    }
-
-    private function mapToText(array $map): string
-    {
-        $lines = [];
-        foreach ($map as $key => $value) {
-            $lines[] = $key . ': ' . (is_scalar($value) ? (string)$value : '');
-        }
-        return implode("\n", $lines);
-    }
-
-    public function dataNew(ServerRequestInterface $request): ResponseInterface
-    {
-        $types = array_map(fn(string $label): string => $this->responder->translateLabel($label), $this->dataSchema->types());
-        if ($request->getMethod() === 'GET') {
-            return $this->responder->render('data/new.twig', $this->schemaFormContext('', [], $types, [], false, null, $this->responder->searchQuery($request)));
-        }
-        if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
-        }
-        $body = $this->responder->body($request);
-        $rawName = trim(is_string($body['name'] ?? null) ? $body['name'] : '');
-        $baseName = pathinfo($rawName, PATHINFO_FILENAME);
-        $name = $baseName . '.' . $this->data->defaultExtension();
-        $posted = is_array($body['schema'] ?? null) ? array_values($body['schema']) : [];
-        $rows = array_map(static fn(mixed $row): array => is_array($row) ? $row : [], $posted);
-        try {
-            if (preg_match('/^[a-z0-9][a-z0-9_-]*$/', $rawName) !== 1) {
-                throw new InvalidArgumentException('Invalid data file name.');
-            }
-            $schema = $this->dataSchema->schema($rows);
-            if ($this->data->read($name) !== null) {
-                throw new InvalidArgumentException('A data file with this name already exists.');
-            }
-            $this->dataSchema->remove($name);
-            $this->dataSchema->save($name, $schema);
-            $this->data->create($name);
-        } catch (Throwable $e) {
-            $errors = $this->responder->fieldErrors($e);
-            $rowKey = $this->schemaErrorKey($rows, $e->getMessage());
-            if ($rowKey !== '') {
-                $errors = [$rowKey => $errors['schema'] ?? ''];
-            }
-            return $this->responder->render('data/new.twig', $this->schemaFormContext($baseName, [], $types, $errors, false, $rows, $this->responder->searchQuery($request)), 400);
-        }
-        $this->session->flash('success', $this->responder->translate('dataCreated'));
-        return $this->responder->saveCloseRequested($request)
-            ? $this->responder->redirect('data/index', $this->searchParams($request))
-            : $this->responder->redirect('data/edit', $this->searchParams($request, ['name' => $name]));
+        return $this->responder->redirect('data/edit', ['name' => $fileName]);
     }
 
     public function dataForm(ServerRequestInterface $request, string $name): ResponseInterface
@@ -642,57 +487,6 @@ final class DataController
         return $records;
     }
 
-    public function dataRename(ServerRequestInterface $request): ResponseInterface
-    {
-        $name = (string)($this->responder->query($request)['name'] ?? $this->responder->body($request)['name'] ?? '');
-
-        if ($request->getMethod() === 'GET') {
-            try {
-                $exists = $this->data->read($name) !== null;
-            } catch (Throwable) {
-                $exists = false;
-            }
-            if (!$exists) {
-                return $this->responder->error($this->responder->translate('dataNotFound'), 404);
-            }
-            return $this->responder->render('data/rename.twig', [
-                'name' => $name,
-                'baseName' => pathinfo($name, PATHINFO_FILENAME),
-                'extension' => pathinfo($name, PATHINFO_EXTENSION),
-                'query' => $this->responder->searchQuery($request),
-                'listParams' => $this->responder->listParams($request, self::CONTEXT_KEYS),
-                'action' => $this->responder->url('data/rename'),
-            ]);
-        }
-
-        if (!$this->responder->isPostWithValidCsrf($request)) {
-            return $this->responder->error($this->responder->translate('invalidCsrf'), 403);
-        }
-        $body = $this->responder->body($request);
-        $name = is_string($body['name'] ?? null) ? $body['name'] : $name;
-        $newBase = trim(is_string($body['newName'] ?? null) ? $body['newName'] : '');
-        $names = array_column($this->data->all(), 'name');
-        if (!in_array($name, $names, true)) {
-            return $this->responder->error($this->responder->translate('dataNotFound'), 400);
-        }
-        if (preg_match('/^[a-z0-9][a-z0-9_-]*$/', $newBase) !== 1) {
-            return $this->responder->error($this->responder->translate('invalidDataName'), 400);
-        }
-        $newName = $newBase . '.' . pathinfo($name, PATHINFO_EXTENSION);
-        if ($newName !== $name && in_array($newName, $names, true)) {
-            return $this->responder->error($this->responder->translate('dataNameExists'), 400);
-        }
-
-        try {
-            $this->dataSchema->renameSchema($name, $newName);
-            $this->data->rename($name, $newName);
-        } catch (Throwable $e) {
-            return $this->responder->error($this->responder->translateException($e), 400);
-        }
-        $this->session->flash('success', $this->responder->translate('dataRenamed'));
-        return $this->responder->redirect('data/index', $this->searchParams($request));
-    }
-
     public function dataReformat(ServerRequestInterface $request): ResponseInterface
     {
         if (!$this->responder->isPostWithValidCsrf($request)) {
@@ -744,48 +538,4 @@ final class DataController
         return $this->responder->redirect('data/edit', $this->searchParams($request, ['name' => $name]));
     }
 
-    /** @param array<int, array<string, mixed>> $rows */
-    public function schemaErrorKey(array $rows, string $message): string
-    {
-        $seen = [];
-        foreach ($rows as $index => $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-            $key = trim((string)($row['key'] ?? ''));
-            $type = (string)($row['type'] ?? 'text');
-            if ($message === 'Invalid field key.' && $key !== '' && preg_match('/^[a-z][a-z0-9_]*$/', $key) !== 1) {
-                return "schema[$index][key]";
-            }
-            if ($message === 'Duplicate field key.' && isset($seen[$key])) {
-                return "schema[$index][key]";
-            }
-            if ($key !== '') {
-                $seen[$key] = true;
-            }
-            if ($message === 'Invalid field type.' && !array_key_exists($type, $this->dataSchema->types())) {
-                return "schema[$index][type]";
-            }
-            if ($message === 'Invalid field options.' && in_array($type, ['dropdownlist', 'radiolist', 'checkboxlist'], true)) {
-                return "schema[$index][items]";
-            }
-            if ($message === 'Invalid matrix fields.' && $type === 'matrix') {
-                return "schema[$index][config]";
-            }
-            if ($message === 'Invalid field constraints.') {
-                $pattern = trim((string)($row['pattern'] ?? ''));
-                if ($pattern !== '' && @preg_match('~^(?:' . $pattern . ')$~D', '') === false) {
-                    return "schema[$index][pattern]";
-                }
-                foreach (['min', 'max', 'step'] as $property) {
-                    $value = $row[$property] ?? null;
-                    if ($value !== null && !(is_string($value) && trim($value) === '') && !is_numeric($value)) {
-                        return "schema[$index][$property]";
-                    }
-                }
-                return "schema[$index][min]";
-            }
-        }
-        return '';
-    }
 }

@@ -35,7 +35,7 @@ return [
     'plugins' => [
         'admin' => [
             'users' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
-            'data' => [
+            'dataSchemas' => [
                 'menu' => ['config' => [
                     'route' => ['label' => 'Route', 'type' => 'text'],
                 ]],
@@ -103,13 +103,13 @@ PHP);
     }
 
     /**
-     * @covers ::types
+     * @covers ::dataFieldTypes
      * @covers ::schema
      */
     public function testPackageOneTypesAreAvailableWithConstraints(): void
     {
         foreach (['number', 'email', 'url', 'tel', 'password', 'color', 'range', 'togglegroup'] as $type) {
-            $this->assertArrayHasKey($type, $this->service->types());
+            $this->assertArrayHasKey($type, $this->service->dataFieldTypes());
         }
 
         $schema = $this->service->schema([
@@ -137,13 +137,13 @@ PHP);
     }
 
     /**
-     * @covers ::types
+     * @covers ::dataFieldTypes
      * @covers ::schema
      */
     public function testDateTypeIsAvailable(): void
     {
-        $this->assertArrayHasKey('date', $this->service->types());
-        $this->assertArrayHasKey('datetime', $this->service->types());
+        $this->assertArrayHasKey('date', $this->service->dataFieldTypes());
+        $this->assertArrayHasKey('datetime', $this->service->dataFieldTypes());
         $this->assertSame(
             ['published' => ['label' => 'Published', 'type' => 'date']],
             $this->service->schema([['key' => 'published', 'label' => 'Published', 'type' => 'date']]),
@@ -184,8 +184,8 @@ PHP);
         $this->assertStringContainsString('$isProduction = false;', $source);
         $this->assertStringContainsString("'menu' => ['config' => [", $source);
         $config = require $this->configPath;
-        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config']);
-        $this->assertSame('text', $config['plugins']['admin']['data']['menu']['config']['route']['type']);
+        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config']);
+        $this->assertSame('text', $config['plugins']['admin']['dataSchemas']['menu']['config']['route']['type']);
     }
 
     /**
@@ -209,7 +209,7 @@ PHP);
         $this->service->save('events.yml', $schema);
 
         $config = require $this->configPath;
-        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config'] ?? null);
+        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config'] ?? null);
     }
 
     /**
@@ -232,7 +232,7 @@ PHP);
 
         $config = require $this->configPath;
         $this->assertSame([], $config['plugins']['imagine']);
-        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config'] ?? null);
+        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config'] ?? null);
     }
 
     /**
@@ -258,8 +258,8 @@ PHP);
 
         $this->assertTrue($this->service->remove('events.yml'));
         $config = require $this->configPath;
-        $this->assertArrayNotHasKey('events', $config['plugins']['admin']['data']);
-        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertArrayNotHasKey('events', $config['plugins']['admin']['dataSchemas']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['dataSchemas']);
         $this->assertFalse($this->service->remove('events.yml'));
     }
 
@@ -277,8 +277,8 @@ PHP);
         );
         $this->assertNull($this->service->schemaFor('menu.yml'));
         $config = require $this->configPath;
-        $this->assertArrayHasKey('nav', $config['plugins']['admin']['data']);
-        $this->assertArrayNotHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertArrayHasKey('nav', $config['plugins']['admin']['dataSchemas']);
+        $this->assertArrayNotHasKey('menu', $config['plugins']['admin']['dataSchemas']);
     }
 
     /**
@@ -306,7 +306,7 @@ PHP);
 
         $this->assertTrue($this->service->update('menu.yml', $schema));
         $config = require $this->configPath;
-        $this->assertSame($schema, $config['plugins']['admin']['data']['menu']['config']);
+        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['menu']['config']);
         $this->assertNull($this->service->schemaFor('missing.yml'));
         $this->assertFalse($this->service->update('missing.yml', $schema));
     }
@@ -334,7 +334,7 @@ PHP);
             $config['plugins']['admin']['users']['admin'],
         );
         $this->assertSame('de', $config['language']);
-        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['dataSchemas']);
         $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
     }
 
@@ -594,10 +594,10 @@ PHP;
         $this->service->savePageField('image', $field);
 
         $config = require $this->configPath;
-        $this->assertSame($field, $config['plugins']['admin']['fields']['image']);
+        $this->assertSame($field, $config['plugins']['admin']['pageFields']['image']);
         $this->assertSame(['image' => $field], $this->service->pageFields());
         $this->assertSame('de', $config['language']);
-        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['dataSchemas']);
         $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
     }
 
@@ -677,7 +677,7 @@ PHP;
         $this->assertSame($layout, $config['plugins']['admin']['layouts']['default.twig']);
         $this->assertSame(['default.twig' => $layout], $this->service->layouts());
         $this->assertSame('de', $config['language']);
-        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['dataSchemas']);
         $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
     }
 
@@ -730,11 +730,30 @@ PHP;
         $this->service->savePageType('recipe', $type);
 
         $config = require $this->configPath;
-        $this->assertSame($type, $config['plugins']['admin']['types']['recipe']);
+        $this->assertSame($type, $config['plugins']['admin']['pageTypes']['recipe']);
         $this->assertSame(['recipe' => $type], $this->service->pageTypes());
         $this->assertSame('de', $config['language']);
-        $this->assertArrayHasKey('menu', $config['plugins']['admin']['data']);
+        $this->assertArrayHasKey('menu', $config['plugins']['admin']['dataSchemas']);
         $this->assertStringContainsString('$isProduction = false;', (string)file_get_contents($this->configPath));
+    }
+
+    /**
+     * @covers ::removePageField
+     */
+    public function testRemovePageFieldDropsPageTypeReferences(): void
+    {
+        $this->service->savePageField('price', ['label' => 'Price', 'type' => 'number']);
+        $this->service->savePageField('teaser', ['label' => 'Teaser', 'type' => 'textarea']);
+        $this->service->savePageType('event', ['label' => 'Event', 'fields' => ['price', 'teaser']]);
+
+        $this->assertTrue($this->service->removePageField('price'));
+        $config = require $this->configPath;
+        $this->assertArrayNotHasKey('price', $config['plugins']['admin']['pageFields'] ?? []);
+        $this->assertSame(['teaser'], $config['plugins']['admin']['pageTypes']['event']['fields'] ?? null);
+
+        $this->assertTrue($this->service->removePageField('teaser'));
+        $config = require $this->configPath;
+        $this->assertSame(['label' => 'Event'], $config['plugins']['admin']['pageTypes']['event'] ?? null);
     }
 
     /**
@@ -761,8 +780,8 @@ PHP;
 return [
     'plugins' => [
         'admin' => [
-            'types' => [],
-            'types' => [
+            'pageTypes' => [],
+            'pageTypes' => [
                 'xxx' => ['label' => 'XXX'],
             ],
         ],
@@ -786,8 +805,8 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'types' => [],
-            'types' => [
+            'pageTypes' => [],
+            'pageTypes' => [
                 'xxx' => ['label' => 'XXX'],
             ],
         ],
@@ -798,11 +817,11 @@ PHP);
         $this->service->savePageType('recipe', ['label' => 'Recipe']);
 
         $source = (string)file_get_contents($this->configPath);
-        $this->assertSame(2, substr_count($source, "'types' => ["));
+        $this->assertSame(2, substr_count($source, "'pageTypes' => ["));
         $config = require $this->configPath;
         $this->assertSame(
             ['xxx' => ['label' => 'XXX'], 'recipe' => ['label' => 'Recipe']],
-            $config['plugins']['admin']['types'],
+            $config['plugins']['admin']['pageTypes'],
         );
     }
 
@@ -980,7 +999,7 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'data' => [
+            'dataSchemas' => [
                 'menuXtest' => ['config' => [
                     'route' => ['label' => 'Route', 'type' => 'text'],
                 ]],
@@ -1003,8 +1022,8 @@ PHP);
         $this->service->save('menu.test.yml', $schema);
 
         $config = require $this->configPath;
-        $this->assertSame($schema, $config['plugins']['admin']['data']['menu.test']['config']);
-        $this->assertArrayHasKey('menuXtest', $config['plugins']['admin']['data']);
+        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['menu.test']['config']);
+        $this->assertArrayHasKey('menuXtest', $config['plugins']['admin']['dataSchemas']);
     }
 
     /**
@@ -1018,7 +1037,7 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'data' => [
+            'dataSchemas' => [
                 'menu' => ['config' => [
                     'route' => ['label' => "'ghost' => []", 'type' => 'text'],
                 ]],
@@ -1083,7 +1102,7 @@ return [
         'note' => 'It\'s [[[ ready',
         'note2' => "[[[",
         'admin' => [
-            'fields' => [
+            'pageFields' => [
                 // 'image' => ['label' => 'Decoy comment', 'type' => 'text'],
                 /* 'label' => ['label' => 'Decoy block'], */
                 # 'ghost' => ['label' => 'Decoy hash'],
@@ -1130,7 +1149,7 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'fields' => [
+            'pageFields' => [
                 'image' => [
                     'label' => 'Before, after',
                     'type' => 'mediaimage',
@@ -1186,7 +1205,7 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'fields' => [
+            'pageFields' => [
                 'image' => ['label' => 'Image', 'type' => 'mediaimage'],
 PHP);
 
@@ -1221,13 +1240,13 @@ PHP);
 return [
     'plugins' => [
         'admin' => [
-            'data' => [
+            'dataSchemas' => [
                 '' => ['config' => []],
                 'menu' => ['config' => [
                     'route' => ['label' => 'Route', 'type' => 'text'],
                 ]],
             ],
-            'types' => [
+            'pageTypes' => [
                 'events' => ['label' => 'Event type'],
             ],
         ],
@@ -1239,8 +1258,8 @@ PHP);
         $this->service->save('events.yml', $schema);
 
         $config = require $this->configPath;
-        $this->assertSame($schema, $config['plugins']['admin']['data']['events']['config']);
-        $this->assertSame(['label' => 'Event type'], $config['plugins']['admin']['types']['events']);
+        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config']);
+        $this->assertSame(['label' => 'Event type'], $config['plugins']['admin']['pageTypes']['events']);
     }
 
     /**
@@ -1266,7 +1285,7 @@ return [
             ],
         ],
         'admin' => [
-            'fields' => [
+            'pageFields' => [
                 'note' => ['label' => ']]]', 'type' => 'text'],
                 // ]]]
                 /* ]]] */
@@ -1324,13 +1343,13 @@ PHP);
     }
 
     /**
-     * @covers ::typeCatalog
+     * @covers ::dataFieldTypeCatalog
      */
     public function testTypeCatalog(): void
     {
-        $catalog = $this->service->typeCatalog();
+        $catalog = $this->service->dataFieldTypeCatalog();
 
-        $this->assertSame(array_keys($this->service->types()), array_keys($catalog));
+        $this->assertSame(array_keys($this->service->dataFieldTypes()), array_keys($catalog));
         $this->assertSame(['label' => 'Text', 'constraints' => ['fieldConstraintPattern']], $catalog['text']);
         $this->assertSame(['fieldConstraintRange'], $catalog['number']['constraints']);
         $this->assertSame(['fieldConstraintOptions'], $catalog['dropdownlist']['constraints']);
@@ -1364,4 +1383,17 @@ PHP);
         }
     }
 
+
+    /**
+     * @covers ::schemas
+     */
+    public function testSchemasListsConfiguredSchemas(): void
+    {
+        $this->assertArrayHasKey('menu', $this->service->schemas());
+        $this->service->save('events.yml', ['title' => ['label' => 'Title', 'type' => 'text']]);
+        $this->assertSame(
+            ['label' => 'Title', 'type' => 'text'],
+            $this->service->schemas()['events']['config']['title'] ?? null,
+        );
+    }
 }

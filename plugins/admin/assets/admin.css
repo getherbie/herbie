@@ -309,7 +309,7 @@ html.admin-html span.avatar {
 .admin-pages-table th:nth-child(4),
 .admin-pages-table td:nth-child(4) { width: 5rem; }
 .admin-pages-table th:nth-child(5),
-.admin-pages-table td:nth-child(5) { width: 14.5rem; }
+.admin-pages-table td:nth-child(5) { width: 180px; }
 
 .admin-data-table th:nth-child(1),
 .admin-data-table td:nth-child(1) { width: 48%; }
@@ -319,6 +319,22 @@ html.admin-html span.avatar {
 .admin-data-table td:nth-child(3) { width: 20%; }
 .admin-data-table th:nth-child(4),
 .admin-data-table td:nth-child(4) { width: 7.5rem; }
+
+/* Page fields: key, status, label, type/group, usage and actions.
+   Like the other managed tables the table fills the card width (no
+   minimum width); the label column absorbs the remaining space. The
+   type/group and usage cells may wrap instead of being cut off. */
+.admin-pagefields-table th:nth-child(1),
+.admin-pagefields-table td:nth-child(1) { width: 24%; }
+.admin-pagefields-table th:nth-child(2),
+.admin-pagefields-table td:nth-child(2) { width: 10%; }
+.admin-pagefields-table th:nth-child(4),
+.admin-pagefields-table td:nth-child(4) { width: 18%; }
+.admin-pagefields-table th:nth-child(5),
+.admin-pagefields-table td:nth-child(5) { width: 17%; }
+.admin-pagefields-table td:nth-child(5),
+.admin-pagefields-table td:nth-child(4) { white-space: normal; }
+.admin-pagefields-table .admin-table-label { flex-wrap: wrap; }
 
 /* Media: the name column takes the remaining space; size and modified
    keep their shares, thumbnail and actions their fixed widths. */
@@ -337,12 +353,12 @@ html.admin-html span.avatar {
 
 /* Action columns never wrap: below the label breakpoint they fit the
    icon-only buttons, above it the widest labelled combination. */
-.admin-fields-table th:last-child,
-.admin-fields-table td:last-child,
+.admin-pagefields-table th:last-child,
+.admin-pagefields-table td:last-child,
 .admin-layouts-table th:last-child,
 .admin-layouts-table td:last-child,
-.admin-types-table th:last-child,
-.admin-types-table td:last-child,
+.admin-pagetypes-table th:last-child,
+.admin-pagetypes-table td:last-child,
 .admin-content-types-table th:last-child,
 .admin-content-types-table td:last-child {
     width: 7.5rem;
@@ -365,20 +381,15 @@ html.admin-html span.avatar {
     .admin-users-table td:last-child,
     .admin-records-table th:nth-child(3),
     .admin-records-table td:nth-child(3),
-    .admin-fields-table th:last-child,
-    .admin-fields-table td:last-child,
+    .admin-pagefields-table th:last-child,
+    .admin-pagefields-table td:last-child,
     .admin-layouts-table th:last-child,
     .admin-layouts-table td:last-child,
-    .admin-types-table th:last-child,
-    .admin-types-table td:last-child,
+    .admin-pagetypes-table th:last-child,
+    .admin-pagetypes-table td:last-child,
     .admin-content-types-table th:last-child,
     .admin-content-types-table td:last-child {
         width: 14.5rem;
-    }
-
-    .admin-pages-table th:nth-child(5),
-    .admin-pages-table td:nth-child(5) {
-        width: 18.5rem;
     }
 
     .admin-data-table th:nth-child(4),

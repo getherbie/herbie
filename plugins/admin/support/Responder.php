@@ -63,6 +63,8 @@ final class Responder
         'Data file points outside of the data directory.' => 'dataOutsideRoot',
         'Data schema is empty.' => 'schemaEmpty',
         'Invalid field key.' => 'invalidFieldKey',
+        'Core fields are managed separately.' => 'invalidCoreField',
+        'Invalid page type fields.' => 'invalidPageTypeFields',
         'Duplicate field key.' => 'duplicateFieldKey',
         'Invalid field type.' => 'invalidFieldType',
         'Invalid field group.' => 'invalidFieldGroup',
@@ -303,7 +305,7 @@ final class Responder
     public function urls(): array
     {
         $urls = [];
-        foreach (['index', 'login', 'logout', 'language', 'password', 'password/forgot', 'password/reset', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/clipboard', 'pages/paste', 'pages/reorder', 'pages/delete', 'fields/index', 'fields/types', 'fields/new', 'fields/edit', 'fields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'types/index', 'types/new', 'types/edit', 'types/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/remove_orphan', 'data/create_empty', 'data/edit_orphan', 'data/new', 'data/edit', 'data/rename', 'data/delete', 'data/reformat', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/references', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_expired', 'trash/purge_all', 'pages/preview', 'pages/restore_backup', 'data/restore_backup'] as $route) {
+        foreach (['index', 'login', 'logout', 'language', 'password', 'password/forgot', 'password/reset', 'pages/index', 'pages/new', 'pages/edit', 'pages/move', 'pages/clipboard', 'pages/paste', 'pages/reorder', 'pages/delete', 'pagefields/index', 'fieldtypes/index', 'pagefields/new', 'pagefields/edit', 'pagefields/delete', 'layouts/index', 'layouts/new', 'layouts/edit', 'layouts/delete', 'pagetypes/index', 'pagetypes/new', 'pagetypes/edit', 'pagetypes/delete', 'contenttypes/index', 'contenttypes/new', 'contenttypes/edit', 'contenttypes/delete', 'users/index', 'users/new', 'users/edit', 'users/delete', 'data/index', 'data/create_file', 'data/edit', 'dataschemas/index', 'dataschemas/new', 'dataschemas/edit', 'dataschemas/delete', 'data/delete', 'data/reformat', 'data/record_new', 'data/record_edit', 'data/record_delete', 'media/index', 'media/folder', 'media/upload', 'media/delete', 'media/rename', 'media/references', 'media/clipboard', 'media/paste', 'tools/index', 'tools/clear', 'tools/cache', 'tools/twig_cache', 'trash/index', 'trash/restore', 'trash/purge', 'trash/purge_expired', 'trash/purge_all', 'pages/preview', 'pages/restore_backup', 'data/restore_backup'] as $route) {
             $urls[str_replace('/', '_', $route)] = $this->url($route);
         }
         $urls['frontend'] = $this->urlManager->createUrl('');

@@ -10,9 +10,9 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navTypes')}) }}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'typesHint'}) }}
                 </div>
-                {% if admin_can('types.create') %}
+                {% if admin_can('pagetypes.create') %}
                 <div class="col-auto ms-auto">
-                    <a class="btn btn-primary admin-button" href="{{ urls.types_new }}">{{ admin_icon('plus') }} {{ admin_t('addType') }}</a>
+                    <a class="btn btn-primary admin-button" href="{{ urls.pagetypes_new }}">{{ admin_icon('plus') }} {{ admin_t('addType') }}</a>
                 </div>
                 {% endif %}
             </div>
@@ -31,9 +31,9 @@
                 </div>
             </div>
         </div>
-        {% if types %}
+        {% if pageTypes %}
             <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-types-table">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pagetypes-table">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('typeValue') }}</th>
@@ -43,7 +43,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    {% for type in types %}
+                    {% for type in pageTypes %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('types') }}<code>{{ type.value }}</code></span></td>
                             <td><span class="admin-source admin-source--{{ type.managed.status }}">{{ type.sourceLabel }}</span></td>

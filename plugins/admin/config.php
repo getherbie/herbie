@@ -68,9 +68,17 @@ return [
     'backupKeep' => 5,
     // Backup versions kept for overwritten media uploads.
     'mediaBackupKeep' => 2,
-    // Generic front matter fields derived from Herbie core page properties.
-    // Site-specific fields belong in site/config/main.php.
-    'fields' => [
+    // Page fields in one registry: the defaults below are the structural
+    // core properties (marked as core fields in the admin: label/group/
+    // enabled and — except title/layout/type — widget type editable, key
+    // fixed, not deletable, no page-type
+    // restriction). Site-specific custom fields are added to this same
+    // section; which of them a page shows is assigned on the page type
+    // definitions below (their 'fields' lists). Any field can be hidden in
+    // page forms with 'enabled' => false (any custom field can be parked
+    // the same way, without losing its type assignment). A stored value of an
+    // enabled field always stays visible.
+    'pageFields' => [
         'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
         'menu_title' => ['label' => 'Menu title', 'type' => 'text', 'group' => 'General'],
         'excerpt' => ['label' => 'Excerpt', 'type' => 'textarea', 'group' => 'General'],
@@ -98,18 +106,19 @@ return [
         'categories' => ['label' => 'Categories', 'type' => 'multitext', 'group' => 'Tags'],
         'authors' => ['label' => 'Authors', 'type' => 'multitext', 'group' => 'Tags'],
     ],
+    // Page type used for pages without a 'type' value ('' = 'page' when
+    // that type exists, otherwise the first configured page type).
+    'defaultPageType' => 'page',
     // Generic fallback; concrete layout names and segments are site knowledge.
     'layouts' => [
         'default.twig' => ['segments' => ['' => 'Content']],
     ],
-    // Built-in page types; site/config/main.php can add or override entries here.
-    'types' => [
+    // Built-in page types; site/config/main.php can add or override entries
+    // here. A type may list custom field keys under 'fields' that appear
+    // on pages of this type (the layout stays a presentation concern and
+    // is not part of field visibility).
+    'pageTypes' => [
         'page' => ['label' => 'Page'],
-        'navigation' => ['label' => 'Navigation'],
-        'search' => ['label' => 'Search'],
-        'rss' => ['label' => 'RSS'],
-        'data' => ['label' => 'Data page'],
-        'site' => ['label' => 'Site page'],
     ],
     // Built-in content types; site/config/main.php can add or override entries here.
     'contentTypes' => [
@@ -119,7 +128,7 @@ return [
         'text/xml' => ['label' => 'XML'],
     ],
     // Site-specific record schemas, keyed by data file name without extension.
-    'data' => [],
+    'dataSchemas' => [],
     // Comma separated list of uploadable file extensions.
     'mediaExtensions' => 'png,jpg,jpeg,gif,webp,avif,svg,pdf,txt,md,csv,zip,mp4,webm,mov,docx,xlsx,pptx,odt,ods',
     // Maximum upload size in bytes, 0 disables the limit.

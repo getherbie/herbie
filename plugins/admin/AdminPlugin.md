@@ -29,9 +29,10 @@ workflows (see §11, §12).
 | Dashboard | Linked counts (pages/data/media/trash), attention items (drafts, scheduled, orphans, duplicate routes, expiring trash), five recent pages/data/media files, compact system summary (version, plugins, cache sizes) |
 | Frontend bar | Edit link + logout on rendered pages while logged in (`frontendBar: false` disables) |
 | Pages | Tree + flat views, breadcrumbs, badges (draft, scheduled, expired, invalid schedule, hidden, redirect, route override, orphan, duplicate route, start page), CRUD, layout segment editors, preview (saved + unsaved + new), scheduling, reordering, clipboard move/copy, duplicate, move, branch operations, trash |
-| Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, rename with schema follow-up, orphan schemas, format-mismatch marking, reformat single or all files from the list |
+| Data | YAML/JSON record lists: typed whole-file editor, per-record editor, raw fallback, create a data file from a schema, format-mismatch marking, reformat single or all files from the list |
+| Data schemas | Definition and maintenance of data structures (fields per data name) under Structure, including renaming a schema together with its data file; orphaned schemas (without a data file) can be removed there |
 | Media | Folders, upload (whitelist/size), rename (inline modal or page), clipboard cut/copy/paste, lightbox, thumbnails, references list, recursive delete to trash |
-| Managed configuration | Page fields, layouts, types, content types and data schemas as managed lists (plugin defaults + site overrides, source badges, filters) |
+| Managed configuration | Page fields (core and custom), layouts, page types, content types and data schemas as managed lists (plugin defaults + site overrides, source badges, filters) |
 | Users | Accounts with roles, profile page, CLI management, login throttling, password reset by email |
 | Tools | Clear system/Twig/image/asset caches, system paths/info |
 | Protection | Trash (30 days default) + restore with per-area rights, backups before overwrites, autosave draft + dirty warning, CSRF, idle timeout |
@@ -130,8 +131,8 @@ workflows (see §11, §12).
 ## 5. Fields and schemas
 
 Schemas live in `site/config/main.php` (plugin defaults in `config.php` are
-merged underneath): page fields under `plugins.admin.fields`, record fields
-under `plugins.admin.data.<file>.config`. Managed overviews and their
+merged underneath): page fields under `plugins.admin.pageFields`, record fields
+under `plugins.admin.dataSchemas.<file>.config`. Managed overviews and their
 workflows (defaults vs. site overrides, source badges, filters): [README.md](README.md),
 Field schemas. Internally, `FieldService` dispatching (`values()` /
 `displayValues()`) and the `element` macro (`templates/_fields.twig`) carry
@@ -144,8 +145,28 @@ every type; matrix columns recurse through the same conversion.
 | Date/time | `date`, `datetime` | `YYYY-MM-DD` / `YYYY-MM-DDTHH:MM` |
 | Boolean/choice | `checkbox`, `dropdownlist`, `radiolist`, `checkboxlist`, `togglegroup` | Bool / validated selection(s) against `items`; `togglegroup` = single selection as toggle buttons |
 | Lists/structured | `multitext`, `matrix`, `yaml`, `label` | String lists; rows of typed columns; arbitrary YAML; read-only value |
-| Page/media | `pagelayout`, `pagetype`, `contenttype`, `pageformat`, `mediaimage` | Option lists resolved from layouts/types/content types/formats/media files |
+| Page/media | `pagelayout`, `pagetype`, `contenttype`, `pageformat`, `mediaimage` | Option lists resolved from layouts/page types/content types/formats/media files |
 
+- One unified field registry (`plugins.admin.pageFields`): the structural core
+  properties are marked entries in the same list (fixed key, no page-type
+  restriction, not deletable; label, group, enabled switch and — except
+  for title/layout/type — widget type are editable). Field definitions only describe the field
+  itself; which custom fields a page shows is assigned on the page type
+  definitions (`pageTypes.<type>.fields`) — the single assignment source —
+  with new fields unassigned until added to a page type there. Any core
+  field can be hidden in all page forms with `'enabled' => false` —
+  stored values are preserved like unconfigured front matter, assignments
+  are kept — except the
+  mandatory fields `title`/`layout`/`type`, which steer the page form
+  itself (required title, segments, scope) and always stay enabled. The
+  layout is not part of field visibility: it stays a presentation concern
+  (segment editors). A stored (non-empty) value keeps its field visible so
+  it stays editable. Pages without a `type` use `defaultPageType`.
+  Changing the page type re-renders the form server-side (same preview
+  mechanism as a layout change). All definition sources (plugin defaults,
+  plugin `pageFields`/`commonFields` declarations and site config) pass
+  through the same normalization in `FieldService` (plugin-declared common
+  fields are system fields shown on every page type).
 - Selections and YAML are validated before writing; invalid values produce
   field errors, never 500s. `color` normalizes to lowercase `#rrggbb`.
 - Default page fields: `title`, `menu_title`, `excerpt`, `status`, `publish_at`,
@@ -220,7 +241,7 @@ every type; matrix columns recurse through the same conversion.
 | Area | Responsibility |
 |---|---|
 | `AdminPlugin` | Wiring of all services/controllers, central `ROUTES` table, permission gate, pre-auth routes (`login`, `language`, `password/forgot\|reset`) |
-| Controllers (`pages/`, `media/`, `data/`, `fields/`, `layouts/`, `types/`, `contenttypes/`, `users/`, `trash/`, `tools/`) | One controller per domain plus `AuthController`, `PasswordResetController`, `DashboardController`; managed lists share `ManagedControllerBase` |
+| Controllers (`pages/`, `media/`, `data/`, `dataschemas/`, `fields/`, `pagefields/`, `fieldtypes/`, `layouts/`, `pagetypes/`, `contenttypes/`, `users/`, `trash/`, `tools/`) | One controller per domain plus `AuthController`, `PasswordResetController`, `DashboardController`; managed lists share `ManagedControllerBase` |
 | Services | `PageService`, `MediaService`, `DataService`, `DataSchemaService`, `FieldService`, `TrashService`, `RedirectsService`, `ManagedConfigService`, `MilkdownContext`, tools/layout/type services |
 | Support (`support/`) | `Responder` (rendering, URLs, flashes, error mapping, `listParams()`), `Session`, `FrontendBar`, `IconRenderer`, `UploadLimits`, `Languages` |
 
@@ -299,19 +320,19 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `POST /admin/pages/delete` | Delete page (with `withDescendants=1` including its branch) |
 | `POST /admin/pages/preview` | Preview the current form state (including unsaved changes) |
 | `POST /admin/pages/restore_backup` | Restore a backed-up page version |
-| `GET /admin/fields` | List generic page fields |
-| `GET /admin/fields/types` | Readonly reference of usable field types (page/data, constraints) |
-| `GET/POST /admin/fields/new` | Create a page field |
-| `GET/POST /admin/fields/edit?key=...` | Edit a page field |
-| `POST /admin/fields/delete` | Delete a page field |
+| `GET /admin/pagefields` | List generic page fields |
+| `GET /admin/fieldtypes` | Readonly reference of usable field types (page/data, constraints) |
+| `GET/POST /admin/pagefields/new` | Create a page field |
+| `GET/POST /admin/pagefields/edit?key=...` | Edit a page field |
+| `POST /admin/pagefields/delete` | Delete a page field |
 | `GET /admin/layouts` | List configured layouts |
 | `GET/POST /admin/layouts/new` | Add a layout |
 | `GET/POST /admin/layouts/edit?file=...` | Edit a layout |
 | `POST /admin/layouts/delete` | Delete a layout |
-| `GET /admin/types` | List configured page types |
-| `GET/POST /admin/types/new` | Add a page type |
-| `GET/POST /admin/types/edit?value=...` | Edit a page type |
-| `POST /admin/types/delete` | Delete a page type |
+| `GET /admin/pagetypes` | List configured page types |
+| `GET/POST /admin/pagetypes/new` | Add a page type |
+| `GET/POST /admin/pagetypes/edit?value=...` | Edit a page type |
+| `POST /admin/pagetypes/delete` | Delete a page type |
 | `GET /admin/contenttypes` | List configured content types |
 | `GET/POST /admin/contenttypes/new` | Add a content type |
 | `GET/POST /admin/contenttypes/edit?value=...` | Edit a content type |
@@ -321,18 +342,18 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 | `GET/POST /admin/users/edit?user=...` | Edit a user |
 | `POST /admin/users/delete` | Delete a user |
 | `GET /admin/data` | List data files (search) |
-| `GET/POST /admin/data/new` | Create data file |
+| `GET/POST /admin/data/create_file` | Create a data file from an existing schema |
 | `GET/POST /admin/data/edit?name=...` | Edit data file |
-| `GET/POST /admin/data/edit_orphan?name=...` | Edit an orphan schema entry |
-| `POST /admin/data/create_empty` | Create the empty file for an orphan schema |
-| `POST /admin/data/remove_orphan` | Remove an orphan schema entry |
-| `GET/POST /admin/data/rename` | Rename a data file (its schema follows) |
 | `POST /admin/data/delete` | Delete data file |
 | `POST /admin/data/reformat` | Reformat a data file (`name`), or all data files (`name=__all__`) |
 | `GET/POST /admin/data/record_new` | Add a record |
 | `GET/POST /admin/data/record_edit?name=...&index=...` | Edit a record |
 | `POST /admin/data/record_delete` | Delete a record |
 | `POST /admin/data/restore_backup` | Restore a backed-up data file version |
+| `GET /admin/dataschemas` | List data schemas (with/without data file) |
+| `GET/POST /admin/dataschemas/new` | Define a new data schema |
+| `GET/POST /admin/dataschemas/edit?name=...` | Edit a data schema (renaming it also renames its data file) |
+| `POST /admin/dataschemas/delete` | Remove an orphaned data schema |
 | `GET /admin/media?dir=...` | Browse media folder |
 | `POST /admin/media/folder` | Create folder |
 | `POST /admin/media/upload` | Upload files |
@@ -354,7 +375,7 @@ Successful writes answer `303 See Other` (POST/Redirect/GET).
 ## 10. Configuration and operations
 
 Exhaustive configuration tables (users, roles, mail/reset limits,
-session/throttle, fields, layouts, types, media and backup limits):
+session/throttle, page fields, layouts, page types, media and backup limits):
 [README.md](README.md). Routes: §9 above.
 Essentials:
 
@@ -394,7 +415,7 @@ list of what may come later).
    current directory (media/data).
 5. **Approval workflow / audit log** — today only draft/published + time window.
 
-**P2:** contact-form inbox; field types packages 2/3 (`tags` chip UX,
+**P2:** contact-form inbox; field type packages 2/3 (`tags` chip UX,
 `file`/`files`, `page`, `slug`; then `array`, `images`, `upload`);
 copyright registry; redirect-map administration UI; menu builder; SEO default
 fields; content i18n/hreflang; drag-and-drop reordering and collapsible menu

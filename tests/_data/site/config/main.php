@@ -28,13 +28,16 @@ return [
             // Cost 4 keeps the many per-test login checks fast; still a real password_hash() value.
             'users' => ['admin' => '$2y$04$76pBw.AG4DYlMumq99Wkd.FXbRHeRcbhfjMWFuWYQnZ6Flh8XgH8y'],
             'mail' => ['file' => '@site/runtime/reset-mail.eml'],
-            'fields' => [
+            'pageFields' => [
                 'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
             ],
             'layouts' => [
                 'default.twig' => ['segments' => ['' => 'Content']],
             ],
-            'data' => [
+            'pageTypes' => [
+                'page' => ['label' => 'Page', 'fields' => ['image']],
+            ],
+            'dataSchemas' => [
                 'admin-acceptance' => ['config' => [
                     'title' => ['label' => 'Title', 'type' => 'text'],
                     'enabled' => ['label' => 'Enabled', 'type' => 'checkbox'],

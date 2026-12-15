@@ -10,9 +10,9 @@
                     {{ include('@plugin/admin/templates/_breadcrumb.twig', {current: admin_t('navFields')}) }}
                     {{ include('@plugin/admin/templates/_hint.twig', {hintKey: 'pageFieldsHint'}) }}
                 </div>
-                {% if admin_can('fields.create') %}
+                {% if admin_can('pagefields.create') %}
                 <div class="col-auto ms-auto">
-                    <a class="btn btn-primary admin-button" href="{{ urls.fields_new }}">{{ admin_icon('plus') }} {{ admin_t('addField') }}</a>
+                    <a class="btn btn-primary admin-button" href="{{ urls.pagefields_new }}">{{ admin_icon('plus') }} {{ admin_t('addField') }}</a>
                 </div>
                 {% endif %}
             </div>
@@ -23,6 +23,7 @@
 {% block content %}
     <div class="card">
         <div class="card-header gap-2">
+            {% if filters is not empty %}
             <div class="card-actions admin-filters ms-auto" role="group" aria-label="{{ admin_t('filter') }}">
                 <div class="btn-group btn-group-sm" role="group">
                     {% for value, label in filters %}
@@ -30,28 +31,29 @@
                     {% endfor %}
                 </div>
             </div>
+            {% endif %}
         </div>
         {% if fields %}
             <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-fields-table">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pagefields-table">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('fieldKey') }}</th>
                         <th scope="col">{{ admin_t('status') }}</th>
                         <th scope="col">{{ admin_t('fieldLabel') }}</th>
-                        <th scope="col">{{ admin_t('fieldType') }}</th>
-                        <th scope="col">{{ admin_t('group') }}</th>
+                        <th scope="col">{{ admin_t('fieldType') }} · {{ admin_t('group') }}</th>
+                        <th scope="col">{{ admin_t('fieldUsedBy') }}</th>
                         <th scope="col" class="text-end">{{ admin_t('actions') }}</th>
                     </tr>
                     </thead>
                     <tbody>
                     {% for field in fields %}
                         <tr>
-                            <td><span class="admin-table-label">{{ admin_icon('fields') }}<code>{{ field.key }}</code></span></td>
+                            <td><span class="admin-table-label">{{ admin_icon('fields') }}<code>{{ field.key }}</code>{% if field.core|default(false) %} <span class="admin-source admin-source--default">{{ admin_t('fieldCore') }}</span>{% endif %}</span></td>
                             <td><span class="admin-source admin-source--{{ field.managed.status }}">{{ field.sourceLabel }}</span></td>
                             <td>{{ field.label|default(field.key) }}</td>
-                            <td>{{ field.type|default('text') }}</td>
-                            <td>{{ field.group|default('') }}</td>
+                            <td>{{ field.type|default('text') }}{% if field.group %} <span class="text-muted">· {{ field.group }}</span>{% endif %}</td>
+                            <td>{{ field.usedBy != '' ? field.usedBy : admin_t('fieldUnused') }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ field.actionLabel }}" title="{{ field.actionLabel }}" href="{{ field.editUrl }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ field.actionLabel }}</span></a>

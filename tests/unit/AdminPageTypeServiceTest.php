@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
-use herbie\plugins\admin\types\PageTypeService;
+use herbie\plugins\admin\pagetypes\PageTypeService;
 use InvalidArgumentException;
 
 /**
- * @coversDefaultClass \herbie\plugins\admin\types\PageTypeService
+ * @coversDefaultClass \herbie\plugins\admin\pagetypes\PageTypeService
  */
 final class AdminPageTypeServiceTest extends Unit
 {
@@ -29,6 +29,31 @@ final class AdminPageTypeServiceTest extends Unit
             ['recipe', ['label' => 'Recipe']],
             $this->service->type(['value' => ' recipe ', 'label' => ' Recipe ']),
         );
+    }
+
+    /**
+     * @covers ::type
+     */
+    public function testTypeAcceptsAndValidatesFieldReferences(): void
+    {
+        $this->assertSame(
+            ['event', ['label' => 'Event', 'fields' => ['price', 'teaser']]],
+            $this->service->type(
+                ['value' => 'event', 'label' => 'Event', 'fields' => ['price', ' teaser ', 'price', '']],
+                ['price', 'teaser'],
+            ),
+        );
+        $this->assertSame(
+            ['page', ['label' => 'Page']],
+            $this->service->type(['value' => 'page', 'label' => 'Page', 'fields' => []], ['price']),
+        );
+
+        try {
+            $this->service->type(['value' => 'event', 'label' => 'Event', 'fields' => ['nope']], ['price']);
+            $this->fail('Unknown field reference was accepted.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid page type fields.', $e->getMessage());
+        }
     }
 
     /**

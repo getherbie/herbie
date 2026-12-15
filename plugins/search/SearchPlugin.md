@@ -14,8 +14,9 @@ Internal documentation for developers and LLMs. User documentation:
 - Files: `SearchPlugin.php`, `config.php`, `templates/form.twig`,
   `templates/results.twig`, `messages/{de,en}.php` (category `search`).
 - `config.php` also contributes the `no_search` page field (`pageFields`),
-  which the admin plugin merges into its page forms while this plugin is
-  enabled; `plugins.admin.fields` still overrides it.
+  declared as a common field (`commonFields`) so it appears on pages of
+  every type; the admin plugin merges both while this plugin is enabled,
+  and `plugins.admin.fields` still overrides the field definition.
 
 ## Flow
 

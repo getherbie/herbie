@@ -1,0 +1,84 @@
+{% extends '@plugin/admin/templates/layout.twig' %}
+
+{% block title %}{{ heading }} – {{ admin_t('brand') }}{% endblock %}
+
+{% block pageHeader %}
+    <div class="page-header d-print-none">
+        <div class="container-xl">
+            <div class="row g-2 align-items-center">
+                <div class="col">
+                    {{ include('@plugin/admin/templates/_breadcrumb.twig', {
+                        current: heading,
+                        trail: [{label: admin_t('navFields'), url: indexUrl}],
+                    }) }}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div class="card-body">
+            {% if managed is not null and managed.default and not managed.site %}
+                <div class="admin-hint mb-3">{{ admin_t('fieldOverrideHint') }}</div>
+            {% endif %}
+            <form method="post" action="{{ formAction }}" class="admin-form">
+                <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-corefield-key">{{ admin_t('fieldKey') }}</label>
+                        <input class="form-control admin-readonly" id="admin-corefield-key" type="text" name="key" value="{{ key }}" readonly aria-readonly="true">
+                        <div class="admin-hint">{{ admin_t('fieldKeyReadonly') }}</div>
+                        {% if errors.key is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.key }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-corefield-label">{{ admin_t('fieldLabel') }}</label>
+                        <input class="form-control" id="admin-corefield-label" type="text" name="label" value="{{ label }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-corefield-type">{{ admin_t('fieldType') }}</label>
+                        {% if mandatory|default(false) %}
+                        <input class="form-control admin-readonly" id="admin-corefield-type" type="text" value="{{ type }}" readonly aria-readonly="true">
+                        {% else %}
+                        <select class="form-select" id="admin-corefield-type" name="type">
+                            {% for typeValue, typeLabel in types %}
+                                <option value="{{ typeValue }}"{% if typeValue == type %} selected{% endif %}>{{ typeLabel }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.type is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.type }}</div>{% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="admin-corefield-group">{{ admin_t('group') }}</label>
+                        <select class="form-select" id="admin-corefield-group" name="group">
+                            <option value="">{{ admin_t('group') }}</option>
+                            {% for groupValue, groupLabel in groups %}
+                                <option value="{{ groupValue }}"{% if groupValue == group %} selected{% endif %}>{{ groupLabel }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.group is defined %}<div class="invalid-feedback d-block admin-field-error">{{ errors.group }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-12">
+                        <input type="hidden" name="enabled_present" value="1">
+                        <label class="form-check admin-inline-checkbox">
+                            <input class="form-check-input" type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}{% if mandatory|default(false) %} disabled{% endif %}>
+                            {{ admin_t('fieldEnabled') }}
+                        </label>
+                        <div class="admin-hint">{{ mandatory|default(false) ? admin_t('fieldMandatoryHint') : admin_t('fieldDisabledHint') }}</div>
+                    </div>
+                </div>
+                {% if errors.common is defined %}<div class="invalid-feedback d-block admin-field-error mt-3">{{ errors.common }}</div>{% endif %}
+                <div class="admin-actions mt-4">
+                    <a class="btn btn-outline-secondary admin-icon-label" href="{{ indexUrl }}">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</a>
+                    <div class="btn-group dropup">
+                        <button type="submit" class="btn btn-primary admin-button">{{ admin_icon('save') }} {{ admin_t('save') }}</button>
+                        <div class="dropdown-menu dropdown-menu-end" data-bs-popper="static">
+                            <button type="submit" name="save_close" value="1" class="dropdown-item admin-icon-label">{{ admin_icon('save-close') }} {{ admin_t('saveClose') }}</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

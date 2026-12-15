@@ -62,7 +62,7 @@ return [
         'admin' => [
             'users' => ['admin' => '<plugin_admin_password_hash>'],
             // Generic page fields come from the admin plugin defaults.
-            'fields' => [
+            'pageFields' => [
                 'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
             ],
             'layouts' => [
@@ -70,10 +70,12 @@ return [
                 'doc.twig' => ['segments' => ['' => 'Content']],
             ],
             // Page types managed in the admin panel; entries override plugin defaults with the same value.
-            'types' => [],
+            'pageTypes' => [
+                'page' => ['label' => 'Page', 'fields' => ['image']],
+            ],
             // Content types managed in the admin panel; entries override plugin defaults with the same value.
             'contentTypes' => [],
-            'data' => [
+            'dataSchemas' => [
                 // Demo schema: one field per field type (Paket 1 types with constraints).
                 'demo' => ['config' => [
                     'name' => ['label' => 'Name', 'type' => 'text', 'placeholder' => 'e.g. Spring campaign'],

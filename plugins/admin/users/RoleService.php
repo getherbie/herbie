@@ -46,12 +46,14 @@ final class RoleService
             'restore_backup' => 'pages.update',
             'preview' => 'pages.update',
         ],
-        'fields' => [
-            'index' => 'fields.view',
-            'types' => 'fields.view',
-            'new' => 'fields.create',
-            'edit' => 'fields.update',
-            'delete' => 'fields.delete',
+        'pagefields' => [
+            'index' => 'pagefields.view',
+            'new' => 'pagefields.create',
+            'edit' => 'pagefields.update',
+            'delete' => 'pagefields.delete',
+        ],
+        'fieldtypes' => [
+            'index' => 'fieldtypes.view',
         ],
         'layouts' => [
             'index' => 'layouts.view',
@@ -59,11 +61,11 @@ final class RoleService
             'edit' => 'layouts.update',
             'delete' => 'layouts.delete',
         ],
-        'types' => [
-            'index' => 'types.view',
-            'new' => 'types.create',
-            'edit' => 'types.update',
-            'delete' => 'types.delete',
+        'pagetypes' => [
+            'index' => 'pagetypes.view',
+            'new' => 'pagetypes.create',
+            'edit' => 'pagetypes.update',
+            'delete' => 'pagetypes.delete',
         ],
         'contenttypes' => [
             'index' => 'contenttypes.view',
@@ -77,14 +79,16 @@ final class RoleService
             'edit' => 'users.update',
             'delete' => 'users.delete',
         ],
+        'dataschemas' => [
+            'index' => 'dataschemas.view',
+            'new' => 'dataschemas.create',
+            'edit' => 'dataschemas.update',
+            'delete' => 'dataschemas.delete',
+        ],
         'data' => [
             'index' => 'data.view',
-            'new' => 'data.schema.create',
-            'edit_orphan' => 'data.schema.update',
-            'remove_orphan' => 'data.schema.delete',
-            'create_empty' => 'data.schema.create',
+            'create_file' => 'data.record.create',
             'edit' => 'data.record.update',
-            'rename' => 'data.record.update',
             'reformat' => 'data.record.update',
             'delete' => 'data.record.delete',
             'record_new' => 'data.record.create',

@@ -912,4 +912,241 @@ final class AdminFieldServiceTest extends Unit
         $this->assertSame(['fieldConstraintMedia'], $catalog['mediaimage']['constraints']);
         $this->assertSame([], $catalog['checkbox']['constraints']);
     }
+
+    /**
+     * @covers ::fieldsFor
+     * @covers ::coreFields
+     * @covers ::fieldUsage
+     * @covers ::isEnabledField
+     * @covers ::pageTypeFieldKeys
+     * @covers ::defaultPageType
+     */
+    public function testFieldsForShowsCoreAssignedAndStoredFields(): void
+    {
+        $service = new FieldService(
+            [
+                'title' => ['type' => 'text'],
+                'type' => ['type' => 'pagetype'],
+                'publish_at' => ['type' => 'datetime', 'enabled' => false],
+                'price' => ['type' => 'number'],
+                'teaser' => ['type' => 'textarea'],
+                'secret' => ['type' => 'text'],
+                'off' => ['type' => 'text', 'enabled' => false],
+            ],
+            [],
+            [],
+            false,
+            [
+                'article' => ['label' => 'Article', 'fields' => ['teaser', 'secret']],
+                'event' => ['label' => 'Event', 'fields' => ['price', 'teaser', 'off']],
+                'page' => ['label' => 'Page'],
+            ],
+        );
+
+        $this->assertSame('page', $service->defaultPageType());
+        $this->assertFalse($service->isEnabledField('publish_at'));
+        $this->assertTrue($service->isEnabledField('title'));
+        $this->assertSame(['enabled' => true, 'pageTypes' => ['event']], $service->fieldUsage('price'));
+        $this->assertSame(['enabled' => true, 'pageTypes' => ['article', 'event']], $service->fieldUsage('teaser'));
+        $this->assertSame(['enabled' => true, 'pageTypes' => ['article']], $service->fieldUsage('secret'));
+        $this->assertSame(['price', 'teaser', 'off'], $service->pageTypeFieldKeys('event'));
+        $this->assertSame(['enabled' => false, 'pageTypes' => ['event']], $service->fieldUsage('off'));
+        $this->assertSame([], $service->pageTypeFieldKeys('unknown'));
+        $this->assertArrayHasKey('title', $service->coreFields());
+        $this->assertArrayNotHasKey('price', $service->coreFields());
+
+        // Disabled core fields never appear; custom fields only show when
+        // assigned to the effective page type.
+        $this->assertSame(['title', 'type'], array_keys($service->fieldsFor(null)));
+        $this->assertSame(['title', 'type'], array_keys($service->fieldsFor('')));
+        $this->assertSame(['title', 'type', 'price', 'teaser'], array_keys($service->fieldsFor('event')));
+        $this->assertSame(['title', 'type', 'teaser', 'secret'], array_keys($service->fieldsFor('article')));
+        // An unmanaged (legacy) type gets core fields only.
+        $this->assertSame(['title', 'type'], array_keys($service->fieldsFor('legacy_type')));
+        // A stored (non-empty) value keeps its field visible outside its
+        // assignment; an empty submitted value does not resurrect it.
+        $this->assertSame(
+            ['title', 'type', 'price', 'teaser', 'secret'],
+            array_keys($service->fieldsFor('article', ['price' => '9.50'])),
+        );
+        $this->assertSame(
+            ['title', 'type', 'teaser', 'secret'],
+            array_keys($service->fieldsFor('article', ['price' => ''])),
+        );
+    }
+
+    /**
+     * @covers ::__construct
+     * @covers ::normalizeDefinitions
+     * @covers ::normalizePageTypes
+     * @covers ::defaultPageType
+     */
+    public function testNormalizationStripsVisibilityFromFieldsAndResolvesTypeReferences(): void
+    {
+        $service = new FieldService(
+            [
+                'title' => ['label' => 'My title', 'type' => 'text', 'pageTypes' => ['event'], 'enabled' => false],
+                'publish_at' => ['type' => 'datetime', 'enabled' => false],
+                'price' => ['type' => 'number', 'pageTypes' => ['event'], 'enabled' => false, 'scope' => ['pageType' => ['event']]],
+            ],
+            [],
+            [],
+            false,
+            [
+                'event' => ['label' => 'Event', 'fields' => ['price', 'nope', 'title']],
+                'page' => ['label' => 'Page'],
+            ],
+            [],
+            'event',
+        );
+
+        // Mandatory core fields lose any disabling switch; core fields lose
+        // any page-type assignment.
+        $this->assertSame(['label' => 'My title', 'type' => 'text'], $service->fields()['title']);
+        $this->assertSame(['type' => 'datetime', 'enabled' => false], $service->fields()['publish_at']);
+        // Visibility properties are stripped from custom definitions:
+        // assignment lives on the page types only.
+        $this->assertSame(['type' => 'number', 'enabled' => false], $service->fields()['price']);
+        // Type references resolve against the custom registry (core and
+        // unknown keys are dropped).
+        $this->assertSame(['label' => 'Event', 'fields' => ['price']], $service->pageTypes()['event']);
+        $this->assertSame('event', $service->defaultPageType());
+        $this->assertSame(['title'], array_keys($service->fieldsFor(null))); // price is disabled
+        $this->assertSame(['title'], array_keys($service->fieldsFor('page')));
+    }
+
+    /**
+     * @covers ::pageField
+     */
+    public function testPageFieldReturnsPlainDefinitionWithoutVisibility(): void
+    {
+        [, $field] = $this->service->pageField(['key' => 'price', 'type' => 'number']);
+        $this->assertSame(['label' => 'price', 'type' => 'number'], $field);
+
+        // The enabled switch is stored only when disabled, and only when
+        // the form marker is present (programmatic calls stay enabled).
+        [, $field] = $this->service->pageField([
+            'key' => 'price',
+            'type' => 'number',
+            'enabled_present' => '1',
+        ]);
+        $this->assertSame(['label' => 'price', 'type' => 'number', 'enabled' => false], $field);
+
+        [, $field] = $this->service->pageField([
+            'key' => 'price',
+            'type' => 'number',
+            'enabled_present' => '1',
+            'enabled' => '1',
+        ]);
+        $this->assertSame(['label' => 'price', 'type' => 'number'], $field);
+    }
+
+    /**
+     * @covers ::pageField
+     * @covers ::isCoreField
+     * @covers ::coreField
+     */
+    public function testPageFieldRejectsCoreKeysAndCoreFieldPreservesStructure(): void
+    {
+        foreach (['title', 'layout', 'type', 'status', 'tags'] as $key) {
+            try {
+                $this->service->pageField(['key' => $key, 'type' => 'text']);
+                $this->fail('Core field was accepted as custom field: ' . $key);
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Core fields are managed separately.', $e->getMessage());
+            }
+            $this->assertTrue($this->service->isCoreField($key));
+        }
+        $this->assertFalse($this->service->isCoreField('price'));
+
+        $existing = [
+            'label' => 'Publish at',
+            'type' => 'datetime',
+            'group' => 'Publishing',
+            'hint' => 'Keep me',
+            'pageTypes' => ['event'],
+        ];
+        $this->assertSame([
+            'label' => 'Veröffentlichen am',
+            'type' => 'datetime',
+            'hint' => 'Keep me',
+            'enabled' => false,
+        ], $this->service->coreField('publish_at', ['label' => ' Veröffentlichen am ', 'group' => '', 'enabled_present' => '1'], $existing));
+
+        $this->assertSame([
+            'label' => 'Publish at',
+            'type' => 'datetime',
+            'group' => 'Info',
+            'hint' => 'Keep me',
+        ], $this->service->coreField('publish_at', ['label' => 'Publish at', 'group' => 'Info', 'enabled' => '1'], $existing));
+
+        // Mandatory fields stay enabled even when submitted unchecked.
+        $title = $this->service->coreField('title', ['label' => 'Titel'], ['label' => 'Title', 'type' => 'text']);
+        $this->assertSame(['label' => 'Titel', 'type' => 'text'], $title);
+
+        // Non-mandatory core fields can change their widget type freely;
+        // mandatory fields keep theirs even when submitted differently.
+        $this->assertSame([
+            'label' => 'Publish at',
+            'type' => 'text',
+            'group' => 'Publishing',
+            'hint' => 'Keep me',
+        ], $this->service->coreField('publish_at', ['label' => 'Publish at', 'group' => 'Publishing', 'type' => 'text', 'enabled' => '1'], $existing));
+        $title = $this->service->coreField('title', ['label' => 'Titel', 'type' => 'textarea'], ['label' => 'Title', 'type' => 'text']);
+        $this->assertSame(['label' => 'Titel', 'type' => 'text'], $title);
+
+        try {
+            $this->service->coreField('publish_at', ['type' => 'nope'], $existing);
+            $this->fail('Invalid widget type was accepted for a core field.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid field type.', $e->getMessage());
+        }
+
+        try {
+            $this->service->coreField('publish_at', ['group' => 'Nope'], $existing);
+            $this->fail('Invalid group was accepted for a core field.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid field group.', $e->getMessage());
+        }
+    }
+
+    /**
+     * @covers ::__construct
+     * @covers ::normalizePageTypes
+     * @covers ::fieldsFor
+     * @covers ::fieldUsage
+     */
+    public function testPluginCommonFieldsAreSystemFieldsShownEverywhere(): void
+    {
+        $service = new FieldService(
+            [
+                'title' => ['type' => 'text'],
+                'teaser' => ['type' => 'textarea'],
+                'price' => ['type' => 'number'],
+            ],
+            [],
+            [],
+            false,
+            [
+                'event' => ['label' => 'Event', 'fields' => ['price', 'teaser']],
+                'page' => ['label' => 'Page'],
+            ],
+            [],
+            '',
+            ['teaser', 'unknown_field'],
+        );
+
+        // Plugin-common fields are not expanded into the stored type
+        // assignments (an explicit listing is stripped as well): they are
+        // system fields shown on every page type by definition.
+        $this->assertTrue($service->isPluginCommonField('teaser'));
+        $this->assertFalse($service->isPluginCommonField('price'));
+        $this->assertSame(['label' => 'Event', 'fields' => ['price']], $service->pageTypes()['event']);
+        $this->assertSame(['label' => 'Page'], $service->pageTypes()['page']);
+        $this->assertSame(['enabled' => true, 'pageTypes' => ['event', 'page']], $service->fieldUsage('teaser'));
+        $this->assertContains('teaser', array_keys($service->fieldsFor('page')));
+        $this->assertContains('teaser', array_keys($service->fieldsFor('event')));
+        $this->assertContains('teaser', array_keys($service->fieldsFor('legacy_type')));
+        $this->assertNotContains('price', array_keys($service->fieldsFor('page')));
+    }
 }

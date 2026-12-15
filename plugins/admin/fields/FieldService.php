@@ -11,7 +11,19 @@ use Symfony\Component\Yaml\Yaml;
 use Throwable;
 
 /**
- * Typed form fields configured under plugins.admin.fields/layouts/types/contentTypes/data.
+ * Page form fields configured under plugins.admin.pageFields (one registry for
+ * structural core properties and site-specific custom fields),
+ * plugins.admin.pageTypes, plugins.admin.layouts,
+ * plugins.admin.contentTypes and plugins.admin.dataSchemas. Field definitions
+ * only describe the field itself; which custom fields a page shows is
+ * assigned on the page type definitions (their 'fields' lists) — there is
+ * exactly one assignment source. Core fields are the registry entries
+ * whose key is in CORE_FIELDS: fixed key, not deletable, no page-type
+ * restriction (they belong to the system, not to a page type); label,
+ * group, enabled switch and — except for the mandatory fields — widget
+ * type can be changed. The layout is
+ * not part of field visibility: it stays a presentation concern
+ * (segments).
  */
 final class FieldService
 {
@@ -64,20 +76,184 @@ final class FieldService
     public const array PAGE_GROUPS = ['General', 'Publishing', 'Visibility', 'Media', 'Tags', 'Info', 'Layout'];
 
     /**
-     * @param array<string, mixed> $fields
+     * Structural core page properties, marked within the single field
+     * registry.
+     *
+     * @var array<int, string>
+     */
+    public const array CORE_FIELDS = [
+        'title', 'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+        'hidden', 'redirect', 'date', 'created', 'modified', 'layout', 'type',
+        'format', 'keep_extension', 'content_type', 'twig', 'cached',
+        'tags', 'categories', 'authors',
+    ];
+
+    /**
+     * Core fields that cannot be disabled: they steer the page form itself
+     * (title = required identity, layout = rendering/segments, type =
+     * field visibility scope).
+     *
+     * @var array<int, string>
+     */
+    public const array MANDATORY_FIELDS = ['title', 'layout', 'type'];
+
+    /** @var array<string, mixed> */
+    private readonly array $fields;
+
+    /** @var array<string, mixed> */
+    private readonly array $pageTypes;
+
+    /** @var list<string> Plugin-declared system fields (shown everywhere). */
+    private readonly array $pluginCommonFields;
+
+    private readonly string $configuredDefaultPageType;
+
+    /**
+     * All definition sources (plugin defaults, plugin-declared fields and
+     * site config) pass through one normalization gate here: stale `scope`
+     * properties are dropped, custom fields lose any visibility properties
+     * (`pageTypes` — assignment lives on the page types), core fields lose
+     * any page-type assignment, mandatory core fields lose any disabling
+     * switch, page type `fields` references are resolved against the custom
+     * registry, and plugin-declared common fields are expanded into every
+     * page type.
+     *
+     * @param array<string, mixed> $fields Unified field registry (core + custom).
      * @param array<string, mixed> $layouts
      * @param array<string, mixed> $data
-     * @param array<string, mixed> $types
+     * @param array<string, mixed> $pageTypes
      * @param array<string, mixed> $contentTypes
      */
     public function __construct(
-        private readonly array $fields,
+        array $fields,
         private readonly array $layouts,
         private readonly array $data,
         private readonly bool $showRawData = false,
-        private readonly array $types = [],
+        array $pageTypes = [],
         private readonly array $contentTypes = [],
-    ) {}
+        string $defaultPageType = '',
+        array $pluginCommonFields = [],
+    ) {
+        $this->fields = self::normalizeDefinitions($fields);
+        $common = [];
+        foreach ($pluginCommonFields as $commonKey) {
+            if (is_scalar($commonKey)) {
+                $commonKey = trim((string)$commonKey);
+                if ($commonKey !== '' && array_key_exists($commonKey, $this->fields)
+                    && !self::isCoreKeyName($commonKey) && !in_array($commonKey, $common, true)) {
+                    $common[] = $commonKey;
+                }
+            }
+        }
+        $this->pluginCommonFields = $common;
+        $this->pageTypes = $this->normalizePageTypes($pageTypes);
+        $this->configuredDefaultPageType = trim($defaultPageType);
+    }
+
+    /**
+     * @param array<string, mixed> $pageTypes
+     * @return array<string, mixed>
+     */
+    private function normalizePageTypes(array $pageTypes): array
+    {
+        $normalized = [];
+        foreach ($pageTypes as $value => $definition) {
+            if (is_array($definition)) {
+                unset($definition['scope']);
+                $refs = [];
+                foreach (self::stringList($definition['fields'] ?? []) as $ref) {
+                    if (array_key_exists($ref, $this->fields) && !self::isCoreKeyName($ref)) {
+                        $refs[] = $ref;
+                    }
+                }
+                // Plugin-declared common fields (e.g. `no_search`) are
+                // system fields: shown on every page type by definition,
+                // so they are not part of the per-type assignment.
+                $refs = array_values(array_filter(
+                    $refs,
+                    fn(string $ref): bool => !$this->isPluginCommonField($ref),
+                ));
+                if ($refs === []) {
+                    unset($definition['fields']);
+                } else {
+                    $definition['fields'] = $refs;
+                }
+            }
+            $normalized[$value] = $definition;
+        }
+        return $normalized;
+    }
+
+    public static function isCoreKeyName(string $key): bool
+    {
+        return in_array($key, self::CORE_FIELDS, true);
+    }
+
+    public function isPluginCommonField(string $key): bool
+    {
+        return in_array($key, $this->pluginCommonFields, true);
+    }
+
+    public function isCoreField(string $key): bool
+    {
+        return self::isCoreKeyName($key);
+    }
+
+    /** @param array<string, mixed> $field */
+    public static function isEnabled(array $field): bool
+    {
+        return ($field['enabled'] ?? true) !== false;
+    }
+
+    public function isEnabledField(string $key): bool
+    {
+        $field = $this->fields()[$key] ?? null;
+        return !is_array($field) || self::isEnabled($field);
+    }
+
+    /**
+     * @param array<string, mixed> $definitions
+     * @return array<string, mixed>
+     */
+    private static function normalizeDefinitions(array $definitions): array
+    {
+        $normalized = [];
+        foreach ($definitions as $key => $field) {
+            if (is_array($field)) {
+                unset($field['scope']);
+                if (self::isCoreKeyName((string)$key)) {
+                    unset($field['pageTypes']);
+                    if (in_array((string)$key, self::MANDATORY_FIELDS, true)) {
+                        unset($field['enabled']);
+                    }
+                } else {
+                    // Visibility of custom fields is assigned on the page
+                    // types, not on the field definition; the enabled
+                    // switch stays as an independent on/off state.
+                    unset($field['pageTypes']);
+                    if (($field['enabled'] ?? true) === false) {
+                        $field['enabled'] = false;
+                    } else {
+                        unset($field['enabled']);
+                    }
+                }
+            }
+            $normalized[$key] = $field;
+        }
+        return $normalized;
+    }
+
+    /** @return list<string> */
+    private static function stringList(mixed $values): array
+    {
+        $list = [];
+        foreach (is_array($values) ? $values : [] as $value) {
+            if (is_scalar($value) && trim((string)$value) !== '' && !in_array(trim((string)$value), $list, true)) {
+                $list[] = trim((string)$value);
+            }
+        }
+        return $list;
+    }
 
     /** @return array<string, mixed> */
     public function fields(): array
@@ -97,9 +273,117 @@ final class FieldService
     }
 
     /** @return array<string, mixed> */
-    public function types(): array
+    public function pageTypes(): array
     {
-        return $this->types;
+        return $this->pageTypes;
+    }
+
+    /** Registry entries that are core fields. @return array<string, mixed> */
+    public function coreFields(): array
+    {
+        return array_filter(
+            $this->fields(),
+            static fn(mixed $field, string $key): bool => self::isCoreKeyName($key),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    public function allFields(): array
+    {
+        return $this->fields();
+    }
+
+    /**
+     * Page type used for pages without a `type` value: the configured
+     * default, then `page`, then the first configured type.
+     */
+    public function defaultPageType(): string
+    {
+        $configured = $this->configuredDefaultPageType;
+        if ($configured !== '' && array_key_exists($configured, $this->pageTypes)) {
+            return $configured;
+        }
+        if (array_key_exists('page', $this->pageTypes)) {
+            return 'page';
+        }
+        $first = array_key_first($this->pageTypes);
+        return $first === null ? '' : (string)$first;
+    }
+
+    /**
+     * Where a custom field is used: its enabled state and the page types
+     * whose `fields` list contains it.
+     *
+     * @return array{enabled: bool, pageTypes: list<string>}
+     */
+    public function fieldUsage(string $key): array
+    {
+        $field = $this->fields()[$key] ?? null;
+        $assigned = [];
+        foreach ($this->pageTypes as $value => $definition) {
+            if (is_array($definition) && in_array($key, self::stringList($definition['fields'] ?? []), true)) {
+                $assigned[] = (string)$value;
+            }
+        }
+        if ($this->isPluginCommonField($key)) {
+            $assigned = array_map(static fn(mixed $value): string => (string)$value, array_keys($this->pageTypes));
+        }
+        return [
+            'enabled' => !is_array($field) || self::isEnabled($field),
+            'pageTypes' => $assigned,
+        ];
+    }
+
+    /**
+     * Custom field keys assigned to the effective page type (an empty type
+     * resolves to the default page type; an unmanaged type has none).
+     *
+     * @return list<string>
+     */
+    public function pageTypeFieldKeys(?string $pageType): array
+    {
+        $type = trim((string)$pageType);
+        if ($type === '') {
+            $type = $this->defaultPageType();
+        }
+        $definition = $this->pageTypes[$type] ?? null;
+        return is_array($definition) ? self::stringList($definition['fields'] ?? []) : [];
+    }
+
+    /**
+     * All fields visible on a page of the given type: the enabled core
+     * fields (always), the custom fields assigned to the effective page
+     * type, and any custom field that has a non-empty value in $data. The last clause is an
+     * invariant, not a migration aid: no stored value is ever invisible
+     * or uneditable in the page form. (An empty submitted value does not
+     * count: it would resurrect a field the user just switched away from
+     * via the type preview.) Disabled fields never appear (their type
+     * assignment is kept); disabled core fields keep their stored values
+     * preserved separately by the page form.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public function fieldsFor(?string $pageType, array $data = []): array
+    {
+        $assigned = array_flip($this->pageTypeFieldKeys($pageType));
+        $visible = [];
+        foreach ($this->fields() as $key => $field) {
+            if (is_array($field) && !self::isEnabled($field)) {
+                continue;
+            }
+            if (self::isCoreKeyName((string)$key) || $this->isPluginCommonField((string)$key)) {
+                $visible[$key] = $field;
+                continue;
+            }
+            $hasValue = array_key_exists($key, $data)
+                && $data[$key] !== null && $data[$key] !== '' && $data[$key] !== [];
+            if (isset($assigned[$key]) || $hasValue) {
+                $visible[$key] = $field;
+            }
+        }
+        return $visible;
     }
 
     /** @return list<string> Translation keys describing the constraints a type supports. */
@@ -157,6 +441,11 @@ final class FieldService
             // `sort` never becomes a visible page form field (s. fields()).
             throw new InvalidArgumentException('Invalid field key.');
         }
+        if (self::isCoreKeyName($key)) {
+            // Structural core properties are not custom fields and cannot
+            // be created, removed or scoped through the custom registry.
+            throw new InvalidArgumentException('Core fields are managed separately.');
+        }
         $type = (string)($row['type'] ?? 'text');
         if (!array_key_exists($type, self::PAGE_TYPES)) {
             throw new InvalidArgumentException('Invalid field type.');
@@ -175,7 +464,52 @@ final class FieldService
         if ($group !== '' && !in_array($group, self::PAGE_GROUPS, true)) {
             throw new InvalidArgumentException('Invalid field group.');
         }
+        if (array_key_exists('enabled_present', $row) && empty($row['enabled'])) {
+            $field['enabled'] = false;
+        }
         return [$key, $field + self::fieldConstraints($row, $type)];
+    }
+
+    /**
+     * Validates an edited core field definition. The key is structural and
+     * preserved; label, group, enabled switch and — except for the
+     * mandatory fields, whose widget types steer the page form itself —
+     * the widget type can be changed here (partial site overrides merged
+     * over the plugin defaults by the config layer). Mandatory fields
+     * (title/layout/type) always stay enabled and keep their widget type.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $existing Effective definition (defaults merged with site overrides).
+     * @return array<string, mixed>
+     */
+    public function coreField(string $key, array $row, array $existing): array
+    {
+        $field = $existing;
+        $field['label'] = trim((string)($row['label'] ?? '')) ?: (string)($existing['label'] ?? '');
+        if (!in_array($key, self::MANDATORY_FIELDS, true)) {
+            $type = trim((string)($row['type'] ?? ($existing['type'] ?? 'text')));
+            if (!array_key_exists($type, self::PAGE_TYPES)) {
+                throw new InvalidArgumentException('Invalid field type.');
+            }
+            $field['type'] = $type;
+        }
+        $group = trim((string)($row['group'] ?? ''));
+        if ($group !== '' && !in_array($group, self::PAGE_GROUPS, true)) {
+            throw new InvalidArgumentException('Invalid field group.');
+        }
+        if ($group === '') {
+            unset($field['group']);
+        } else {
+            $field['group'] = $group;
+        }
+        unset($field['scope'], $field['pageTypes']);
+        $enabled = !array_key_exists('enabled_present', $row) || !empty($row['enabled']);
+        if (!$enabled && !in_array($key, self::MANDATORY_FIELDS, true)) {
+            $field['enabled'] = false;
+        } else {
+            unset($field['enabled']);
+        }
+        return $field;
     }
 
     /**
@@ -367,7 +701,7 @@ final class FieldService
         }
         if ($type === 'pagetype') {
             $items = ['' => '[Default]'];
-            foreach ($this->types as $value => $definition) {
+            foreach ($this->pageTypes as $value => $definition) {
                 $label = is_array($definition) ? ($definition['label'] ?? $value) : $definition;
                 $items[(string)$value] = is_scalar($label) ? (string)$label : (string)$value;
             }
