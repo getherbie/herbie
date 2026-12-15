@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-15
+
 ### Added
 - Admin page fields: field definitions only describe the field itself; which custom fields a page shows is assigned on the page type definitions (`plugins.admin.pageTypes.<type>.fields`) — the single assignment source — with new fields unassigned until added to a page type and plugin-declared common fields (e.g. the search plugin's `no_search`) treated as system fields shown on every page type. The structural core fields are marked entries in the same unified `plugins.admin.pageFields` registry (fixed key, not deletable, no page-type assignment; label, group, enabled and — except title/layout/type — widget type are editable), and any field (core or custom) can be hidden in all page forms with `'enabled' => false` (stored values are preserved, type assignments are kept), which is how slim sites trim unused fields; the mandatory fields `title`/`layout`/`type` always stay enabled. A stored value always stays visible so it remains editable, pages without a `type` use `plugins.admin.defaultPageType`, and changing the page type re-renders the form like a layout change. The field list shows where each field is used, and all definition sources pass through one normalization in `FieldService`.
 
@@ -325,7 +327,8 @@ The releases `v0.5.0`, `v0.5.1`, `v0.6.0`, `v0.6.1`, `v0.7.0`, `v0.8.0`, `v0.8.1
 The format is based on [Keep a Changelog](http://keepachangelog.com/) 
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
-[Unreleased]: https://github.com/getherbie/herbie/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/getherbie/herbie/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/getherbie/herbie/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/getherbie/herbie/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/getherbie/herbie/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/getherbie/herbie/compare/v3.2.1...v3.3.0
