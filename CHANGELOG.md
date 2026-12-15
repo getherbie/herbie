@@ -15,6 +15,12 @@ All notable changes to this project will be documented in this file.
 - **Breaking (admin routes/permissions/config):** the page field actions moved from `/admin/fields` to `/admin/pagefields`, the permission keys `fields.*` are replaced by `pagefields.*`, and the config key `plugins.admin.fields` is renamed to `plugins.admin.pageFields`. Update the key and custom roles in `site/config/main.php`; the admin UI writes the new key.
 - **Breaking (admin routes/permissions):** the field type reference moved from `/admin/fields/types` to `/admin/fieldtypes` and now requires the `fieldtypes.view` permission instead of `fields.view`. Custom roles must be granted `fieldtypes.view` to keep access.
 - **Breaking (admin config):** the data schema definitions move from `plugins.admin.data` to `plugins.admin.dataSchemas` (matching the `/admin/dataschemas` section). Rename the key in `site/config/main.php`; the admin UI writes the new key.
+- **Breaking (admin config):** the shipped page type defaults are trimmed to `page` only. Define further types (e.g. `navigation`, `search`, `rss`) in `site/config/main.php` under `plugins.admin.pageTypes`.
+- Admin interface branding: now presents as **Herbie CMS** (previously Herbie Admin), with the full version shown next to the logo and the current user's role in the user chip.
+
+### Fixed
+- Admin data schemas: renaming a schema whose data file cannot be moved now rolls the schema entry back, keeping `main.php` and the data file consistent.
+- Admin data schemas: the `dataschemasHint` hint text was missing in all UI languages (the raw translation key was shown).
 
 ## [3.5.0] - 2026-12-13
 
