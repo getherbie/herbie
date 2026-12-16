@@ -66,7 +66,7 @@ operational settings and their defaults are:
 - `language`: default UI language (`de`, `en`, `it` or `fr`); a user record overrides it at login.
 - `mail`: password-reset mail with `from`, an optional `file` to write the mail to instead of sending it, and `smtp` settings (`host`, `port`, `auth`, `username`, `password`, `encryption`).
 - `frontendBar` (`true`): show a small edit bar on frontend pages while logged in; set `false` to hide it.
-- `showRawData` (`false`): show escaped raw values below the configured form fields (the 2.x name `show_raw_data` is accepted as an alias).
+- `showRawData` (`false`): show escaped raw values below the configured form fields.
 - `mediaExtensions` / `mediaMaxSize` (5 MB): comma-separated whitelist of uploadable file extensions and the maximum upload size in bytes (`0` disables the limit); see `plugins/admin/config.php` for the defaults.
 - `trashRetentionDays` (`30`): days deleted items stay in the trash before they can be purged (`0` disables the expiry purge).
 - `backupKeep` (`5`) / `mediaBackupKeep` (`2`): backup versions kept per overwritten page or data file resp. media upload (`0` disables backups).

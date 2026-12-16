@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - **Breaking (admin plugin):** page type definitions are atomic now — a site definition under `plugins.admin.pageTypes` replaces the plugin default definition for that type wholesale instead of merging into it — and `plugins.admin.pageTypes.<type>.fields` is the complete list of assignable fields shown for the type. Update site configs: add the desired optional core fields to each type's `fields` list (the shipped `page` default lists them all). The admin UI writes the new shape.
+- **Breaking (admin plugin):** the 2.x config alias `plugins.admin.show_raw_data` is no longer accepted; use `plugins.admin.showRawData`.
 
 ## [3.6.0] - 2026-12-15
 

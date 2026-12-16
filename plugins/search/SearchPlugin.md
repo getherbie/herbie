@@ -16,7 +16,7 @@ Internal documentation for developers and LLMs. User documentation:
 - `config.php` also contributes the `no_search` page field (`pageFields`),
   declared as a common field (`commonFields`) so it appears on pages of
   every type; the admin plugin merges both while this plugin is enabled,
-  and `plugins.admin.fields` still overrides the field definition.
+  and `plugins.admin.pageFields` still overrides the field definition.
 
 ## Flow
 

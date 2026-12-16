@@ -110,13 +110,12 @@ final class FieldService
 
     /**
      * All definition sources (plugin defaults, plugin-declared fields and
-     * site config) pass through one normalization gate here: stale `scope`
-     * properties are dropped, all fields lose any visibility properties
-     * (`pageTypes` — assignment lives on the page types), mandatory core
-     * fields lose any disabling switch, page type `fields` references are
-     * resolved against the registry with the mandatory and plugin-common
-     * fields stripped (they always show), and plugin-declared common fields
-     * are expanded into every page type.
+     * site config) pass through one normalization gate here: mandatory core
+     * fields lose any disabling switch, custom fields keep an explicit
+     * `enabled => false` only, page type `fields` references are resolved
+     * against the registry with the mandatory and plugin-common fields
+     * stripped (they always show), and plugin-declared common fields are
+     * expanded into every page type.
      *
      * @param array<string, mixed> $fields Unified field registry (core + custom).
      * @param array<string, mixed> $layouts
@@ -159,7 +158,6 @@ final class FieldService
         $normalized = [];
         foreach ($pageTypes as $value => $definition) {
             if (is_array($definition)) {
-                unset($definition['scope']);
                 $refs = [];
                 foreach (self::stringList($definition['fields'] ?? []) as $ref) {
                     if (array_key_exists($ref, $this->fields) && !self::isMandatoryKeyName($ref)) {
@@ -247,17 +245,13 @@ final class FieldService
         $normalized = [];
         foreach ($definitions as $key => $field) {
             if (is_array($field)) {
-                unset($field['scope']);
                 if (self::isCoreKeyName((string)$key)) {
-                    unset($field['pageTypes']);
                     if (in_array((string)$key, self::MANDATORY_FIELDS, true)) {
                         unset($field['enabled']);
                     }
                 } else {
-                    // Visibility of custom fields is assigned on the page
-                    // types, not on the field definition; the enabled
-                    // switch stays as an independent on/off state.
-                    unset($field['pageTypes']);
+                    // The enabled switch is the independent on/off state
+                    // of a custom field; keep it only when disabled.
                     if (($field['enabled'] ?? true) === false) {
                         $field['enabled'] = false;
                     } else {
@@ -532,7 +526,6 @@ final class FieldService
         } else {
             $field['group'] = $group;
         }
-        unset($field['scope'], $field['pageTypes']);
         $enabled = !array_key_exists('enabled_present', $row) || !empty($row['enabled']);
         if (!$enabled && !in_array($key, self::MANDATORY_FIELDS, true)) {
             $field['enabled'] = false;

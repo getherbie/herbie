@@ -990,7 +990,7 @@ final class AdminFieldServiceTest extends Unit
      * @covers ::normalizePageTypes
      * @covers ::defaultPageType
      */
-    public function testNormalizationStripsVisibilityFromFieldsAndResolvesTypeReferences(): void
+    public function testNormalizationKeepsMandatoryEnabledAndResolvesTypeReferences(): void
     {
         $service = new FieldService(
             [
@@ -1010,13 +1010,15 @@ final class AdminFieldServiceTest extends Unit
             'event',
         );
 
-        // Mandatory core fields lose any disabling switch; all fields lose
-        // any page-type assignment on the definition itself.
-        $this->assertSame(['label' => 'My title', 'type' => 'text'], $service->fields()['title']);
+        // Mandatory core fields lose any disabling switch; unknown
+        // properties on definitions pass through untouched (assignment
+        // still lives on the page types only).
+        $this->assertSame(['label' => 'My title', 'type' => 'text', 'pageTypes' => ['event']], $service->fields()['title']);
         $this->assertSame(['type' => 'datetime', 'enabled' => false], $service->fields()['publish_at']);
-        // Visibility properties are stripped from custom definitions:
-        // assignment lives on the page types only.
-        $this->assertSame(['type' => 'number', 'enabled' => false], $service->fields()['price']);
+        $this->assertSame(
+            ['type' => 'number', 'pageTypes' => ['event'], 'enabled' => false, 'scope' => ['pageType' => ['event']]],
+            $service->fields()['price'],
+        );
         // Type references resolve against the registry: optional core
         // fields are assignable like custom fields, while mandatory and
         // unknown keys are dropped.
@@ -1081,6 +1083,7 @@ final class AdminFieldServiceTest extends Unit
             'label' => 'Veröffentlichen am',
             'type' => 'datetime',
             'hint' => 'Keep me',
+            'pageTypes' => ['event'],
             'enabled' => false,
         ], $this->service->coreField('publish_at', ['label' => ' Veröffentlichen am ', 'group' => '', 'enabled_present' => '1'], $existing));
 
@@ -1089,6 +1092,7 @@ final class AdminFieldServiceTest extends Unit
             'type' => 'datetime',
             'group' => 'Info',
             'hint' => 'Keep me',
+            'pageTypes' => ['event'],
         ], $this->service->coreField('publish_at', ['label' => 'Publish at', 'group' => 'Info', 'enabled' => '1'], $existing));
 
         // Mandatory fields stay enabled even when submitted unchecked.
@@ -1102,6 +1106,7 @@ final class AdminFieldServiceTest extends Unit
             'type' => 'text',
             'group' => 'Publishing',
             'hint' => 'Keep me',
+            'pageTypes' => ['event'],
         ], $this->service->coreField('publish_at', ['label' => 'Publish at', 'group' => 'Publishing', 'type' => 'text', 'enabled' => '1'], $existing));
         $title = $this->service->coreField('title', ['label' => 'Titel', 'type' => 'textarea'], ['label' => 'Title', 'type' => 'text']);
         $this->assertSame(['label' => 'Titel', 'type' => 'text'], $title);
