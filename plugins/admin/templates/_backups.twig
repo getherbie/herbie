@@ -1,8 +1,8 @@
 {% if backups is defined and backups %}
     <div class="card mt-4 mb-3 admin-backups">
         <div class="card-header"><h2 class="card-title">{{ admin_t('backupsTitle') }}</h2></div>
-        <div class="table-responsive admin-table-wrap">
-            <table class="table table-sm table-vcenter card-table admin-table mb-0">
+        <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+            <table class="table table-sm table-vcenter card-table admin-table admin-table--cards mb-0">
                 <tbody>
                 {% for backup in backups %}
                     <tr>

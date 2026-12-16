@@ -59,8 +59,8 @@
             <div class="card-header gap-2">
                 {{ include('@plugin/admin/templates/_search.twig', {action: urls.data_index, id: 'admin-data-search', query: query, resetUrl: urls.data_index}) }}
             </div>
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-data-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-data-table admin-table--cards">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('fileName') }}</th>
@@ -73,8 +73,8 @@
                     {% for file in files %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('data') }}<code>{{ file.name }}</code></span></td>
-                            <td class="text-end">{{ file.size|format_bytes }}</td>
-                            <td>{{ file.modified|date('d.m.y H:i') }}</td>
+                            <td class="text-end" data-label="{{ admin_t('size') }}">{{ file.size|format_bytes }}</td>
+                            <td data-label="{{ admin_t('modified') }}">{{ file.modified|date('d.m.y H:i') }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_edit }}?name={{ file.name|url_encode }}{% if query %}&q={{ query|url_encode }}{% endif %}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>

@@ -34,8 +34,8 @@
             {% endif %}
         </div>
         {% if fields %}
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-pagefields-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pagefields-table admin-table--cards">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('fieldKey') }}</th>
@@ -50,10 +50,10 @@
                     {% for field in fields %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('fields') }}<code>{{ field.key }}</code>{% if field.core|default(false) %} <span class="admin-source admin-source--default">{{ admin_t('fieldCore') }}</span>{% endif %}</span></td>
-                            <td><span class="admin-source admin-source--{{ field.managed.status }}">{{ field.sourceLabel }}</span></td>
-                            <td>{{ field.label|default(field.key) }}</td>
-                            <td>{{ field.type|default('text') }}{% if field.group %} <span class="text-muted">· {{ field.group }}</span>{% endif %}</td>
-                            <td>{{ field.usedBy != '' ? field.usedBy : admin_t('fieldUnused') }}</td>
+                            <td data-label="{{ admin_t('status') }}"><span class="admin-source admin-source--{{ field.managed.status }}">{{ field.sourceLabel }}</span></td>
+                            <td data-label="{{ admin_t('fieldLabel') }}">{{ field.label|default(field.key) }}</td>
+                            <td data-label="{{ admin_t('fieldType') }} · {{ admin_t('group') }}">{{ field.type|default('text') }}{% if field.group %} <span class="text-muted">· {{ field.group }}</span>{% endif %}</td>
+                            <td data-label="{{ admin_t('fieldUsedBy') }}">{{ field.usedBy != '' ? field.usedBy : admin_t('fieldUnused') }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ field.actionLabel }}" title="{{ field.actionLabel }}" href="{{ field.editUrl }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ field.actionLabel }}</span></a>

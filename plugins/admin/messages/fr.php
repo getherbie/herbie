@@ -126,6 +126,7 @@ return [
     'addDataschema' => 'Ajouter un schéma de données',
     'dataschema' => 'Schéma de données',
     'dataschemaCreated' => 'Schéma de données "{name}" créé.',
+    'dataschemaFields' => 'Champs',
     'dataschemaNotFound' => 'Schéma de données introuvable.',
     'dataschemaNotOrphan' => 'Seuls les schémas sans fichier de données peuvent être supprimés.',
     'dataschemaOrphan' => 'Orphelin',

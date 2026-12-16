@@ -126,6 +126,7 @@ return [
     'addDataschema' => 'Add data schema',
     'dataschema' => 'Data schema',
     'dataschemaCreated' => 'Data schema "{name}" created.',
+    'dataschemaFields' => 'Fields',
     'dataschemaNotFound' => 'Data schema not found.',
     'dataschemaNotOrphan' => 'Only schemas without a data file can be deleted.',
     'dataschemaOrphan' => 'Orphaned',

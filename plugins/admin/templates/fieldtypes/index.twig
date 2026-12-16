@@ -28,8 +28,8 @@
                 </div>
             </div>
         </div>
-        <div class="table-responsive admin-table-wrap">
-            <table class="table table-hover table-vcenter card-table admin-table admin-field-types-table">
+        <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+            <table class="table table-hover table-vcenter card-table admin-table admin-field-types-table admin-table--cards">
                 <thead>
                 <tr>
                     <th scope="col">{{ admin_t('fieldType') }}</th>
@@ -42,9 +42,9 @@
                 {% for type in fieldTypes %}
                     <tr>
                         <td><span class="admin-table-label">{{ admin_icon('fieldtypes') }}<code>{{ type.key }}</code></span></td>
-                        <td>{{ type.label }}</td>
-                        <td>{{ admin_t(type.context) }}</td>
-                        <td>
+                        <td data-label="{{ admin_t('fieldLabel') }}">{{ type.label }}</td>
+                        <td data-label="{{ admin_t('fieldTypeContext') }}">{{ admin_t(type.context) }}</td>
+                        <td data-label="{{ admin_t('fieldTypeConstraints') }}">
                             {% for constraint in type.constraints %}
                                 <span class="badge bg-primary-lt me-1">{{ constraint }}</span>
                             {% else %}

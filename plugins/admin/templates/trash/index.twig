@@ -31,8 +31,8 @@
 {% block content %}
     {% if entries %}
         <div class="card">
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-trash-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-trash-table admin-table--cards">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('fileName') }}</th>
@@ -46,9 +46,9 @@
                     {% for entry in entries %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon(entry.type == 'data' ? 'data' : entry.type == 'media' ? 'media' : 'pages') }}<code>{{ entry.name }}</code></span></td>
-                            <td><code>{{ entry.original }}</code></td>
-                            <td>{{ entry.deletedAt|date('d.m.y H:i') }}</td>
-                            <td>{{ entry.deletedBy }}</td>
+                            <td data-label="{{ admin_t('trashOriginal') }}"><code>{{ entry.original }}</code></td>
+                            <td data-label="{{ admin_t('deletedAt') }}">{{ entry.deletedAt|date('d.m.y H:i') }}</td>
+                            <td data-label="{{ admin_t('deletedBy') }}">{{ entry.deletedBy }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     {% if (entry.type == 'page' and admin_can('pages.delete')) or (entry.type == 'media' and admin_can('media.delete')) or (entry.type == 'data' and admin_can('data.record.delete')) %}

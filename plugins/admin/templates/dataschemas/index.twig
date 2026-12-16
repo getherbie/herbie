@@ -23,8 +23,8 @@
 {% block content %}
     <div class="card">
         {% if schemas %}
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-dataschemas-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-dataschemas-table admin-table--cards">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('fileName') }}</th>
@@ -37,8 +37,8 @@
                     {% for schema in schemas %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('data') }}<code>{{ schema.name }}</code></span></td>
-                            <td>{{ schema.fieldCount }}</td>
-                            <td><span class="admin-source admin-source--{{ schema.hasFile ? 'default' : 'overridden' }}">{{ admin_t(schema.hasFile ? 'dataschemaWithFile' : 'dataschemaOrphan') }}</span></td>
+                            <td data-label="{{ admin_t('dataschemaFields') }}">{{ schema.fieldCount }}</td>
+                            <td data-label="{{ admin_t('status') }}"><span class="admin-source admin-source--{{ schema.hasFile ? 'default' : 'overridden' }}">{{ admin_t(schema.hasFile ? 'dataschemaWithFile' : 'dataschemaOrphan') }}</span></td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     {% if admin_can('dataschemas.update') %}

@@ -32,8 +32,8 @@
             </div>
         </div>
         {% if layouts %}
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-layouts-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-layouts-table admin-table--cards">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('layoutFile') }}</th>
@@ -47,13 +47,13 @@
                     {% for layout in layouts %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('layout') }}<code>{{ layout.file }}</code><span class="text-muted small">{{ layout.name }}</span></span></td>
-                            <td><span class="admin-source admin-source--{{ layout.managed.status }}">{{ layout.sourceLabel }}</span></td>
-                            <td>
+                            <td data-label="{{ admin_t('status') }}"><span class="admin-source admin-source--{{ layout.managed.status }}">{{ layout.sourceLabel }}</span></td>
+                            <td data-label="{{ admin_t('segments') }}">
                                 {% for segment in layout.segments %}
                                     <div><code>{{ segment.key|default('') == '' ? 'default' : segment.key }}</code> {{ segment.label }}</div>
                                 {% endfor %}
                             </td>
-                            <td>
+                            <td data-label="{{ admin_t('fileStatus') }}">
                                 <span class="badge {{ layout.exists ? 'text-bg-success' : 'text-bg-danger' }}">{{ admin_t(layout.exists ? 'layoutFileExists' : 'fileMissingInTheme') }}</span>
                             </td>
                             <td class="text-end">

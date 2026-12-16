@@ -127,6 +127,7 @@ return [
     'addDataschema' => 'Datenschema hinzufügen',
     'dataschema' => 'Datenschema',
     'dataschemaCreated' => 'Datenschema "{name}" wurde erstellt.',
+    'dataschemaFields' => 'Felder',
     'dataschemaNotFound' => 'Datenschema nicht gefunden.',
     'dataschemaNotOrphan' => 'Nur Datenschemata ohne Datendatei können gelöscht werden.',
     'dataschemaOrphan' => 'Verwaist',

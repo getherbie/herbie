@@ -21,6 +21,29 @@ html.admin-html {
     min-height: 2.5rem;
 }
 
+/* Small screens: stack the page header so the breadcrumb gets the full
+   width and the actions sit below it instead of squeezing/overlapping
+   the title (the row's align-items-center and the ms-auto utilities need
+   explicit overrides). */
+@media (max-width: 767.98px) {
+    .page-header .row {
+        flex-direction: column;
+        align-items: stretch !important;
+    }
+
+    .page-header .row > .col-auto {
+        margin-left: 0 !important;
+    }
+
+    .page-header .row > .col-auto.d-flex {
+        flex-wrap: wrap;
+    }
+
+    .page-header .row > .col-auto.d-flex > .btn {
+        flex: 1 1 auto;
+    }
+}
+
 /* Herbie dark theme: slate backgrounds and borders; Tabler keeps its accents. */
 html.admin-html[data-bs-theme='dark'] {
     --tblr-body-bg: #0f172a;
@@ -343,6 +366,147 @@ html.admin-html span.avatar {
 .admin-pagefields-table td:nth-child(4) { white-space: normal; }
 .admin-pagefields-table .admin-table-label { flex-wrap: wrap; }
 
+/* Card tables: below the md breakpoint each row becomes a block list
+   (title first, labelled values below, actions as the row footer)
+   instead of a squeezed, sideways-scrolling table. Cells carry their
+   column heading in data-label; the wrap loses its scroll container so
+   dropdowns are not clipped. */
+@media (max-width: 767.98px) {
+    .admin-table-wrap--cards {
+        overflow: visible;
+    }
+
+    .admin-table--cards {
+        table-layout: auto;
+    }
+
+    .admin-table--cards thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .admin-table--cards tbody,
+    .admin-table--cards tr,
+    .admin-table--cards td {
+        display: block;
+        width: 100% !important;
+    }
+
+    .admin-table--cards tr {
+        padding: 0.5rem 0.75rem;
+        border-bottom: 1px solid var(--tblr-border-color);
+    }
+
+    .admin-table--cards tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    /* No row hover slabs in block layout: the rows are already separated
+       by their borders. */
+    .admin-table--cards.table-hover tbody tr:hover,
+    .admin-table--cards.table-hover tbody tr:hover > * {
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .admin-table--cards td {
+        border: 0 !important;
+        overflow: visible;
+        padding: 0.35rem 0;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-table--cards td[data-label] {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .admin-table--cards td[data-label]:empty {
+        display: none;
+    }
+
+    /* Labelled cells whose wrapper markup is whitespace-only (no preview
+       image, no property badges) must not take a whole card row. */
+    .admin-table--cards td.admin-media-thumb-col[data-label]:not(:has(a)),
+    .admin-table--cards td.admin-page-properties-cell[data-label]:not(:has(.admin-page-badge)) {
+        display: none;
+    }
+
+    .admin-table--cards td[data-label]::before {
+        content: attr(data-label);
+        flex: 0 0 7rem;
+        color: var(--tblr-muted);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        padding-top: 0.15rem;
+        text-align: left;
+    }
+
+    .admin-table--cards td.admin-page-status-cell {
+        align-items: center;
+    }
+
+    .admin-table--cards .admin-page-status-cell[data-label]::before {
+        padding-top: 0;
+    }
+
+    .admin-table--cards td.admin-page-properties-cell {
+        align-items: center;
+    }
+
+    .admin-table--cards td.admin-page-properties-cell[data-label]::before {
+        padding-top: 0;
+    }
+
+    /* Badge cells (managed status, file status, field-type constraints)
+       center like the page status dot and properties. */
+    .admin-table--cards td[data-label]:has(.admin-source, .badge, .admin-page-badge) {
+        align-items: center;
+    }
+
+    .admin-table--cards td[data-label]:has(.admin-source, .badge, .admin-page-badge)::before {
+        padding-top: 0;
+    }
+
+    .admin-table--cards td[data-label] > * {
+        min-width: 0;
+    }
+
+    .admin-table--cards td:first-child {
+        padding-top: 0.6rem;
+        font-weight: 600;
+        text-align: left !important;
+    }
+
+    /* Title cell: keep only the tree depth indent, not the table cell's
+       base padding, so depth-0 titles align with the labels below. */
+    .admin-table--cards td.admin-page-title {
+        padding-left: calc(var(--admin-depth, 0) * var(--admin-indent)) !important;
+    }
+
+    .admin-table--cards.admin-table--flat td.admin-page-title {
+        padding-left: 0 !important;
+    }
+
+    .admin-table--cards td > div {
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .admin-table--cards .admin-actions {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+}
+
 /* Media: the name column takes the remaining space; size and modified
    keep their shares, thumbnail and actions their fixed widths. */
 .admin-files-table th:nth-child(2),
@@ -358,8 +522,10 @@ html.admin-html span.avatar {
 .admin-records-table th:nth-child(3),
 .admin-records-table td:nth-child(3) { width: 7.5rem; }
 
-/* Action columns never wrap: below the label breakpoint they fit the
-   icon-only buttons, above it the widest labelled combination. */
+/* Action columns are sized for their widest labelled combination above
+   the label breakpoint; wrapping stays enabled as a safety net so longer
+   localized labels or extra actions fold inside the cell instead of
+   overlapping the neighbouring cell. */
 .admin-pagefields-table th:last-child,
 .admin-pagefields-table td:last-child,
 .admin-layouts-table th:last-child,
@@ -381,33 +547,25 @@ html.admin-html span.avatar {
 }
 
 /* Above the breakpoint the action labels are visible (see the
-   admin-action-label rule below), so the action columns take the width
-   of their widest labelled button combination. */
+   admin-action-label rule below). On the pages and page-fields tables
+   auto layout lets the browser size the action columns from the widest
+   row, so their varying button combinations never wrap or spill into
+   the neighbouring cell. Every other table keeps the fixed layout,
+   which always fits the container (auto layout would let long code
+   paths overflow it, e.g. in the trash, and inflate action columns
+   with surplus space); there the action columns take their content
+   width instead of guessed rem widths. The field-types table is
+   excluded from the content sizing because its last column carries
+   wrapping badges, not actions. */
 @media (min-width: 1200px) {
-    .admin-users-table th:last-child,
-    .admin-users-table td:last-child,
-    .admin-records-table th:nth-child(3),
-    .admin-records-table td:nth-child(3),
-    .admin-pagefields-table th:last-child,
-    .admin-pagefields-table td:last-child,
-    .admin-layouts-table th:last-child,
-    .admin-layouts-table td:last-child,
-    .admin-pagetypes-table th:last-child,
-    .admin-pagetypes-table td:last-child,
-    .admin-content-types-table th:last-child,
-    .admin-content-types-table td:last-child {
-        width: 14.5rem;
+    .admin-pages-table,
+    .admin-pagefields-table {
+        table-layout: auto;
     }
 
-    .admin-data-table th:nth-child(4),
-    .admin-data-table td:nth-child(4),
-    .admin-orphan-table td:last-child {
-        width: 11.5rem;
-    }
-
-    .admin-files-table th:nth-child(5),
-    .admin-files-table td:nth-child(5) {
-        width: 11rem;
+    .admin-table:not(.admin-field-types-table):not(.admin-trash-table) th:last-child,
+    .admin-table:not(.admin-field-types-table):not(.admin-trash-table) td:last-child {
+        width: max-content;
     }
 
     .admin-trash-table th:last-child,
@@ -1138,10 +1296,18 @@ html.admin-content-fullscreen {
 
 /* Small button labels only on wide screens: below the xl breakpoint
    the tables stay compact with icon-only row actions (title and
-   aria-label still carry the text). */
+   aria-label still carry the text). The fixed action columns there can
+   be too narrow for the widest button combination (e.g. with preview),
+   so wrapping is allowed below the breakpoint; above it the auto
+   layout sizes the columns to their unwrapped content instead. */
 @media (max-width: 1199.98px) {
     .btn-sm .admin-action-label {
         display: none;
+    }
+
+    .admin-table .admin-actions,
+    .admin-orphan-table .admin-actions {
+        flex-wrap: wrap;
     }
 }
 

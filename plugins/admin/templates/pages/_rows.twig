@@ -20,8 +20,8 @@
                 </span>
             </span>
         </td>
-        <td title="{{ page.route }}">{{ page.route }}</td>
-        <td>
+        <td title="{{ page.route }}" data-label="{{ admin_t('route') }}">{{ page.route }}</td>
+        <td class="admin-page-properties-cell" data-label="{{ admin_t('properties') }}">
             <span class="admin-page-badges">
                 {% if page.id == homepageId %}<span class="admin-page-badge admin-page-badge-info">{{ admin_t('startPage') }}</span>{% endif %}
                 {% if page.hidden %}<span class="admin-page-badge" title="{{ admin_t('hidden') }}">{{ admin_t('hidden') }}</span>{% endif %}
@@ -32,7 +32,7 @@
             </span>
         </td>
         {% set statusLabel = admin_t(page.publicationState == 'invalid' ? 'invalidSchedule' : page.publicationState) %}
-        <td class="text-center admin-page-status-cell" title="{{ statusLabel }}{% if page.publicationState == 'scheduled' and page.publishAt %}: {{ page.publishAt }}{% if page.unpublishAt %} → {{ page.unpublishAt }}{% endif %}{% endif %}{% if page.publicationState == 'expired' and page.unpublishAt %}: {{ page.unpublishAt }}{% endif %}">
+        <td class="text-center admin-page-status-cell" data-label="{{ admin_t('status') }}" title="{{ statusLabel }}{% if page.publicationState == 'scheduled' and page.publishAt %}: {{ page.publishAt }}{% if page.unpublishAt %} → {{ page.unpublishAt }}{% endif %}{% endif %}{% if page.publicationState == 'expired' and page.unpublishAt %}: {{ page.unpublishAt }}{% endif %}">
             <span class="admin-page-status admin-page-status-{{ page.publicationState }}" aria-hidden="true"></span>
             <span class="visually-hidden">{{ statusLabel }}</span>
         </td>

@@ -62,8 +62,8 @@
                 <button type="submit" class="btn btn-sm btn-outline-secondary admin-icon-label" formaction="{{ urls.media_clipboard }}" name="mode" value="clear">{{ admin_icon('cancel') }} {{ admin_t('cancel') }}</button>
             </form>
         {% endif %}
-        <div class="table-responsive admin-table-wrap">
-            <table class="table table-hover table-vcenter card-table admin-table admin-files-table">
+        <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+            <table class="table table-hover table-vcenter card-table admin-table admin-files-table admin-table--cards">
                 <thead>
                 <tr>
                     <th scope="col">{{ admin_t('fileName') }}</th>
@@ -77,9 +77,9 @@
                 {% for folder in dirs %}
                     <tr>
                         <td><span class="admin-table-label">{{ admin_icon('folder') }}<a href="{{ urls.media_index }}?dir={{ (dir ? dir ~ '/' : '') ~ folder|url_encode }}">{{ folder }}/</a></span></td>
-                        <td class="text-end"></td>
-                        <td></td>
-                        <td class="admin-media-thumb-col"></td>
+                        <td class="text-end" data-label="{{ admin_t('size') }}"></td>
+                        <td data-label="{{ admin_t('modified') }}"></td>
+                        <td class="admin-media-thumb-col" data-label="{{ admin_t('preview') }}"></td>
                         <td class="text-end">
                             <div class="admin-actions">
                                 <div class="dropdown">
@@ -124,9 +124,9 @@
                         <td>
                             <span class="admin-table-label">{{ admin_file_icon(file.name) }}{% if isImage %}<a href="{{ fileUrl }}" target="_blank" rel="noopener" data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"><code>{{ file.name }}</code></a>{% else %}<a href="{{ fileUrl }}" target="_blank" rel="noopener"><code>{{ file.name }}</code></a>{% endif %}</span>
                         </td>
-                        <td class="text-end">{{ file.size|format_bytes }}</td>
-                        <td>{{ file.modified|date('d.m.y H:i') }}</td>
-                        <td class="admin-media-thumb-col">
+                        <td class="text-end" data-label="{{ admin_t('size') }}">{{ file.size|format_bytes }}</td>
+                        <td data-label="{{ admin_t('modified') }}">{{ file.modified|date('d.m.y H:i') }}</td>
+                        <td class="admin-media-thumb-col" data-label="{{ admin_t('preview') }}">
                             {% if isImage %}
                                 <a class="admin-media-thumb" href="{{ fileUrl }}" target="_blank" rel="noopener" title="{{ admin_t('preview') }}" data-admin-lightbox="{{ fileUrl }}" data-admin-lightbox-name="{{ file.name }}" data-admin-lightbox-download="{{ fileUrl }}?download"><img src="{{ thumbUrl ?: fileUrl }}" alt="" loading="lazy"></a>
                             {% endif %}

@@ -83,8 +83,8 @@
                     </div>
                 </div>
             </div>
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table admin-table--cards{% if view|default('') != 'tree' %} admin-table--flat{% endif %}">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('title') }}</th>
@@ -112,8 +112,8 @@
     {% if orphanPages %}
         <div class="card mt-3">
             <div class="card-header"><h2 class="card-title">{{ admin_t('orphanPages') }}</h2></div>
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pages-table admin-table--cards{% if view|default('') != 'tree' %} admin-table--flat{% endif %}">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('title') }}</th>

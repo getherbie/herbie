@@ -26,8 +26,8 @@
 {% block content %}
     {% if records %}
         <div class="card">
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-records-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-records-table admin-table--cards">
                     <thead>
                     <tr>
                         <th scope="col" class="text-end">#</th>
@@ -39,7 +39,7 @@
                     {% for row in records %}
                         <tr>
                             <td class="text-end">{{ row.index + 1 }}</td>
-                            <td>{{ row.label }}</td>
+                            <td data-label="{{ admin_t('label') }}">{{ row.label }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ admin_t('edit') }}" title="{{ admin_t('edit') }}" href="{{ urls.data_record_edit }}?name={{ name|url_encode }}&index={{ row.index }}{% if query|default('') %}&q={{ query|url_encode }}{% endif %}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ admin_t('edit') }}</span></a>

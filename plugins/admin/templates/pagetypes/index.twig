@@ -32,8 +32,8 @@
             </div>
         </div>
         {% if pageTypes %}
-            <div class="table-responsive admin-table-wrap">
-                <table class="table table-hover table-vcenter card-table admin-table admin-pagetypes-table">
+            <div class="table-responsive admin-table-wrap admin-table-wrap--cards">
+                <table class="table table-hover table-vcenter card-table admin-table admin-pagetypes-table admin-table--cards">
                     <thead>
                     <tr>
                         <th scope="col">{{ admin_t('typeValue') }}</th>
@@ -46,8 +46,8 @@
                     {% for type in pageTypes %}
                         <tr>
                             <td><span class="admin-table-label">{{ admin_icon('types') }}<code>{{ type.value }}</code></span></td>
-                            <td><span class="admin-source admin-source--{{ type.managed.status }}">{{ type.sourceLabel }}</span></td>
-                            <td>{{ type.label }}</td>
+                            <td data-label="{{ admin_t('status') }}"><span class="admin-source admin-source--{{ type.managed.status }}">{{ type.sourceLabel }}</span></td>
+                            <td data-label="{{ admin_t('typeLabel') }}">{{ type.label }}</td>
                             <td class="text-end">
                                 <div class="admin-actions">
                                     <a class="btn btn-sm btn-outline-primary admin-icon-label" aria-label="{{ type.actionLabel }}" title="{{ type.actionLabel }}" href="{{ type.editUrl }}">{{ admin_icon('edit') }} <span class="admin-action-label">{{ type.actionLabel }}</span></a>
