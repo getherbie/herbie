@@ -148,6 +148,11 @@ final class AdminCommandsTest extends Unit
         $this->assertStringContainsString('1 user(s) configured, including 1 admin(s).', $tester->getDisplay());
         $this->assertStringContainsString('[OK] Trash directory', $tester->getDisplay());
         $this->assertStringContainsString('[OK] Backups directory', $tester->getDisplay());
+        $bundle = dirname(__DIR__, 2) . '/plugins/admin/assets/vendor/milkdown/milkdown.min.js';
+        $this->assertStringContainsString(
+            is_file($bundle) ? '[OK] Milkdown editor bundle is built.' : '[WARN] Milkdown editor bundle is not built',
+            $tester->getDisplay(),
+        );
     }
 
     public function testDoctorReportsErrorWithoutUsers(): void

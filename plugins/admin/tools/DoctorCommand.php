@@ -73,7 +73,7 @@ final class DoctorCommand extends Command
                 : 'No preview secret configured (preview links in the admin are disabled).',
         );
 
-        $bundle = __DIR__ . '/assets/vendor/milkdown/milkdown.min.js';
+        $bundle = dirname(__DIR__) . '/assets/vendor/milkdown/milkdown.min.js';
         $report(
             is_file($bundle) ? 'OK' : 'WARN',
             is_file($bundle)
