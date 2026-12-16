@@ -1755,18 +1755,18 @@ final class AdminCest
         /** @var Web $I */
         $this->login($I);
         $renamedPath = dirname($this->dataPath) . '/admin-renamed.yml';
-        file_put_contents($this->dataPath, "- title: Test\n");
         $schemaService = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
         $schemaService->remove(self::DATA);
         $schemaService->save(self::DATA, $schemaService->schema([
             ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
         ]));
 
-        // With the data directory read-only the schema entry is renamed
-        // first, but moving the data file must fail — the entry has to be
-        // rolled back so config and file name stay in sync.
-        $dataDir = dirname($this->dataPath);
-        chmod($dataDir, 0555);
+        // A directory named like the data file: the schema entry is renamed
+        // first, but moving the "data file" must fail (it is not a file) —
+        // the entry has to be rolled back so config and file name stay in
+        // sync. (A read-only data directory would not stop a root process,
+        // which is how the Docker QA services run.)
+        mkdir($this->dataPath);
         try {
             $I->amOnPage('/index.php/admin/dataschemas/edit?name=admin-acceptance');
             $I->submitForm('form.admin-form', [
@@ -1776,15 +1776,15 @@ final class AdminCest
                 'schema[0][type]' => 'text',
             ]);
             $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
-        } finally {
-            chmod($dataDir, 0755);
-        }
 
-        $config = require $this->configPath;
-        Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
-        Assert::assertArrayNotHasKey('admin-renamed', $config['plugins']['admin']['dataSchemas']);
-        Assert::assertFileExists($this->dataPath);
-        Assert::assertFileDoesNotExist($renamedPath);
+            $config = require $this->configPath;
+            Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
+            Assert::assertArrayNotHasKey('admin-renamed', $config['plugins']['admin']['dataSchemas']);
+            Assert::assertDirectoryExists($this->dataPath);
+            Assert::assertFileDoesNotExist($renamedPath);
+        } finally {
+            rmdir($this->dataPath);
+        }
     }
 
     public function testDataCreateDefinesSchema(AcceptanceTester $I): void
