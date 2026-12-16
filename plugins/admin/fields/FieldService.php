@@ -15,14 +15,14 @@ use Throwable;
  * structural core properties and site-specific custom fields),
  * plugins.admin.pageTypes, plugins.admin.layouts,
  * plugins.admin.contentTypes and plugins.admin.dataSchemas. Field definitions
- * only describe the field itself; which custom fields a page shows is
- * assigned on the page type definitions (their 'fields' lists) — there is
- * exactly one assignment source. Core fields are the registry entries
- * whose key is in CORE_FIELDS: fixed key, not deletable, no page-type
- * restriction (they belong to the system, not to a page type); label,
- * group, enabled switch and — except for the mandatory fields — widget
- * type can be changed. The layout is
- * not part of field visibility: it stays a presentation concern
+ * only describe the field itself; which fields a page shows is assigned on
+ * the page type definitions (their 'fields' lists) — there is exactly one
+ * assignment source, covering custom fields and the optional core fields
+ * alike. Core fields are the registry entries whose key is in CORE_FIELDS:
+ * fixed key, not deletable; label, group, enabled switch and — except for
+ * the mandatory fields title/layout/type, which always show — widget type
+ * can be changed. Plugin-declared common fields likewise always show. The
+ * layout is not part of field visibility: it stays a presentation concern
  * (segments).
  */
 final class FieldService
@@ -111,12 +111,12 @@ final class FieldService
     /**
      * All definition sources (plugin defaults, plugin-declared fields and
      * site config) pass through one normalization gate here: stale `scope`
-     * properties are dropped, custom fields lose any visibility properties
-     * (`pageTypes` — assignment lives on the page types), core fields lose
-     * any page-type assignment, mandatory core fields lose any disabling
-     * switch, page type `fields` references are resolved against the custom
-     * registry, and plugin-declared common fields are expanded into every
-     * page type.
+     * properties are dropped, all fields lose any visibility properties
+     * (`pageTypes` — assignment lives on the page types), mandatory core
+     * fields lose any disabling switch, page type `fields` references are
+     * resolved against the registry with the mandatory and plugin-common
+     * fields stripped (they always show), and plugin-declared common fields
+     * are expanded into every page type.
      *
      * @param array<string, mixed> $fields Unified field registry (core + custom).
      * @param array<string, mixed> $layouts
@@ -162,7 +162,7 @@ final class FieldService
                 unset($definition['scope']);
                 $refs = [];
                 foreach (self::stringList($definition['fields'] ?? []) as $ref) {
-                    if (array_key_exists($ref, $this->fields) && !self::isCoreKeyName($ref)) {
+                    if (array_key_exists($ref, $this->fields) && !self::isMandatoryKeyName($ref)) {
                         $refs[] = $ref;
                     }
                 }
@@ -197,6 +197,33 @@ final class FieldService
     public function isCoreField(string $key): bool
     {
         return self::isCoreKeyName($key);
+    }
+
+    public static function isMandatoryKeyName(string $key): bool
+    {
+        return in_array($key, self::MANDATORY_FIELDS, true);
+    }
+
+    public function isMandatoryField(string $key): bool
+    {
+        return self::isMandatoryKeyName($key);
+    }
+
+    /**
+     * Fields that can be assigned to page types via their `fields` lists:
+     * the optional core fields and the site-specific custom fields. The
+     * mandatory core fields and the plugin-common fields always show and
+     * are never part of an assignment.
+     *
+     * @return array<string, mixed>
+     */
+    public function assignableFields(): array
+    {
+        return array_filter(
+            $this->fields(),
+            fn(mixed $field, string $key): bool => !self::isMandatoryKeyName($key) && !$this->isPluginCommonField($key),
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     /** @param array<string, mixed> $field */
@@ -312,8 +339,10 @@ final class FieldService
     }
 
     /**
-     * Where a custom field is used: its enabled state and the page types
-     * whose `fields` list contains it.
+     * Where an assignable field is used: its enabled state and the page
+     * types whose `fields` list contains it. Plugin-common fields report
+     * every page type; mandatory fields are never assigned (they always
+     * show) and therefore report none.
      *
      * @return array{enabled: bool, pageTypes: list<string>}
      */
@@ -336,15 +365,15 @@ final class FieldService
     }
 
     /**
-     * Custom field keys assigned to the effective page type (an empty type
-     * resolves to the default page type; an unmanaged type has none).
+     * Field keys assigned to the effective page type (an empty or unmanaged
+     * type resolves to the default page type).
      *
      * @return list<string>
      */
     public function pageTypeFieldKeys(?string $pageType): array
     {
         $type = trim((string)$pageType);
-        if ($type === '') {
+        if ($type === '' || !array_key_exists($type, $this->pageTypes)) {
             $type = $this->defaultPageType();
         }
         $definition = $this->pageTypes[$type] ?? null;
@@ -352,14 +381,15 @@ final class FieldService
     }
 
     /**
-     * All fields visible on a page of the given type: the enabled core
-     * fields (always), the custom fields assigned to the effective page
-     * type, and any custom field that has a non-empty value in $data. The last clause is an
+     * All fields visible on a page of the given type: the mandatory core
+     * fields and the plugin-common fields (always, unless disabled), the
+     * assignable fields assigned to the effective page type, and any
+     * assignable field that has a non-empty value in $data. The last clause is an
      * invariant, not a migration aid: no stored value is ever invisible
      * or uneditable in the page form. (An empty submitted value does not
      * count: it would resurrect a field the user just switched away from
      * via the type preview.) Disabled fields never appear (their type
-     * assignment is kept); disabled core fields keep their stored values
+     * assignment is kept); disabled fields keep their stored values
      * preserved separately by the page form.
      *
      * @param array<string, mixed> $data
@@ -373,7 +403,7 @@ final class FieldService
             if (is_array($field) && !self::isEnabled($field)) {
                 continue;
             }
-            if (self::isCoreKeyName((string)$key) || $this->isPluginCommonField((string)$key)) {
+            if (self::isMandatoryKeyName((string)$key) || $this->isPluginCommonField((string)$key)) {
                 $visible[$key] = $field;
                 continue;
             }

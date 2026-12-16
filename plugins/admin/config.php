@@ -71,13 +71,15 @@ return [
     // Page fields in one registry: the defaults below are the structural
     // core properties (marked as core fields in the admin: label/group/
     // enabled and — except title/layout/type — widget type editable, key
-    // fixed, not deletable, no page-type
-    // restriction). Site-specific custom fields are added to this same
-    // section; which of them a page shows is assigned on the page type
-    // definitions below (their 'fields' lists). Any field can be hidden in
-    // page forms with 'enabled' => false (any custom field can be parked
-    // the same way, without losing its type assignment). A stored value of an
-    // enabled field always stays visible.
+    // fixed, not deletable). Site-specific custom fields are added to this
+    // same section; which fields a page shows is assigned on the page type
+    // definitions below (their 'fields' lists cover the optional core
+    // fields and the custom fields alike). The mandatory core fields
+    // title/layout/type and plugin-declared common fields always show and
+    // are never listed there. Any field can be hidden in all page forms
+    // with 'enabled' => false (any field can be parked the same way,
+    // without losing its type assignment). A stored value of an enabled
+    // field always stays visible.
     'pageFields' => [
         'title' => ['label' => 'Title', 'type' => 'text', 'group' => 'General'],
         'menu_title' => ['label' => 'Menu title', 'type' => 'text', 'group' => 'General'],
@@ -114,11 +116,19 @@ return [
         'default.twig' => ['segments' => ['' => 'Content']],
     ],
     // Built-in page types; site/config/main.php can add or override entries
-    // here. A type may list custom field keys under 'fields' that appear
-    // on pages of this type (the layout stays a presentation concern and
-    // is not part of field visibility).
+    // here. A type lists the assignable field keys (optional core fields
+    // and custom fields) under 'fields' that appear on pages of this type;
+    // a site definition replaces the default definition wholesale. The
+    // mandatory fields title/layout/type and plugin-declared common fields
+    // always appear and are not listed (the layout stays a presentation
+    // concern and is not part of field visibility).
     'pageTypes' => [
-        'page' => ['label' => 'Page'],
+        'page' => ['label' => 'Page', 'fields' => [
+            'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+            'hidden', 'redirect', 'date', 'created', 'modified',
+            'format', 'keep_extension', 'content_type', 'twig', 'cached',
+            'tags', 'categories', 'authors',
+        ]],
     ],
     // Built-in content types; site/config/main.php can add or override entries here.
     'contentTypes' => [

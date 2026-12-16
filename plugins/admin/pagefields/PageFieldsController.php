@@ -97,7 +97,7 @@ final class PageFieldsController extends ManagedControllerBase
         if (!$usage['enabled']) {
             return $this->responder->translate('fieldDisabled');
         }
-        if ($this->fields->isCoreField($key)) {
+        if ($this->fields->isMandatoryField($key)) {
             return $this->responder->translate('fieldUsedEverywhere');
         }
         if ($this->fields->isPluginCommonField($key)) {

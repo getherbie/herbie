@@ -98,8 +98,9 @@ final class PageTypesController extends ManagedControllerBase
             'filter' => $filter,
             'managed' => $managed,
             'indexUrl' => $this->responder->withFilter($this->responder->url('pagetypes/index'), $filter),
-            'fieldOptions' => $this->fieldOptions(),
-            'coreFieldOptions' => $this->coreFieldOptions(),
+            'customFieldGroups' => $this->fieldGroups($this->assignableCustomFields()),
+            'coreFieldGroups' => $this->fieldGroups($this->assignableCoreFields()),
+            'systemFieldOptions' => $this->systemFieldOptions(),
             'selectedFields' => $selectedFields,
         ];
     }
@@ -131,7 +132,9 @@ final class PageTypesController extends ManagedControllerBase
                 $editing,
                 $filter,
                 $managed,
-                $this->definitionFields($managed['definition'] ?? []),
+                $editing
+                    ? $this->definitionFields($managed['definition'] ?? [])
+                    : array_keys($this->assignableCoreFields()),
             ));
         }
         if (!$this->responder->isPostWithValidCsrf($request)) {
@@ -143,7 +146,7 @@ final class PageTypesController extends ManagedControllerBase
                 $body,
                 $editing,
                 $value,
-                fn(array $b): array => $this->pageTypes->type($b, array_keys($this->customFieldKeys())),
+                fn(array $b): array => $this->pageTypes->type($b, array_keys($this->fields->assignableFields())),
                 'pageTypes',
                 'Invalid page type.',
                 'Page type already exists.',
@@ -188,37 +191,69 @@ final class PageTypesController extends ManagedControllerBase
         return [$key => $this->responder->translateException($e)];
     }
 
-    /** @return array<string, mixed> Assignable custom fields (never core or plugin-common system fields). */
-    private function customFieldKeys(): array
+    /** @return array<string, mixed> Assignable custom fields for the type form checkboxes. */
+    private function assignableCustomFields(): array
     {
         return array_filter(
-            $this->fields->fields(),
-            fn(string $key): bool => !FieldService::isCoreKeyName($key) && !$this->fields->isPluginCommonField($key),
-            ARRAY_FILTER_USE_KEY,
+            $this->fields->assignableFields(),
+            static fn(mixed $field, string $key): bool => !FieldService::isCoreKeyName($key),
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /** @return array<string, mixed> Assignable optional core fields for the type form checkboxes. */
+    private function assignableCoreFields(): array
+    {
+        return array_filter(
+            $this->fields->assignableFields(),
+            static fn(mixed $field, string $key): bool => FieldService::isCoreKeyName($key),
+            ARRAY_FILTER_USE_BOTH,
         );
     }
 
     /**
-     * Enabled core fields for the read-only display in the type form:
-     * they belong to the system (shown on every page), not to this type.
+     * Checkbox options grouped by field group (in the canonical group
+     * order, ungrouped fields last under an empty heading) so the picker
+     * scans by the same groups as the page form.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, array<string, array{label: string, disabled: bool}>>
+     */
+    private function fieldGroups(array $fields): array
+    {
+        $groups = [];
+        $grouped = [];
+        foreach (FieldService::PAGE_GROUPS as $group) {
+            $inGroup = array_filter(
+                $fields,
+                static fn(mixed $field): bool => is_array($field) && (string)($field['group'] ?? '') === $group,
+                ARRAY_FILTER_USE_BOTH,
+            );
+            if ($inGroup !== []) {
+                $groups[$this->responder->translateGroup($group)] = $this->fieldOptions($inGroup);
+                $grouped = array_replace($grouped, $inGroup);
+            }
+        }
+        $ungrouped = array_diff_key($fields, $grouped);
+        if ($ungrouped !== []) {
+            $groups[''] = $this->fieldOptions($ungrouped);
+        }
+        return $groups;
+    }
+
+    /**
+     * Fields that always show and are never assigned per type: the
+     * mandatory core fields and the enabled plugin-common system fields.
+     * Shown as a read-only overview in the type form.
      *
      * @return array<string, string>
      */
-    private function coreFieldOptions(): array
+    private function systemFieldOptions(): array
     {
         $options = [];
-        foreach ($this->fields->coreFields() as $key => $field) {
-            if (is_array($field) && !FieldService::isEnabled($field)) {
-                continue;
-            }
-            $label = is_array($field) ? (string)($field['label'] ?? $key) : (string)$key;
-            $options[$key] = $this->responder->translateLabel($label);
-        }
         foreach ($this->fields->fields() as $key => $field) {
-            if (!$this->fields->isPluginCommonField($key)) {
-                continue;
-            }
-            if (is_array($field) && !FieldService::isEnabled($field)) {
+            $always = $this->fields->isMandatoryField((string)$key) || $this->fields->isPluginCommonField((string)$key);
+            if (!$always || (is_array($field) && !FieldService::isEnabled($field))) {
                 continue;
             }
             $label = is_array($field) ? (string)($field['label'] ?? $key) : (string)$key;
@@ -227,13 +262,19 @@ final class PageTypesController extends ManagedControllerBase
         return $options;
     }
 
-    /** @return array<string, string> */
-    private function fieldOptions(): array
+    /**
+     * @param array<string, mixed> $fields
+     * @return array<string, array{label: string, disabled: bool}>
+     */
+    private function fieldOptions(array $fields): array
     {
         $options = [];
-        foreach ($this->customFieldKeys() as $key => $field) {
+        foreach ($fields as $key => $field) {
             $label = is_array($field) ? (string)($field['label'] ?? $key) : $key;
-            $options[$key] = $this->responder->translateLabel($label);
+            $options[$key] = [
+                'label' => $this->responder->translateLabel($label),
+                'disabled' => is_array($field) && !FieldService::isEnabled($field),
+            ];
         }
         return $options;
     }

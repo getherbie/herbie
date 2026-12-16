@@ -148,20 +148,23 @@ every type; matrix columns recurse through the same conversion.
 | Page/media | `pagelayout`, `pagetype`, `contenttype`, `pageformat`, `mediaimage` | Option lists resolved from layouts/page types/content types/formats/media files |
 
 - One unified field registry (`plugins.admin.pageFields`): the structural core
-  properties are marked entries in the same list (fixed key, no page-type
-  restriction, not deletable; label, group, enabled switch and — except
-  for title/layout/type — widget type are editable). Field definitions only describe the field
-  itself; which custom fields a page shows is assigned on the page type
-  definitions (`pageTypes.<type>.fields`) — the single assignment source —
-  with new fields unassigned until added to a page type there. Any core
-  field can be hidden in all page forms with `'enabled' => false` —
-  stored values are preserved like unconfigured front matter, assignments
-  are kept — except the
+  properties are marked entries in the same list (fixed key, not deletable;
+  label, group, enabled switch and — except for title/layout/type — widget
+  type are editable). Field definitions only describe the field itself;
+  which fields a page shows is assigned on the page type definitions
+  (`pageTypes.<type>.fields`) — the single assignment source, covering the
+  optional core fields and the custom fields alike — with new fields
+  unassigned until added to a page type there. A site page type definition
+  replaces a plugin default definition wholesale. Any field can be hidden
+  in all page forms with `'enabled' => false` — stored values are preserved
+  like unconfigured front matter, assignments are kept — except the
   mandatory fields `title`/`layout`/`type`, which steer the page form
-  itself (required title, segments, scope) and always stay enabled. The
-  layout is not part of field visibility: it stays a presentation concern
-  (segment editors). A stored (non-empty) value keeps its field visible so
-  it stays editable. Pages without a `type` use `defaultPageType`.
+  itself (required title, segments, scope), always stay enabled and shown,
+  and are never part of an assignment. The layout is not part of field
+  visibility: it stays a presentation concern (segment editors). A stored
+  (non-empty) value keeps its field visible so it stays editable. Pages
+  without a `type` (or with a type that is no longer managed) use
+  `defaultPageType`.
   Changing the page type re-renders the form server-side (same preview
   mechanism as a layout change). All definition sources (plugin defaults,
   plugin `pageFields`/`commonFields` declarations and site config) pass

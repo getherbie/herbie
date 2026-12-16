@@ -916,8 +916,10 @@ final class AdminFieldServiceTest extends Unit
     /**
      * @covers ::fieldsFor
      * @covers ::coreFields
+     * @covers ::assignableFields
      * @covers ::fieldUsage
      * @covers ::isEnabledField
+     * @covers ::isMandatoryField
      * @covers ::pageTypeFieldKeys
      * @covers ::defaultPageType
      */
@@ -927,6 +929,7 @@ final class AdminFieldServiceTest extends Unit
             [
                 'title' => ['type' => 'text'],
                 'type' => ['type' => 'pagetype'],
+                'excerpt' => ['type' => 'textarea'],
                 'publish_at' => ['type' => 'datetime', 'enabled' => false],
                 'price' => ['type' => 'number'],
                 'teaser' => ['type' => 'textarea'],
@@ -937,8 +940,8 @@ final class AdminFieldServiceTest extends Unit
             [],
             false,
             [
-                'article' => ['label' => 'Article', 'fields' => ['teaser', 'secret']],
-                'event' => ['label' => 'Event', 'fields' => ['price', 'teaser', 'off']],
+                'article' => ['label' => 'Article', 'fields' => ['excerpt', 'teaser', 'secret']],
+                'event' => ['label' => 'Event', 'fields' => ['price', 'teaser', 'off', 'publish_at']],
                 'page' => ['label' => 'Page'],
             ],
         );
@@ -949,28 +952,34 @@ final class AdminFieldServiceTest extends Unit
         $this->assertSame(['enabled' => true, 'pageTypes' => ['event']], $service->fieldUsage('price'));
         $this->assertSame(['enabled' => true, 'pageTypes' => ['article', 'event']], $service->fieldUsage('teaser'));
         $this->assertSame(['enabled' => true, 'pageTypes' => ['article']], $service->fieldUsage('secret'));
-        $this->assertSame(['price', 'teaser', 'off'], $service->pageTypeFieldKeys('event'));
+        $this->assertSame(['enabled' => true, 'pageTypes' => ['article']], $service->fieldUsage('excerpt'));
+        $this->assertSame(['enabled' => false, 'pageTypes' => ['event']], $service->fieldUsage('publish_at'));
+        $this->assertSame(['price', 'teaser', 'off', 'publish_at'], $service->pageTypeFieldKeys('event'));
         $this->assertSame(['enabled' => false, 'pageTypes' => ['event']], $service->fieldUsage('off'));
         $this->assertSame([], $service->pageTypeFieldKeys('unknown'));
         $this->assertArrayHasKey('title', $service->coreFields());
         $this->assertArrayNotHasKey('price', $service->coreFields());
+        $this->assertSame(
+            ['excerpt', 'publish_at', 'price', 'teaser', 'secret', 'off'],
+            array_keys($service->assignableFields()),
+        );
 
-        // Disabled core fields never appear; custom fields only show when
-        // assigned to the effective page type.
+        // Disabled fields never appear; assignable fields (core and custom
+        // alike) only show when assigned to the effective page type.
         $this->assertSame(['title', 'type'], array_keys($service->fieldsFor(null)));
         $this->assertSame(['title', 'type'], array_keys($service->fieldsFor('')));
         $this->assertSame(['title', 'type', 'price', 'teaser'], array_keys($service->fieldsFor('event')));
-        $this->assertSame(['title', 'type', 'teaser', 'secret'], array_keys($service->fieldsFor('article')));
-        // An unmanaged (legacy) type gets core fields only.
+        $this->assertSame(['title', 'type', 'excerpt', 'teaser', 'secret'], array_keys($service->fieldsFor('article')));
+        // An unmanaged (legacy) type resolves to the default page type.
         $this->assertSame(['title', 'type'], array_keys($service->fieldsFor('legacy_type')));
         // A stored (non-empty) value keeps its field visible outside its
         // assignment; an empty submitted value does not resurrect it.
         $this->assertSame(
-            ['title', 'type', 'price', 'teaser', 'secret'],
+            ['title', 'type', 'excerpt', 'price', 'teaser', 'secret'],
             array_keys($service->fieldsFor('article', ['price' => '9.50'])),
         );
         $this->assertSame(
-            ['title', 'type', 'teaser', 'secret'],
+            ['title', 'type', 'excerpt', 'teaser', 'secret'],
             array_keys($service->fieldsFor('article', ['price' => ''])),
         );
     }
@@ -986,6 +995,7 @@ final class AdminFieldServiceTest extends Unit
         $service = new FieldService(
             [
                 'title' => ['label' => 'My title', 'type' => 'text', 'pageTypes' => ['event'], 'enabled' => false],
+                'excerpt' => ['type' => 'textarea'],
                 'publish_at' => ['type' => 'datetime', 'enabled' => false],
                 'price' => ['type' => 'number', 'pageTypes' => ['event'], 'enabled' => false, 'scope' => ['pageType' => ['event']]],
             ],
@@ -993,25 +1003,26 @@ final class AdminFieldServiceTest extends Unit
             [],
             false,
             [
-                'event' => ['label' => 'Event', 'fields' => ['price', 'nope', 'title']],
+                'event' => ['label' => 'Event', 'fields' => ['price', 'excerpt', 'nope', 'title']],
                 'page' => ['label' => 'Page'],
             ],
             [],
             'event',
         );
 
-        // Mandatory core fields lose any disabling switch; core fields lose
-        // any page-type assignment.
+        // Mandatory core fields lose any disabling switch; all fields lose
+        // any page-type assignment on the definition itself.
         $this->assertSame(['label' => 'My title', 'type' => 'text'], $service->fields()['title']);
         $this->assertSame(['type' => 'datetime', 'enabled' => false], $service->fields()['publish_at']);
         // Visibility properties are stripped from custom definitions:
         // assignment lives on the page types only.
         $this->assertSame(['type' => 'number', 'enabled' => false], $service->fields()['price']);
-        // Type references resolve against the custom registry (core and
-        // unknown keys are dropped).
-        $this->assertSame(['label' => 'Event', 'fields' => ['price']], $service->pageTypes()['event']);
+        // Type references resolve against the registry: optional core
+        // fields are assignable like custom fields, while mandatory and
+        // unknown keys are dropped.
+        $this->assertSame(['label' => 'Event', 'fields' => ['price', 'excerpt']], $service->pageTypes()['event']);
         $this->assertSame('event', $service->defaultPageType());
-        $this->assertSame(['title'], array_keys($service->fieldsFor(null))); // price is disabled
+        $this->assertSame(['title', 'excerpt'], array_keys($service->fieldsFor(null))); // price is disabled
         $this->assertSame(['title'], array_keys($service->fieldsFor('page')));
     }
 

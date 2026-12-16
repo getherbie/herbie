@@ -202,12 +202,19 @@ final class AdminPlugin extends AbstractPlugin
         // "show_raw_data" is the name used by the 2.x admin config.
         $showRawData = $config->getAsBool('plugins.admin.showRawData')
             || $config->get('plugins.admin.show_raw_data') === true;
+        // Page type definitions are atomic: a site definition replaces the
+        // plugin default wholesale (the managed entries already merge that
+        // way), so the `fields` lists are never merged index by index.
+        $pageTypeDefinitions = [];
+        foreach ($this->managedConfig->entries('pageTypes') as $value => $managed) {
+            $pageTypeDefinitions[$value] = $managed['definition'];
+        }
         $this->fields = new FieldService(
             $this->mergePageFields($config->getAsArray('plugins.admin.pageFields'), $pluginPageFields),
             $config->getAsArray('plugins.admin.layouts'),
             $config->getAsArray('plugins.admin.dataSchemas'),
             $showRawData,
-            $config->getAsArray('plugins.admin.pageTypes'),
+            $pageTypeDefinitions,
             $config->getAsArray('plugins.admin.contentTypes'),
             $config->getAsString('plugins.admin.defaultPageType'),
             $this->pluginCommonFields($config),

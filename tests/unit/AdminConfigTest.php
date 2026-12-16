@@ -25,6 +25,12 @@ final class AdminConfigTest extends Unit
         Assert::assertArrayHasKey('type', $fields);
         Assert::assertSame('pagetype', $fields['type']['type'] ?? null);
         Assert::assertArrayHasKey('page', $config['pageTypes'] ?? []);
+        Assert::assertSame([
+            'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+            'hidden', 'redirect', 'date', 'created', 'modified',
+            'format', 'keep_extension', 'content_type', 'twig', 'cached',
+            'tags', 'categories', 'authors',
+        ], $config['pageTypes']['page']['fields'] ?? null);
         Assert::assertArrayNotHasKey('items', $fields['type'] ?? []);
         Assert::assertSame('contenttype', $fields['content_type']['type'] ?? null);
         Assert::assertArrayHasKey('text/html', $config['contentTypes'] ?? []);
@@ -69,7 +75,12 @@ final class AdminConfigTest extends Unit
         Assert::assertArrayNotHasKey('title', $admin['pageFields'] ?? []);
         Assert::assertSame('mediaimage', $admin['pageFields']['image']['type'] ?? null);
         Assert::assertArrayHasKey('doc.twig', $admin['layouts'] ?? []);
-        Assert::assertSame(['page' => ['label' => 'Page', 'fields' => ['image']]], $admin['pageTypes'] ?? null);
+        Assert::assertSame(['page' => ['label' => 'Page', 'fields' => [
+            'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+            'hidden', 'redirect', 'date', 'created', 'modified',
+            'format', 'keep_extension', 'content_type', 'twig', 'cached',
+            'tags', 'categories', 'authors', 'image',
+        ]]], $admin['pageTypes'] ?? null);
         Assert::assertSame([], $admin['contentTypes'] ?? null);
         Assert::assertArrayHasKey('status', $admin['dataSchemas']['plugins']['config'] ?? []);
     }

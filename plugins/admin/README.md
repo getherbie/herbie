@@ -183,7 +183,7 @@ return [
                 'landing.twig' => ['segments' => ['' => 'Content', 'boxes' => 'Boxes']],
             ],
             'pageTypes' => [
-                'recipe' => ['label' => 'Recipe'],
+                'recipe' => ['label' => 'Recipe', 'fields' => ['excerpt', 'image']],
             ],
             'dataSchemas' => [
                 'menu' => ['config' => [
@@ -202,15 +202,18 @@ The rules in brief:
   The structural core fields (title, layout, type, status, …) are marked
   entries in the same list: their label, group, enabled switch and —
   except for title/layout/type — widget type can be changed, but the key
-  is fixed and they cannot be deleted. Any
-  field can be hidden in all page forms with `'enabled' => false`
-  (stored values are preserved, type assignments are kept), which is how
-  slim sites trim unused fields; the mandatory core fields
-  title/layout/type always stay enabled.
-  Which custom fields a page shows is assigned on the page type
-  definitions (`pageTypes.<type>.fields`); new fields are unassigned
-  until added to a page type there, and a stored value always stays
-  visible. Pages without a `type` use `defaultPageType`.
+  is fixed and they cannot be deleted. Which fields a page shows is
+  assigned on the page type definitions (`pageTypes.<type>.fields`): the
+  list holds the assignable field keys — the optional core fields and the
+  custom fields alike — for that type, and a site definition replaces a
+  plugin default definition wholesale. The mandatory core fields
+  title/layout/type and plugin-declared common fields always stay enabled
+  and shown and are never listed there; new fields are unassigned until
+  added to a page type. Any field can also be hidden in all page forms
+  with `'enabled' => false` (stored values are preserved, type assignments
+  are kept). A stored value of an enabled field always stays visible.
+  Pages without a `type` (or with a type that is no longer managed) use
+  `defaultPageType`.
   Supported field types are `text`, `textarea`, `number`, `email`, `url`,
   `tel`, `password`, `color`, `range`, `date`, `datetime`, `checkbox`,
   `togglegroup`, `multitext`, `yaml`, `label`, `pagelayout`, `pagetype`,

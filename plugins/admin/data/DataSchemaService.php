@@ -310,8 +310,10 @@ final class DataSchemaService
         }
         // Drop dangling references to the deleted field in site page type
         // definitions so the site config stays consistent (runtime
-        // normalization would discard them too).
-        foreach ($this->pageTypes() as $value => $definition) {
+        // normalization would discard them too). Core fields are exempt:
+        // removing their site entry only restores the plugin default, the
+        // field (and its type assignments) stays.
+        foreach (FieldService::isCoreKeyName($key) ? [] : $this->pageTypes() as $value => $definition) {
             if (!is_array($definition) || !isset($definition['fields']) || !is_array($definition['fields'])) {
                 continue;
             }

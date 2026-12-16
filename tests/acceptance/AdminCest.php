@@ -2822,7 +2822,12 @@ final class AdminCest
             $config['plugins']['admin']['pageFields']['price'] ?? null,
         );
         Assert::assertSame(
-            ['label' => 'Page', 'fields' => ['image']],
+            ['label' => 'Page', 'fields' => [
+                'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+                'hidden', 'redirect', 'date', 'created', 'modified',
+                'format', 'keep_extension', 'content_type', 'twig', 'cached',
+                'tags', 'categories', 'authors', 'image',
+            ]],
             $config['plugins']['admin']['pageTypes']['page'] ?? null,
         );
 
@@ -2998,10 +3003,12 @@ final class AdminCest
         $I->dontSeeElement('input[name="data[publish_at]"]');
         $I->seeElement('input[name="data[unpublish_at]"]');
 
-        // The disabled core field is absent from the type form overview too.
+        // The disabled core field is absent from the always-shown overview,
+        // but its assignment checkbox in the type form is marked disabled.
         $I->amOnPage('/index.php/admin/pagetypes/edit?value=page');
         $I->dontSeeElement('//div[contains(@class, "admin-corefields-overview")]//code[normalize-space()="publish_at"]');
         $I->seeElement('//div[contains(@class, "admin-corefields-overview")]//code[normalize-space()="title"]');
+        $I->seeElement('//label[.//input[@name="fields[]"][@value="publish_at"] and contains(., "(deaktiviert)")]');
 
         // Restoring the plugin default brings label and visibility back.
         $I->amOnPage('/index.php/admin/pagefields');
@@ -3279,7 +3286,12 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame(['label' => 'Eigene Seite', 'fields' => ['image']], $config['plugins']['admin']['pageTypes']['page'] ?? null);
+        Assert::assertSame(['label' => 'Eigene Seite', 'fields' => [
+            'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+            'hidden', 'redirect', 'tags', 'categories', 'authors',
+            'date', 'created', 'modified', 'format', 'keep_extension',
+            'content_type', 'twig', 'cached', 'image',
+        ]], $config['plugins']['admin']['pageTypes']['page'] ?? null);
 
         $I->amOnPage('/index.php/admin/pagetypes');
         $I->see('Überschrieben', '.admin-pagetypes-table');
@@ -3316,7 +3328,12 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
         $config = require $this->configPath;
-        Assert::assertSame(['label' => 'Recipe'], $config['plugins']['admin']['pageTypes']['recipe'] ?? null);
+        Assert::assertSame(['label' => 'Recipe', 'fields' => [
+            'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+            'hidden', 'redirect', 'tags', 'categories', 'authors',
+            'date', 'created', 'modified', 'format', 'keep_extension',
+            'content_type', 'twig', 'cached',
+        ]], $config['plugins']['admin']['pageTypes']['recipe'] ?? null);
 
         $I->amOnPage('/index.php/admin/pagetypes');
         $I->see('recipe', '.admin-pagetypes-table code');

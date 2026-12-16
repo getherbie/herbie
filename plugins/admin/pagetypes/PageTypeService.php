@@ -13,7 +13,8 @@ final class PageTypeService
 {
     /**
      * @param array<string, mixed> $row
-     * @param list<string>|null $availableFields Custom field keys a type may
+     * @param list<string>|null $availableFields Assignable field keys (the
+     *        optional core fields and the custom fields) a type may
      *        reference under 'fields'; null skips the reference check.
      * @return array{0: string, 1: array<string, mixed>}
      */

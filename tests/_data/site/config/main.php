@@ -35,7 +35,12 @@ return [
                 'default.twig' => ['segments' => ['' => 'Content']],
             ],
             'pageTypes' => [
-                'page' => ['label' => 'Page', 'fields' => ['image']],
+                'page' => ['label' => 'Page', 'fields' => [
+                    'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
+                    'hidden', 'redirect', 'date', 'created', 'modified',
+                    'format', 'keep_extension', 'content_type', 'twig', 'cached',
+                    'tags', 'categories', 'authors', 'image',
+                ]],
             ],
             'dataSchemas' => [
                 'admin-acceptance' => ['config' => [

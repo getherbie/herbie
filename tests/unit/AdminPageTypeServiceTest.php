@@ -47,6 +47,14 @@ final class AdminPageTypeServiceTest extends Unit
             ['page', ['label' => 'Page']],
             $this->service->type(['value' => 'page', 'label' => 'Page', 'fields' => []], ['price']),
         );
+        // Optional core field keys are assignable exactly like custom ones.
+        $this->assertSame(
+            ['event', ['label' => 'Event', 'fields' => ['excerpt', 'price']]],
+            $this->service->type(
+                ['value' => 'event', 'label' => 'Event', 'fields' => ['excerpt', 'price']],
+                ['excerpt', 'price'],
+            ),
+        );
 
         try {
             $this->service->type(['value' => 'event', 'label' => 'Event', 'fields' => ['nope']], ['price']);
