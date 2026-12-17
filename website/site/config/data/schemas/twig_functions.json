@@ -1,0 +1,36 @@
+{
+    "name": {
+        "label": "Name",
+        "type": "text"
+    },
+    "code": {
+        "label": "Code",
+        "type": "textarea"
+    },
+    "desc": {
+        "label": "Description",
+        "type": "textarea"
+    },
+    "params": {
+        "label": "Parameters",
+        "type": "matrix",
+        "config": {
+            "name": {
+                "type": "text"
+            },
+            "type": {
+                "type": "text"
+            },
+            "desc": {
+                "type": "text"
+            },
+            "default": {
+                "type": "text"
+            }
+        }
+    },
+    "return": {
+        "label": "Return",
+        "type": "multitext"
+    }
+}

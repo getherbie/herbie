@@ -1,0 +1,54 @@
+{
+    "title": {
+        "label": "Title",
+        "type": "text"
+    },
+    "enabled": {
+        "label": "Enabled",
+        "type": "checkbox"
+    },
+    "tags": {
+        "label": "Tags",
+        "type": "multitext"
+    },
+    "params": {
+        "label": "Parameters",
+        "type": "matrix",
+        "config": {
+            "name": {
+                "type": "text"
+            },
+            "value": {
+                "type": "text"
+            }
+        }
+    },
+    "format": {
+        "label": "Format",
+        "type": "dropdownlist",
+        "items": {
+            "markdown": "Markdown",
+            "raw": "Raw"
+        }
+    },
+    "radios": {
+        "label": "Radios",
+        "type": "radiolist",
+        "items": {
+            "a": "A",
+            "b": "B"
+        }
+    },
+    "choices": {
+        "label": "Choices",
+        "type": "checkboxlist",
+        "items": {
+            "a": "A",
+            "b": "B"
+        }
+    },
+    "extra": {
+        "label": "Extra",
+        "type": "yaml"
+    }
+}

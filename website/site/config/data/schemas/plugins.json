@@ -1,0 +1,47 @@
+{
+    "id": {
+        "label": "ID",
+        "type": "text"
+    },
+    "name": {
+        "label": "Name",
+        "type": "text"
+    },
+    "desc": {
+        "label": "Description",
+        "type": "text"
+    },
+    "author": {
+        "label": "Author",
+        "type": "text"
+    },
+    "version": {
+        "label": "Version",
+        "type": "text"
+    },
+    "composer": {
+        "label": "Composer",
+        "type": "text"
+    },
+    "github": {
+        "label": "GitHub",
+        "type": "text"
+    },
+    "packagist": {
+        "label": "Packagist",
+        "type": "text"
+    },
+    "status": {
+        "label": "Status",
+        "type": "dropdownlist",
+        "items": {
+            "stable": "stable",
+            "beta": "beta",
+            "alpha": "alpha"
+        }
+    },
+    "enabled": {
+        "label": "Enabled",
+        "type": "checkbox"
+    }
+}

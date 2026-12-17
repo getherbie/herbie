@@ -120,6 +120,16 @@ final readonly class ContainerBuilder
                 $userConfig = load_php_config($userConfigPath, $processor);
             }
 
+            // admin-managed sections from site/config/data/*.json (JSON wins
+            // per section over the slim main.php during the transition)
+            $siteDataLoader = new SiteConfigDataLoader(
+                $this->app->getSitePath(),
+                Application::isDebug() ? null : SiteConfigDataLoader::cachePathFor($this->app->getSitePath()),
+                Application::isDebug(),
+                $processor,
+            );
+            $userConfig = $siteDataLoader->apply($userConfig);
+
             // system, composer and local plugin configs, the discovery is cached outside of debug mode
             $pluginCacheFile = Application::isDebug()
                 ? null

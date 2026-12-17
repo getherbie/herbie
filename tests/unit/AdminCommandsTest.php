@@ -10,6 +10,7 @@ use herbie\Config;
 use herbie\plugins\admin\tools\DoctorCommand;
 use herbie\plugins\admin\users\ListUsersCommand;
 use herbie\plugins\admin\users\ResetPasswordCommand;
+use herbie\SiteConfigDataLoader;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class AdminCommandsTest extends Unit
@@ -33,8 +34,16 @@ final class AdminCommandsTest extends Unit
     protected function _after(): void
     {
         $remove = function (string $dir) use (&$remove): void {
-            foreach (glob($dir . '/*') ?: [] as $entry) {
-                is_dir($entry) ? $remove($entry) : unlink($entry);
+            foreach (scandir($dir) ?: [] as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $path = $dir . '/' . $entry;
+                if (is_dir($path) && !is_link($path)) {
+                    $remove($path);
+                } else {
+                    unlink($path);
+                }
             }
             rmdir($dir);
         };
@@ -71,6 +80,12 @@ final class AdminCommandsTest extends Unit
         ];
     }
 
+    private function siteConfig(): array
+    {
+        $config = require $this->configPath;
+        return (new SiteConfigDataLoader($this->root . '/site', null, true))->apply($config);
+    }
+
     private function hash(string $password): string
     {
         return password_hash($password, PASSWORD_BCRYPT, ['cost' => 4]);
@@ -85,7 +100,7 @@ final class AdminCommandsTest extends Unit
 
         $this->assertSame(0, $status);
         $this->assertStringContainsString('Password for user "ada" reset.', $tester->getDisplay());
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $hash = $config['plugins']['admin']['users']['ada']['password'] ?? null;
         $this->assertTrue(is_string($hash) && password_verify('new-secret', $hash));
         $this->assertFalse(is_string($hash) && password_verify('secret', $hash));
@@ -100,7 +115,7 @@ final class AdminCommandsTest extends Unit
         $status = $tester->execute(['username' => 'ada']);
 
         $this->assertSame(0, $status);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $hash = $config['plugins']['admin']['users']['ada']['password'] ?? null;
         $this->assertTrue(is_string($hash) && password_verify('new-secret', $hash));
     }

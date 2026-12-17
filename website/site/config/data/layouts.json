@@ -1,0 +1,13 @@
+{
+    "default.twig": {
+        "segments": {
+            "": "Content",
+            "sidebar": "Sidebar"
+        }
+    },
+    "doc.twig": {
+        "segments": {
+            "": "Content"
+        }
+    }
+}

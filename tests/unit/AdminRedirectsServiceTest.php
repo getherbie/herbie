@@ -7,6 +7,8 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\plugins\admin\support\RedirectsService;
+use herbie\plugins\admin\trash\TrashService;
+use herbie\SiteConfigDataLoader;
 
 /**
  * @coversDefaultClass \herbie\plugins\admin\support\RedirectsService
@@ -35,15 +37,15 @@ final class AdminRedirectsServiceTest extends Unit
      */
     public function testRecordCreatesSectionAndCollapsesChains(): void
     {
-        $service = new RedirectsService(new Alias(['@site' => $this->root]));
+        $service = $this->redirectsService();
 
         $service->record(['old-page' => 'new-page']);
-        $config = require $this->root . '/config/main.php';
+        $config = $this->siteConfig();
         $this->assertSame(['old-page' => ['new-page', 301]], $config['redirects'] ?? null);
         $this->assertSame(['web' => '/'], $config['urls'] ?? null);
 
         $service->record(['new-page' => 'final-page']);
-        $config = require $this->root . '/config/main.php';
+        $config = $this->siteConfig();
         $this->assertSame([
             'old-page' => ['final-page', 301],
             'new-page' => ['final-page', 301],
@@ -52,7 +54,7 @@ final class AdminRedirectsServiceTest extends Unit
         // Recording onto a route that has its own entry drops that entry:
         // the moved page itself now serves the target route.
         $service->record(['other' => 'old-page']);
-        $config = require $this->root . '/config/main.php';
+        $config = $this->siteConfig();
         $this->assertSame([
             'new-page' => ['final-page', 301],
             'other' => ['old-page', 301],
@@ -66,9 +68,21 @@ final class AdminRedirectsServiceTest extends Unit
     {
         $before = (string)file_get_contents($this->root . '/config/main.php');
 
-        (new RedirectsService(new Alias(['@site' => $this->root])))->record(['same' => 'same', '' => 'x']);
+        $this->redirectsService()->record(['same' => 'same', '' => 'x']);
 
         $this->assertSame($before, (string)file_get_contents($this->root . '/config/main.php'));
+    }
+
+    private function redirectsService(): RedirectsService
+    {
+        $alias = new Alias(['@site' => $this->root]);
+        return new RedirectsService($alias, new TrashService($alias));
+    }
+
+    private function siteConfig(): array
+    {
+        $config = require $this->root . '/config/main.php';
+        return (new SiteConfigDataLoader($this->root, null, true))->apply($config);
     }
 
     private function removeDirectory(string $dir): void

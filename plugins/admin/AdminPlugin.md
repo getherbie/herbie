@@ -130,9 +130,10 @@ workflows (see §11, §12).
 
 ## 5. Fields and schemas
 
-Schemas live in `site/config/main.php` (plugin defaults in `config.php` are
-merged underneath): page fields under `plugins.admin.pageFields`, record fields
-under `plugins.admin.dataSchemas.<file>.config`. Managed overviews and their
+Schemas live as JSON files under `site/config/data/` (plugin defaults in
+`config.php` are merged underneath): page fields in `page-fields/<key>.json`,
+record fields in `schemas/<file>.json` (loaded as
+`plugins.admin.dataSchemas.<file>.config`). Managed overviews and their
 workflows (defaults vs. site overrides, source badges, filters): [README.md](README.md),
 Field schemas. Internally, `FieldService` dispatching (`values()` /
 `displayValues()`) and the `element` macro (`templates/_fields.twig`) carry
@@ -252,11 +253,18 @@ every type; matrix columns recurse through the same conversion.
   `Responder::urls()` and `RoleService::ROUTE_PERMISSIONS`. Tests pin
   ROUTES ↔ permissions (including handler actions via reflection) and URL-map
   completeness against every dispatched route.
-- **Config writes** go through `PhpConfigEditor`, a text-based editor that
-  preserves the rest of `site/config/main.php` byte-for-byte. It is deliberately
-  simple and fragile with exotic formatting (open point, §12); every write
-  first keeps a backup copy of the previous version under
-  `site/runtime/admin-backups/config/` (last five versions).
+- **Config writes** go through `JsonEntityStore`/`JsonSectionStore`
+  (`plugins/admin/data/`): one JSON file per entity or section under
+  `site/config/data/`, written atomically (temp file + rename) under a
+  file lock, with a backup of the previous version under
+  `site/runtime/admin-backups/config-data/` (last five versions, via
+  `TrashService`). Users are the permanent exception: credentials stay in
+  `site/config/main.php` and are written there via `PhpConfigEditor`.
+  Copies of the managed sections still present in `main.php` are ignored
+  by the loader (the JSON files are the only source; no migration path —
+  the plugin is new). The core
+  assembles the sections with `SiteConfigDataLoader` (compiled cache in
+  `runtime/cache/system/site-config.php`, bypassed in debug mode).
 - Stack: one PSR-15 middleware, explicit controller actions (no dynamic
   dispatch), native sessions, vendored Tabler CSS (MIT), no bundled JS
   libraries. The only PHP dependency is PHPMailer for reset mail.
@@ -394,9 +402,11 @@ Essentials:
 - Tests: `composer qa` = `qa:check` (lint, CS, Twig-CS, PHPStan, Deptrac) +
   `qa:test`, which runs the suites fastest-first — unit, integration, website,
   acceptance. Acceptance tests mutate the fixture site and restore its config
-  per test; if a run was interrupted, reset the fixture
-  (`git checkout -- tests/_data/site/config/main.php`, clear runtime
-  preview/throttle state) before judging failures.
+  per test (including removing generated `site/config/data/` JSON files);
+  if a run was interrupted, reset the fixture
+  (`git checkout -- tests/_data/site/config/main.php`, remove
+  `tests/_data/site/config/data/`, clear runtime preview/throttle state)
+  before judging failures.
 
 ## 11. Scope and non-goals
 
@@ -431,8 +441,8 @@ duplicated route derivation
 (`PageService::expectedRoute` mirrors core
 logic); no concurrent-edit protection (last save wins); reorder rewrites all
 siblings; only index pages can be parents (undiscoverable for non-index
-branches); per-module clipboards invisible to each other; `PhpConfigEditor`
-fragility with exotic config formatting; orphan actions without level context;
+branches); per-module clipboards invisible to each other; orphan actions
+without level context;
 no first-run setup UI (first user via CLI only); no internal link integrity for
 page routes; no search-index administration; README/website-docs duplication
 drift; CHANGELOG unreleased section format.

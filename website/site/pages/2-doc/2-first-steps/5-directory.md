@@ -46,7 +46,12 @@ This is usually structured as follows:
 site
 ├── config
 │   ├── main.php
-│   └── main.dist.php
+│   ├── main.dist.php
+│   └── data
+│       ├── schemas
+│       ├── page-fields
+│       ├── page-types
+│       └── redirects.json
 ├── data
 │   ├── animals.json
 │   └── persons.yml

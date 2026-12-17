@@ -164,7 +164,7 @@ final class AdminPlugin extends AbstractPlugin
             $this->safety,
             $alias,
             $backupKeep,
-            new RedirectsService($alias),
+            new RedirectsService($alias, $this->safety, $backupKeep),
         );
         $this->data = new DataService(
             $alias,
@@ -172,7 +172,7 @@ final class AdminPlugin extends AbstractPlugin
             $config->getAsString('components.dataRepository.adapter') === 'json' ? 'json' : 'yml',
             $backupKeep,
         );
-        $this->dataSchema = new DataSchemaService($alias, $this->roles);
+        $this->dataSchema = new DataSchemaService($alias, $this->roles, $this->safety, $backupKeep);
         $pluginDefaults = require $alias->get('@plugin/admin/config.php');
         $pluginDefaults = is_array($pluginDefaults) ? $pluginDefaults : [];
         $pluginPageFields = $this->pluginPageFields($config);

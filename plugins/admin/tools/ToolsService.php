@@ -8,6 +8,7 @@ use herbie\Alias;
 use herbie\Cache;
 use herbie\Config;
 use herbie\plugins\admin\support\ImageCachePath;
+use herbie\SiteConfigDataLoader;
 use InvalidArgumentException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -48,6 +49,7 @@ final class ToolsService
     public function clearCache(): void
     {
         $this->cache->clear();
+        SiteConfigDataLoader::invalidateCacheFor($this->alias->get('@site'));
     }
 
     public function clearTwigCache(): void

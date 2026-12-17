@@ -1,0 +1,10 @@
+{
+    "name": {
+        "label": "Name",
+        "type": "text"
+    },
+    "desc": {
+        "label": "Description",
+        "type": "textarea"
+    }
+}

@@ -22,7 +22,7 @@ final class TrashService
     private const TYPES = ['page', 'data', 'media'];
 
     /** @var array<int, string> */
-    private const BACKUP_GROUPS = ['pages', 'data', 'media'];
+    private const BACKUP_GROUPS = ['pages', 'data', 'media', 'config-data'];
 
     private readonly string $trashRoot;
     private readonly string $backupRoot;

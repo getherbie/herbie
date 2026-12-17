@@ -33,6 +33,7 @@ final class CreateUserCommand extends Command
             ->setHelp('Adds a user with a password hash to plugins.admin.users in site/config/main.php.')
             ->addArgument('username', InputArgument::REQUIRED, 'User name')
             ->addOption('password', null, InputOption::VALUE_REQUIRED, 'Password (prompted when omitted)')
+            ->addOption('password-hash', null, InputOption::VALUE_REQUIRED, 'Existing password_hash() value (used as-is, for CI/provisioning)')
             ->addOption('role', null, InputOption::VALUE_REQUIRED, 'Role from plugins.admin.roles', 'admin')
             ->addOption('language', null, InputOption::VALUE_REQUIRED, 'UI language (de, en, it or fr)')
             ->addOption('email', null, InputOption::VALUE_REQUIRED, 'Email address (for password reset mails)')
@@ -47,17 +48,26 @@ final class CreateUserCommand extends Command
         $language = trim((string)($input->getOption('language') ?? ''));
         $email = trim((string)($input->getOption('email') ?? ''));
         $password = (string)($input->getOption('password') ?? '');
-        if ($password === '') {
+        $passwordHash = trim((string)($input->getOption('password-hash') ?? ''));
+        if ($passwordHash !== '') {
+            if (!UserService::isValidPasswordHash($passwordHash)) {
+                $output->writeln('<error>Invalid password hash.</error>');
+                return Command::FAILURE;
+            }
+        } elseif ($password === '') {
             $password = $this->askPassword($input, $output);
             if ($password === null) {
                 return Command::FAILURE;
             }
+            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        } else {
+            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
         }
 
         try {
             $service = $this->createDataSchemaService($this->config, $this->alias);
             $service->saveUser($username, [
-                'password' => password_hash($password, PASSWORD_DEFAULT),
+                'password' => $passwordHash,
                 'language' => $language,
                 'firstName' => '',
                 'lastName' => '',

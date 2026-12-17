@@ -24,6 +24,11 @@ AGENTS.md
 /website/site/config/*.php
 !/website/site/config/*.dist.php
 
+# site config data: a stray users.json and lock files stay local
+/website/site/config/data/users.json
+/website/site/config/data/*.lock
+/website/site/config/data/**/*.lock
+
 # generated runtime data (admin trash/backups, throttles, password-reset state, previews, caches)
 /website/site/runtime/
 /tests/_data/site/runtime/

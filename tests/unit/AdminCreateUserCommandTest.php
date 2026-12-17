@@ -8,6 +8,7 @@ use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\Config;
 use herbie\plugins\admin\users\CreateUserCommand;
+use herbie\SiteConfigDataLoader;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -47,12 +48,26 @@ PHP);
     protected function _after(): void
     {
         $remove = function (string $dir) use (&$remove): void {
-            foreach (glob($dir . '/*') ?: [] as $entry) {
-                is_dir($entry) ? $remove($entry) : unlink($entry);
+            foreach (scandir($dir) ?: [] as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $path = $dir . '/' . $entry;
+                if (is_dir($path) && !is_link($path)) {
+                    $remove($path);
+                } else {
+                    unlink($path);
+                }
             }
             rmdir($dir);
         };
         $remove($this->root);
+    }
+
+    private function siteConfig(): array
+    {
+        $config = require $this->configPath;
+        return (new SiteConfigDataLoader($this->root . '/site', null, true))->apply($config);
     }
 
     public function testCreatesUserWithPasswordOption(): void
@@ -67,7 +82,7 @@ PHP);
 
         $this->assertSame(0, $status);
         $this->assertStringContainsString('User "ada" created with role "admin".', $tester->getDisplay());
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $user = $config['plugins']['admin']['users']['ada'] ?? null;
         $this->assertIsArray($user);
         $this->assertTrue(is_string($user['password'] ?? null) && password_verify('secret123', $user['password']));
@@ -90,7 +105,7 @@ PHP);
         ]);
 
         $this->assertSame(0, $status);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame('ada@example.org', $config['plugins']['admin']['users']['ada']['email'] ?? null);
     }
 
@@ -110,7 +125,7 @@ PHP);
 
         $this->assertSame(1, $status);
         $this->assertStringContainsString('Invalid email address.', $tester->getDisplay());
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertArrayNotHasKey('ada', $config['plugins']['admin']['users'] ?? []);
     }
 
@@ -122,7 +137,7 @@ PHP);
         $status = $tester->execute(['username' => 'grace']);
 
         $this->assertSame(0, $status);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $hash = $config['plugins']['admin']['users']['grace']['password'] ?? null;
         $this->assertTrue(is_string($hash) && password_verify('secret123', $hash));
     }
@@ -142,7 +157,7 @@ PHP);
 
         $this->assertSame(1, $status);
         $this->assertStringContainsString('already exists', $tester->getDisplay());
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertCount(1, $config['plugins']['admin']['users']);
     }
 }

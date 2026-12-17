@@ -7,17 +7,28 @@ namespace herbie\plugins\admin\data;
 use herbie\Alias;
 use herbie\plugins\admin\fields\FieldService;
 use herbie\plugins\admin\support\Languages;
+use herbie\plugins\admin\trash\TrashService;
 use herbie\plugins\admin\users\RoleService;
 use herbie\plugins\admin\users\UserService;
 use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Defines data record schemas in site/config/main.php.
+ * Defines data record schemas and the other admin-managed sections.
+ * The storage is JSON under site/config/data/; copies of those sections
+ * in site/config/main.php are ignored. User credentials are the
+ * permanent exception: they stay in the gitignored main.php (secret
+ * area) and are written there.
  */
 final class DataSchemaService
 {
     private readonly PhpConfigEditor $editor;
+
+    /** @var array<string, JsonSectionStore> */
+    private readonly array $sectionStores;
+
+    /** @var array<string, JsonEntityStore> */
+    private readonly array $entityStores;
 
     private const array DATA_FIELD_TYPES = [
         'text' => 'Text',
@@ -48,10 +59,34 @@ final class DataSchemaService
     private readonly array $roles;
 
     /** @param array<string, array<string, mixed>> $roles */
-    public function __construct(private readonly Alias $alias, array $roles = [])
-    {
+    public function __construct(
+        private readonly Alias $alias,
+        array $roles,
+        TrashService $safety,
+        int $backupKeep = 5,
+    ) {
         $this->editor = new PhpConfigEditor();
         $this->roles = $roles === [] ? RoleService::defaults()['roles'] : RoleService::normalize($roles);
+        $writer = new JsonFileWriter($alias, $safety, $backupKeep);
+        $this->sectionStores = [
+            'layouts' => new JsonSectionStore($alias, 'config/data/layouts.json', $writer),
+            'contentTypes' => new JsonSectionStore($alias, 'config/data/content-types.json', $writer),
+        ];
+        $this->entityStores = [
+            'pageFields' => new JsonEntityStore($alias, 'config/data/page-fields', '/^[a-z][a-z0-9_]*$/', $writer),
+            'pageTypes' => new JsonEntityStore($alias, 'config/data/page-types', '/^[a-z][a-z0-9_-]*$/', $writer),
+            'dataSchemas' => new JsonEntityStore($alias, 'config/data/schemas', '/^[a-z0-9][a-z0-9_-]*$/', $writer),
+        ];
+    }
+
+    private function sectionStore(string $section): JsonSectionStore
+    {
+        return $this->sectionStores[$section];
+    }
+
+    private function entityStore(string $section): JsonEntityStore
+    {
+        return $this->entityStores[$section];
     }
 
     /** @return array<string, string> */
@@ -139,7 +174,7 @@ final class DataSchemaService
     public function users(): array
     {
         $users = [];
-        foreach ($this->sectionEntries('users') as $username => $value) {
+        foreach ($this->mainUsersEntries() ?? [] as $username => $value) {
             $user = UserService::user($value, $this->roles);
             if ($user !== null) {
                 $users[(string)$username] = $user;
@@ -231,25 +266,25 @@ final class DataSchemaService
     /** @return array<string, array<string, mixed>> */
     public function pageFields(): array
     {
-        return $this->sectionEntries('pageFields');
+        return $this->arrayEntries($this->entityStore('pageFields')->all());
     }
 
     /** @return array<string, array<string, mixed>> */
     public function layouts(): array
     {
-        return $this->sectionEntries('layouts');
+        return $this->arrayEntries($this->sectionStore('layouts')->all());
     }
 
     /** @return array<string, array<string, mixed>> */
     public function pageTypes(): array
     {
-        return $this->sectionEntries('pageTypes');
+        return $this->arrayEntries($this->entityStore('pageTypes')->all());
     }
 
     /** @return array<string, array<string, mixed>> */
     public function contentTypes(): array
     {
-        return $this->sectionEntries('contentTypes');
+        return $this->arrayEntries($this->sectionStore('contentTypes')->all());
     }
 
     /** @param array<string, mixed> $field */
@@ -258,63 +293,79 @@ final class DataSchemaService
         if (preg_match('/^[a-z][a-z0-9_]*$/', $key) !== 1) {
             throw new InvalidArgumentException('Invalid field key.');
         }
-        $this->saveSectionEntry('pageFields', $key, $field, 'Duplicate field key.');
+        $this->entityStore('pageFields')->put($key, $field, 'Duplicate field key.');
     }
 
     /** @param array<string, mixed> $layout */
     public function saveLayout(string $file, array $layout): void
     {
-        $this->saveSectionEntry('layouts', $file, $layout, 'Layout already exists.');
+        $this->sectionStore('layouts')->put($file, $layout, 'Layout already exists.');
     }
 
     /** @param array<string, mixed> $type */
     public function savePageType(string $value, array $type): void
     {
-        $this->saveSectionEntry('pageTypes', $value, $type, 'Page type already exists.');
+        $this->entityStore('pageTypes')->put($value, $type, 'Page type already exists.');
     }
 
     /** @param array{label: string} $contentType */
     public function saveContentType(string $value, array $contentType): void
     {
-        $this->saveSectionEntry('contentTypes', $value, $contentType, 'Content type already exists.');
+        $this->sectionStore('contentTypes')->put($value, $contentType, 'Content type already exists.');
     }
 
     /** @param array<string, mixed> $field */
     public function updatePageField(string $key, array $field): bool
     {
-        return $this->updateSectionEntry('pageFields', $key, $field);
+        try {
+            return $this->entityStore('pageFields')->replace($key, $field);
+        } catch (InvalidArgumentException|RuntimeException) {
+            return false;
+        }
     }
 
     /** @param array<string, mixed> $layout */
     public function updateLayout(string $file, array $layout): bool
     {
-        return $this->updateSectionEntry('layouts', $file, $layout);
+        try {
+            return $this->sectionStore('layouts')->replace($file, $layout);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     /** @param array<string, mixed> $type */
     public function updatePageType(string $value, array $type): bool
     {
-        return $this->updateSectionEntry('pageTypes', $value, $type);
+        try {
+            return $this->entityStore('pageTypes')->replace($value, $type);
+        } catch (InvalidArgumentException|RuntimeException) {
+            return false;
+        }
     }
 
     /** @param array{label: string} $contentType */
     public function updateContentType(string $value, array $contentType): bool
     {
-        return $this->updateSectionEntry('contentTypes', $value, $contentType);
+        try {
+            return $this->sectionStore('contentTypes')->replace($value, $contentType);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     public function removePageField(string $key): bool
     {
-        if (!$this->removeSectionEntry('pageFields', $key)) {
+        if (!$this->entityStore('pageFields')->exists($key)) {
             return false;
         }
-        // Drop dangling references to the deleted field in site page type
-        // definitions so the site config stays consistent (runtime
-        // normalization would discard them too). Core fields are exempt:
-        // removing their site entry only restores the plugin default, the
-        // field (and its type assignments) stays.
+        // Drop dangling references to the deleted field in the site page
+        // type definitions first, so the site config stays consistent
+        // (runtime normalization would discard them too). Core fields are
+        // exempt: removing their site entry only restores the plugin
+        // default, the field (and its type assignments) stays.
         foreach (FieldService::isCoreKeyName($key) ? [] : $this->pageTypes() as $value => $definition) {
-            if (!is_array($definition) || !isset($definition['fields']) || !is_array($definition['fields'])) {
+            if (!isset($definition['fields']) || !is_array($definition['fields'])) {
                 continue;
             }
             $refs = array_values(array_filter(
@@ -329,38 +380,75 @@ final class DataSchemaService
             } else {
                 $definition['fields'] = $refs;
             }
-            $this->updateSectionEntry('pageTypes', (string)$value, $definition);
+            $this->updatePageType((string)$value, $definition);
         }
-        return true;
+        try {
+            return $this->entityStore('pageFields')->remove($key);
+        } catch (InvalidArgumentException|RuntimeException) {
+            return false;
+        }
     }
 
     public function removeLayout(string $file): bool
     {
-        return $this->removeSectionEntry('layouts', $file);
+        try {
+            return $this->sectionStore('layouts')->remove($file);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     public function removePageType(string $value): bool
     {
-        return $this->removeSectionEntry('pageTypes', $value);
+        try {
+            return $this->entityStore('pageTypes')->remove($value);
+        } catch (InvalidArgumentException|RuntimeException) {
+            return false;
+        }
     }
 
     public function removeContentType(string $value): bool
     {
-        return $this->removeSectionEntry('contentTypes', $value);
+        try {
+            return $this->sectionStore('contentTypes')->remove($value);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
-    /** @return array<string, array<string, mixed>> */
-    private function sectionEntries(string $section): array
+    /**
+     * @param array<string, mixed> $entries
+     * @return array<string, array<string, mixed>>
+     */
+    private function arrayEntries(array $entries): array
+    {
+        $arrays = [];
+        foreach ($entries as $key => $value) {
+            if (is_array($value)) {
+                $arrays[(string)$key] = $value;
+            }
+        }
+        return $arrays;
+    }
+
+    /**
+     * Reader for the users section in site/config/main.php (user
+     * credentials permanently stay there). Returns null when the file
+     * is missing and [] when the section is absent.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function mainUsersEntries(): ?array
     {
         $path = $this->alias->get('@site/config/main.php');
         if (!is_file($path)) {
-            return [];
+            return null;
         }
         $source = (string)file_get_contents($path);
         try {
             $plugins = $this->editor->findArray($source, 'plugins');
             $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $entries = $this->editor->findArray($source, $section, $admin['open'], $admin['end']);
+            $entries = $this->editor->findArray($source, 'users', $admin['open'], $admin['end']);
         } catch (RuntimeException) {
             return [];
         }
@@ -378,6 +466,10 @@ final class DataSchemaService
     }
 
     /**
+     * Writes a users entry into site/config/main.php. Users are the one
+     * admin-managed section that permanently stays there (credentials
+     * belong to the secret area next to the other secrets in that file).
+     *
      * @param array<string, mixed> $value
      */
     private function saveSectionEntry(string $section, string $key, array $value, string $duplicateMessage): void
@@ -454,34 +546,10 @@ final class DataSchemaService
     public function save(string $fileName, array $schema): void
     {
         $name = pathinfo($fileName, PATHINFO_FILENAME);
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            throw new RuntimeException('Site config not found.');
+        if (!$this->entityStore('dataSchemas')->isValidKey($name)) {
+            throw new InvalidArgumentException('Invalid data file name.');
         }
-        $source = (string)file_get_contents($path);
-
-        $plugins = $this->editor->findArray($source, 'plugins');
-        try {
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            try {
-                $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
-                $section = substr($source, $data['open'], $data['end'] - $data['open']);
-                if (preg_match('~[\'"]' . preg_quote($name, '~') . '[\'"]\s*=>~', $section) === 1) {
-                    throw new InvalidArgumentException('Data schema already exists.');
-                }
-                $updated = $this->editor->insertEntry($source, $data, $name, ['config' => $schema]);
-            } catch (RuntimeException) {
-                $updated = $this->editor->insertEntry($source, $admin, 'dataSchemas', [$name => ['config' => $schema]]);
-            }
-        } catch (RuntimeException) {
-            $updated = $this->editor->insertEntry(
-                $source,
-                $plugins,
-                'admin',
-                ['dataSchemas' => [$name => ['config' => $schema]]],
-            );
-        }
-        $this->editor->writeFile($path, $updated);
+        $this->entityStore('dataSchemas')->put($name, $schema, 'Data schema already exists.');
     }
 
     /**
@@ -492,129 +560,52 @@ final class DataSchemaService
     {
         $name = pathinfo($fileName, PATHINFO_FILENAME);
         $newName = pathinfo($newFileName, PATHINFO_FILENAME);
-        if ($name === $newName) {
-            return false;
-        }
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return false;
-        }
-        $source = (string)file_get_contents($path);
         try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
+            return $this->entityStore('dataSchemas')->rename($name, $newName);
         } catch (RuntimeException) {
             return false;
         }
-        $offset = $this->editor->findKey($source, $data, $name);
-        if ($offset === null) {
-            return false;
-        }
-        $arrow = strpos($source, '=>', $offset);
-        if ($arrow === false || $arrow > $data['end']) {
-            return false;
-        }
-        $keyEnd = $offset + strlen(rtrim(substr($source, $offset, $arrow - $offset)));
-        $updated = substr($source, 0, $offset) . $this->editor->export($newName) . substr($source, $keyEnd);
-        $this->editor->writeFile($path, $updated);
-        return true;
     }
 
     /** Removes a stale schema entry whose data file no longer exists. */
     public function remove(string $fileName): bool
     {
         $name = pathinfo($fileName, PATHINFO_FILENAME);
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return false;
-        }
-        $source = (string)file_get_contents($path);
         try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
-        } catch (RuntimeException) {
+            return $this->entityStore('dataSchemas')->remove($name);
+        } catch (InvalidArgumentException|RuntimeException) {
             return false;
         }
-        $updated = $this->editor->removeEntry($source, $data, $name);
-        if ($updated === null) {
-            return false;
-        }
-        $this->editor->writeFile($path, $updated);
-        return true;
     }
 
     /** @return array<string, array<string, mixed>>|null */
     public function schemaFor(string $fileName): ?array
     {
         $name = pathinfo($fileName, PATHINFO_FILENAME);
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return null;
-        }
-        $source = (string)file_get_contents($path);
-        try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
-        } catch (RuntimeException) {
-            return null;
-        }
-        $pattern = '~[\'"]' . preg_quote($name, '~') . '[\'"]\s*=>~';
-        if (preg_match($pattern, $source, $match, PREG_OFFSET_CAPTURE, $data['open']) !== 1
-            || $match[0][1] >= $data['end']
-        ) {
-            return null;
-        }
-        $open = strpos($source, '[', $match[0][1]);
-        if ($open === false || $open >= $data['end']) {
-            return null;
-        }
-        $entry = substr($source, $open, $this->editor->arrayEnd($source, $open) - $open + 1);
-
-        // A temporary file avoids a stale opcache entry for the site config.
-        $tmp = @tempnam(sys_get_temp_dir(), 'herbie-schema-');
-        if ($tmp === false || @file_put_contents($tmp, '<?php return ' . $entry . ';') === false) {
-            return null;
-        }
-        try {
-            $value = require $tmp;
-        } finally {
-            @unlink($tmp);
-        }
-        $schema = is_array($value) ? ($value['config'] ?? null) : null;
-        return is_array($schema) ? $schema : null;
+        return $this->entityStore('dataSchemas')->get($name);
     }
 
     /** @param array<string, array<string, mixed>> $schema */
     public function update(string $fileName, array $schema): bool
     {
         $name = pathinfo($fileName, PATHINFO_FILENAME);
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return false;
-        }
-        $source = (string)file_get_contents($path);
         try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
-        } catch (RuntimeException) {
+            return $this->entityStore('dataSchemas')->replace($name, $schema);
+        } catch (InvalidArgumentException|RuntimeException) {
             return false;
         }
-        $updated = $this->editor->replaceEntry($source, $data, $name, ['config' => $schema]);
-        if ($updated === null) {
-            return false;
-        }
-        $this->editor->writeFile($path, $updated);
-        return true;
     }
 
     /** @return array<string, array<string, mixed>> All configured schemas by data name. */
     public function schemas(): array
     {
-        return $this->sectionEntries('dataSchemas');
+        $schemas = [];
+        foreach ($this->entityStore('dataSchemas')->all() as $name => $schema) {
+            if (is_array($schema)) {
+                $schemas[(string)$name] = ['config' => $schema];
+            }
+        }
+        return $schemas;
     }
 
     /**
@@ -627,20 +618,8 @@ final class DataSchemaService
         foreach ($fileNames as $fileName) {
             $existing[pathinfo($fileName, PATHINFO_FILENAME)] = true;
         }
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return [];
-        }
-        $source = (string)file_get_contents($path);
-        try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $data = $this->editor->findArray($source, 'dataSchemas', $admin['open'], $admin['end']);
-        } catch (RuntimeException) {
-            return [];
-        }
         $orphans = [];
-        foreach ($this->editor->topLevelKeys($source, $data['open'], $data['end']) as $name) {
+        foreach (array_keys($this->entityStore('dataSchemas')->all()) as $name) {
             if (!is_string($name) || $name === '' || isset($existing[$name])) {
                 continue;
             }

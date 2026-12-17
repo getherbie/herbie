@@ -1,0 +1,29 @@
+{
+    "extension": {
+        "label": "Extension",
+        "type": "dropdownlist",
+        "items": {
+            "htm": "HTM",
+            "html": "HTML",
+            "markdown": "Markdown",
+            "md": "Markdown (MD)",
+            "rss": "RSS",
+            "rst": "reStructuredText",
+            "textile": "Textile",
+            "txt": "Text",
+            "xml": "XML"
+        }
+    },
+    "formatter": {
+        "label": "Formatter",
+        "type": "text"
+    },
+    "conversion": {
+        "label": "Conversion",
+        "type": "dropdownlist",
+        "items": {
+            "No": "No",
+            "Yes": "Yes"
+        }
+    }
+}

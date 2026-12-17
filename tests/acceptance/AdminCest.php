@@ -9,7 +9,10 @@ use Codeception\Lib\Interfaces\Web;
 use Codeception\Util\HttpCode;
 use herbie\Alias;
 use herbie\FlatFilePagePersistence;
+use herbie\JsonConfigFile;
 use herbie\plugins\admin\data\DataSchemaService;
+use herbie\plugins\admin\trash\TrashService;
+use herbie\SiteConfigDataLoader;
 use PHPUnit\Framework\Assert;
 use Symfony\Component\Yaml\Yaml;
 
@@ -55,7 +58,10 @@ final class AdminCest
     private string $schemaDataPath;
     private string $orphanDataPath;
     private string $configPath;
+    private string $sitePath;
     private string $configBackup;
+    /** @var array<string, string> Relative path => content snapshot of config/data/. */
+    private array $configDataBackup = [];
     private string $mediaDir;
     private string $uploadPath;
     private string $twigCachePath;
@@ -67,8 +73,10 @@ final class AdminCest
     public function _before(): void
     {
         $site = codecept_data_dir() . '/site';
+        $this->sitePath = $site;
         $this->configPath = $site . '/config/main.php';
         $this->configBackup = (string)file_get_contents($this->configPath);
+        $this->captureConfigData();
         $this->pagePath = $site . '/pages/' . self::PAGE;
         $this->dataPath = $site . '/data/' . self::DATA;
         $this->schemaDataPath = $site . '/data/' . self::SCHEMA_DATA;
@@ -81,6 +89,7 @@ final class AdminCest
         $this->childPath = $this->pageFolder . '/' . self::CHILD_PAGE;
         $this->movedPath = $site . '/pages/' . self::MOVED_PAGE;
         $this->cleanup();
+        $this->restoreConfigData();
         $this->resetThrottles();
         file_put_contents($this->uploadPath, "Upload content\n");
     }
@@ -112,7 +121,7 @@ final class AdminCest
         /** @var Web $I */
         $this->login($I);
 
-        $schema = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schema = $this->dataSchemaService();
         $user = $schema->users()['admin'];
         $user['email'] = 'admin@example.com';
         $schema->updateUser('admin', $user);
@@ -434,7 +443,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Profil wurde gespeichert.', '.alert-success');
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $user = $config['plugins']['admin']['users']['admin'];
         Assert::assertSame('Ada', $user['firstName']);
         Assert::assertSame('Lovelace', $user['lastName']);
@@ -460,7 +469,7 @@ final class AdminCest
         /** @var Web $I */
         $this->login($I);
         $I->amOnPage('/index.php/admin/password');
-        $before = (require $this->configPath)['plugins']['admin']['users']['admin'];
+        $before = ($this->siteConfig())['plugins']['admin']['users']['admin'];
         $hashBefore = is_array($before) ? $before['password'] : $before;
 
         $I->submitForm('form.admin-form', [
@@ -475,7 +484,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Profil wurde gespeichert.', '.alert-success');
 
-        $user = (require $this->configPath)['plugins']['admin']['users']['admin'];
+        $user = ($this->siteConfig())['plugins']['admin']['users']['admin'];
         Assert::assertSame('Grace', $user['firstName']);
         Assert::assertSame('Hopper', $user['lastName']);
         Assert::assertSame($hashBefore, $user['password']);
@@ -501,7 +510,7 @@ final class AdminCest
             'confirmPassword' => '',
         ]);
 
-        $users = (require $this->configPath)['plugins']['admin']['users'];
+        $users = ($this->siteConfig())['plugins']['admin']['users'];
         Assert::assertArrayHasKey('admin', $users);
         Assert::assertArrayNotHasKey('intruder', $users);
         Assert::assertSame('admin', $users['admin']['role']);
@@ -1264,7 +1273,7 @@ final class AdminCest
         $movedLeafPath = dirname($this->pagePath) . '/moved-leaf.md';
         Assert::assertFileExists($movedLeafPath);
         Assert::assertFileDoesNotExist($leafPath);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(['moved-leaf', 301], $config['redirects']['return-leaf'] ?? null);
         $I->amOnPage('/index.php/return-leaf');
         $I->seeResponseCodeIs(HttpCode::OK);
@@ -1700,7 +1709,7 @@ final class AdminCest
         $renamedName = 'admin-renamed.yml';
         $renamedPath = dirname($this->dataPath) . '/' . $renamedName;
         file_put_contents($this->dataPath, "- title: Test\n");
-        $schemaService = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schemaService = $this->dataSchemaService();
         $schemaService->remove(self::DATA);
         $schemaService->save(self::DATA, $schemaService->schema([
             ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
@@ -1727,7 +1736,7 @@ final class AdminCest
         Assert::assertFileExists($renamedPath);
         Assert::assertStringContainsString('Test', (string)file_get_contents($renamedPath));
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayHasKey('admin-renamed', $config['plugins']['admin']['dataSchemas']);
         Assert::assertArrayNotHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
 
@@ -1755,7 +1764,7 @@ final class AdminCest
         /** @var Web $I */
         $this->login($I);
         $renamedPath = dirname($this->dataPath) . '/admin-renamed.yml';
-        $schemaService = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schemaService = $this->dataSchemaService();
         $schemaService->remove(self::DATA);
         $schemaService->save(self::DATA, $schemaService->schema([
             ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
@@ -1777,7 +1786,7 @@ final class AdminCest
             ]);
             $I->seeResponseCodeIs(HttpCode::BAD_REQUEST);
 
-            $config = require $this->configPath;
+            $config = $this->siteConfig();
             Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
             Assert::assertArrayNotHasKey('admin-renamed', $config['plugins']['admin']['dataSchemas']);
             Assert::assertDirectoryExists($this->dataPath);
@@ -1796,7 +1805,7 @@ final class AdminCest
         $I->seeElement('[data-admin-schema-row] .card-header [data-admin-remove][title]');
         $I->dontSeeElement('[data-admin-schema-row] .card-body [data-admin-remove]');
         $I->see('Datum', '[data-admin-schema-row] select[name="schema[0][type]"] option[value="date"]');
-        $schemaConfig = require $this->configPath;
+        $schemaConfig = $this->siteConfig();
         $schemaAdapter = $schemaConfig['components']['dataRepository']['adapter'] ?? 'json';
         $schemaExtension = $schemaAdapter === 'json' ? 'json' : 'yml';
         $schemaFileName = 'admin-schema.' . $schemaExtension;
@@ -1820,7 +1829,7 @@ final class AdminCest
         // The schema exists, but no data file was created with it.
         Assert::assertFileDoesNotExist($schemaPath);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $schema = $config['plugins']['admin']['dataSchemas']['admin-schema']['config'] ?? null;
         Assert::assertSame('text', $schema['title']['type'] ?? null);
         Assert::assertSame(['markdown' => 'Markdown', 'raw' => 'Raw'], $schema['format']['items'] ?? null);
@@ -1874,11 +1883,11 @@ final class AdminCest
         /** @var Web $I */
         $this->login($I);
         file_put_contents($this->dataPath, Yaml::dump([]));
-        $schema = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schema = $this->dataSchemaService();
         $schema->save(self::ORPHAN_DATA, $schema->schema([
             ['key' => 'title', 'label' => 'Title', 'type' => 'text'],
         ]));
-        $debugConfig = require $this->configPath;
+        $debugConfig = $this->siteConfig();
         Assert::assertArrayHasKey('orphan', $debugConfig['plugins']['admin']['dataSchemas']);
 
         $I->sendAjaxPostRequest('/index.php/admin/dataschemas/delete', ['name' => 'orphan']);
@@ -1912,7 +1921,7 @@ final class AdminCest
             'schema[0][type]' => 'text',
         ]);
         $I->see('Schemaeintrag "orphan" wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('Changed', $config['plugins']['admin']['dataSchemas']['orphan']['config']['title']['label']);
 
         $I->amOnPage('/index.php/admin/data/create_file?schema=orphan');
@@ -1920,14 +1929,14 @@ final class AdminCest
         $I->submitForm('form.admin-form', ['name' => 'orphan']);
         $I->see('Leere Datendatei "' . $orphanFileName . '" wurde angelegt.', '.alert-success');
         Assert::assertFileExists($orphanPath);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayHasKey('orphan', $config['plugins']['admin']['dataSchemas']);
 
         unlink($orphanPath);
         $I->amOnPage('/index.php/admin/dataschemas');
         $I->submitForm($removeForm, []);
         $I->see('Schemaeintrag "orphan" wurde entfernt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('orphan', $config['plugins']['admin']['dataSchemas']);
         Assert::assertArrayHasKey('admin-acceptance', $config['plugins']['admin']['dataSchemas']);
     }
@@ -2688,7 +2697,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('Titel (Site)', $config['plugins']['admin']['pageFields']['title']['label'] ?? null);
 
         $I->amOnPage('/index.php/admin/pagefields');
@@ -2697,7 +2706,7 @@ final class AdminCest
         $I->submitForm($this->deleteForm('title', 'key'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('title', $config['plugins']['admin']['pageFields'] ?? []);
 
         $I->amOnPage('/index.php/admin/pagefields?filter=defaults');
@@ -2720,7 +2729,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame([
             'label' => 'Teaser',
             'type' => 'text',
@@ -2762,7 +2771,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('Changed teaser', $config['plugins']['admin']['pageFields']['teaser_text']['label'] ?? null);
         Assert::assertSame('textarea', $config['plugins']['admin']['pageFields']['teaser_text']['type'] ?? null);
         Assert::assertSame('Media', $config['plugins']['admin']['pageFields']['teaser_text']['group'] ?? null);
@@ -2793,7 +2802,7 @@ final class AdminCest
         $I->submitForm($this->deleteForm('teaser_text', 'key'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde entfernt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('teaser_text', $config['plugins']['admin']['pageFields'] ?? []);
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
         $I->dontSeeElement('input[name="data[teaser_text]"]');
@@ -2816,7 +2825,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(
             ['label' => 'Price', 'type' => 'number', 'group' => 'General'],
             $config['plugins']['admin']['pageFields']['price'] ?? null,
@@ -2846,7 +2855,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(
             ['label' => 'Page', 'fields' => ['image', 'price']],
             $config['plugins']['admin']['pageTypes']['page'] ?? null,
@@ -2862,7 +2871,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(
             ['label' => 'Event', 'fields' => ['price']],
             $config['plugins']['admin']['pageTypes']['event'] ?? null,
@@ -2951,7 +2960,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertFalse($config['plugins']['admin']['pageFields']['price']['enabled'] ?? true);
         Assert::assertSame(['price'], $config['plugins']['admin']['pageTypes']['event']['fields'] ?? null);
 
@@ -2968,7 +2977,7 @@ final class AdminCest
             'enabled' => '1',
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('enabled', $config['plugins']['admin']['pageFields']['price'] ?? []);
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/' . self::PAGE));
@@ -2992,7 +3001,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('Veröffentlichen am', $config['plugins']['admin']['pageFields']['publish_at']['label'] ?? null);
         Assert::assertSame('datetime', $config['plugins']['admin']['pageFields']['publish_at']['type'] ?? null);
         Assert::assertFalse($config['plugins']['admin']['pageFields']['publish_at']['enabled'] ?? true);
@@ -3016,7 +3025,7 @@ final class AdminCest
         $I->submitForm($this->deleteForm('publish_at', 'key'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('publish_at', $config['plugins']['admin']['pageFields'] ?? []);
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
@@ -3036,7 +3045,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Feld wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('text', $config['plugins']['admin']['pageFields']['excerpt']['type'] ?? null);
 
         $I->amOnPage('/index.php/admin/pages/edit?id=' . urlencode('@page/index.html'));
@@ -3116,7 +3125,7 @@ final class AdminCest
         $I->see('Datei vorhanden', '.admin-layouts-table .badge.text-bg-success');
         $I->seeElement('a[href*="layouts/new"]');
 
-        $schema = new DataSchemaService(new Alias(['@site' => codecept_data_dir() . '/site']));
+        $schema = $this->dataSchemaService();
         $schema->removeLayout('default.twig');
         $I->amOnPage('/index.php/admin/layouts');
         $I->see('Plugin', '.admin-layouts-table');
@@ -3141,7 +3150,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(
             'Content (Site)',
             $config['plugins']['admin']['layouts']['default.twig']['segments'][''] ?? null,
@@ -3153,7 +3162,7 @@ final class AdminCest
         $I->submitForm($this->deleteForm('default.twig', 'file'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('default.twig', $config['plugins']['admin']['layouts'] ?? []);
 
         $I->amOnPage('/index.php/admin/layouts?filter=defaults');
@@ -3177,7 +3186,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame([
             'segments' => ['' => 'Content', 'sidebar' => 'Sidebar'],
         ], $config['plugins']['admin']['layouts']['error.twig'] ?? null);
@@ -3206,7 +3215,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout wurde gespeichert.', '.alert-success');
         $I->seeInCurrentUrl('filter=site');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('Main content', $config['plugins']['admin']['layouts']['error.twig']['segments'][''] ?? null);
 
         $I->amOnPage('/index.php/admin/layouts/edit?file=missing.twig');
@@ -3250,7 +3259,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Layout wurde entfernt.', '.alert-success');
         $I->seeInCurrentUrl('filter=site');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('error.twig', $config['plugins']['admin']['layouts'] ?? []);
     }
 
@@ -3285,7 +3294,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(['label' => 'Eigene Seite', 'fields' => [
             'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
             'hidden', 'redirect', 'tags', 'categories', 'authors',
@@ -3299,7 +3308,7 @@ final class AdminCest
         $I->submitForm($this->deleteForm('page', 'value'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('page', $config['plugins']['admin']['pageTypes'] ?? []);
 
         // The restored plugin default itself cannot be deleted.
@@ -3327,7 +3336,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(['label' => 'Recipe', 'fields' => [
             'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
             'hidden', 'redirect', 'tags', 'categories', 'authors',
@@ -3362,7 +3371,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde gespeichert.', '.alert-success');
         $I->seeInCurrentUrl('filter=site');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('Recipes', $config['plugins']['admin']['pageTypes']['recipe']['label'] ?? null);
 
         $I->amOnPage('/index.php/admin/pagetypes/edit?value=missing');
@@ -3395,7 +3404,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Typ wurde entfernt.', '.alert-success');
         $I->seeInCurrentUrl('filter=site');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('recipe', $config['plugins']['admin']['pageTypes'] ?? []);
         Assert::assertArrayNotHasKey('page', $config['plugins']['admin']['pageTypes'] ?? []);
     }
@@ -3465,7 +3474,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(
             ['label' => 'Eigenes HTML'],
             $config['plugins']['admin']['contentTypes']['text/html'] ?? null,
@@ -3477,7 +3486,7 @@ final class AdminCest
         $I->submitForm($this->deleteForm('text/html', 'value'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Plugin-Standard wiederhergestellt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('text/html', $config['plugins']['admin']['contentTypes'] ?? []);
 
         $I->amOnPage('/index.php/admin/contenttypes?filter=defaults');
@@ -3496,7 +3505,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(
             ['label' => 'PDF'],
             $config['plugins']['admin']['contentTypes']['application/pdf'] ?? null,
@@ -3529,7 +3538,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstyp wurde gespeichert.', '.alert-success');
         $I->seeInCurrentUrl('filter=site');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame(
             'PDF document',
             $config['plugins']['admin']['contentTypes']['application/pdf']['label'] ?? null,
@@ -3565,7 +3574,7 @@ final class AdminCest
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Inhaltstyp wurde entfernt.', '.alert-success');
         $I->seeInCurrentUrl('filter=site');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('application/pdf', $config['plugins']['admin']['contentTypes'] ?? []);
         Assert::assertArrayNotHasKey('text/html', $config['plugins']['admin']['contentTypes'] ?? []);
     }
@@ -3640,7 +3649,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $created = $config['plugins']['admin']['users']['acceptance_user'] ?? null;
         Assert::assertIsArray($created);
         Assert::assertSame('en', $created['language'] ?? null);
@@ -3677,7 +3686,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $updated = $config['plugins']['admin']['users']['acceptance_user'] ?? [];
         Assert::assertSame('fr', $updated['language'] ?? null);
         Assert::assertSame('Grace', $updated['firstName'] ?? null);
@@ -3751,7 +3760,7 @@ final class AdminCest
         $I->submitForm($this->deleteForm('acceptance_user', 'user'), []);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde entfernt.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertArrayNotHasKey('acceptance_user', $config['plugins']['admin']['users']);
     }
 
@@ -3798,7 +3807,7 @@ final class AdminCest
         ]);
         $I->seeResponseCodeIs(HttpCode::OK);
         $I->see('Benutzer wurde gespeichert.', '.alert-success');
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame('editor', $config['plugins']['admin']['users']['role_editor']['role'] ?? null);
 
         $I->amOnPage('/index.php/admin/users');
@@ -3893,17 +3902,20 @@ final class AdminCest
     public function testTrashRestoreRequiresDeletePermission(AcceptanceTester $I): void
     {
         /** @var Web $I */
-        $config = require $this->configPath;
-        $config['plugins']['admin']['roles']['author'] = [
+        $config = $this->siteConfig();
+        $roles = $config['plugins']['admin']['roles'] ?? [];
+        $roles['author'] = [
             'label' => 'Author',
             'permissions' => ['pages.view', 'pages.update', 'trash.view', 'trash.update'],
         ];
+        unset($config['plugins']['admin']['roles']);
         $config['plugins']['admin']['users']['author_user'] = [
             'password' => password_hash('secret', PASSWORD_BCRYPT),
             'language' => 'de',
             'role' => 'author',
         ];
         file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
+        $this->writeRoles($roles);
 
         file_put_contents($this->pagePath, "---\ntitle: Restore guard\nlayout: default\n---\nGuarded\n");
         $this->login($I);
@@ -3941,17 +3953,20 @@ final class AdminCest
     public function testConfiguredRoleControlsAccess(AcceptanceTester $I): void
     {
         /** @var Web $I */
-        $config = require $this->configPath;
-        $config['plugins']['admin']['roles']['reader'] = [
+        $config = $this->siteConfig();
+        $roles = $config['plugins']['admin']['roles'] ?? [];
+        $roles['reader'] = [
             'label' => 'Reader',
             'permissions' => ['pages.view'],
         ];
+        unset($config['plugins']['admin']['roles']);
         $config['plugins']['admin']['users']['reader_user'] = [
             'password' => password_hash('secret', PASSWORD_BCRYPT),
             'language' => 'de',
             'role' => 'reader',
         ];
         file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
+        $this->writeRoles($roles);
 
         $this->login($I, 'reader_user');
         $I->amOnPage('/index.php/admin/pages');
@@ -3967,7 +3982,7 @@ final class AdminCest
     public function testReadOnlyAccountCanOpenFormsButCannotSave(AcceptanceTester $I): void
     {
         /** @var Web $I */
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $config['plugins']['admin']['users']['demo_user'] = [
             'password' => password_hash('secret', PASSWORD_BCRYPT),
             'language' => 'de',
@@ -4083,6 +4098,86 @@ final class AdminCest
         if (isset($this->configBackup) && $this->configBackup !== '') {
             file_put_contents($this->configPath, $this->configBackup);
         }
+        $this->restoreConfigData();
+    }
+
+    private function dataSchemaService(): DataSchemaService
+    {
+        $alias = new Alias(['@site' => $this->sitePath]);
+        return new DataSchemaService($alias, [], new TrashService($alias));
+    }
+
+    /** Assembled site config: slim main.php with JSON sections applied. */
+    private function siteConfig(): array
+    {
+        $config = require $this->configPath;
+        return (new SiteConfigDataLoader($this->sitePath, null, true))->apply($config);
+    }
+
+    /** Snapshots the tracked JSON config data files of the fixture site. */
+    private function captureConfigData(): void
+    {
+        $this->configDataBackup = [];
+        $dir = $this->sitePath . '/config/data';
+        if (!is_dir($dir)) {
+            return;
+        }
+        $collect = function (string $path) use (&$collect, $dir): void {
+            foreach (scandir($path) ?: [] as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $full = $path . '/' . $entry;
+                if (is_dir($full) && !is_link($full)) {
+                    $collect($full);
+                } elseif (is_file($full)) {
+                    $this->configDataBackup[substr($full, strlen($dir) + 1)] = (string)file_get_contents($full);
+                }
+            }
+        };
+        $collect($dir);
+    }
+
+    /** Restores the snapshotted JSON config data (removes test writes). */
+    private function restoreConfigData(): void
+    {
+        $dir = ($this->sitePath ?? '') . '/config/data';
+        if ($dir !== '/config/data' && is_dir($dir)) {
+            $remove = function (string $path) use (&$remove): void {
+                foreach (scandir($path) ?: [] as $entry) {
+                    if ($entry === '.' || $entry === '..') {
+                        continue;
+                    }
+                    $full = $path . '/' . $entry;
+                    if (is_dir($full) && !is_link($full)) {
+                        $remove($full);
+                    } elseif (is_file($full)) {
+                        unlink($full);
+                    }
+                }
+                rmdir($path);
+            };
+            $remove($dir);
+        }
+        foreach ($this->configDataBackup as $relative => $content) {
+            $path = $dir . '/' . $relative;
+            if (!is_dir(dirname($path))) {
+                mkdir(dirname($path), 0755, true);
+            }
+            file_put_contents($path, $content);
+        }
+        SiteConfigDataLoader::invalidateCacheFor($this->sitePath ?? '');
+    }
+
+    /** @param array<string, mixed> $roles */
+    private function writeRoles(array $roles): void
+    {
+        $dir = $this->sitePath . '/config/data';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        file_put_contents($dir . '/roles.json', JsonConfigFile::encode($roles, true));
+        SiteConfigDataLoader::invalidateCacheFor($this->sitePath);
     }
 
     /**

@@ -28,51 +28,6 @@ return [
             // Cost 4 keeps the many per-test login checks fast; still a real password_hash() value.
             'users' => ['admin' => '$2y$04$76pBw.AG4DYlMumq99Wkd.FXbRHeRcbhfjMWFuWYQnZ6Flh8XgH8y'],
             'mail' => ['file' => '@site/runtime/reset-mail.eml'],
-            'pageFields' => [
-                'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
-            ],
-            'layouts' => [
-                'default.twig' => ['segments' => ['' => 'Content']],
-            ],
-            'pageTypes' => [
-                'page' => ['label' => 'Page', 'fields' => [
-                    'menu_title', 'excerpt', 'status', 'publish_at', 'unpublish_at',
-                    'hidden', 'redirect', 'date', 'created', 'modified',
-                    'format', 'keep_extension', 'content_type', 'twig', 'cached',
-                    'tags', 'categories', 'authors', 'image',
-                ]],
-            ],
-            'dataSchemas' => [
-                'admin-acceptance' => ['config' => [
-                    'title' => ['label' => 'Title', 'type' => 'text'],
-                    'enabled' => ['label' => 'Enabled', 'type' => 'checkbox'],
-                    'tags' => ['label' => 'Tags', 'type' => 'multitext'],
-                    'params' => [
-                        'label' => 'Parameters',
-                        'type' => 'matrix',
-                        'config' => [
-                            'name' => ['type' => 'text'],
-                            'value' => ['type' => 'text'],
-                        ],
-                    ],
-                    'format' => [
-                        'label' => 'Format',
-                        'type' => 'dropdownlist',
-                        'items' => ['markdown' => 'Markdown', 'raw' => 'Raw'],
-                    ],
-                    'radios' => [
-                        'label' => 'Radios',
-                        'type' => 'radiolist',
-                        'items' => ['a' => 'A', 'b' => 'B'],
-                    ],
-                    'choices' => [
-                        'label' => 'Choices',
-                        'type' => 'checkboxlist',
-                        'items' => ['a' => 'A', 'b' => 'B'],
-                    ],
-                    'extra' => ['label' => 'Extra', 'type' => 'yaml'],
-                ]],
-            ],
         ],
         'imagine' => [
             'collections' => [

@@ -7,6 +7,7 @@ namespace herbie\plugins\admin\users;
 use herbie\Alias;
 use herbie\Config;
 use herbie\plugins\admin\data\DataSchemaService;
+use herbie\plugins\admin\trash\TrashService;
 use herbie\plugins\admin\users\RoleService;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
@@ -19,7 +20,7 @@ trait AdminCommandTrait
     {
         $configuredRoles = $config->getAsArray('plugins.admin.roles');
         $roles = RoleService::withDefaults($configuredRoles);
-        return new DataSchemaService($alias, $roles);
+        return new DataSchemaService($alias, $roles, new TrashService($alias), $config->getAsInt('plugins.admin.backupKeep', 5));
     }
 
     protected function askPassword(InputInterface $input, OutputInterface $output): ?string

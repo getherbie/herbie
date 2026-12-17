@@ -15,7 +15,8 @@ composer require phpmailer/phpmailer:^7.0
 ~~~
 
 Enable the plugin in `site/config/main.php` and configure at least one user
-with a `password_hash()` value. Plain-text passwords are rejected:
+with a `password_hash()` value under `plugins.admin.users`. Plain-text
+passwords are rejected:
 
 ~~~php
 <?php
@@ -26,7 +27,7 @@ return [
         'admin' => [
             'users' => [
                 'admin' => [
-                    'password' => '<plugin_admin_password_hash>',
+                    'password' => '<password_hash output>',
                     'role' => 'admin',
                 ],
             ],
@@ -35,10 +36,10 @@ return [
 ];
 ~~~
 
-Replace `<plugin_admin_password_hash>` with the generated hash as described
-in the next section (never store the plain-text password itself), then open
-`/admin/login` (or `/index.php/admin/login` when `niceUrls` is disabled) and
-sign in.
+Then open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is
+disabled) and sign in. User credentials are the exception among the managed
+data: they stay in the gitignored `site/config/main.php` (secret area) and
+are written there by the admin panel and the CLI commands.
 
 ### Password hashes
 
@@ -49,19 +50,20 @@ only the hash:
 php -r "echo password_hash('YOUR-LONG-RANDOM-PASSWORD', PASSWORD_DEFAULT), PHP_EOL;"
 ~~~
 
-Copy the complete output in single quotes (in double quotes PHP would read
-`$2y` as a variable). Calling `password_hash()` in `main.php` also works, but
-then the plain-text password stays in the file. When copying
-`main.dist.php`, replace `<plugin_admin_password_hash>`; without a valid
-hash the plugin refuses to start.
+Copy the complete output into `plugins.admin.users` in `site/config/main.php`
+— or let the CLI store it directly:
+`admin:create-user <name> --password-hash '<hash>'` (never store the
+plain-text password itself). Without a valid hash the plugin refuses to
+start.
 
 ## Configuration
 
-The plugin is configured under `plugins.admin` in `site/config/main.php`. The
-operational settings and their defaults are:
+Operational settings live under `plugins.admin` in `site/config/main.php`.
+The data managed through the admin panel lives as JSON files under
+`site/config/data/` and is loaded into the same `plugins.admin.*` keys:
 
-- `users` (required): map of user names to password hashes; see *Users and roles* below.
-- `roles`: named roles with `label` or `labelKey` and `permissions`; site entries add to or override the defaults.
+- `users` (required, in `site/config/main.php`): map of user names to password hashes; see *Users and roles* below.
+- `roles.json`: named roles with `label` or `labelKey` and `permissions`; site entries add to or override the defaults.
 - `defaultRole` (`editor`): role assigned to accounts created in the admin panel.
 - `language`: default UI language (`de`, `en`, `it` or `fr`); a user record overrides it at login.
 - `mail`: password-reset mail with `from`, an optional `file` to write the mail to instead of sending it, and `smtp` settings (`host`, `port`, `auth`, `username`, `password`, `encryption`).
@@ -127,23 +129,16 @@ are only cosmetic). Panel-created accounts get `defaultRole` (`editor` by
 default); legacy users without `role` remain admins; an unknown role is
 rejected at startup.
 
-To add a custom role, for example a read-only `reader`:
+To add a custom role, for example a read-only `reader`, add it to
+`site/config/data/roles.json`:
 
-~~~php
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'roles' => [
-                'reader' => [
-                    'label' => 'Reader',
-                    'permissions' => ['pages.view', 'data.view'],
-                ],
-            ],
-        ],
-    ],
-];
+~~~json
+{
+    "reader": {
+        "label": "Reader",
+        "permissions": ["pages.view", "data.view"]
+    }
+}
 ~~~
 
 `label` is shown as-is (or `labelKey` for a translated message). Site entries
@@ -163,37 +158,40 @@ demo accounts and users before enablement; set it in the user form or with
 
 Page and data forms are schema-driven. The plugin supplies generic defaults
 and the core fields in `plugins/admin/config.php`; site-specific fields,
-layout names and segments, page types and data-file schemas belong in
-`site/config/main.php` under `plugins.admin.pageFields`, `plugins.admin.layouts`,
-`plugins.admin.pageTypes`, `plugins.admin.contentTypes` and
-`plugins.admin.dataSchemas`. For example:
+layout names and segments, page types and data-file schemas live as JSON
+files under `site/config/data/` (loaded as `plugins.admin.pageFields`,
+`.layouts`, `.pageTypes`, `.contentTypes` and `.dataSchemas`). One file per
+entity for page fields, page types and data schemas; one file per section
+for layouts and content types. For example:
 
-~~~php
-<?php
+`site/config/data/page-fields/image.json`:
 
-return [
-    'plugins' => [
-        'admin' => [
-            'pageFields' => [
-                'image' => ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'],
-                'format' => ['items' => ['markdown' => 'Markdown', 'raw' => 'Raw']],
-            ],
-            'layouts' => [
-                'default.twig' => ['segments' => ['' => 'Content']],
-                'landing.twig' => ['segments' => ['' => 'Content', 'boxes' => 'Boxes']],
-            ],
-            'pageTypes' => [
-                'recipe' => ['label' => 'Recipe', 'fields' => ['excerpt', 'image']],
-            ],
-            'dataSchemas' => [
-                'menu' => ['config' => [
-                    'route' => ['label' => 'Route', 'type' => 'text'],
-                    'label' => ['label' => 'Label', 'type' => 'text'],
-                ]],
-            ],
-        ],
-    ],
-];
+~~~json
+{ "label": "Image", "type": "mediaimage", "group": "Media" }
+~~~
+
+`site/config/data/layouts.json`:
+
+~~~json
+{
+    "default.twig": { "segments": { "": "Content" } },
+    "landing.twig": { "segments": { "": "Content", "boxes": "Boxes" } }
+}
+~~~
+
+`site/config/data/page-types/recipe.json`:
+
+~~~json
+{ "label": "Recipe", "fields": ["excerpt", "image"] }
+~~~
+
+`site/config/data/schemas/menu.json`:
+
+~~~json
+{
+    "route": { "label": "Route", "type": "text" },
+    "label": { "label": "Label", "type": "text" }
+}
 ~~~
 
 The rules in brief:

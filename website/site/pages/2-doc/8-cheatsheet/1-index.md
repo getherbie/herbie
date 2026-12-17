@@ -132,7 +132,7 @@ Aliases map shortcut names to filesystem paths:
 
 **Configuration**
 
-Global defaults live in `config/defaults.php`; project-specific overrides go in `site/config/main.php`.
+Global defaults live in `config/defaults.php`; project-specific overrides go in `site/config/main.php`. Admin-managed data (users, schemas, page fields/types, layouts, content types, redirects) lives as JSON under `site/config/data/`.
 
 ~~~php
 <?php

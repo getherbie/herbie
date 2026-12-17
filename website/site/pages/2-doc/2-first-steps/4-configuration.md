@@ -69,18 +69,15 @@ php vendor/bin/herbie preview-url my/page --absolute
 ## Redirects
 
 Routes that no longer have a page can be redirected centrally via the
-`redirects` setting. Keys are routes (without leading slash); values are
-either a target route/URL (status 302) or a `[target, status]` pair:
+`redirects` setting in `site/config/data/redirects.json`. Keys are routes
+(without leading slash); values are either a target route/URL (status 302)
+or a `[target, status]` pair:
 
-~~~php
-<?php
-
-return [
-    'redirects' => [
-        'old-page' => ['new-page', 301],
-        'legacy' => 'https://example.com/legacy',
-    ],
-];
+~~~json
+{
+    "old-page": ["new-page", 301],
+    "legacy": "https://example.com/legacy"
+}
 ~~~
 
 Redirects only apply when no page exists at the requested route, chains
@@ -95,6 +92,31 @@ This file must be located at `site/config/main.php`.
 If only `site/config/main.dist.php` is present (the shipped template with placeholders), copy it to `site/config/main.php` and fill in your own values.
 
 If Herbie finds a file with valid values, the default settings will be overwritten with them.
+
+## Admin-managed data files
+
+Data managed through the admin panel — roles, page fields, layouts,
+page types, content types, data schemas and redirects — is stored as JSON
+files under `site/config/data/` and loaded as the corresponding
+`plugins.admin.*` (or `redirects`) configuration values. User credentials
+are the exception: `plugins.admin.users` stays in `main.php` (the
+gitignored secret area):
+
+~~~text
+site/config/data/
+├── roles.json            # plugins.admin.roles
+├── layouts.json          # plugins.admin.layouts
+├── content-types.json    # plugins.admin.contentTypes
+├── redirects.json        # redirects
+├── page-fields/<key>.json
+├── page-types/<value>.json
+└── schemas/<name>.json   # schema for the data file <name>.*
+~~~
+
+String values may contain `${env:NAME}` or `${env:NAME:-default}` tokens,
+which are substituted from the environment at load time. Copies of these
+sections still present in an existing `main.php` are ignored — the JSON
+files are the only source (`admin:doctor` warns about ignored sections).
 
 ## Example
 

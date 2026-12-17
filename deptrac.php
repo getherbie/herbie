@@ -12,7 +12,7 @@ use Deptrac\Deptrac\Contract\Config\Ruleset;
 return static function (DeptracConfig $config): void {
     // Public extension API, every plugin may depend on it.
     $extensionApiClasses = ClassNameRegexConfig::create(
-        '#^herbie\\(AbstractPlugin|Application|Plugin|PluginInterface|InstallablePlugin|Config|Alias|Assets|Translator|TwigRenderer|TwigStringLoader|UrlManager|EventManager|MiddlewareDispatcher|PluginManager|AbstractNode|Page|PageFactory|PageList|PagePersistenceInterface|PageRepositoryInterface|PageWriteException|PageWriterInterface|PageTrail|PageTree|Pagination|QueryBuilder|PageVisibility|PreviewToken|PreviewPayloadStore|SystemClock|Site|DataRepositoryInterface|Cache|CacheInvalidArgumentException|HttpException|SystemException|AbstractEvent)$#',
+        '#^herbie\\(AbstractPlugin|Application|Plugin|PluginInterface|InstallablePlugin|Config|Alias|Assets|Translator|TwigRenderer|TwigStringLoader|UrlManager|EventManager|MiddlewareDispatcher|PluginManager|AbstractNode|Page|PageFactory|PageList|PagePersistenceInterface|PageRepositoryInterface|PageWriteException|PageWriterInterface|PageTrail|PageTree|Pagination|QueryBuilder|PageVisibility|PreviewToken|PreviewPayloadStore|SystemClock|Site|SiteConfigDataLoader|JsonConfigFile|DataRepositoryInterface|Cache|CacheInvalidArgumentException|HttpException|SystemException|AbstractEvent)$#',
     );
     // The event classes are part of the extension API as well.
     $extensionApiEvents = DirectoryConfig::create('system/events/.*');

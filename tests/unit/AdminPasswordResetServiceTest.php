@@ -7,6 +7,7 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\plugins\admin\data\DataSchemaService;
+use herbie\plugins\admin\trash\TrashService;
 use herbie\plugins\admin\users\PasswordResetService;
 use PHPUnit\Framework\Assert;
 
@@ -49,13 +50,18 @@ PHP;
         $this->removeDirectory($this->root);
     }
 
+    private function dataSchemaService(Alias $alias): DataSchemaService
+    {
+        return new DataSchemaService($alias, [], new TrashService($alias));
+    }
+
     private function service(int $maxRequests = 5, array $mail = []): PasswordResetService
     {
         $alias = new Alias(['@site' => $this->root]);
 
         return new PasswordResetService(
             $alias,
-            new DataSchemaService($alias),
+            $this->dataSchemaService($alias),
             $mail,
             3600,
             $maxRequests,
@@ -86,7 +92,7 @@ PHP;
 
         Assert::assertSame('admin', $service->consume($token, 'new-secret'));
 
-        $users = (new DataSchemaService(new Alias(['@site' => $this->root])))->users();
+        $users = ($this->dataSchemaService(new Alias(['@site' => $this->root])))->users();
         Assert::assertTrue(password_verify('new-secret', $users['admin']['password']));
         Assert::assertFalse(password_verify('secret', $users['admin']['password']));
 
@@ -147,14 +153,14 @@ PHP;
 
         // The account becomes read-only after the token was issued: the
         // token must be consumed (invalidated), not left usable.
-        $schema = new DataSchemaService(new Alias(['@site' => $this->root]));
+        $schema = $this->dataSchemaService(new Alias(['@site' => $this->root]));
         $user = $schema->users()['admin'];
         $user['readOnly'] = true;
         $schema->updateUser('admin', $user);
 
         Assert::assertNull($service->consume($token, 'new-secret'));
         Assert::assertFalse($service->tokenIsValid($token));
-        $users = (new DataSchemaService(new Alias(['@site' => $this->root])))->users();
+        $users = ($this->dataSchemaService(new Alias(['@site' => $this->root])))->users();
         Assert::assertTrue(password_verify('secret', $users['admin']['password']));
     }
 
@@ -187,7 +193,7 @@ PHP;
         }
 
         Assert::assertSame('admin', $service->consume($token, 'new-secret'));
-        $users = (new DataSchemaService(new Alias(['@site' => $this->root])))->users();
+        $users = ($this->dataSchemaService(new Alias(['@site' => $this->root])))->users();
         Assert::assertTrue(password_verify('new-secret', $users['admin']['password']));
     }
 
@@ -244,7 +250,7 @@ PHP;
         $mailFile = $this->root . '/reset-mail.eml';
         $service = new PasswordResetService(
             $alias,
-            new DataSchemaService($alias),
+            $this->dataSchemaService($alias),
             ['from' => 'reset@example.com', 'file' => $mailFile],
             3600,
             5,

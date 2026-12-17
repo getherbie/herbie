@@ -1,0 +1,9 @@
+{
+    "doc/plugins/assets/screenshots/dashboard.png": "media/admin/dashboard.png",
+    "doc/plugins/assets/screenshots/pages.png": "media/admin/pages.png",
+    "doc/plugins/assets/screenshots/edit.png": "media/admin/edit.png",
+    "doc/plugins/assets/screenshots/data.png": "media/admin/data.png",
+    "doc/plugins/assets/screenshots/media.png": "media/admin/media.png",
+    "doc/plugins/assets/screenshots/fields.png": "media/admin/pagefields.png",
+    "doc/plugins/assets/screenshots/users.png": "media/admin/users.png"
+}

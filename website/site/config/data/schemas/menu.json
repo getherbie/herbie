@@ -1,0 +1,10 @@
+{
+    "route": {
+        "label": "Route",
+        "type": "text"
+    },
+    "label": {
+        "label": "Label",
+        "type": "text"
+    }
+}

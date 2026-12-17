@@ -1,0 +1,18 @@
+{
+    "name": {
+        "label": "Name",
+        "type": "text"
+    },
+    "code": {
+        "label": "Code",
+        "type": "textarea"
+    },
+    "desc": {
+        "label": "Description",
+        "type": "textarea"
+    },
+    "return": {
+        "label": "Return",
+        "type": "multitext"
+    }
+}

@@ -12,6 +12,11 @@ use Throwable;
  * Text-level editor for the PHP site/all configuration file: locates
  * top-level keys, replaces/inserts/removes entries and renders values,
  * preserving everything else in the file verbatim.
+ *
+ * @deprecated Retained only for the users section: admin-managed sections
+ * otherwise live as JSON under site/config/data/ (see
+ * JsonEntityStore/JsonSectionStore). User credentials stay in main.php
+ * (secret area) and are read and written through this editor.
  */
 final class PhpConfigEditor
 {

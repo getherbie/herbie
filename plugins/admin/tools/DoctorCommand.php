@@ -6,11 +6,16 @@ namespace herbie\plugins\admin\tools;
 
 use herbie\Alias;
 use herbie\Config;
+use herbie\JsonConfigFile;
 use herbie\plugins\admin\users\AdminCommandTrait;
+use JsonException;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 #[AsCommand(name: 'admin:doctor', description: 'Checks the admin panel configuration')]
 final class DoctorCommand extends Command
@@ -37,11 +42,18 @@ final class DoctorCommand extends Command
 
         $this->reportUsers($report);
 
-        $configPath = $this->alias->get('@site/config/main.php');
+        $configDataDir = $this->alias->get('@site/config/data');
+        $configDir = $this->alias->get('@site/config');
+        $configDataUsable = (is_dir($configDataDir) && is_writable($configDataDir))
+            || (is_dir($configDir) && is_writable($configDir));
         $report(
-            is_writable($configPath) ? 'OK' : 'ERROR',
-            is_writable($configPath) ? 'Site config is writable.' : 'Site config is not writable: ' . $configPath,
+            $configDataUsable ? 'OK' : 'ERROR',
+            $configDataUsable
+                ? 'Site config data directory is writable.'
+                : 'Site config data directory does not exist or is not writable: ' . $configDataDir,
         );
+        $this->reportInvalidConfigDataFiles($report, $configDataDir);
+        $this->reportIgnoredLegacySections($report);
 
         foreach (['data' => '@site/data', 'media' => '@site/media'] as $label => $path) {
             $directory = $this->alias->get($path);
@@ -83,6 +95,73 @@ final class DoctorCommand extends Command
         );
 
         return $failed ? Command::FAILURE : Command::SUCCESS;
+    }
+
+    /** @param callable(string, string): void $report */
+    private function reportInvalidConfigDataFiles(callable $report, string $configDataDir): void
+    {
+        if (!is_dir($configDataDir)) {
+            return;
+        }
+        $invalid = 0;
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($configDataDir, RecursiveDirectoryIterator::SKIP_DOTS),
+        );
+        foreach ($iterator as $file) {
+            if (!$file->isFile() || strtolower($file->getExtension()) !== 'json') {
+                continue;
+            }
+            // Users stay in main.php; a stray users.json is ignored by the loader.
+            if ($file->getPathname() === $configDataDir . '/users.json') {
+                continue;
+            }
+            $path = $file->getPathname();
+            try {
+                $data = JsonConfigFile::decode((string)file_get_contents($path));
+                if (!is_array($data)) {
+                    throw new JsonException('Top level must be a JSON object.');
+                }
+            } catch (Throwable $e) {
+                $invalid++;
+                $report('ERROR', sprintf('Invalid config data file "%s": %s', $path, $e->getMessage()));
+            }
+        }
+        if ($invalid === 0) {
+            $report('OK', 'All site config data files are valid JSON.');
+        }
+    }
+
+    /** @param callable(string, string): void $report */
+    private function reportIgnoredLegacySections(callable $report): void
+    {
+        $configPath = $this->alias->get('@site/config/main.php');
+        if (!is_file($configPath)) {
+            return;
+        }
+        try {
+            $main = require $configPath;
+        } catch (Throwable) {
+            return;
+        }
+        if (!is_array($main)) {
+            return;
+        }
+        $admin = is_array($main['plugins']['admin'] ?? null) ? $main['plugins']['admin'] : [];
+        // Managed sections in main.php are ignored (the JSON files under
+        // site/config/data/ are their only source); users are the exception
+        // and legitimately stay in main.php.
+        $sections = ['roles', 'layouts', 'contentTypes', 'pageFields', 'pageTypes', 'dataSchemas'];
+        foreach ($sections as $section) {
+            if (isset($admin[$section])) {
+                $report('WARN', sprintf(
+                    'Section "plugins.admin.%s" in site/config/main.php is ignored; it lives in site/config/data/.',
+                    $section,
+                ));
+            }
+        }
+        if (isset($main['redirects'])) {
+            $report('WARN', 'Section "redirects" in site/config/main.php is ignored; it lives in site/config/data/redirects.json.');
+        }
     }
 
     /** @param callable(string, string): void $report */

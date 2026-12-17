@@ -7,6 +7,8 @@ namespace herbie\tests\unit;
 use Codeception\Test\Unit;
 use herbie\Alias;
 use herbie\plugins\admin\data\DataSchemaService;
+use herbie\plugins\admin\trash\TrashService;
+use herbie\SiteConfigDataLoader;
 use InvalidArgumentException;
 use PHPUnit\Framework\Assert;
 use RuntimeException;
@@ -35,27 +37,43 @@ return [
     'plugins' => [
         'admin' => [
             'users' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
-            'dataSchemas' => [
-                'menu' => ['config' => [
-                    'route' => ['label' => 'Route', 'type' => 'text'],
-                ]],
-            ],
         ],
     ],
 ];
 PHP);
-        $this->service = new DataSchemaService(new Alias(['@site' => $this->root]));
+        mkdir($this->root . '/config/data/schemas', 0755, true);
+        file_put_contents(
+            $this->root . '/config/data/schemas/menu.json',
+            '{"route":{"label":"Route","type":"text"}}' . "\n",
+        );
+        $alias = new Alias(['@site' => $this->root]);
+        $this->service = new DataSchemaService($alias, [], new TrashService($alias));
     }
 
     protected function _after(): void
     {
         $remove = function (string $dir) use (&$remove): void {
-            foreach (glob($dir . '/*') ?: [] as $entry) {
-                is_dir($entry) ? $remove($entry) : unlink($entry);
+            foreach (scandir($dir) ?: [] as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $path = $dir . '/' . $entry;
+                if (is_dir($path) && !is_link($path)) {
+                    $remove($path);
+                } else {
+                    unlink($path);
+                }
             }
             rmdir($dir);
         };
         $remove($this->root);
+    }
+
+    /** Assembled site config: slim main.php with JSON sections applied. */
+    private function siteConfig(): array
+    {
+        $config = require $this->configPath;
+        return (new SiteConfigDataLoader($this->root, null, true))->apply($config);
     }
 
     /**
@@ -182,8 +200,9 @@ PHP);
 
         $source = (string)file_get_contents($this->configPath);
         $this->assertStringContainsString('$isProduction = false;', $source);
-        $this->assertStringContainsString("'menu' => ['config' => [", $source);
-        $config = require $this->configPath;
+        $this->assertStringNotContainsString("'dataSchemas' =>", $source);
+        $this->assertFileExists($this->root . '/config/data/schemas/menu.json');
+        $config = $this->siteConfig();
         $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config']);
         $this->assertSame('text', $config['plugins']['admin']['dataSchemas']['menu']['config']['route']['type']);
     }
@@ -208,7 +227,7 @@ PHP);
 
         $this->service->save('events.yml', $schema);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config'] ?? null);
     }
 
@@ -230,7 +249,7 @@ PHP);
 
         $this->service->save('events.yml', $schema);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame([], $config['plugins']['imagine']);
         $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config'] ?? null);
     }
@@ -257,7 +276,7 @@ PHP);
         $this->service->save('events.yml', $schema);
 
         $this->assertTrue($this->service->remove('events.yml'));
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertArrayNotHasKey('events', $config['plugins']['admin']['dataSchemas']);
         $this->assertArrayHasKey('menu', $config['plugins']['admin']['dataSchemas']);
         $this->assertFalse($this->service->remove('events.yml'));
@@ -276,7 +295,7 @@ PHP);
             $this->service->schemaFor('nav.yml'),
         );
         $this->assertNull($this->service->schemaFor('menu.yml'));
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertArrayHasKey('nav', $config['plugins']['admin']['dataSchemas']);
         $this->assertArrayNotHasKey('menu', $config['plugins']['admin']['dataSchemas']);
     }
@@ -305,7 +324,7 @@ PHP);
         $schema = $this->service->schema([['key' => 'title', 'label' => 'Title', 'type' => 'text']]);
 
         $this->assertTrue($this->service->update('menu.yml', $schema));
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['menu']['config']);
         $this->assertNull($this->service->schemaFor('missing.yml'));
         $this->assertFalse($this->service->update('missing.yml', $schema));
@@ -327,7 +346,7 @@ PHP);
     {
         $hash = password_hash('newsecret', PASSWORD_DEFAULT);
         $this->service->savePasswordHash('admin', $hash);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
 
         $this->assertSame(
             ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
@@ -345,7 +364,7 @@ PHP);
     {
         $hash = '$2b' . substr(password_hash('newsecret', PASSWORD_DEFAULT), 3);
         $this->service->savePasswordHash('admin', $hash);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
 
         $this->assertSame($hash, $config['plugins']['admin']['users']['admin']['password']);
     }
@@ -384,7 +403,7 @@ PHP);
         $user = ['password' => $hash, 'language' => 'it', 'role' => 'editor'];
         $this->service->saveUser('editor', $user);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         Assert::assertSame($user, $config['plugins']['admin']['users']['editor']);
         Assert::assertSame([
             'admin' => ['password' => $hash, 'language' => '', 'firstName' => '', 'lastName' => '', 'avatar' => '', 'email' => '', 'role' => 'admin', 'readOnly' => false],
@@ -539,6 +558,8 @@ PHP;
         $before = (string)file_get_contents($this->configPath);
         $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de', 'role' => 'editor']);
 
+        // Users stay in main.php; the editor keeps a backup of the previous
+        // version there (last five versions).
         $backupDir = $this->root . '/runtime/admin-backups/config';
         $backups = glob($backupDir . '/*.php') ?: [];
         Assert::assertCount(1, $backups);
@@ -593,7 +614,7 @@ PHP;
         $field = ['label' => 'Image', 'type' => 'mediaimage', 'group' => 'Media'];
         $this->service->savePageField('image', $field);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame($field, $config['plugins']['admin']['pageFields']['image']);
         $this->assertSame(['image' => $field], $this->service->pageFields());
         $this->assertSame('de', $config['language']);
@@ -673,7 +694,7 @@ PHP;
         $layout = ['segments' => ['' => 'Content']];
         $this->service->saveLayout('default.twig', $layout);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame($layout, $config['plugins']['admin']['layouts']['default.twig']);
         $this->assertSame(['default.twig' => $layout], $this->service->layouts());
         $this->assertSame('de', $config['language']);
@@ -729,7 +750,7 @@ PHP;
         $type = ['label' => 'Recipe'];
         $this->service->savePageType('recipe', $type);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame($type, $config['plugins']['admin']['pageTypes']['recipe']);
         $this->assertSame(['recipe' => $type], $this->service->pageTypes());
         $this->assertSame('de', $config['language']);
@@ -747,12 +768,12 @@ PHP;
         $this->service->savePageType('event', ['label' => 'Event', 'fields' => ['price', 'teaser']]);
 
         $this->assertTrue($this->service->removePageField('price'));
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertArrayNotHasKey('price', $config['plugins']['admin']['pageFields'] ?? []);
         $this->assertSame(['teaser'], $config['plugins']['admin']['pageTypes']['event']['fields'] ?? null);
 
         $this->assertTrue($this->service->removePageField('teaser'));
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame(['label' => 'Event'], $config['plugins']['admin']['pageTypes']['event'] ?? null);
     }
 
@@ -769,58 +790,21 @@ PHP;
     }
 
     /**
-     * @covers ::pageTypes
-     * @covers ::removePageType
-     */
-    public function testPageTypesUseLastDuplicateSectionLikePhp(): void
-    {
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'pageTypes' => [],
-            'pageTypes' => [
-                'xxx' => ['label' => 'XXX'],
-            ],
-        ],
-    ],
-];
-PHP);
-
-        $this->assertSame(['xxx' => ['label' => 'XXX']], $this->service->pageTypes());
-        $this->assertTrue($this->service->removePageType('xxx'));
-        $this->assertSame([], $this->service->pageTypes());
-    }
-
-    /**
      * @covers ::savePageType
      */
-    public function testSavePageTypeDoesNotCreateDuplicateSection(): void
+    public function testSavePageTypeAddsEntityFileAndKeepsMainConfig(): void
     {
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'pageTypes' => [],
-            'pageTypes' => [
-                'xxx' => ['label' => 'XXX'],
-            ],
-        ],
-    ],
-];
-PHP);
+        mkdir($this->root . '/config/data/page-types', 0755, true);
+        file_put_contents($this->root . '/config/data/page-types/xxx.json', '{"label":"XXX"}' . "\n");
 
         $this->service->savePageType('recipe', ['label' => 'Recipe']);
 
         $source = (string)file_get_contents($this->configPath);
-        $this->assertSame(2, substr_count($source, "'pageTypes' => ["));
-        $config = require $this->configPath;
+        $this->assertStringNotContainsString("'pageTypes' =>", $source);
+        $config = $this->siteConfig();
+        // Entity files assemble in filename order.
         $this->assertSame(
-            ['xxx' => ['label' => 'XXX'], 'recipe' => ['label' => 'Recipe']],
+            ['recipe' => ['label' => 'Recipe'], 'xxx' => ['label' => 'XXX']],
             $config['plugins']['admin']['pageTypes'],
         );
     }
@@ -853,7 +837,7 @@ PHP);
         $this->assertSame([], $this->service->contentTypes());
 
         $this->service->saveContentType('text/html', ['label' => 'HTML']);
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame(['label' => 'HTML'], $config['plugins']['admin']['contentTypes']['text/html'] ?? null);
         $this->assertSame(['text/html' => ['label' => 'HTML']], $this->service->contentTypes());
 
@@ -993,37 +977,30 @@ PHP);
      */
     public function testSchemaNamesWithRegexCharactersAreMatchedLiterally(): void
     {
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'dataSchemas' => [
-                'menuXtest' => ['config' => [
-                    'route' => ['label' => 'Route', 'type' => 'text'],
-                ]],
-                'menu+test' => ['config' => [
-                    'path' => ['label' => 'Path', 'type' => 'text'],
-                ]],
-            ],
-        ],
-    ],
-];
-PHP);
+        file_put_contents(
+            $this->root . '/config/data/schemas/menuXtest.json',
+            '{"route":{"label":"Route","type":"text"}}' . "\n",
+        );
+        file_put_contents(
+            $this->root . '/config/data/schemas/menu-test.json',
+            '{"path":{"label":"Path","type":"text"}}' . "\n",
+        );
 
         $this->assertNull($this->service->schemaFor('menu.test.yml'));
         $this->assertSame(
             ['path' => ['label' => 'Path', 'type' => 'text']],
-            $this->service->schemaFor('menu+test.yml'),
+            $this->service->schemaFor('menu-test.yml'),
         );
+        // Names outside the data file pattern are not addressable as
+        // schema files (the controller rejects them before this point).
+        $this->assertNull($this->service->schemaFor('menu+test.yml'));
 
         $schema = $this->service->schema([['key' => 'title', 'label' => 'Title', 'type' => 'text']]);
-        $this->service->save('menu.test.yml', $schema);
+        $this->service->save('new-schema.yml', $schema);
 
-        $config = require $this->configPath;
-        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['menu.test']['config']);
-        $this->assertArrayHasKey('menuXtest', $config['plugins']['admin']['dataSchemas']);
+        $config = $this->siteConfig();
+        $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['new-schema']['config']);
+        $this->assertArrayHasKey('menu-test', $config['plugins']['admin']['dataSchemas']);
     }
 
     /**
@@ -1031,44 +1008,25 @@ PHP);
      */
     public function testOrphansReturnsEveryValidStaleTopLevelNameOnly(): void
     {
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'dataSchemas' => [
-                'menu' => ['config' => [
-                    'route' => ['label' => "'ghost' => []", 'type' => 'text'],
-                ]],
-                // 'commented' => ['config' => []],
-                /* 'blocked' => ['config' => []], */
-                'a' === 'b',
-                // ]]]
-                /* ]]] */
-                # ]]]
-                'note' => ['config' => [
-                    'title' => ['label' => ']]]', 'type' => 'text'],
-                ]],
-                'events' => ['config' => []],
-                'Bad Name' => ['config' => []],
-                '_hidden' => ['config' => []],
-                '!stale' => ['config' => []],
-                'stale!' => ['config' => []],
-                'menu.test' => ['config' => []],
-                '' => ['config' => []],
-                123 => ['config' => []],
-                'stale-one' => ['config' => []],
-                'nested' => ['config' => [
-                    'title' => ['label' => 'Title', 'type' => 'text'],
-                ]],
-                'stale-tight'=>['config' => []],
-                'stale_two' => ['config' => []],
-            ],
-        ],
-    ],
-];
-PHP);
+        // Valid schema files, plus files whose names fall outside the
+        // schema name pattern (they are ignored by the store/loader).
+        $schemas = [
+            'menu' => '{"route":{"label":"Route","type":"text"}}',
+            'note' => '{"title":{"label":"]]]","type":"text"}}',
+            'events' => '{}',
+            'Bad Name' => '{}',
+            '_hidden' => '{}',
+            '!stale' => '{}',
+            'stale!' => '{}',
+            'menu.test' => '{}',
+            'stale-one' => '{}',
+            'nested' => '{"title":{"label":"Title","type":"text"}}',
+            'stale-tight' => '{}',
+            'stale_two' => '{}',
+        ];
+        foreach ($schemas as $name => $content) {
+            file_put_contents($this->root . '/config/data/schemas/' . $name . '.json', $content . "\n");
+        }
 
         $this->assertSame(
             ['events', 'stale-one', 'stale-tight', 'stale_two'],
@@ -1118,6 +1076,18 @@ return [
 ];
 PHP);
 
+        // The decoy pageFields in main.php are ignored; the JSON entity
+        // files are the only source.
+        mkdir($this->root . '/config/data/page-fields', 0755, true);
+        file_put_contents(
+            $this->root . '/config/data/page-fields/image.json',
+            '{"label":"It\'s [ready] // fine","type":"mediaimage","note":"\'label\' => [\'label\' => \'Decoy string\']"}' . "\n",
+        );
+        file_put_contents(
+            $this->root . '/config/data/page-fields/label.json',
+            '{"label":"Label","type":"text"}' . "\n",
+        );
+
         $this->assertSame([
             'image' => [
                 'label' => 'It\'s [ready] // fine',
@@ -1143,26 +1113,19 @@ PHP);
      */
     public function testUpdateAndRemoveEntriesWithNestedCommasAndComments(): void
     {
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'pageFields' => [
-                'image' => [
-                    'label' => 'Before, after',
-                    'type' => 'mediaimage',
-                    'options' => ['a,b', 'c'],
-                ],
-                // 'label' => ['label' => 'Decoy, ['],
-                'label' => ['label' => 'Label', 'type' => 'text'],
-                'extra' => ['label' => 'Extra', 'type' => 'text'],
-            ],
-        ],
-    ],
-];
-PHP);
+        mkdir($this->root . '/config/data/page-fields', 0755, true);
+        file_put_contents(
+            $this->root . '/config/data/page-fields/image.json',
+            '{"label":"Before, after","type":"mediaimage","options":["a,b","c"]}' . "\n",
+        );
+        file_put_contents(
+            $this->root . '/config/data/page-fields/label.json',
+            '{"label":"Label","type":"text"}' . "\n",
+        );
+        file_put_contents(
+            $this->root . '/config/data/page-fields/extra.json',
+            '{"label":"Extra","type":"text"}' . "\n",
+        );
 
         $updated = [
             'label' => 'After, still',
@@ -1175,7 +1138,8 @@ PHP);
         $this->assertTrue($this->service->removePageField('label'));
 
         $fields = $this->service->pageFields();
-        $this->assertSame(['image', 'extra'], array_keys($fields));
+        // Entity files assemble in filename order.
+        $this->assertSame(['extra', 'image'], array_keys($fields));
         $this->assertSame('Extra', $fields['extra']['label']);
     }
 
@@ -1189,7 +1153,8 @@ PHP);
      */
     public function testMissingAndMalformedConfigSectionsFailSoftly(): void
     {
-        $missing = new DataSchemaService(new Alias(['@site' => $this->root . '/missing']));
+        $missingAlias = new Alias(['@site' => $this->root . '/missing']);
+        $missing = new DataSchemaService($missingAlias, [], new TrashService($missingAlias));
 
         $this->assertSame([], $missing->pageFields());
         $this->assertSame([], $missing->users());
@@ -1199,20 +1164,18 @@ PHP);
         $this->assertFalse($missing->renameSchema('menu.yml', 'nav.yml'));
         $this->assertSame([], $missing->orphans([]));
 
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'pageFields' => [
-                'image' => ['label' => 'Image', 'type' => 'mediaimage'],
-PHP);
+        // Malformed JSON files are skipped on reads; a targeted update
+        // repairs the file by rewriting it.
+        mkdir($this->root . '/config/data/page-fields', 0755, true);
+        file_put_contents($this->root . '/config/data/schemas/menu.json', '{invalid' . "\n");
+        file_put_contents($this->root . '/config/data/page-fields/image.json', '{invalid' . "\n");
 
         $this->assertSame([], $this->service->pageFields());
         $this->assertNull($this->service->schemaFor('menu.yml'));
-        $this->assertFalse($this->service->updatePageField('image', ['label' => 'New']));
-        $this->assertFalse($this->service->removePageField('image'));
+        $this->assertTrue($this->service->updatePageField('image', ['label' => 'New']));
+        $this->assertSame('New', $this->service->pageFields()['image']['label'] ?? null);
+        $this->assertTrue($this->service->removePageField('image'));
+        $this->assertSame([], $this->service->pageFields());
     }
 
     /**
@@ -1234,30 +1197,18 @@ PHP);
      */
     public function testSaveOnlyChecksDuplicatesInsideTheDataSection(): void
     {
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'dataSchemas' => [
-                '' => ['config' => []],
-                'menu' => ['config' => [
-                    'route' => ['label' => 'Route', 'type' => 'text'],
-                ]],
-            ],
-            'pageTypes' => [
-                'events' => ['label' => 'Event type'],
-            ],
-        ],
-    ],
-];
-PHP);
+        // A page type named "events" does not block a data schema of the
+        // same name: the duplicate check is per section.
+        mkdir($this->root . '/config/data/page-types', 0755, true);
+        file_put_contents(
+            $this->root . '/config/data/page-types/events.json',
+            '{"label":"Event type"}' . "\n",
+        );
 
         $schema = $this->service->schema([['key' => 'title', 'label' => 'Title', 'type' => 'text']]);
         $this->service->save('events.yml', $schema);
 
-        $config = require $this->configPath;
+        $config = $this->siteConfig();
         $this->assertSame($schema, $config['plugins']['admin']['dataSchemas']['events']['config']);
         $this->assertSame(['label' => 'Event type'], $config['plugins']['admin']['pageTypes']['events']);
     }
@@ -1268,47 +1219,19 @@ PHP);
      * @covers ::updatePageField
      * @covers ::removePageField
      */
-    public function testParserSkipsClosingBracketsInCommentsAndStrings(): void
+    public function testPageFieldCrudWithSpecialCharactersInValues(): void
     {
-        file_put_contents($this->configPath, <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'note' => ']]]]',
-        // ]]]]
-        /* ]]] */
-        # ]]]
-        'decoys' => [
-            'admin' => [
-                'fields' => ['decoy' => ['label' => 'Decoy', 'type' => 'text']],
-            ],
-        ],
-        'admin' => [
-            'pageFields' => [
-                'note' => ['label' => ']]]', 'type' => 'text'],
-                // ]]]
-                /* ]]] */
-                # ]]]
-                'a' === 'b',
-                'merged' => array_merge(
-                    ['label' => 'Merged', 'type' => 'mediaimage'],
-                    ['options' => ['x,y']],
-                ),
-                'image' => [
-                    // ]],,,
-                    'label' => 'It\'s ] ready',
-                    /* ]],,, */
-                    'type' => 'mediaimage',
-                    'options' => [']', 'x'],
-                ],
-                'tight'=>['label' => 'Tight', 'type' => 'text'],
-                'label' => ['label' => 'Label', 'type' => 'text'],
-            ],
-        ],
-    ],
-];
-PHP);
+        mkdir($this->root . '/config/data/page-fields', 0755, true);
+        $fields = [
+            'note' => '{"label":"]]]","type":"text"}',
+            'merged' => '{"label":"Merged","type":"mediaimage","options":["x,y"]}',
+            'image' => '{"label":"It\'s ] ready","type":"mediaimage","options":["]","x"]}',
+            'tight' => '{"label":"Tight","type":"text"}',
+            'label' => '{"label":"Label","type":"text"}',
+        ];
+        foreach ($fields as $key => $json) {
+            file_put_contents($this->root . '/config/data/page-fields/' . $key . '.json', $json . "\n");
+        }
 
         $fields = $this->service->pageFields();
         $this->assertSame(['label' => ']]]', 'type' => 'text'], $fields['note']);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use herbie\SiteConfigDataLoader;
 use PHPUnit\Framework\Assert;
 
 final class AdminConfigTest extends Unit
@@ -67,8 +68,17 @@ final class AdminConfigTest extends Unit
 
     public function testSiteConfigContainsSiteSpecificSchemasOnly(): void
     {
+        /** @var array<string, mixed> $dist */
+        $dist = require __DIR__ . '/../../website/site/config/main.dist.php';
+
+        // The dist template is the slim bootstrap config: the managed
+        // sections live in site/config/data/*.json and are assembled by
+        // the loader. Users stay in main.php (secret area).
+        Assert::assertArrayHasKey('users', $dist['plugins']['admin'] ?? []);
+        Assert::assertSame('<plugin_admin_password_hash>', $dist['plugins']['admin']['users']['admin'] ?? null);
+        $sitePath = dirname(__DIR__, 2) . '/website/site';
         /** @var array<string, mixed> $config */
-        $config = require __DIR__ . '/../../website/site/config/main.dist.php';
+        $config = (new SiteConfigDataLoader($sitePath, null, true))->apply($dist);
 
         /** @var array<string, mixed> $admin */
         $admin = $config['plugins']['admin'] ?? [];
@@ -81,7 +91,7 @@ final class AdminConfigTest extends Unit
             'format', 'keep_extension', 'content_type', 'twig', 'cached',
             'tags', 'categories', 'authors', 'image',
         ]]], $admin['pageTypes'] ?? null);
-        Assert::assertSame([], $admin['contentTypes'] ?? null);
+        Assert::assertArrayNotHasKey('contentTypes', $admin);
         Assert::assertArrayHasKey('status', $admin['dataSchemas']['plugins']['config'] ?? []);
     }
 }
