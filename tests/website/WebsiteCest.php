@@ -204,7 +204,7 @@ final class WebsiteCest
         /** @var Web $I */
         $I->amOnPage('/doc/indepth');
         $I->seeResponseCodeIs(HttpCode::OK);
-        $I->see('Indepth', 'h1');
+        $I->see('In Depth', 'h1');
         $I->dontSee('On this page', '.toc-title');
         $this->seeRenderedContent($I);
         $I->seeLink('Console Commands', 'doc/indepth/commands');

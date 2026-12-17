@@ -82,4 +82,4 @@ If no segment was specified in the page file, the default name must be used.
 ```
 {% endverbatim %}
 
-An illustrative example can also be found in the [website repository on GitHub](https://github.com/getherbie/website).
+An illustrative example can also be found in the [default layout of this website on GitHub](https://github.com/getherbie/herbie/blob/3.x/website/site/themes/default/default.twig).

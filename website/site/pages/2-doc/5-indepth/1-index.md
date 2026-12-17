@@ -1,9 +1,9 @@
 ---
-title: Indepth
+title: In Depth
 layout: doc
 ---
 
-# Indepth
+# In Depth
 
 Topics for extending and customizing Herbie.
 

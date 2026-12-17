@@ -199,4 +199,4 @@ Tokens owned by third-party libraries (e.g. `--altcha-*`) keep their original na
 ## Further reading
 
 Another good resource is the layout files of this website itself.
-They are available on GitHub at <https://github.com/getherbie/website/>.
+They are available on GitHub at <https://github.com/getherbie/herbie/tree/3.x/website/site/themes/default>.
