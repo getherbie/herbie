@@ -151,7 +151,14 @@ final class DataSchemaService
             if ($type === 'matrix') {
                 $columns = [];
                 foreach ($this->map((string)($row['config'] ?? ''), 'Invalid matrix fields.') as $column => $columnType) {
-                    if (!array_key_exists($columnType, self::DATA_FIELD_TYPES)) {
+                    // Selection types need an items list that matrix columns
+                    // cannot carry, and a nested matrix has no column config:
+                    // both could never hold a value, so reject them here.
+                    if (
+                        !array_key_exists($columnType, self::DATA_FIELD_TYPES)
+                        || $columnType === 'matrix'
+                        || in_array($columnType, self::SELECTION_TYPES, true)
+                    ) {
                         throw new InvalidArgumentException('Invalid matrix fields.');
                     }
                     $columns[$column] = ['type' => $columnType];

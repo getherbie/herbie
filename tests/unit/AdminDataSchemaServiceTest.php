@@ -124,6 +124,26 @@ PHP);
     }
 
     /**
+     * Matrix columns of a selection type could never hold a value (they
+     * carry no items list), and a nested matrix has no column config.
+     *
+     * @covers ::schema
+     */
+    public function testSchemaRejectsSelectionAndNestedMatrixColumns(): void
+    {
+        foreach (['dropdownlist', 'radiolist', 'checkboxlist', 'togglegroup', 'matrix'] as $columnType) {
+            try {
+                $this->service->schema([
+                    ['key' => 'params', 'type' => 'matrix', 'config' => 'choice: ' . $columnType],
+                ]);
+                Assert::fail('Matrix column type "' . $columnType . '" was accepted.');
+            } catch (InvalidArgumentException $e) {
+                Assert::assertSame('Invalid matrix fields.', $e->getMessage(), $columnType);
+            }
+        }
+    }
+
+    /**
      * @covers ::dataFieldTypes
      * @covers ::schema
      */
