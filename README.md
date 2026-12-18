@@ -88,17 +88,10 @@ Work on this repository with Docker (recommended):
 
     git clone https://github.com/getherbie/herbie.git
     cd herbie
-    docker compose up website
+    docker compose up
 
-Open <http://localhost:8888>.
-
-`docker compose up -d` (without a service name) starts the website, the
-Composer install and the `mailpit` mail catcher in one go. Mail sent
-during development (for example by the admin password reset at
-http://localhost:8888/admin/password/forgot) is captured by Mailpit
-instead of being delivered: SMTP on `127.0.0.1:1025`, inbox UI on
-http://localhost:8025. The extras `qa`, `bash` and `test-website` stay
-behind the `website` profile: `docker compose --profile website up -d`.
+Open <http://localhost:8888> — outgoing mail is captured by Mailpit at
+http://localhost:8025 instead of being delivered.
 
 Common tasks:
 
