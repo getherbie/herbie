@@ -411,6 +411,43 @@ final class AdminMediaServiceTest extends Unit
     }
 
     /**
+     * A top-level symlink must not be followed out of the media root,
+     * neither for files nor for folders (nested symlinks are skipped,
+     * see the folder copy test above).
+     *
+     * @covers ::copy
+     */
+    public function testCopyRejectsTopLevelSymlinks(): void
+    {
+        $outside = $this->dir . '-outside';
+        mkdir($outside . '/dir', 0755, true);
+        file_put_contents($outside . '/secret.txt', 'secret');
+        file_put_contents($outside . '/dir/nested.txt', 'nested');
+        symlink($outside . '/secret.txt', $this->dir . '/link.txt');
+        symlink($outside . '/dir', $this->dir . '/linkdir');
+
+        try {
+            $this->expectMediaInvalid(
+                fn() => $this->service->copy('', 'link.txt', 'pics', 'copied.txt'),
+                'Invalid file name.',
+            );
+            $this->expectMediaInvalid(
+                fn() => $this->service->copy('', 'linkdir', '', 'copieddir'),
+                'Invalid file name.',
+            );
+            $this->assertFileDoesNotExist($this->dir . '/pics/copied.txt');
+            $this->assertFileDoesNotExist($this->dir . '/copieddir');
+        } finally {
+            @unlink($this->dir . '/link.txt');
+            @unlink($this->dir . '/linkdir');
+            @unlink($outside . '/secret.txt');
+            @unlink($outside . '/dir/nested.txt');
+            @rmdir($outside . '/dir');
+            @rmdir($outside);
+        }
+    }
+
+    /**
      * @covers ::copy
      */
     public function testCopyRejectsExistingTarget(): void

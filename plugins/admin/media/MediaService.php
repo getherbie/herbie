@@ -518,6 +518,11 @@ final class MediaService
     public function copy(string $dir, string $name, string $targetDir, string $targetName): string
     {
         $source = $this->directory($dir) . '/' . $this->fileName($name);
+        // A top-level symlink must not be followed out of the media root
+        // (nested symlinks are skipped by copyDirectory()).
+        if (is_link($source)) {
+            throw new InvalidArgumentException('Invalid file name.');
+        }
         $isDir = is_dir($source);
         if (!$isDir && !is_file($source)) {
             throw new InvalidArgumentException('Invalid file name.');
