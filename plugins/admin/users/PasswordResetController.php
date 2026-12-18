@@ -37,7 +37,7 @@ final class PasswordResetController
         }
         $identifier = trim((string)($this->responder->body($request)['identifier'] ?? ''));
         $ip = (string)($request->getServerParams()['REMOTE_ADDR'] ?? '');
-        $this->resets->request($identifier, $ip, $this->resetUrl($request));
+        $this->resets->request($identifier, $ip, $this->resetUrl());
         // Same message whether or not the identifier matched an account
         // with an email address, so the form reveals nothing about users.
         $this->session->flash('success', $this->responder->translate('passwordResetSent'));
@@ -99,15 +99,11 @@ final class PasswordResetController
         return $this->responder->redirect('login');
     }
 
-    private function resetUrl(ServerRequestInterface $request): string
+    private function resetUrl(): string
     {
-        $uri = $request->getUri();
-        $authority = $uri->getHost();
-        $port = $uri->getPort();
-        $scheme = $uri->getScheme();
-        if ($port !== null && !(($scheme === 'http' && $port === 80) || ($scheme === 'https' && $port === 443))) {
-            $authority .= ':' . $port;
-        }
-        return $scheme . '://' . $authority . $this->responder->url('password/reset');
+        // The UrlManager prefers the configured urls.origin over the
+        // request host, so a forged Host header cannot poison the link
+        // that is mailed to the user.
+        return $this->responder->absoluteUrl('password/reset');
     }
 }

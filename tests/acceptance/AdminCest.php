@@ -178,6 +178,39 @@ final class AdminCest
         @unlink($mailFile);
     }
 
+    public function testPasswordResetLinkUsesConfiguredOrigin(AcceptanceTester $I): void
+    {
+        /** @var Web $I */
+        $this->login($I);
+
+        $schema = $this->dataSchemaService();
+        $user = $schema->users()['admin'];
+        $user['email'] = 'admin@example.com';
+        $schema->updateUser('admin', $user);
+
+        $mailFile = codecept_data_dir() . '/site/runtime/reset-mail.eml';
+        @unlink($mailFile);
+
+        // Pin the canonical origin in the site config; the mailed link
+        // must use it instead of the test server's request host.
+        $config = $this->siteConfig();
+        $config['urls']['origin'] = 'https://canonical.example';
+        file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
+
+        $I->amOnPage('/index.php/admin');
+        $I->submitForm('form.admin-logout', []);
+        $I->amOnPage('/index.php/admin/password/forgot');
+        $I->seeResponseCodeIs(HttpCode::OK);
+        $I->submitForm('form.admin-form', ['identifier' => 'admin']);
+        $I->seeResponseCodeIs(HttpCode::OK);
+        Assert::assertFileExists($mailFile);
+        $mail = (string)preg_replace('/=\r?\n/', '', (string)file_get_contents($mailFile));
+        Assert::assertStringContainsString('https://canonical.example/index.php/admin/password/reset', $mail);
+        Assert::assertStringNotContainsString('127.0.0.1/index.php/admin/password/reset', $mail);
+
+        @unlink($mailFile);
+    }
+
     public function testMediaSearchContextIsPreservedAfterFolderActions(AcceptanceTester $I): void
     {
         /** @var Web $I */

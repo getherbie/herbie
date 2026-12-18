@@ -85,6 +85,13 @@ final class DoctorCommand extends Command
                 : 'No preview secret configured (preview links in the admin are disabled).',
         );
 
+        $report(
+            trim($this->config->getAsString('urls.origin')) !== '' ? 'OK' : 'WARN',
+            trim($this->config->getAsString('urls.origin')) !== ''
+                ? 'urls.origin is configured (password reset links use it).'
+                : 'No urls.origin configured (password reset links use the request host).',
+        );
+
         $bundle = dirname(__DIR__) . '/assets/vendor/milkdown/milkdown.min.js';
         $report(
             is_file($bundle) ? 'OK' : 'WARN',

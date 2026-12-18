@@ -332,6 +332,16 @@ final class Responder
         return $this->urlManager->createUrl('admin/' . $route);
     }
 
+    /**
+     * Absolute admin URL for out-of-band links (e.g. password reset
+     * mails). Uses the configured urls.origin when set, so a forged
+     * request Host cannot poison the link.
+     */
+    public function absoluteUrl(string $route): string
+    {
+        return $this->urlManager->createAbsoluteUrl('admin/' . $route);
+    }
+
     public function body(ServerRequestInterface $request): array
     {
         $body = $request->getParsedBody();
