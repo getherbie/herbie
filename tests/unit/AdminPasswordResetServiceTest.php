@@ -27,22 +27,12 @@ final class AdminPasswordResetServiceTest extends Unit
         $this->root = sys_get_temp_dir() . '/herbie-admin-reset-' . bin2hex(random_bytes(8));
         mkdir($this->root . '/config', 0755, true);
         $hash = password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]);
-        $config = <<<'PHP'
-<?php
-
-return [
-    'plugins' => [
-        'admin' => [
-            'users' => [
-                'admin' => ['password' => '%HASH%', 'email' => 'admin@example.com', 'role' => 'admin'],
-                'editor' => ['password' => '%HASH%', 'role' => 'editor'],
-                'demo' => ['password' => '%HASH%', 'email' => 'demo@example.com', 'role' => 'editor', 'readOnly' => true],
-            ],
-        ],
-    ],
-];
-PHP;
-        file_put_contents($this->root . '/config/main.php', str_replace('%HASH%', $hash, $config));
+        mkdir($this->root . '/config/data', 0755, true);
+        file_put_contents($this->root . '/config/data/users.json', json_encode([
+            'admin' => ['password' => $hash, 'email' => 'admin@example.com', 'role' => 'admin'],
+            'editor' => ['password' => $hash, 'role' => 'editor'],
+            'demo' => ['password' => $hash, 'email' => 'demo@example.com', 'role' => 'editor', 'readOnly' => true],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
     protected function _after(): void

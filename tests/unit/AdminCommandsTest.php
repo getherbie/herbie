@@ -53,26 +53,19 @@ final class AdminCommandsTest extends Unit
     /** @param array<string, array<string, mixed>> $users */
     private function writeConfig(array $users, string $secret = 'test-secret'): array
     {
-        $entries = '';
-        foreach ($users as $username => $user) {
-            $entries .= sprintf(
-                "                %s => ['password' => %s, 'role' => %s, 'language' => %s],\n",
-                var_export($username, true),
-                var_export((string)($user['password'] ?? ''), true),
-                var_export((string)($user['role'] ?? ''), true),
-                var_export((string)($user['language'] ?? ''), true),
-            );
-        }
         $content = "<?php\n\nreturn [\n"
             . "    'enabledPlugins' => 'admin',\n"
             . "    'plugins' => [\n"
-            . "        'admin' => [\n"
-            . "            'users' => [\n"
-            . $entries
-            . "            ],\n        ],\n    ],\n"
+            . "        'admin' => [],\n"
+            . "    ],\n"
             . "    'pages' => ['preview' => ['secret' => " . var_export($secret, true) . "]],\n"
             . "];\n";
         file_put_contents($this->configPath, $content);
+        $dir = $this->root . '/site/config/data';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        file_put_contents($dir . '/users.json', json_encode($users, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
         return [
             'enabledPlugins' => 'admin',
             'plugins' => ['admin' => ['users' => $users]],

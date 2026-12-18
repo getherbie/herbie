@@ -1,7 +1,7 @@
 [
     {
         "name": "config",
-        "desc": "The configuration directory with files in PHP format. The main file is main.php. main.dist.php is the shipped template (tracked, with placeholders); CI and the test startup copy it to main.php."
+        "desc": "The configuration directory. The main file is main.php (PHP); main.dist.php is its shipped template. Admin-managed data lives as JSON under config/data/ (users.json is generated from users.dist.json at deployment)."
     },
     {
         "name": "data",

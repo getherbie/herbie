@@ -73,9 +73,14 @@ final class AdminConfigTest extends Unit
 
         // The dist template is the slim bootstrap config: the managed
         // sections live in site/config/data/*.json and are assembled by
-        // the loader. Users stay in main.php (secret area).
-        Assert::assertArrayHasKey('users', $dist['plugins']['admin'] ?? []);
-        Assert::assertSame('<plugin_admin_password_hash>', $dist['plugins']['admin']['users']['admin'] ?? null);
+        // the loader. The users template is users.dist.json.
+        Assert::assertArrayNotHasKey('admin', $dist['plugins'] ?? []);
+        $usersDist = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/website/site/config/data/users.dist.json'), true);
+        // Same shape as users.json: full profile fields, placeholder hash.
+        Assert::assertSame('<plugin_admin_password_hash>', $usersDist['admin']['password'] ?? null);
+        foreach (['language', 'firstName', 'lastName', 'avatar', 'email', 'role', 'readOnly'] as $key) {
+            Assert::assertArrayHasKey($key, $usersDist['admin'] ?? []);
+        }
         $sitePath = dirname(__DIR__, 2) . '/website/site';
         /** @var array<string, mixed> $config */
         $config = (new SiteConfigDataLoader($sitePath, null, true))->apply($dist);

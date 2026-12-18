@@ -1,0 +1,12 @@
+{
+    "admin": {
+        "password": "$2y$04$76pBw.AG4DYlMumq99Wkd.FXbRHeRcbhfjMWFuWYQnZ6Flh8XgH8y",
+        "language": "",
+        "firstName": "",
+        "lastName": "",
+        "avatar": "",
+        "email": "",
+        "role": "admin",
+        "readOnly": false
+    }
+}

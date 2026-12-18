@@ -11,8 +11,16 @@ extensions:
               0: |
                 cd website/web
                 if [ ! -f ../site/config/main.php ]; then
+                  sed -e "s|<plugin_contact_recipient>|test@example.com|g" \
+                      -e "s|<plugin_contact_csrf_secret>|test-csrf-secret|g" \
+                      -e "s|<plugin_contact_captcha_secret>|test-captcha-secret|g" \
+                      -e "s|<pages_preview_secret>|test-preview-secret|g" \
+                      ../site/config/main.dist.php > ../site/config/main.php
+                fi
+                if [ ! -f ../site/config/data/users.json ]; then
                   admin_hash=$(php -r "echo password_hash('test-admin', PASSWORD_DEFAULT);")
-                  sed "s|<plugin_admin_password_hash>|$admin_hash|g" ../site/config/main.dist.php > ../site/config/main.php
+                  sed "s|<plugin_admin_password_hash>|$admin_hash|g" ../site/config/data/users.dist.json > ../site/config/data/users.json
+                  chmod 600 ../site/config/data/users.json
                 fi
                 cp ../../tests/_data/git_commits.cache ../site/extend/twig_functions/git_commits.cache
                 php -S 127.0.0.1:9371 index.php

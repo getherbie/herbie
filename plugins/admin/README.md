@@ -15,31 +15,30 @@ composer require phpmailer/phpmailer:^7.0
 ~~~
 
 Enable the plugin in `site/config/main.php` and configure at least one user
-with a `password_hash()` value under `plugins.admin.users`. Plain-text
-passwords are rejected:
+with a `password_hash()` value in `site/config/data/users.json` (start from
+the shipped `users.dist.json`). Plain-text passwords are rejected:
 
 ~~~php
 <?php
 
 return [
     'enabledPlugins' => 'twig,admin',
-    'plugins' => [
-        'admin' => [
-            'users' => [
-                'admin' => [
-                    'password' => '<password_hash output>',
-                    'role' => 'admin',
-                ],
-            ],
-        ],
-    ],
 ];
 ~~~
 
+~~~json
+{
+    "admin": {
+        "password": "<password_hash output>",
+        "role": "admin"
+    }
+}
+~~~
+
 Then open `/admin/login` (or `/index.php/admin/login` when `niceUrls` is
-disabled) and sign in. User credentials are the exception among the managed
-data: they stay in the gitignored `site/config/main.php` (secret area) and
-are written there by the admin panel and the CLI commands.
+disabled) and sign in. `users.json` holds credentials, is written with
+`0600` permissions and should stay out of version control; deployments
+generate it from `users.dist.json` by replacing the placeholder hashes.
 
 ### Password hashes
 
@@ -50,8 +49,8 @@ only the hash:
 php -r "echo password_hash('YOUR-LONG-RANDOM-PASSWORD', PASSWORD_DEFAULT), PHP_EOL;"
 ~~~
 
-Copy the complete output into `plugins.admin.users` in `site/config/main.php`
-— or let the CLI store it directly:
+Copy the complete output into the `password` field in
+`site/config/data/users.json` — or let the CLI store it directly:
 `admin:create-user <name> --password-hash '<hash>'` (never store the
 plain-text password itself). Without a valid hash the plugin refuses to
 start.
@@ -62,7 +61,7 @@ Operational settings live under `plugins.admin` in `site/config/main.php`.
 The data managed through the admin panel lives as JSON files under
 `site/config/data/` and is loaded into the same `plugins.admin.*` keys:
 
-- `users` (required, in `site/config/main.php`): map of user names to password hashes; see *Users and roles* below.
+- `users.json` (required): map of user names to password hashes; see *Users and roles* below.
 - `roles.json`: named roles with `label` or `labelKey` and `permissions`; site entries add to or override the defaults.
 - `defaultRole` (`editor`): role assigned to accounts created in the admin panel.
 - `language`: default UI language (`de`, `en`, `it` or `fr`); a user record overrides it at login.
@@ -108,7 +107,7 @@ Each user record maps a user name to either a legacy scalar password hash
 
 Users can change first/last name, avatar, language and password in their
 profile (user name/role read-only); changes are written to
-`site/config/main.php` and apply from the next request.
+`site/config/data/users.json` and apply from the next request.
 
 ### Roles and permissions
 

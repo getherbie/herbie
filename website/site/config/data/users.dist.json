@@ -1,0 +1,12 @@
+{
+    "admin": {
+        "password": "<plugin_admin_password_hash>",
+        "language": "en",
+        "firstName": "John",
+        "lastName": "Doe",
+        "avatar": "",
+        "email": "admin@example.com",
+        "role": "admin",
+        "readOnly": false
+    }
+}

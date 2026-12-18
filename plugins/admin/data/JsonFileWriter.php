@@ -42,7 +42,7 @@ final class JsonFileWriter
         try {
             $this->safety->backup($path, $group, $relative, '', $this->backupKeep);
         } catch (Throwable) {
-            // Best effort, like the former PhpConfigEditor backup: a failed
+            // Best effort, like the former main.php backup: a failed
             // backup never blocks the actual write.
         }
     }

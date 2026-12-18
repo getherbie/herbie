@@ -95,15 +95,15 @@ If Herbie finds a file with valid values, the default settings will be overwritt
 
 ## Admin-managed data files
 
-Data managed through the admin panel — roles, page fields, layouts,
+Data managed through the admin panel — users, roles, page fields, layouts,
 page types, content types, data schemas and redirects — is stored as JSON
 files under `site/config/data/` and loaded as the corresponding
-`plugins.admin.*` (or `redirects`) configuration values. User credentials
-are the exception: `plugins.admin.users` stays in `main.php` (the
-gitignored secret area):
+`plugins.admin.*` (or `redirects`) configuration values:
 
 ~~~text
 site/config/data/
+├── users.json            # plugins.admin.users (credentials, 0600, keep out of git)
+├── users.dist.json       # template for users.json (placeholder hash replacement)
 ├── roles.json            # plugins.admin.roles
 ├── layouts.json          # plugins.admin.layouts
 ├── content-types.json    # plugins.admin.contentTypes

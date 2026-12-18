@@ -25,8 +25,6 @@ return [
     'enabledPlugins' => 'twig,markdown,rst,textile,imagine,dummy,admin',
     'plugins' => [
         'admin' => [
-            // Cost 4 keeps the many per-test login checks fast; still a real password_hash() value.
-            'users' => ['admin' => '$2y$04$76pBw.AG4DYlMumq99Wkd.FXbRHeRcbhfjMWFuWYQnZ6Flh8XgH8y'],
             'mail' => ['file' => '@site/runtime/reset-mail.eml'],
         ],
         'imagine' => [

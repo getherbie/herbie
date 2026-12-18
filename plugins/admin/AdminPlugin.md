@@ -258,11 +258,11 @@ every type; matrix columns recurse through the same conversion.
   `site/config/data/`, written atomically (temp file + rename) under a
   file lock, with a backup of the previous version under
   `site/runtime/admin-backups/config-data/` (last five versions, via
-  `TrashService`). Users are the permanent exception: credentials stay in
-  `site/config/main.php` and are written there via `PhpConfigEditor`.
-  Copies of the managed sections still present in `main.php` are ignored
-  by the loader (the JSON files are the only source; no migration path —
-  the plugin is new). The core
+  `TrashService`). `users.json` holds credentials and is written `0600`;
+  deployments generate it from the committed `users.dist.json`
+  (placeholder hash replacement). Copies of the managed sections still
+  present in `main.php` are ignored by the loader (the JSON files are
+  the only source; no migration path — the plugin is new). The core
   assembles the sections with `SiteConfigDataLoader` (compiled cache in
   `runtime/cache/system/site-config.php`, bypassed in debug mode).
 - Stack: one PSR-15 middleware, explicit controller actions (no dynamic

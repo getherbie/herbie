@@ -115,7 +115,7 @@ return [
     'layouts' => [
         'default.twig' => ['segments' => ['' => 'Content']],
     ],
-    // Built-in page types; site/config/main.php can add or override entries
+    // Built-in page types; site/config/data/page-types/ can add or override entries
     // here. A type lists the assignable field keys (optional core fields
     // and custom fields) under 'fields' that appear on pages of this type;
     // a site definition replaces the default definition wholesale. The
@@ -130,7 +130,7 @@ return [
             'tags', 'categories', 'authors',
         ]],
     ],
-    // Built-in content types; site/config/main.php can add or override entries here.
+    // Built-in content types; site/config/data/content-types.json can add or override entries here.
     'contentTypes' => [
         'application/json' => ['label' => 'JSON'],
         'text/html' => ['label' => 'HTML'],

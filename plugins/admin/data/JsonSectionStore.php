@@ -32,16 +32,6 @@ final class JsonSectionStore
         return $this->readMap();
     }
 
-    public function present(): bool
-    {
-        return is_file($this->path());
-    }
-
-    public function exists(string $key): bool
-    {
-        return array_key_exists($key, $this->all());
-    }
-
     public function get(string $key): mixed
     {
         return $this->all()[$key] ?? null;

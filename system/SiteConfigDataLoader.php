@@ -10,10 +10,9 @@ use Throwable;
 /**
  * Loads the admin-managed site config sections from the JSON files under
  * site/config/data/. Those files are the only source for the managed
- * sections: copies still present in site/config/main.php are ignored
- * (user credentials are the exception and stay in main.php). Outside
- * the debug mode the assembled sections are cached as a PHP file in
- * the system cache directory; the cache is invalidated by a
+ * sections: copies still present in site/config/main.php are ignored.
+ * Outside the debug mode the assembled sections are cached as a PHP
+ * file in the system cache directory; the cache is invalidated by a
  * fingerprint over the source files and explicitly after admin writes.
  */
 final class SiteConfigDataLoader
@@ -36,8 +35,9 @@ final class SiteConfigDataLoader
         'dataSchemas' => '/^[a-z0-9][a-z0-9_-]*$/',
     ];
 
-    /** plugins.admin section => single section file under config/data/. User credentials stay in main.php (secret area). */
+    /** plugins.admin section => single section file under config/data/. */
     private const array SECTION_FILES = [
+        'users' => 'users.json',
         'layouts' => 'layouts.json',
         'contentTypes' => 'content-types.json',
         'roles' => 'roles.json',
@@ -82,8 +82,7 @@ final class SiteConfigDataLoader
     /**
      * Applies the JSON-managed sections to the user config (array from
      * the slim main.php). Managed sections still present in main.php
-     * are removed first: the JSON files are their only source. User
-     * credentials are not managed here and stay untouched in main.php.
+     * are removed first: the JSON files are their only source.
      *
      * @param array<string, mixed> $userConfig
      * @return array<string, mixed>

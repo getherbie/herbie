@@ -120,8 +120,8 @@ final readonly class ContainerBuilder
                 $userConfig = load_php_config($userConfigPath, $processor);
             }
 
-            // admin-managed sections from site/config/data/*.json (JSON wins
-            // per section over the slim main.php during the transition)
+            // admin-managed sections from site/config/data/*.json (the JSON
+            // files are the only source for these sections)
             $siteDataLoader = new SiteConfigDataLoader(
                 $this->app->getSitePath(),
                 Application::isDebug() ? null : SiteConfigDataLoader::cachePathFor($this->app->getSitePath()),

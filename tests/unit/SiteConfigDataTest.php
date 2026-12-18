@@ -85,9 +85,7 @@ final class SiteConfigDataTest extends Unit
             'redirects' => ['legacy-old' => 'legacy-new'],
         ]);
 
-        // Users are the permanent exception: a stray users.json is ignored
-        // by the loader, the main.php users stay effective.
-        Assert::assertSame(['legacy' => 'x'], $config['plugins']['admin']['users']);
+        Assert::assertSame(['admin' => ['password' => 'hash', 'role' => 'admin']], $config['plugins']['admin']['users']);
         Assert::assertSame(
             ['menu' => ['config' => ['route' => ['label' => 'Route', 'type' => 'text']]]],
             $config['plugins']['admin']['dataSchemas'],
@@ -111,7 +109,8 @@ final class SiteConfigDataTest extends Unit
 
         Assert::assertArrayNotHasKey('dataSchemas', $config['plugins']['admin']);
         Assert::assertArrayNotHasKey('redirects', $config);
-        Assert::assertSame(['admin' => 'hash'], $config['plugins']['admin']['users']);
+        // Users are managed as well: main.php copies are ignored.
+        Assert::assertArrayNotHasKey('users', $config['plugins']['admin']);
     }
 
     public function testLoaderIgnoresEntityFilesWithInvalidNames(): void

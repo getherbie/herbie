@@ -30,7 +30,7 @@ final class CreateUserCommand extends Command
     protected function configure(): void
     {
         $this
-            ->setHelp('Adds a user with a password hash to plugins.admin.users in site/config/main.php.')
+            ->setHelp('Adds a user with a password hash to site/config/data/users.json.')
             ->addArgument('username', InputArgument::REQUIRED, 'User name')
             ->addOption('password', null, InputOption::VALUE_REQUIRED, 'Password (prompted when omitted)')
             ->addOption('password-hash', null, InputOption::VALUE_REQUIRED, 'Existing password_hash() value (used as-is, for CI/provisioning)')

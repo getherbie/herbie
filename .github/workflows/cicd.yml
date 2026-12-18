@@ -154,7 +154,9 @@ jobs:
         run: |
           admin_hash=$(php -r "echo password_hash('test-admin', PASSWORD_DEFAULT);")
           sed -e "s|<plugin_admin_password_hash>|$admin_hash|g" \
-              -e "s|<plugin_contact_recipient>|test@example.com|g" \
+              website/site/config/data/users.dist.json > website/site/config/data/users.json
+          chmod 600 website/site/config/data/users.json
+          sed -e "s|<plugin_contact_recipient>|test@example.com|g" \
               -e "s|<plugin_contact_csrf_secret>|test-csrf-secret|g" \
               -e "s|<plugin_contact_captcha_secret>|test-captcha-secret|g" \
               -e "s|<pages_preview_secret>|test-preview-secret|g" \
@@ -216,7 +218,9 @@ jobs:
           ADMIN_PASSWORD_HASH: ${{ secrets.ADMIN_PASSWORD_HASH }}
         run: |
           admin_hash="${ADMIN_PASSWORD_HASH:-$(php -r "echo password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);")}"
-          sed -i "s|<plugin_admin_password_hash>|$admin_hash|g" website/site/config/main.dist.php
+          sed -e "s|<plugin_admin_password_hash>|$admin_hash|g" \
+              website/site/config/data/users.dist.json > website/site/config/data/users.json
+          chmod 600 website/site/config/data/users.json
           sed -i "s|<plugin_contact_smtp_host>|${{ secrets.SMTP_HOST }}|g" website/site/config/main.dist.php
           sed -i "s|<plugin_contact_smtp_username>|${{ secrets.SMTP_USERNAME }}|g" website/site/config/main.dist.php
           sed -i "s|<plugin_contact_smtp_password>|${{ secrets.SMTP_PASSWORD }}|g" website/site/config/main.dist.php

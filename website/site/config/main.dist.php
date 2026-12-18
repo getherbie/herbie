@@ -59,13 +59,10 @@ return [
         ],
     ],
     'plugins' => [
-        'admin' => [
-            // User credentials stay in this (gitignored) file; CI replaces
-            // the placeholder hash. All other admin-managed sections
-            // (pageFields, layouts, pageTypes, contentTypes, dataSchemas,
-            // redirects, roles) live as JSON under site/config/data/.
-            'users' => ['admin' => '<plugin_admin_password_hash>'],
-        ],
+        // Admin-managed sections (users, pageFields, layouts, pageTypes,
+        // contentTypes, dataSchemas, redirects, roles) live as JSON under
+        // site/config/data/. The users file is generated from
+        // users.dist.json at deployment (placeholder hash replacement).
         'contact' => [
             'recipient' => '<plugin_contact_recipient>',
             'copy' => [

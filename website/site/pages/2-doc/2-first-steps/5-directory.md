@@ -51,6 +51,8 @@ site
 │       ├── schemas
 │       ├── page-fields
 │       ├── page-types
+│       ├── users.json
+│       ├── users.dist.json
 │       └── redirects.json
 ├── data
 │   ├── animals.json

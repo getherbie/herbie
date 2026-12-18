@@ -35,12 +35,15 @@ $isProduction = false;
 return [
     'language' => 'de',
     'plugins' => [
-        'admin' => [
-            'users' => ['admin' => '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy'],
-        ],
+        'admin' => [],
     ],
 ];
 PHP);
+        mkdir($this->root . '/config/data', 0755, true);
+        file_put_contents(
+            $this->root . '/config/data/users.json',
+            '{"admin":"$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy"}' . "\n",
+        );
         mkdir($this->root . '/config/data/schemas', 0755, true);
         file_put_contents(
             $this->root . '/config/data/schemas/menu.json',
@@ -525,22 +528,10 @@ PHP);
         // share one address: unrelated saves (password hash, language)
         // must keep working, only taking over the address is rejected.
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
-        $config = <<<PHP
-<?php
-
-return [
-    'language' => 'de',
-    'plugins' => [
-        'admin' => [
-            'users' => [
-                'admin' => ['password' => '$hash', 'email' => 'shared@example.com', 'role' => 'admin'],
-                'editor' => ['password' => '$hash', 'email' => 'shared@example.com', 'role' => 'editor'],
-            ],
-        ],
-    ],
-];
-PHP;
-        file_put_contents($this->configPath, $config);
+        file_put_contents($this->root . '/config/data/users.json', json_encode([
+            'admin' => ['password' => $hash, 'email' => 'shared@example.com', 'role' => 'admin'],
+            'editor' => ['password' => $hash, 'email' => 'shared@example.com', 'role' => 'editor'],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 
         $newHash = password_hash('newsecret', PASSWORD_DEFAULT);
         $this->service->savePasswordHash('editor', $newHash);
@@ -555,13 +546,14 @@ PHP;
     public function testConfigWritesKeepBackupOfPreviousVersion(): void
     {
         $hash = '$2y$12$8/h6.adtyw3RmSUYBSd2POBH1vmx0KZJFa2clwKemiVyWVKDsuTQy';
-        $before = (string)file_get_contents($this->configPath);
+        $usersPath = $this->root . '/config/data/users.json';
+        $before = (string)file_get_contents($usersPath);
         $this->service->saveUser('editor', ['password' => $hash, 'language' => 'de', 'role' => 'editor']);
 
-        // Users stay in main.php; the editor keeps a backup of the previous
-        // version there (last five versions).
-        $backupDir = $this->root . '/runtime/admin-backups/config';
-        $backups = glob($backupDir . '/*.php') ?: [];
+        // The previous users.json version is backed up before the write
+        // (last five versions).
+        $backupDir = $this->root . '/runtime/admin-backups/config-data/users.json';
+        $backups = glob($backupDir . '/*.backup.json') ?: [];
         Assert::assertCount(1, $backups);
         Assert::assertSame($before, (string)file_get_contents($backups[0]));
 
@@ -572,7 +564,7 @@ PHP;
             $this->service->updateUser('editor', $editor);
             $editor = $this->service->users()['editor'];
         }
-        Assert::assertCount(5, glob($backupDir . '/*.php') ?: []);
+        Assert::assertCount(5, glob($backupDir . '/*.backup.json') ?: []);
     }
 
     /**

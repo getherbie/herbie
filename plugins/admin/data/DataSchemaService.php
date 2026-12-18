@@ -14,16 +14,12 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Defines data record schemas and the other admin-managed sections.
- * The storage is JSON under site/config/data/; copies of those sections
- * in site/config/main.php are ignored. User credentials are the
- * permanent exception: they stay in the gitignored main.php (secret
- * area) and are written there.
+ * Defines data record schemas, users and the other admin-managed
+ * sections. The storage is JSON under site/config/data/; copies of
+ * those sections in site/config/main.php are ignored.
  */
 final class DataSchemaService
 {
-    private readonly PhpConfigEditor $editor;
-
     /** @var array<string, JsonSectionStore> */
     private readonly array $sectionStores;
 
@@ -65,10 +61,10 @@ final class DataSchemaService
         TrashService $safety,
         int $backupKeep = 5,
     ) {
-        $this->editor = new PhpConfigEditor();
         $this->roles = $roles === [] ? RoleService::defaults()['roles'] : RoleService::normalize($roles);
         $writer = new JsonFileWriter($alias, $safety, $backupKeep);
         $this->sectionStores = [
+            'users' => new JsonSectionStore($alias, 'config/data/users.json', $writer, 0600),
             'layouts' => new JsonSectionStore($alias, 'config/data/layouts.json', $writer),
             'contentTypes' => new JsonSectionStore($alias, 'config/data/content-types.json', $writer),
         ];
@@ -150,11 +146,11 @@ final class DataSchemaService
             }
             $field += FieldService::fieldConstraints($row, $type);
             if (in_array($type, self::SELECTION_TYPES, true)) {
-                $field['items'] = $this->editor->map((string)($row['items'] ?? ''), 'Invalid field options.');
+                $field['items'] = $this->map((string)($row['items'] ?? ''), 'Invalid field options.');
             }
             if ($type === 'matrix') {
                 $columns = [];
-                foreach ($this->editor->map((string)($row['config'] ?? ''), 'Invalid matrix fields.') as $column => $columnType) {
+                foreach ($this->map((string)($row['config'] ?? ''), 'Invalid matrix fields.') as $column => $columnType) {
                     if (!array_key_exists($columnType, self::DATA_FIELD_TYPES)) {
                         throw new InvalidArgumentException('Invalid matrix fields.');
                     }
@@ -174,7 +170,7 @@ final class DataSchemaService
     public function users(): array
     {
         $users = [];
-        foreach ($this->mainUsersEntries() ?? [] as $username => $value) {
+        foreach ($this->sectionStore('users')->all() as $username => $value) {
             $user = UserService::user($value, $this->roles);
             if ($user !== null) {
                 $users[(string)$username] = $user;
@@ -189,7 +185,7 @@ final class DataSchemaService
         UserService::validateUsername($username);
         $this->validateUser($user);
         $this->assertEmailAvailable($username, $user, $this->users());
-        $this->saveSectionEntry('users', $username, $user, 'User already exists.');
+        $this->sectionStore('users')->put($username, $user, 'User already exists.');
     }
 
     /** @param array{password: string, language: string, firstName: string, lastName: string, avatar: string, email: string, role: string, readOnly: bool} $user */
@@ -201,12 +197,20 @@ final class DataSchemaService
         if (isset($users[$username])) {
             $this->assertEmailAvailable($username, $user, $users);
         }
-        return $this->updateSectionEntry('users', $username, $user);
+        try {
+            return $this->sectionStore('users')->replace($username, $user);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     public function removeUser(string $username): bool
     {
-        return $this->removeSectionEntry('users', $username);
+        try {
+            return $this->sectionStore('users')->remove($username);
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     public function savePasswordHash(string $username, string $hash): void
@@ -221,7 +225,12 @@ final class DataSchemaService
         }
         $user = $users[$username];
         $user['password'] = $hash;
-        if (!$this->updateUser($username, $user)) {
+        try {
+            $saved = $this->sectionStore('users')->replace($username, $user);
+        } catch (RuntimeException) {
+            $saved = false;
+        }
+        if (!$saved) {
             throw new RuntimeException('Site config could not be written.');
         }
     }
@@ -432,114 +441,33 @@ final class DataSchemaService
     }
 
     /**
-     * Reader for the users section in site/config/main.php (user
-     * credentials permanently stay there). Returns null when the file
-     * is missing and [] when the section is absent.
+     * Parses a "key: label" line map (selection items, matrix columns).
      *
-     * @return array<string, mixed>|null
+     * @return array<string, string>
      */
-    private function mainUsersEntries(): ?array
+    private function map(string $value, string $error): array
     {
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return null;
-        }
-        $source = (string)file_get_contents($path);
-        try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $entries = $this->editor->findArray($source, 'users', $admin['open'], $admin['end']);
-        } catch (RuntimeException) {
-            return [];
-        }
-        $literal = substr($source, $entries['open'], $entries['end'] - $entries['open'] + 1);
-        $tmp = @tempnam(sys_get_temp_dir(), 'herbie-section-');
-        if ($tmp === false || @file_put_contents($tmp, '<?php return ' . $literal . ';') === false) {
-            return [];
-        }
-        try {
-            $value = require $tmp;
-        } finally {
-            @unlink($tmp);
-        }
-        return is_array($value) ? $value : [];
-    }
-
-    /**
-     * Writes a users entry into site/config/main.php. Users are the one
-     * admin-managed section that permanently stays there (credentials
-     * belong to the secret area next to the other secrets in that file).
-     *
-     * @param array<string, mixed> $value
-     */
-    private function saveSectionEntry(string $section, string $key, array $value, string $duplicateMessage): void
-    {
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            throw new RuntimeException('Site config not found.');
-        }
-        $source = (string)file_get_contents($path);
-        $plugins = $this->editor->findArray($source, 'plugins');
-        try {
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            try {
-                $entries = $this->editor->findArray($source, $section, $admin['open'], $admin['end']);
-                if ($this->editor->findKey($source, $entries, $key) !== null) {
-                    throw new InvalidArgumentException($duplicateMessage);
-                }
-                $updated = $this->editor->insertEntry($source, $entries, $key, $value);
-            } catch (RuntimeException) {
-                $updated = $this->editor->insertEntry($source, $admin, $section, [$key => $value]);
+        $map = [];
+        foreach (preg_split('/\R/', $value) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
             }
-        } catch (RuntimeException) {
-            $updated = $this->editor->insertEntry($source, $plugins, 'admin', [$section => [$key => $value]]);
+            $parts = explode(':', $line, 2);
+            if (count($parts) !== 2) {
+                throw new InvalidArgumentException($error);
+            }
+            $key = trim($parts[0]);
+            $label = trim($parts[1]);
+            if ($key === '' || $label === '' || array_key_exists($key, $map)) {
+                throw new InvalidArgumentException($error);
+            }
+            $map[$key] = $label;
         }
-        $this->editor->writeFile($path, $updated);
-    }
-
-    /** @param array<string, mixed> $value */
-    private function updateSectionEntry(string $section, string $key, array $value): bool
-    {
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return false;
+        if ($map === []) {
+            throw new InvalidArgumentException($error);
         }
-        $source = (string)file_get_contents($path);
-        try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $entries = $this->editor->findArray($source, $section, $admin['open'], $admin['end']);
-        } catch (RuntimeException) {
-            return false;
-        }
-        $updated = $this->editor->replaceEntry($source, $entries, $key, $value);
-        if ($updated === null) {
-            return false;
-        }
-        $this->editor->writeFile($path, $updated);
-        return true;
-    }
-
-    private function removeSectionEntry(string $section, string $key): bool
-    {
-        $path = $this->alias->get('@site/config/main.php');
-        if (!is_file($path)) {
-            return false;
-        }
-        $source = (string)file_get_contents($path);
-        try {
-            $plugins = $this->editor->findArray($source, 'plugins');
-            $admin = $this->editor->findArray($source, 'admin', $plugins['open'], $plugins['end']);
-            $entries = $this->editor->findArray($source, $section, $admin['open'], $admin['end']);
-        } catch (RuntimeException) {
-            return false;
-        }
-        $updated = $this->editor->removeEntry($source, $entries, $key);
-        if ($updated === null) {
-            return false;
-        }
-        $this->editor->writeFile($path, $updated);
-        return true;
+        return $map;
     }
 
     /** @param array<string, mixed> $schema */

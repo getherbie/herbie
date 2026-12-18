@@ -3908,14 +3908,16 @@ final class AdminCest
             'label' => 'Author',
             'permissions' => ['pages.view', 'pages.update', 'trash.view', 'trash.update'],
         ];
-        unset($config['plugins']['admin']['roles']);
-        $config['plugins']['admin']['users']['author_user'] = [
+        $users = $config['plugins']['admin']['users'] ?? [];
+        $users['author_user'] = [
             'password' => password_hash('secret', PASSWORD_BCRYPT),
             'language' => 'de',
             'role' => 'author',
         ];
+        unset($config['plugins']['admin']['roles'], $config['plugins']['admin']['users']);
         file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
         $this->writeRoles($roles);
+        $this->writeUsers($users);
 
         file_put_contents($this->pagePath, "---\ntitle: Restore guard\nlayout: default\n---\nGuarded\n");
         $this->login($I);
@@ -3959,14 +3961,16 @@ final class AdminCest
             'label' => 'Reader',
             'permissions' => ['pages.view'],
         ];
-        unset($config['plugins']['admin']['roles']);
-        $config['plugins']['admin']['users']['reader_user'] = [
+        $users = $config['plugins']['admin']['users'] ?? [];
+        $users['reader_user'] = [
             'password' => password_hash('secret', PASSWORD_BCRYPT),
             'language' => 'de',
             'role' => 'reader',
         ];
+        unset($config['plugins']['admin']['roles'], $config['plugins']['admin']['users']);
         file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
         $this->writeRoles($roles);
+        $this->writeUsers($users);
 
         $this->login($I, 'reader_user');
         $I->amOnPage('/index.php/admin/pages');
@@ -3983,13 +3987,16 @@ final class AdminCest
     {
         /** @var Web $I */
         $config = $this->siteConfig();
-        $config['plugins']['admin']['users']['demo_user'] = [
+        $users = $config['plugins']['admin']['users'] ?? [];
+        $users['demo_user'] = [
             'password' => password_hash('secret', PASSWORD_BCRYPT),
             'language' => 'de',
             'role' => 'admin',
             'readOnly' => true,
         ];
+        unset($config['plugins']['admin']['users']);
         file_put_contents($this->configPath, '<?php return ' . var_export($config, true) . ';');
+        $this->writeUsers($users);
         file_put_contents($this->pagePath, "---\ntitle: Original title\nlayout: default\n---\nOriginal content\n");
 
         $this->login($I, 'demo_user');
@@ -4167,6 +4174,17 @@ final class AdminCest
             file_put_contents($path, $content);
         }
         SiteConfigDataLoader::invalidateCacheFor($this->sitePath ?? '');
+    }
+
+    /** @param array<string, mixed> $users */
+    private function writeUsers(array $users): void
+    {
+        $dir = $this->sitePath . '/config/data';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        file_put_contents($dir . '/users.json', JsonConfigFile::encode($users, true));
+        SiteConfigDataLoader::invalidateCacheFor($this->sitePath);
     }
 
     /** @param array<string, mixed> $roles */

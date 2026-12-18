@@ -1,6 +1,6 @@
 # Konzept: Datenverwaltung aus `site/config/main.php` in einzelne JSON-Dateien
 
-Status: Umgesetzt **ohne Migrationspfad** (das Admin-Plugin ist erst wenige Tage live, es gibt keine Bestandsnutzung): JSON unter `site/config/data/` ist die einzige Quelle der verwalteten Abschnitte, Kopien in `main.php` werden ignoriert. Fallback-, Seeding- und Migrations-Passagen unten sind entsprechend überholt. **Users bleiben dauerhaft in `main.php`** (Secret-Bereich, wie Preview-/SMTP-Secrets) statt in einer `users.json`.
+Status: Umgesetzt **ohne Migrationspfad** (das Admin-Plugin ist erst wenige Tage live, es gibt keine Bestandsnutzung): JSON unter `site/config/data/` ist die einzige Quelle der verwalteten Abschnitte, Kopien in `main.php` werden ignoriert. Fallback-, Seeding- und Migrations-Passagen unten sind entsprechend überholt. **Users liegen in `users.json`** (0600, gitignored); die committete `users.dist.json` ist die Vorlage, aus der Deployments `users.json` erzeugen und die Platzhalter-Hashes ersetzen.
 Geltungsbereich: Core (`system/`, `config/`) und System-Plugin `admin`
  (`plugins/admin/`), Site-Konfiguration unter `site/config/`
 
@@ -325,7 +325,8 @@ site/config/
       event.json
     layouts.json            # -> plugins.admin.layouts (Section-Datei)
     content-types.json      # -> plugins.admin.contentTypes (Section-Datei)
-    (users bleiben in main.php — siehe Status)
+    users.json              # -> plugins.admin.users (Section-Datei, 0600, gitignored)
+    users.dist.json         # Vorlage für users.json (Platzhalter-Hashes)
     roles.json              # -> plugins.admin.roles (Section-Datei)
     redirects.json          # -> redirects (Section-Datei)
 ```
@@ -358,7 +359,7 @@ wiederherstellen.
 | `pageTypes.<value>` | `data/page-types/<value>.json` | Entity | Value-Regex `^[a-z][a-z0-9_-]*$` (`PageTypeService`). Definition ist atomar (ersetzt Default ganz) — Datei = Definition. |
 | `layouts.<file>` | `data/layouts.json` | **Section** | Schlüssel sind Layout-Dateinamen (`default.twig`, Regex aus `LayoutService`: `[A-Za-z0-9_-]+\.<ext>`). Zwar als Dateiname nutzbar (`default.twig.json`), aber: wenige Einträge, Operationen sind Listenpflege, und das Layout gehört konzeptionell zum Theme. Eine Section-Datei vermeidet Doppelpunkt-Verwechslung mit den echten Theme-Dateien. Segmente mit leerem Schlüssel (`''`) sind in JSON unproblematisch. |
 | `contentTypes.<mime>` | `data/content-types.json` | **Section** | MIME-Schlüssel enthalten `/` (Regex `^[a-z][a-z0-9!#$&^_.+-]*/…$`). Jeder Dateiname bräuchte eine reversible Kodierung (z. B. `%2F`) mit Kollisions- und Sortier-Nachteilen. Wenige Einträge, Listenoperationen. |
-| `users.<name>` | **bleibt in `main.php`** | **Ausnahme** | Credentials sind Secrets und gehören in die gitignored `main.php` neben die übrigen Secrets (Preview, SMTP); CI injiziert den Initial-Hash per Platzhalter in die Vorlage. Kein JSON-Write für Users (Admin/CLI schreiben via `PhpConfigEditor` in `main.php`). |
+| `users.<name>` | `data/users.json` | **Section** | Credentials: Datei ist 0600 und gitignored; die committete `users.dist.json` dient als Vorlage, Deployments ersetzen die Platzhalter-Hashes. Section statt Entity, weil Hashes und Profile gemeinsam pro Konto geschrieben werden und Login den Gesamtbestand braucht. |
 | `roles.<name>` | `data/roles.json` | **Section** | Rollennamen-Regex wie Benutzer (`RoleService::normalize`); wenige Einträge; wird nur beim Boot gelesen. |
 | `redirects` | `data/redirects.json` | **Section** | Schlüssel sind Routen mit `/` (dateifeindlich); `RedirectsService` kollabiert Ketten und schreibt die ganze Map — ein atomarer Rewrite ist die korrekte Operation. Nutzerprofil: `RedirectMiddleware` liest die Map pro Request komplett. |
 

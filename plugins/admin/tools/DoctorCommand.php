@@ -111,10 +111,6 @@ final class DoctorCommand extends Command
             if (!$file->isFile() || strtolower($file->getExtension()) !== 'json') {
                 continue;
             }
-            // Users stay in main.php; a stray users.json is ignored by the loader.
-            if ($file->getPathname() === $configDataDir . '/users.json') {
-                continue;
-            }
             $path = $file->getPathname();
             try {
                 $data = JsonConfigFile::decode((string)file_get_contents($path));
@@ -147,10 +143,9 @@ final class DoctorCommand extends Command
             return;
         }
         $admin = is_array($main['plugins']['admin'] ?? null) ? $main['plugins']['admin'] : [];
-        // Managed sections in main.php are ignored (the JSON files under
-        // site/config/data/ are their only source); users are the exception
-        // and legitimately stay in main.php.
-        $sections = ['roles', 'layouts', 'contentTypes', 'pageFields', 'pageTypes', 'dataSchemas'];
+        // Managed sections in main.php are ignored: the JSON files under
+        // site/config/data/ are their only source.
+        $sections = ['users', 'roles', 'layouts', 'contentTypes', 'pageFields', 'pageTypes', 'dataSchemas'];
         foreach ($sections as $section) {
             if (isset($admin[$section])) {
                 $report('WARN', sprintf(

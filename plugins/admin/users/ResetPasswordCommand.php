@@ -30,7 +30,7 @@ final class ResetPasswordCommand extends Command
     protected function configure(): void
     {
         $this
-            ->setHelp('Replaces the password hash of an existing user in site/config/main.php.')
+            ->setHelp('Replaces the password hash of an existing user in site/config/data/users.json.')
             ->addArgument('username', InputArgument::REQUIRED, 'User name')
             ->addOption('password', null, InputOption::VALUE_REQUIRED, 'New password (prompted when omitted)');
     }
