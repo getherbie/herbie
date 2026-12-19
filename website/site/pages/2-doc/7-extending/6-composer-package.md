@@ -1,5 +1,6 @@
 ---
 title: Composer package
+excerpt: 'Sharing a plugin with others as a Composer package of type herbie-plugin.'
 layout: doc
 ---
 

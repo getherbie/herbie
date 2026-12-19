@@ -1,5 +1,6 @@
 ---
 title: Event Listeners
+excerpt: 'The PSR-14 events Herbie dispatches during the application lifecycle, in their order.'
 layout: doc
 ---
 

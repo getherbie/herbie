@@ -1,5 +1,6 @@
 ---
 title: Example plugins
+excerpt: 'Seven complete example plugins for site/extend/plugins, ordered by complexity.'
 layout: doc
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Cheat Sheet
+excerpt: 'A quick reference for the most common Herbie features.'
 layout: doc
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Structure of a Page
+excerpt: 'The structure of a page: page properties, named content segments and how layouts render them.'
 layout: doc
 ---
 

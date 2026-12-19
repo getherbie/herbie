@@ -1,5 +1,6 @@
 ---
 title: Page Properties
+excerpt: 'The page properties block (front matter): predefined and custom variables, publishing and previews.'
 layout: doc
 ---
 

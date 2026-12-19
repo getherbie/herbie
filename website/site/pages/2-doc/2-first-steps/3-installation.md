@@ -1,5 +1,6 @@
 ---
 title: Installation
+excerpt: 'The host system requirements and how to install Herbie.'
 layout: doc
 ---
 

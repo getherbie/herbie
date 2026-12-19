@@ -1,5 +1,6 @@
 ---
 title: Introduction
+excerpt: 'What Herbie is and where to start: the documentation for creating a website or blog with Herbie.'
 layout: doc
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Themes and layouts
+excerpt: 'Twig layouts and themes: how themes work, template inheritance, layout selection and CSS conventions.'
 layout: doc
 twig: false
 ---

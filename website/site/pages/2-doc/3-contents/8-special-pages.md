@@ -1,5 +1,6 @@
 ---
 title: Special Pages
+excerpt: 'Pages that keep their file extension, such as sitemap.xml, robots.txt and atom.xml, with ready-to-use examples.'
 layout: doc
 twig: false
 ---

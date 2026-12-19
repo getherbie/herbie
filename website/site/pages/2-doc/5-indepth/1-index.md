@@ -1,5 +1,6 @@
 ---
 title: In Depth
+excerpt: 'Topics for extending and customizing Herbie.'
 layout: doc
 ---
 

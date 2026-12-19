@@ -1,5 +1,6 @@
 ---
 title: Random Page
+excerpt: 'Example plugin: a random page — one event listener that swaps in the content of another page.'
 layout: doc
 ---
 

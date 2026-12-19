@@ -1,5 +1,6 @@
 ---
 title: Contents
+excerpt: 'How pages are defined, structured and rendered in Herbie.'
 layout: doc
 ---
 

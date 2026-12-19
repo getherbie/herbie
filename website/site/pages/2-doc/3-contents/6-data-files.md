@@ -1,5 +1,6 @@
 ---
 title: Data Files
+excerpt: 'Custom JSON or YAML data in site/data and how to access it in Twig templates.'
 layout: doc
 ---
 

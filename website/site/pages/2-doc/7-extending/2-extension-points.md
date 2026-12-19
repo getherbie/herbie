@@ -1,5 +1,6 @@
 ---
 title: What can be extended
+excerpt: 'The places in the application lifecycle where you can add your own code, at a glance.'
 layout: doc
 ---
 

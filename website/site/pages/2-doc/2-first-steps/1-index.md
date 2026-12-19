@@ -1,5 +1,6 @@
 ---
 title: First Steps
+excerpt: 'Everything you need to get a Herbie website up and running.'
 layout: doc
 ---
 

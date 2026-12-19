@@ -1,5 +1,6 @@
 ---
 title: Markdown
+excerpt: 'The Markdown flavors, CommonMark extensions and options of the markdown plugin.'
 layout: doc
 ---
 

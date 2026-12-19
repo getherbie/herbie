@@ -1,5 +1,6 @@
 ---
 title: Twig Functions
+excerpt: 'Reference of the Twig functions Herbie provides.'
 layout: doc
 ---
 

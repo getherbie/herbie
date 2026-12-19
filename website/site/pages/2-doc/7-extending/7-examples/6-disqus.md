@@ -1,5 +1,6 @@
 ---
 title: Disqus Comments
+excerpt: 'Example plugin: add Disqus comments with a Twig function that renders a configurable template.'
 layout: doc
 ---
 

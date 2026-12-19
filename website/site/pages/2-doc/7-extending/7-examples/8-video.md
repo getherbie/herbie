@@ -1,5 +1,6 @@
 ---
 title: Video Embeds
+excerpt: 'Example plugin: responsive YouTube and Vimeo embeds with two Twig functions sharing one template.'
 layout: doc
 ---
 

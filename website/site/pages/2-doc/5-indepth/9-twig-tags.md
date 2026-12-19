@@ -1,5 +1,6 @@
 ---
 title: Twig Tags
+excerpt: 'Twig’s built-in tags and the Composer packages some of them require.'
 layout: doc
 ---
 

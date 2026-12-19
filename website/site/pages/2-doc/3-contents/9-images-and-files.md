@@ -1,5 +1,6 @@
 ---
 title: Images, files and downloads
+excerpt: 'Where images and files live, how they are served and the Twig helpers for linking them.'
 layout: doc
 ---
 

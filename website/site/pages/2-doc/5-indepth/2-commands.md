@@ -1,5 +1,6 @@
 ---
 title: Console Commands
+excerpt: 'The console commands of the herbie CLI for cronjobs, imports and other batch jobs.'
 layout: doc
 ---
 

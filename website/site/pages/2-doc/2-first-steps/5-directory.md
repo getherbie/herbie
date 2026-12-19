@@ -1,5 +1,6 @@
 ---
 title: Directory structure
+excerpt: 'The directory structure of a Herbie website and what each folder is for.'
 layout: doc
 ---
 

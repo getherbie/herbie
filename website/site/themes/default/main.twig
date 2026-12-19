@@ -47,7 +47,9 @@
         })();
     </script>
     <meta charset="utf-8">
-    <meta name="description" content="Herbie is a blazing fast, lightweight, flat-file CMS built with PHP and Twig. Documentation, plugins, and examples.">
+    {% set meta_description = (page is not null and page.excerpt) ? page.excerpt : 'Herbie is a blazing fast, lightweight, flat-file CMS built with PHP and Twig. Documentation, plugins, and examples.' %}
+    <meta name="description" content="{{ meta_description }}">
+    <meta property="og:description" content="{{ meta_description }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     {# the icons live in the web root next to index.php, independent of the route #}

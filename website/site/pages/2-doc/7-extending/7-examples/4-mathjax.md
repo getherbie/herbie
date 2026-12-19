@@ -1,5 +1,6 @@
 ---
 title: MathJax Renderer
+excerpt: 'Example plugin: render math with a Twig filter that loads MathJax only when it is used.'
 layout: doc
 ---
 

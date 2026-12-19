@@ -1,5 +1,6 @@
 ---
 title: Extending
+excerpt: 'How to extend Herbie: from PHP files in site/extend to plugins published as Composer packages.'
 layout: doc
 ---
 

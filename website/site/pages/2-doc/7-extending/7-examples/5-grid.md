@@ -1,5 +1,6 @@
 ---
 title: Grid System
+excerpt: 'Example plugin: turn markers in the page content into an HTML grid with a prioritized event listener.'
 layout: doc
 ---
 

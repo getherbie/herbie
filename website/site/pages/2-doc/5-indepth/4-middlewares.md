@@ -1,5 +1,6 @@
 ---
 title: Middlewares
+excerpt: 'The PSR-15 middleware chain: application and route middlewares, generated responses and the built-in middlewares.'
 layout: doc
 ---
 

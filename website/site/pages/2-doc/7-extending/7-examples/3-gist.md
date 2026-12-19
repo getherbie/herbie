@@ -1,5 +1,6 @@
 ---
 title: GitHub Gist
+excerpt: 'Example plugin: embed a GitHub Gist with a single Twig function and safely built HTML.'
 layout: doc
 ---
 

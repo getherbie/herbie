@@ -1,5 +1,6 @@
 ---
 title: Plugins
+excerpt: 'The nine system plugins, how to enable them and which Composer packages they need.'
 layout: doc
 ---
 

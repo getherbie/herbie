@@ -1,5 +1,6 @@
 ---
 title: Query Builder
+excerpt: 'The fluent query builder for interacting with content and data in PHP.'
 layout: doc
 ---
 

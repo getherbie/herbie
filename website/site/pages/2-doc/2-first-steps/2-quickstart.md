@@ -1,5 +1,6 @@
 ---
 title: Quickstart
+excerpt: 'The short version: install a simple Herbie website from a website template.'
 layout: doc
 ---
 

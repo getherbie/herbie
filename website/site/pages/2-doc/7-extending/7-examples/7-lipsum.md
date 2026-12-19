@@ -1,5 +1,6 @@
 ---
 title: Lipsum Generator
+excerpt: 'Example plugin: placeholder text and images with a helper class and several Twig functions.'
 layout: doc
 ---
 

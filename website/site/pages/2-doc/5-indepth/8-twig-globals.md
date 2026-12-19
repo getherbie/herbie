@@ -1,5 +1,6 @@
 ---
 title: Twig Globals
+excerpt: 'The global Twig variables page, site and content.'
 layout: doc
 ---
 

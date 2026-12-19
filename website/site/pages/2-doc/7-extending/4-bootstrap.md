@@ -1,5 +1,6 @@
 ---
 title: Register in index.php
+excerpt: 'Registering extensions directly in the index.php bootstrap with the add* methods of herbie\Application.'
 layout: doc
 ---
 

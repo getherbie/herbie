@@ -1,5 +1,6 @@
 ---
 title: Twig Tests
+excerpt: 'The Twig tests Herbie provides for boolean checks in layouts and content files.'
 layout: doc
 ---
 

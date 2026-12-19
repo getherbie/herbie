@@ -1,5 +1,6 @@
 ---
 title: Plugin class
+excerpt: 'Bundling extensions in a plugin class, the more flexible alternative to files in site/extend.'
 layout: doc
 ---
 

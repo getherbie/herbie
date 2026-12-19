@@ -1,5 +1,6 @@
 ---
 title: Create Pages
+excerpt: 'Creating pages as plain text files in site/pages, with the supported formats and file extensions.'
 layout: doc
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Configuration
+excerpt: 'How the configuration file works, its default values and the most important settings.'
 layout: doc
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Twig Filters
+excerpt: 'Reference of the Twig filters Herbie provides.'
 layout: doc
 ---
 

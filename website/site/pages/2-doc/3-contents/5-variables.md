@@ -1,5 +1,6 @@
 ---
 title: Variables
+excerpt: 'The page, site and content variables Herbie generates and provides in the templating system.'
 layout: doc
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Files in site/extend
+excerpt: 'Adding extensions with plain PHP files in the directories under site/extend.'
 layout: doc
 ---
 
