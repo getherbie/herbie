@@ -1,7 +1,7 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [3.7.0] - 2026-12-19
 
 ### Added
 - Admin page types: the `fields` list of a page type now assigns the optional core fields (such as `excerpt`, `tags` or `status`) together with the custom fields — previously core fields showed on every page type and could only be hidden globally with `'enabled' => false`. The mandatory fields `title`/`layout`/`type` and plugin-declared common fields (e.g. the search plugin's `no_search`) still always show and are never listed; a stored value still keeps its field visible, and pages without a managed `type` use the default page type's assignment. The page type form shows the assignable core and custom fields as one checklist (new types start with all optional core fields pre-selected), and the field list shows where each field is used.
@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 - **Breaking (admin plugin, config storage):** the admin-managed sections of `site/config/main.php` (`.users`, `.roles`, `.pageFields`, `.layouts`, `.pageTypes`, `.contentTypes`, `.dataSchemas` and the root `redirects` map) now live as JSON files under `site/config/data/` (`users.json`, `roles.json`, `layouts.json`, `content-types.json`, `redirects.json`, `page-fields/<key>.json`, `page-types/<value>.json`, `schemas/<name>.json`) and are assembled into the same `plugins.admin.*` config keys by `SiteConfigDataLoader` (compiled cache in `runtime/cache/system/site-config.php`, bypassed in debug mode). The admin panel writes those JSON files (atomically, with backups under `runtime/admin-backups/config-data/`) and `PhpConfigEditor` is removed; `site/config/main.php` stays the slim bootstrap config for core settings, environment-dependent values and secrets. Copies of those sections still present in `main.php` are ignored — the JSON files are the only source (the admin plugin is new, so no migration path is provided; `admin:doctor` warns about ignored sections). Because `users.json` holds credentials, it is written `0600` and stays out of version control: the committed `users.dist.json` is the template, and deployments copy it and replace the placeholder hashes (CI does this from the configured secrets). `admin:create-user` gained a `--password-hash` option for provisioning.
 - **Breaking (admin plugin):** page type definitions are atomic now — a site definition under `plugins.admin.pageTypes` replaces the plugin default definition for that type wholesale instead of merging into it — and `plugins.admin.pageTypes.<type>.fields` is the complete list of assignable fields shown for the type. Update site configs: add the desired optional core fields to each type's `fields` list (the shipped `page` default lists them all). The admin UI writes the new shape.
 - **Breaking (admin plugin):** the 2.x config alias `plugins.admin.show_raw_data` is no longer accepted; use `plugins.admin.showRawData`.
+
+### Fixed
+- Admin `admin:doctor`: fixed the Milkdown bundle path (was one directory too deep).
+- Admin data schemas: selection and nested matrix columns are now rejected (could never hold a value).
+- Admin password reset: links now use `urls.origin` (request host as fallback); `admin:doctor` warns when unset.
+- Admin media: copy refuses top-level symlinks instead of following them out of the media root.
 
 ## [3.6.0] - 2026-12-15
 
