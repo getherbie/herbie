@@ -135,6 +135,14 @@ final class UrlManagerTest extends Unit
         $this->assertSame('http://example.com/news/entry-one', $um->createAbsoluteUrl('/news/entry-one'));
     }
 
+    public function testCreateAbsoluteUrlDropsTheCurrentQueryAndFragment(): void
+    {
+        $request = $this->makeRequest('/search?q=twig#results');
+        $um = new UrlManager($request, ['niceUrls' => true, 'baseUrl' => '']);
+
+        $this->assertSame('http://example.com/search', $um->createAbsoluteUrl('/search'));
+    }
+
     public function testCreateAbsoluteUrlForTheEmptyRoute(): void
     {
         $request = $this->makeRequest('/');

@@ -50,6 +50,9 @@
     {% set meta_description = (page is not null and page.excerpt) ? page.excerpt : 'Herbie is a blazing fast, lightweight, flat-file CMS built with PHP and Twig. Documentation, plugins, and examples.' %}
     <meta name="description" content="{{ meta_description }}">
     <meta property="og:description" content="{{ meta_description }}">
+    {% if page is null or page.no_search %}
+        <meta name="robots" content="noindex, follow">
+    {% endif %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     {# the icons live in the web root next to index.php, independent of the route #}
@@ -61,6 +64,12 @@
         <link rel="canonical" href="{{ canonical_url }}">
         <meta property="og:url" content="{{ canonical_url }}">
     {% endif %}
+    {% set is_start_page = page is null or page.route == '' %}
+    <meta property="og:title" content="{{ is_start_page ? 'Herbie CMS' : (page.title ?: 'Herbie CMS') }}">
+    <meta property="og:type" content="{{ is_start_page ? 'website' : 'article' }}">
+    <meta property="og:site_name" content="Herbie CMS">
+    <meta name="twitter:card" content="summary">
+    <link rel="alternate" type="application/atom+xml" title="Atom Feed" href="{{ page_url('atom.xml', absolute: true) }}">
     <base href="{{ site.base_url }}">
     {{ css_render(timestamp: true) }}
 </head>

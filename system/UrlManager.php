@@ -54,7 +54,7 @@ final class UrlManager
             );
         }
 
-        return (string)$uri->withPath($path);
+        return (string)$uri->withPath($path)->withQuery('')->withFragment('');
     }
 
     private function normalizeOrigin(string $origin): string
