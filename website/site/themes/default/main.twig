@@ -70,6 +70,41 @@
     <meta property="og:site_name" content="Herbie CMS">
     <meta name="twitter:card" content="summary">
     <link rel="alternate" type="application/atom+xml" title="Atom Feed" href="{{ page_url('atom.xml', absolute: true) }}">
+    {% set json_ld = [] %}
+    {% if page is not null and page.route == '' %}
+        {% set json_ld = json_ld|merge([{
+            '@type': 'WebSite',
+            name: 'Herbie CMS',
+            url: page_url('/', absolute: true),
+            description: meta_description,
+        }]) %}
+        {% set json_ld = json_ld|merge([{
+            '@type': 'Organization',
+            name: 'Herbie CMS',
+            url: page_url('/', absolute: true),
+        }]) %}
+    {% elseif page is not null %}
+        {% set json_ld = json_ld|merge([{
+            '@type': 'TechArticle',
+            headline: page.title,
+            description: meta_description,
+            url: canonical_url,
+            isPartOf: {'@type': 'WebSite', name: 'Herbie CMS', url: page_url('/', absolute: true)},
+        }]) %}
+        {% set breadcrumb_items = [{'@type': 'ListItem', position: 1, name: 'Home', item: page_url('/', absolute: true)}] %}
+        {% for item in site.page_list.pageTrail(page.route) %}
+            {% set breadcrumb_items = breadcrumb_items|merge([{
+                '@type': 'ListItem',
+                position: loop.index + 1,
+                name: item.menuTitle ?: item.title,
+                item: page_url(item.route, absolute: true),
+            }]) %}
+        {% endfor %}
+        {% set json_ld = json_ld|merge([{'@type': 'BreadcrumbList', itemListElement: breadcrumb_items}]) %}
+    {% endif %}
+    {% if json_ld %}
+        <script type="application/ld+json">{{ {'@context': 'https://schema.org', '@graph': json_ld}|json_encode(constant('JSON_HEX_TAG'))|raw }}</script>
+    {% endif %}
     <base href="{{ site.base_url }}">
     {{ css_render(timestamp: true) }}
 </head>
