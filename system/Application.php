@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace herbie;
 
+use Composer\InstalledVersions;
 use herbie\events\ResponseEmittedEvent;
 use herbie\events\ResponseGeneratedEvent;
 use herbie\events\TranslatorInitializedEvent;
@@ -23,7 +24,6 @@ use Twig\Error\LoaderError;
 
 final class Application
 {
-    public const string VERSION_SEMVER = '3.6.0';
     public const int VERSION_API = 2;
     /** @var array<int, mixed> */
     private array $applicationMiddlewares;
@@ -133,6 +133,13 @@ final class Application
     {
         // No static cache to avoid stale values in tests/workers.
         return dirname(__DIR__) . $append;
+    }
+
+    public static function version(): ?string
+    {
+        $version = InstalledVersions::getPrettyVersion('getherbie/herbie');
+        return $version === null ? null
+            : (str_starts_with($version, 'v') ? substr($version, 1) : $version);
     }
 
     public function runCli(): void

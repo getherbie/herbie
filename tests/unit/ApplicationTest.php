@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace herbie\tests\unit;
 
 use Codeception\Test\Unit;
+use Composer\InstalledVersions;
 use herbie\Application;
 
 final class ApplicationTest extends Unit
@@ -30,5 +31,13 @@ final class ApplicationTest extends Unit
             dirname(__DIR__, 2) . '/config/defaults.php',
             Application::getHerbiePath('/config/defaults.php'),
         );
+    }
+
+    public function testVersionDerivesFromComposerInstalledVersions(): void
+    {
+        $pretty = InstalledVersions::getPrettyVersion('getherbie/herbie');
+        $expected = $pretty === null ? null
+            : (str_starts_with($pretty, 'v') ? substr($pretty, 1) : $pretty);
+        $this->assertSame($expected, Application::version());
     }
 }

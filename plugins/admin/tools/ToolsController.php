@@ -78,7 +78,7 @@ final class ToolsController
      */
     public function systemContext(): array
     {
-        $systemInfo = $this->tools->systemInfo(Application::VERSION_SEMVER);
+        $systemInfo = $this->tools->systemInfo(Application::version() ?? '');
         $systemInfo[0]['labelKey'] = 'herbieVersion';
         $sizes = $this->tools->cacheSizes();
         $plugins = array_filter(array_map('trim', explode(',', $this->config->getAsString('enabledPlugins'))));

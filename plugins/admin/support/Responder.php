@@ -258,7 +258,7 @@ final class Responder
             'active' => $this->activeSection,
             'adminLanguage' => $this->currentLanguage,
             'adminLanguages' => Languages::all(),
-            'version' => Application::VERSION_SEMVER,
+            'version' => Application::version(),
         ], $context);
         $inlineAlerts = $context['alerts'] ?? [];
         $context['alerts'] = array_merge(array_reverse($flashes), is_array($inlineAlerts) ? $inlineAlerts : []);
