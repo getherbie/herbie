@@ -54,6 +54,11 @@
     <link rel="icon" href="{{ (site.base_url ~ '/favicon.svg')|replace({'//': '/'}) }}" type="image/svg+xml">
     <link rel="alternate icon" href="{{ (site.base_url ~ '/favicon.ico')|replace({'//': '/'}) }}" sizes="16x16">
     <title>{{ page_title(delimiter: ' / ', site_title: 'Herbie CMS', root_title: 'Herbie CMS - A simple flat-file content management system', reverse: true) }}</title>
+    {% if page is not null %}
+        {% set canonical_url = page_url(page.route ?: '/', absolute: true) %}
+        <link rel="canonical" href="{{ canonical_url }}">
+        <meta property="og:url" content="{{ canonical_url }}">
+    {% endif %}
     <base href="{{ site.base_url }}">
     {{ css_render(timestamp: true) }}
 </head>
