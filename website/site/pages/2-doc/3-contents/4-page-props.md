@@ -9,13 +9,13 @@ layout: doc
 In the previous chapters it was explained that a page corresponds to a text file in the page directory.
 In the simplest case, a text file looks something like this:
 
-```yaml
+~~~yaml
 ---
 title: A simple page
 ---
 
 The content about the simple page.
-```
+~~~
 
 Herbie creates a page title and adds the text to the default content segment below the page properties.
 
@@ -33,7 +33,7 @@ A named content segment is defined by three hyphens, a space, the segment ID, a 
 The following text is then assigned to the content segment with ID sidebar.
 Let's look at a slightly more complicated example:
 
-```yaml
+~~~yaml
 ---
 title: A page with content segments
 ---
@@ -47,7 +47,7 @@ Content is assigned to the left segment.
 --- right ---
 
 Content is assigned to the right segment.
-```
+~~~
 
 
 With this simple rule you can fill content of a page into several containers and address them within the layout.
@@ -58,9 +58,9 @@ In this way, more complex layouts can be handled even with simple text files.
 In layout files content segments are rendered using a global `content` variable.
 
 {% verbatim %}
-```twig
+~~~twig
 {{ content.default|raw }}
-```
+~~~
 {% endverbatim %}
 
 The `content` variable expects the segment ID as the key name.
@@ -68,7 +68,7 @@ The `raw` filter prevents Twig from escaping the rendered HTML.
 If no segment was specified in the page file, the default name must be used.
 
 {% verbatim %}
-```html
+~~~html
 <body>
     <div class="segment-default">
         {{ content.default|raw }}
@@ -80,7 +80,7 @@ If no segment was specified in the page file, the default name must be used.
         {{ content.right|raw }}
     </div>
 </body>
-```
+~~~
 {% endverbatim %}
 
 An illustrative example can also be found in the [default layout of this website on GitHub](https://github.com/getherbie/herbie/blob/3.x/website/site/themes/default/default.twig).

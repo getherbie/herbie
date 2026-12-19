@@ -1,5 +1,5 @@
 ---
-title: Search
+title: Search Page
 cached: false
 hidden: true
 no_search: true
