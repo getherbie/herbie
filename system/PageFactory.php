@@ -32,24 +32,51 @@ final readonly class PageFactory
     public function newPageTree(PageList $pageList): PageTree
     {
         $tree = new PageTree();
-        $pages = iterator_to_array($pageList);
+        $pages = iterator_to_array($pageList, false);
 
-        // A page can be listed before its parent. Attach it only when the parent
-        // node exists, so the order of the page list is preserved.
-        while ($pages !== []) {
-            $attached = false;
-            foreach ($pages as $key => $page) {
-                $parent = $tree->findByRoute($page->getParentRoute());
-                if ($parent === null) {
-                    continue;
-                }
-                $parent->addChild(new PageTree($page));
-                unset($pages[$key]);
-                $attached = true;
+        // Children grouped by parent route, plus the position of each page.
+        $children = [];
+        $routeIndex = [];
+        foreach ($pages as $i => $page) {
+            $children[$page->getParentRoute()][] = $i;
+            $routeIndex[$page->getRoute()] ??= $i;
+        }
+
+        // Pass number of the original repeated-scan algorithm: a page is
+        // attached in its parent's pass when it is listed after the parent,
+        // otherwise one pass later. The root exists before the first pass.
+        $pass = [];
+        $routePass = [];
+        $queue = [''];
+        for ($q = 0; $q < count($queue); $q++) {
+            $route = $queue[$q];
+            $parentIndex = $route === '' ? -1 : $routeIndex[$route];
+            $parentPass = $route === '' ? 0 : $routePass[$route];
+            foreach ($children[$route] ?? [] as $i) {
+                $pass[$i] = $parentIndex < $i ? $parentPass : $parentPass + 1;
+                $routePass[$pages[$i]->getRoute()] ??= $pass[$i];
+                $queue[] = $pages[$i]->getRoute();
             }
-            if (!$attached) {
-                break; // pages without an existing parent are ignored
+            unset($children[$route]);
+        }
+
+        // Attach in the original order (pass, page position).
+        $order = [];
+        foreach ($pass as $i => $passNumber) {
+            $order[] = [$passNumber, $i];
+        }
+        usort($order, static fn(array $a, array $b): int => $a <=> $b);
+
+        $nodes = ['' => $tree];
+        foreach ($order as [, $i]) {
+            $page = $pages[$i];
+            $parent = $nodes[$page->getParentRoute()] ?? null;
+            if ($parent === null) {
+                continue;
             }
+            $node = new PageTree($page);
+            $parent->addChild($node);
+            $nodes[$page->getRoute()] ??= $node;
         }
 
         return $tree;

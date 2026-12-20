@@ -78,11 +78,36 @@ final class FlatFilePagePersistence implements PagePersistenceInterface
      */
     private function readFileMeta(SplFileInfo $fileInfo): array
     {
-        $split = self::splitFrontMatter($fileInfo->getContents());
+        $split = self::splitFrontMatter(self::readMetaContent($fileInfo));
 
         return [
             'data' => $this->buildData($fileInfo, $split[0] ?? ''),
         ];
+    }
+
+    /**
+     * Reads the file content, but stops after the first chunk when the front
+     * matter has already been seen: page lists need the front matter only,
+     * not the (possibly large) page body.
+     */
+    private static function readMetaContent(SplFileInfo $fileInfo): string
+    {
+        $handle = @fopen($fileInfo->getPathname(), 'rb');
+        if ($handle === false) {
+            // Keep the exception behavior of SplFileInfo::getContents().
+            return $fileInfo->getContents();
+        }
+        try {
+            $chunk = (string)fread($handle, 65536);
+            // Only a file that starts with front matter can have the closing
+            // delimiter beyond the first chunk; read the rest in that case.
+            if (preg_match('/^[' . self::UTF8_BOM . ']*-{3}\r?\n/', $chunk) === 1 && self::splitFrontMatter($chunk) === null) {
+                return $chunk . (string)stream_get_contents($handle);
+            }
+            return $chunk;
+        } finally {
+            fclose($handle);
+        }
     }
 
     /** @return array<string, mixed> */
