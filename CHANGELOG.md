@@ -3,8 +3,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Admin theme: falls back to the system color scheme (`prefers-color-scheme`) when no valid `herbie-admin-theme` value is stored or storage is unavailable, instead of always starting light; a stored toggle choice still wins.
+- Website head: `page.excerpt` now feeds meta/`og:description` (site-wide fallback; all documentation pages gained a one-sentence excerpt), plus canonical/`og:url`, complete OG tags (`og:title`, `og:type`, `og:site_name`, `twitter:card`), an Atom feed link, and schema.org JSON-LD (`WebSite`/`Organization` on the start page, `TechArticle` + `BreadcrumbList` on documentation pages, none on error pages).
+
 ### Changed
 - Performance: `PageFactory::newPageTree()` builds the page tree in linear instead of quadratic time (measured ~52× faster for 1,000 pages, same tree order), and page lists read only the front matter of a page file instead of the whole body.
+- Website: search/error pages get `noindex, follow`; the sitemap lists only indexable pages (hidden/`no_search` excluded).
+- Website documentation: `~~~` fences throughout the page properties page; contents/search pages renamed «Markdown Syntax»/«Search Page» (unique titles).
+
+### Fixed
+- `UrlManager::createAbsoluteUrl()`: drops the query/fragment inherited from the request host when `urls.origin` is unset, keeping canonicals clean.
 
 ## [3.7.1] - 2026-12-19
 
